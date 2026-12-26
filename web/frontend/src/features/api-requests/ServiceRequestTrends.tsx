@@ -233,8 +233,8 @@ function ServiceRequestTrends({
       onRetry={() => { setLoading(true); setRetryKey(key => key + 1); }} /></ChartCard></div>;
   }
   if (truncated) {
-    return <div className="page-stack">{nowLine}<ChartCard as="h2" title={title}><LoadErrorBanner inline role="status" title="조회 범위의 요청이 많아 추이를 표시하지 못했습니다"
-      message="기간을 줄여 다시 확인하세요. 일부 요청만으로 전체 기간의 통계를 표시하지 않습니다.">
+    return <div className="page-stack">{nowLine}<ChartCard as="h2" title={title}><LoadErrorBanner inline role="status" title="조회 기간의 요청이 너무 많아 추이를 표시하지 못했습니다"
+      message="기간을 줄이세요.">
       {!controlledRange && <TimeRangePicker value={range} onChange={setLocalRange} />}
     </LoadErrorBanner></ChartCard></div>;
   }
@@ -260,10 +260,10 @@ function ServiceRequestTrends({
   const maxCount = Math.max(0, ...data.map((d) => d.count), ...prevCounts);
   const maxLatency = Math.max(0, ...data.flatMap((d) => (d.p95 === null ? [] : [d.p95])), ...prevP95s);
   // 기간 합계는 차트 머리의 통계다. 위 띠의 "최근 10분"과 기준이 다르다는 것을 수치 앞의 기간 이름이 말한다(띠는 24px, 이 줄은 13px).
-  const stats = <ChartStats period={`${RANGE_LABEL[range]} 합계`} items={[
+  const stats = <ChartStats period={`최근 ${RANGE_LABEL[range]}`} items={[
     { label: '요청', value: totalCount.toLocaleString(), unit: '건' },
     fewRequests ? { label: '오류', value: totalErrors.toLocaleString(), unit: '건' } : { label: '오류율', ...errorRateFigure(totalErrors, totalCount) },
-    ...(anyLatency ? [{ label: 'p95 최고', value: maxP95.toLocaleString(), unit: 'ms' }] : []),
+    ...(anyLatency ? [{ label: 'p95 최대', value: maxP95.toLocaleString(), unit: 'ms' }] : []),
   ]} />;
   const countAxis = niceYAxis(Math.max(maxCount, MIN_COUNT_SCALE), '건');
   // 이름표(범례 칩 대신): 플롯 위 줄에 업타임 장애·배포·재시작, 지난주 점선 끝에 `지난주`. 상태 분류는 단 이름 줄에 있다.
@@ -292,7 +292,7 @@ function ServiceRequestTrends({
           valueFormatter={(v) => (Math.round(v * 10) / 10).toLocaleString('en-US')}
           footer={(pick || deployFooter(point(payload), deploys, bucketMs, !serviceKey)) && <>
             {deployFooter(point(payload), deploys, bucketMs, !serviceKey)}
-            {pick && <span className="block">{selectedAt === Number(label) ? '누르면 구간 선택을 풉니다' : '누르면 이 구간만 봅니다'}</span>}
+            {pick && <span className="block">{selectedAt === Number(label) ? '누르면 구간 선택을 해제합니다' : '누르면 이 구간만 표시합니다'}</span>}
           </>}
         /></CardTooltip>
       )}
@@ -317,10 +317,10 @@ function ServiceRequestTrends({
       <ChartCard as="h2" title={title} compactHeader={Boolean(controlledRange)} unit={`건 / ${bucketMins}분`} right={controlledRange ? stats : <TimeRangePicker value={range} onChange={setLocalRange} />}
         description={controlledRange ? undefined : stats}>
         <div className="space-y-label">
-          <div tabIndex={0} role="group" aria-label={`요청 추이. 좌우 방향키로 시점별 값을 읽습니다.${pick ? ' Enter로 그 구간만 봅니다.' : ''}`}
+          <div tabIndex={0} role="group" aria-label={`요청 추이. 좌우 방향키로 시점별 값을 읽습니다.${pick ? ' Enter로 그 구간만 표시합니다.' : ''}`}
             className="relative rounded-lg" style={pick ? { cursor: 'pointer' } : undefined} onKeyDown={onKeyDown} onBlur={kbd.onBlur}>
             <div className={`${PANE_TITLE_CLASS} flex flex-wrap gap-x-3`} style={{ marginLeft: Y_WIDTH + BAR_MARGIN.left }}>
-              <p>요청 · 건</p>
+              <p>요청(건)</p>
               {shownClasses.map((cls) => <span key={cls.key} className={`inline-flex items-center gap-1 ${cls.key === 'c5' ? 'text-crit-text' : cls.key === 'c4' ? 'text-attn-text' : ''}`}>
                 <LevelBlock mark={STATUS_MARK[cls.key]} className="size-2.5" />{cls.label}
               </span>)}
@@ -347,7 +347,7 @@ function ServiceRequestTrends({
               areas={[data.map((d) => [d.t, d.count])]} ends={prevCounts.length > 0 ? [{ id: 'prev', text: '지난주', points: prevCount }] : []} />
             </div>
             <div className="relative mt-heading" {...hover.bind('errors')}>
-              <p className={PANE_TITLE_CLASS} style={{ marginLeft: Y_WIDTH + LINE_MARGIN.left }}>오류율 · %</p>
+              <p className={PANE_TITLE_CLASS} style={{ marginLeft: Y_WIDTH + LINE_MARGIN.left }}>오류율(%)</p>
               <div className="relative" data-plot>
                 <ResponsiveContainer width="100%" height={anyLatency ? ERROR_HEIGHT : LINE_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
                   <ComposedChart data={data} margin={anyLatency ? BAR_MARGIN : LINE_MARGIN} syncId={syncId} accessibilityLayer={false} onClick={onChartClick}>
@@ -364,7 +364,7 @@ function ServiceRequestTrends({
             </div>
             {anyLatency && (
               <div className="relative mt-heading" {...hover.bind('latency')}>
-              <p className={PANE_TITLE_CLASS} style={{ marginLeft: Y_WIDTH + LINE_MARGIN.left }}>응답 시간 · ms</p>
+              <p className={PANE_TITLE_CLASS} style={{ marginLeft: Y_WIDTH + LINE_MARGIN.left }}>응답 시간(ms)</p>
               <div className="relative" data-plot>
               <ResponsiveContainer width="100%" height={LINE_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
                 <ComposedChart data={data} margin={LINE_MARGIN} syncId={syncId} accessibilityLayer={false} onClick={onChartClick}>

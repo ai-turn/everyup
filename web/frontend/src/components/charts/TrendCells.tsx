@@ -2,7 +2,7 @@ import { LevelBlock } from './LevelBlock';
 import type { LevelMark } from './levelMarks';
 
 /**
- * 표 칸의 작은 막대 추이(오류 묶음·Endpoint 표의 구간별 건수). 값만 받고 시각은 없다(`Sparkline`과 같은 자리).
+ * 표 칸의 작은 막대 추이(오류 유형·Endpoint 표의 구간별 건수). 값만 받고 시각은 없다(`Sparkline`과 같은 자리).
  * 막대는 레벨 표지(`mark`)로 그린다 — 5xx는 채움, 4xx는 테두리라 색 없이도 갈린다(DESIGN.md §1.5).
  * 장식이라 aria-hidden이다: 건수·처음·마지막 칸이 이미 말한다. 척도는 행마다지만 바닥이 `minScale`이라 1건이 꽉 찬 막대가 되지 않는다.
  * 바닥선을 깐다: 막대가 하나뿐이면 3px 조각만 떠 있어 무엇인지, 기간의 어디쯤인지 읽히지 않았다.

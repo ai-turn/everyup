@@ -159,7 +159,7 @@ export function ServersPage() {
                 한 줄에 우겨 넣었을 때 검색창이 44px만 남았다. */}
             <div className="flex flex-wrap items-center gap-lead @4xl:flex-nowrap @4xl:pb-1.5">
               <div className="min-w-40 flex-1 @4xl:w-56 @4xl:flex-none">
-                <SearchInput ref={searchRef} size="sm" value={query} onChange={(event) => setQuery(event.target.value)} onClear={() => setQuery('')} resultCount={visible.length} placeholder="서버·대상 이름" aria-label="서버 또는 대상 검색" />
+                <SearchInput ref={searchRef} size="sm" value={query} onChange={(event) => setQuery(event.target.value)} onClear={() => setQuery('')} resultCount={visible.length} placeholder="서버, 앱, 모니터 이름" aria-label="서버, 앱, 모니터 검색" />
               </div>
               {hasDocker && (
                 <Select size="sm" aria-label="연결 방식 필터" wrapperClassName="min-w-36 flex-1 @md:w-44 @md:flex-none" value={connection ?? ''} onChange={(event) => setParam('connection', event.target.value || null)}>
@@ -193,7 +193,7 @@ export function ServersPage() {
             /* 첫 서버는 안내 바로 아래에서 추가한다: 머리말의 버튼은 이때만 이 자리로 옮긴다(한 화면에 추가 버튼 하나).
                Docker Collector 설치는 서버 추가의 연결 방식에서 고른다. 읽기 전용 계정은 기다리면 된다고 말한다. */
             <EmptyState icon={Server} headingLevel="h2" title="아직 서버가 없습니다"
-              description={isAdmin ? '서버를 추가하면 업타임 모니터와 데이터를 연결할 수 있습니다.' : '관리자가 서버를 추가하면 여기에 보입니다.'}>
+              description={isAdmin ? '서버를 추가하면 업타임을 모니터링하고 로그와 메트릭을 수집할 수 있습니다.' : '관리자가 서버를 추가하면 여기에 표시됩니다.'}>
               {addButton}
             </EmptyState>
           ) : (

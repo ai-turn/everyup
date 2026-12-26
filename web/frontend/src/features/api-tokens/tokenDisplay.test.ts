@@ -31,9 +31,9 @@ describe('expiryLine', () => {
 describe('oldTokenNote', () => {
   it('says when the old token stops, and that making a new one does not stop it', () => {
     const soon = oldTokenNote({ expires_at: inDays(5) }, NOW);
-    expect(soon).toContain('바로 끊기지 않고');
-    expect(soon).toMatch(/2026년 12월\s7일 \d\d:\d\d에 만료됩니다/);
-    expect(oldTokenNote({ expires_at: inDays(-1) }, NOW)).toMatch(/2026년 12월\s1일 \d\d:\d\d에 만료되어 이미 쓸 수 없습니다/);
+    expect(soon).toContain('까지 쓸 수 있습니다');
+    expect(soon).toMatch(/2026년 12월\s7일 \d\d:\d\d까지 쓸 수 있습니다/);
+    expect(oldTokenNote({ expires_at: inDays(-1) }, NOW)).toMatch(/2026년 12월\s1일 \d\d:\d\d에 만료되었습니다/);
   });
 });
 
@@ -61,8 +61,8 @@ describe('effectiveScopeLabel', () => {
 
 describe('expiryHint', () => {
   it('names the date, or says the token never expires', () => {
-    expect(expiryHint(90, NOW)).toBe('2027년 3월 2일에 만료됩니다.');
-    expect(expiryHint(0, NOW)).toBe('폐기하기 전까지 계속 쓸 수 있습니다.');
+    expect(expiryHint(90, NOW)).toBe('2027년 3월 2일에 만료됩니다');
+    expect(expiryHint(0, NOW)).toBe('폐기하기 전까지 계속 쓸 수 있습니다');
   });
 });
 

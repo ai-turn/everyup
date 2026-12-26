@@ -50,14 +50,14 @@ export function CreateTokenDialog({ replacing, onClose, onCreated }: {
 
   return (
     <UserDialog title={replacing ? '토큰 다시 만들기' : '토큰 추가'} description={replacing && oldTokenNote(replacing)} onClose={close} onDismiss={() => leave.dismiss(close)} busy={busy} onSubmit={() => void submit()}
-      footer={<><Button type="button" variant="secondary" onClick={close}>취소</Button><Button type="submit" loading={busy}><Plus />{replacing ? '새 토큰 만들기' : '추가'}</Button></>}>
+      footer={<><Button type="button" variant="secondary" onClick={close}>취소</Button><Button type="submit" loading={busy}><Plus />{replacing ? '토큰 다시 만들기' : '토큰 추가'}</Button></>}>
       {leave.dialog}
       <Field label="이름" htmlFor={`${id}-name`} required error={error}>
         <Input id={`${id}-name`} name="token-name" data-autofocus autoComplete="off" spellCheck={false} value={draft.name} invalid={Boolean(error)} placeholder="예: ci-deploy"
           onChange={(event) => { setDraft({ ...draft, name: event.target.value }); setError(undefined); }} />
       </Field>
       <fieldset>
-        <legend className="mb-label type-label text-text-muted">범위</legend>
+        <legend className="mb-label type-label text-text-muted">권한</legend>
         <div className="-my-2">
           {(['read', 'write'] as const).map((scope) => (
             <RadioOption key={scope} name={`${id}-scope`} value={scope} checked={draft.scope === scope} onChange={() => setDraft({ ...draft, scope })}
@@ -90,7 +90,7 @@ export function CreatedTokenDialog({ created, onClose }: { created: CreatedApiTo
       description="지금 복사하세요. 이 창을 닫으면 다시 볼 수 없습니다.">
       <SecretBox value={secret} label="토큰" toastMessage="토큰을 복사했습니다" onCopied={key.markCopied} copyable={false} />
       <p className="type-body text-text-muted">
-        {SCOPE_LABEL[token.scope]} 범위, {expiry.state === 'never' ? '만료 없음' : `${expiry.label} 만료`}
+        {SCOPE_LABEL[token.scope]} 권한, {expiry.state === 'never' ? '만료 없음' : `${expiry.label} 만료`}
       </p>
       {key.confirm}
     </UserDialog>
@@ -113,7 +113,7 @@ export function RenameTokenDialog({ token, onClose, onDone }: { token: ApiToken;
     try {
       await api.renameApiToken(token.id, next);
       leave.release();
-      toast.success(`이름을 바꿨습니다: ${next}`);
+      toast.success('토큰 이름을 변경했습니다');
       onDone();
     } catch (cause) {
       // 그 사이 다른 곳에서 폐기됐다. 창에 남아 다시 눌러도 같은 오류뿐이라 닫고 목록을 새로 받는다.

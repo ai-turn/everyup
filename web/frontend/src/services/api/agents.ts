@@ -221,12 +221,12 @@ export interface TimelineIncident {
 
 export const agentsApi = {
 	getCollectorSetupStatus: (id: string) => request<CollectorSetupStatus>(`/agents/${id}/setup-status`),
-	/** `infrastructure: 'docker'`는 호스트 지표를 더할 때 서버의 OpenTelemetry Collector 리소스 연결을 중지한다(서버당 출처 하나, ADR 0012). */
+	/** `infrastructure: 'docker'`는 인프라를 추가할 때 서버의 OpenTelemetry Collector 리소스 연결을 중지한다(서버당 출처 하나, ADR 0012). */
 	updateAgentProfile: (id: string, profile: AgentProfile, infrastructure?: 'docker') =>
 		request<AgentProfile>(`/agents/${id}/profile${infrastructure ? `?infrastructure=${infrastructure}` : ''}`, { method: 'PUT', body: JSON.stringify(profile) }),
   /**
    * Docker Collector를 만든다. `serverId`가 있으면 그 서버에 설치하고(새 서버를 만들지 않는다), 서버에 OpenTelemetry Collector
-   * 인프라가 있으면 `infrastructure`로 호스트 지표 출처를 하나 고른다.
+   * 인프라가 있으면 `infrastructure`로 인프라 출처를 하나 고른다.
    */
   createAgent: (name: string, profile: AgentProfile, target?: { serverId: string; infrastructure?: MergeInfrastructure }) =>
     request<{ id: string; name: string; profile: AgentProfile } & AgentJoinCode>('/agents', {

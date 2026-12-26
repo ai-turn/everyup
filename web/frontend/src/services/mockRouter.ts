@@ -12,6 +12,7 @@ import { mockLogEntries as allMockLogs, mockTraceIds } from '../mocks/logs/logs.
 import { mockSystemInfo, mockSystemMetrics } from '../mocks/infra/resources.mock';
 import { ApiError } from '../utils/errors';
 import { mockChannels } from '../mocks/alerts/channels.mock';
+import { ruleUsesChannel } from '../features/alerts/ruleDisplay';
 import { getDemoScenario, type MockScenario } from '../mocks/demoScenario';
 import { mockActiveMaintenance, mockMaintenanceRoute } from '../mocks/maintenance';
 import { additionalAgents, additionalDockerServices, additionalObservedServices, additionalInfrastructure, additionalMonitors } from '../mocks/demoTargets';
@@ -125,10 +126,10 @@ const mockAlertRules: AlertRule[] = [
     createdAt: new Date(Date.now() - 7 * 86_400_000).toISOString(),
     updatedAt: new Date(Date.now() - 86_400_000).toISOString(),
   },
-  // 장애 확인·발송 이력의 자원 규칙 위반(demoBreaches)이 가리키는 규칙. 이름이 같아야 알림 규칙 목록에서 찾을 수 있다.
+  // 장애 화면·발송 이력의 자원 규칙 위반(demoBreaches)이 가리키는 규칙. 이름이 같아야 알림 규칙 목록에서 찾을 수 있다.
   { id: 'db-memory', name: '메모리 80% 초과', type: 'resource', agentId: 'infra_mock_db_01', metric: 'memory', operator: 'gt', threshold: 80, duration: 5, severity: 'warning', isEnabled: true, isSystem: false, cooldown: 600, channelIds: ['1'], createdAt: new Date(Date.now() - 10 * 86_400_000).toISOString(), updatedAt: new Date(Date.now() - 10 * 86_400_000).toISOString() },
   // Checkout API 장애의 기록(incidentEventsMock)이 가리키는 규칙. 서버의 createMonitorDownRule과 같은 모양이다.
-  { id: 'rule_uptime_mock_checkout', name: 'Checkout API 다운', type: 'service', serviceId: 'uptime_mock_checkout', metric: 'http_status', operator: 'gte', threshold: 400, duration: 3, severity: 'critical', isEnabled: true, isSystem: false, cooldown: 0, channelIds: ['1', '3'], createdAt: new Date(Date.now() - 12 * 86_400_000).toISOString(), updatedAt: new Date(Date.now() - 12 * 86_400_000).toISOString() },
+  { id: 'rule_uptime_mock_checkout', name: 'Checkout API 장애', type: 'service', serviceId: 'uptime_mock_checkout', metric: 'http_status', operator: 'gte', threshold: 400, duration: 3, severity: 'critical', isEnabled: true, isSystem: false, cooldown: 0, channelIds: ['1', '3'], createdAt: new Date(Date.now() - 12 * 86_400_000).toISOString(), updatedAt: new Date(Date.now() - 12 * 86_400_000).toISOString() },
   {
     id: '2',
     name: 'Service Down',
@@ -166,7 +167,7 @@ const mockAlertRules: AlertRule[] = [
   },
   // 처음부터 켜져 있는 두 규칙(백엔드 migrateV81).
   ...([
-    ['preset-no-report', '서버 보고 끊김', 'resource', 'no_report', 5, 300],
+    ['preset-no-report', '서버 데이터 수신 끊김', 'resource', 'no_report', 5, 300],
     ['preset-container-down', '컨테이너 장애', 'service', 'container_down', 3, 0],
   ] as const).map(([id, name, type, metric, duration, cooldown]): AlertRule => ({
     id, name, type, metric, operator: 'gte', threshold: 1, duration, severity: 'critical', isEnabled: true, isSystem: false, cooldown,
@@ -205,7 +206,7 @@ const historyMessages: Record<string, string> = {
   '2': 'HTTP 503 응답을 받았습니다',
   '3': '메모리 사용률이 93.1%입니다',
   'orders-errors': ordersBreachMessage,
-  'rule_uptime_mock_checkout': '체크에 실패했습니다(시간 초과: 5000ms 안에 응답이 없습니다)',
+  'rule_uptime_mock_checkout': '시간 초과: 5000ms 안에 응답이 없습니다',
   'preset-container-down': '컨테이너 상태가 비정상입니다: payment gateway timeout',
   'billing-queue': 'queue.messages.pending 값이 104건입니다',
   'catalog-latency': 'http.server.request.duration 값이 520ms입니다',
@@ -268,7 +269,7 @@ function mockChannelHealth(scenario: MockScenario) {
       lastSentAt: rows.find(row => row.status === 'sent')?.createdAt,
       successCount: rows.filter(row => row.status === 'sent').length,
       failedCount: rows.filter(row => row.status === 'failed').length,
-      ruleCount: mockAlertRules.filter(rule => rule.isEnabled && rule.channelIds.includes(channel.id)).length,
+      ruleCount: mockAlertRules.filter(rule => rule.isEnabled && ruleUsesChannel(rule, channel.id)).length,
     };
   });
 }
@@ -707,7 +708,7 @@ function statusClassCounts(rows: ApiRequest[]) {
   return { count2xx: cls(2), count3xx: cls(3), count4xx: cls(4), count5xx: cls(5) };
 }
 
-// 오류 묶음: Endpoint + 상태 코드 + 메시지. 5xx 먼저, 많은 순, 최근 순(백엔드 ErrorGroups와 같다).
+// 오류 유형: Endpoint + 상태 코드 + 메시지. 5xx 먼저, 많은 순, 최근 순(백엔드 ErrorGroups와 같다).
 function mockRequestErrors(endpoint: string) {
   const { width } = mockBucketStart(endpoint, 5);
   const groups = new Map<string, ApiRequest[]>();
@@ -806,7 +807,7 @@ const mockAppSettings: AppSettings = {
   system: { collectInterval: 30, runningCollectInterval: 30 },
 };
 
-/** 연속 실패 설정과 같은 횟수를 쓰는 다운 규칙(서버의 followsFailureCount와 같은 조건). */
+/** 연속 실패 설정과 같은 횟수를 쓰는 장애 규칙(서버의 followsFailureCount와 같은 조건). */
 const followsFailureCount = (rule: AlertRule) => rule.type === 'service' && rule.metric === 'http_status' && Math.max(rule.duration, 1) === mockAppSettings.alerts.consecutiveFailures
   && mockUptimeMonitors.find(({ id }) => id === rule.serviceId)?.type !== 'push';
 
@@ -1011,7 +1012,7 @@ function serverHasInfrastructureError(): never {
 const mockAgentServer = new Map<string, string>(mockAgents.flatMap(agent => agent.serverId ? [[agent.id, agent.serverId] as [string, string]] : []));
 const serverOfAgent = (agentId: string) => mockAgentServer.get(agentId) ?? agentId;
 const dockerAgentOfServer = (serverId: string) => mockAgents.find(agent => serverOfAgent(agent.id) === serverId);
-// 서버당 호스트 지표 출처는 하나다(백엔드와 같다, ADR 0012).
+// 서버당 인프라를 수집할 Collector는 하나다(백엔드와 같다, ADR 0012).
 const collectsHostMetrics = (agent: ConnectedAgent) => !agent.profile?.capabilities.length || agent.profile.capabilities.includes('infrastructure');
 const activeOtelOn = (serverId: string) => mockInfrastructureResources.filter(row => row.serverId === serverId && row.isActive);
 // 서버의 업타임 주소 정책(checker/ssrf.go)을 데모에서도 보여 준다. 데모 서버는 내부 주소를 허용하지 않는다.
@@ -1152,7 +1153,7 @@ const mockInfrastructureResources: InfrastructureResource[] = [
 ];
 
 const serviceTelemetry = new Map<string, DemoTelemetry>();
-// normal 시나리오의 앱·컨테이너 데이터: 진행 중 장애(orders-api의 inventory.internal 지연, 지금 기준을 넘는 지표, 멈춘 지표)가 없다.
+// normal 시나리오의 앱·컨테이너 데이터: 진행 중 장애(orders-api의 inventory.internal 지연, 지금 기준을 넘는 메트릭, 멈춘 메트릭)가 없다.
 const calmTelemetry = new Map<string, DemoTelemetry>();
 mockAgentServicesFlat.forEach((service, index) => {
   const api = service.agentId === 'agent_demo_01' && service.key === 'shop:api';
@@ -1525,18 +1526,18 @@ function breachEventsMock(breach: DemoBreach): IncidentEvent[] {
   ];
 }
 
-// 알림의 확인하기 링크(/incidents/:id)와 확인·해제. 데모의 사람은 로그인 없는 관리자다(mocks/users.ts의 1번).
+// 알림의 확인 처리 링크(/incidents/:id)와 확인·해제. 데모의 사람은 로그인 없는 관리자다(mocks/users.ts의 1번).
 // 데모 장애의 기록: 시작, 첫 알림(두 채널), 확인했으면 확인과 확인 알림. 반복은 10분 뒤라 6분째인 데모에는 아직 없다.
 function incidentEventsMock(scenario: MockScenario): IncidentEvent[] {
   const view = incidentAckMock(String(outageIncidentId), false, 'GET', scenario);
   const at = (ms: number) => new Date(ms).toISOString();
-  const rule = `${view.targetName} 다운`;
+  const rule = `${view.targetName} 장애`;
   return [
     { at: view.startedAt, kind: 'start', message: view.message },
     { at: at(outageStart + 1000), kind: 'alert', rule, channels: ['Ops Telegram', '#incidents Slack'], note: '최초' },
     ...(outageAck ? [
       { at: outageAck.at, kind: 'ack' as const, ack: outageAck },
-      { at: at(Date.parse(outageAck.at) + 1000), kind: 'notice' as const, rule, channels: ['Ops Telegram', '#incidents Slack'], note: `${outageAck.by} 확인으로 중지` },
+      { at: at(Date.parse(outageAck.at) + 1000), kind: 'notice' as const, rule, channels: ['Ops Telegram', '#incidents Slack'], note: `${outageAck.by} 님의 확인 처리로 반복 알림 중지` },
     ] : []),
   ];
 }
@@ -1795,7 +1796,7 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
     const agent = mockAgents.find(row => row.id === collectorProfile[1]);
     if (!agent) throw new Error('Docker Collector를 찾을 수 없습니다');
     const profile = normalizeMockAgentProfile(JSON.parse(typeof body === 'string' ? body : '{}'));
-    // 호스트 지표를 더하는데 서버에 OpenTelemetry Collector 인프라가 있으면 ?infrastructure=docker로 그 연결을 중지한다.
+    // 인프라를 추가하는데 서버에 OpenTelemetry Collector 인프라가 있으면 ?infrastructure=docker로 그 연결을 중지한다.
     const otel = activeOtelOn(serverOfAgent(agent.id));
     if (collectsHostMetrics({ ...agent, profile }) && otel.length > 0) {
       if (collectorProfile[2] !== '?infrastructure=docker') infrastructureSourceRequired();
@@ -1843,7 +1844,7 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
     if (method === 'POST' && endpoint === '/infrastructure-resources') {
       const parsed = JSON.parse(typeof body === 'string' ? body : '{}') as WireInput<InfrastructureResourceInput>;
       const now = new Date().toISOString();
-      // 서버의 Docker Collector가 호스트 지표를 모으면 infrastructure=otel로 그 수집을 뺀다(서버당 출처 하나).
+      // 서버의 Docker Collector가 인프라를 수집하면 infrastructure=otel로 그 수집을 뺀다(서버당 출처 하나).
       const collector = parsed.serverId ? dockerAgentOfServer(parsed.serverId) : undefined;
       if (collector && collectsHostMetrics(collector)) {
         if (parsed.infrastructure !== 'otel') infrastructureSourceRequired();
@@ -1977,10 +1978,10 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
         ...(parsed.type === 'push' ? { url: '', gracePeriod: Number(parsed.gracePeriod ?? 0), pushToken: randomHex(12) } : {}),
       };
       mockUptimeMonitors.push(monitor);
-      // 서버의 createMonitorDownRule과 같은 규칙을 만든다(다운되면 알림).
+      // 서버의 createMonitorDownRule과 같은 규칙을 만든다(장애가 생기면 알림).
       if (parsed.alertOnDown) {
         const now = new Date().toISOString();
-        mockAlertRules.push({ id: `rule_${monitor.id}`, name: `${monitor.name} 다운`, type: 'service', serviceId: monitor.id, metric: 'http_status', operator: 'gte', threshold: 400, duration: mockAppSettings.alerts.consecutiveFailures, severity: 'critical', isEnabled: true, isSystem: false, cooldown: 0, channelIds: [], createdAt: now, updatedAt: now });
+        mockAlertRules.push({ id: `rule_${monitor.id}`, name: `${monitor.name} 장애`, type: 'service', serviceId: monitor.id, metric: 'http_status', operator: 'gte', threshold: 400, duration: mockAppSettings.alerts.consecutiveFailures, severity: 'critical', isEnabled: true, isSystem: false, cooldown: 0, channelIds: [], createdAt: now, updatedAt: now });
       }
       return snapshot(monitor) as T;
     }
@@ -2082,7 +2083,7 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
       profile ??= normalizeMockAgentProfile();
       const id = `agent_mock_${Date.now()}`;
       const now = new Date().toISOString();
-      // 기존 서버에 설치한다(ADR 0012). 서버당 Docker Collector는 하나, 호스트 지표 출처도 하나다.
+      // 기존 서버에 설치한다(ADR 0012). 서버당 Docker Collector는 하나, 인프라를 수집할 Collector도 하나다.
       const server = serverId ? findServer(serverId) : undefined;
       if (serverId && !server) throw new ApiError('server not found', 'VALIDATION_ERROR', 400);
       if (serverId && dockerAgentOfServer(serverId)) throw new ApiError('server has a Docker Collector', 'SERVER_HAS_DOCKER', 409);
@@ -2173,7 +2174,7 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
       .flatMap(service => directMetricHealth(service.id).map(metric => ({
         ...metric, serviceId: service.id,
       })))
-      // 컨테이너 지표도 같은 판정으로 싣는다(백엔드 GetMetricCatalog와 같다): Docker 서버의 메트릭 탭 ▲.
+      // 컨테이너 메트릭도 같은 판정으로 싣는다(백엔드 GetMetricCatalog와 같다): Docker 서버의 메트릭 탭 ▲.
       .concat(scenarioServices(scenario).flatMap(service => metricHealth(endpointTelemetry(`/agents/${service.agentId}/services/${encodeURIComponent(service.key)}`),
         rule => rule.agentId === service.agentId && rule.serviceKey === service.key).map(metric => ({
         ...metric, serviceId: '', agentId: service.agentId, serviceKey: service.key,

@@ -95,13 +95,13 @@ export function ContainerDetailView(props: ContainerDetailViewProps) {
         connection={{ kind: 'docker', detail: collected(agent), action: { label: '설정 가이드', to: server } }}
         fieldsLabel="컨테이너 정보"
         fields={[...(service.image && restarts > 0 && !down
-          ? [{ label: '재시작', value: <span className={restarts >= RESTART_ATTENTION ? 'text-attn-text' : ''}>{restarts.toLocaleString()}회</span> }] : []), { label: '수집 레벨', value: <LogIngestLevels agentId={agentId} serviceKey={serviceKey} /> }]}
+          ? [{ label: '재시작', value: <span className={restarts >= RESTART_ATTENTION ? 'text-attn-text' : ''}>{restarts.toLocaleString()}회</span> }] : []), { label: '로그 수집 레벨', value: <LogIngestLevels agentId={agentId} serviceKey={serviceKey} /> }]}
         // 주 조작은 제목 줄의 알림 규칙이다. 장애일 때만 오류 로그로 가는 조작을 더한다(이전에는 정상일 때 이유 없이 비활성이었다).
         actions={<>
           <ButtonLink collapseLabel variant="secondary" to={alertRulesPath({ kind: 'agent', agentId, serviceKey })}>
             <Bell />알림 규칙
           </ButtonLink>
-          {!service.healthy && <Button variant="secondary" onClick={() => props.onTabChange('logs')}>오류 확인</Button>}
+          {!service.healthy && <Button variant="secondary" onClick={() => props.onTabChange('logs')}>로그 보기</Button>}
         </>}
         range={logsRangeInFilters || rangeUnused ? undefined : range}
         onRangeChange={setRange}

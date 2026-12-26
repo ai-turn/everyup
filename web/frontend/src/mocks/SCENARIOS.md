@@ -46,7 +46,7 @@ Uptime figures are never fixed values: 24h comes from the day's checks, the 90-d
 
 App and container metrics are 24 hours of samples (`demoMetrics.ts`): 1-minute points for the last hour, 5-minute points before that, so 1h, 6h and 24h charts are all filled without slowing the demo. Thresholds are the demo alert rules with `metric: 'otel_metric'` in `mockRouter.ts` (raw OTel units: seconds, bytes, ratio). `/otel-metrics/health` and `/observed-services/metric-catalog` are computed from the samples like the backend: a metric is `breached` when the latest value of a series in the last five minutes crosses an enabled rule of that target; `lastAt` is the last sample. The three servers below show every state; `demoMetrics.test.ts` checks them.
 
-| Server | Targets | 기준 초과 (attention, partial-failure) | 회복 (all scenarios) | 기준 이내 | Other |
+| Server | Targets | 기준 초과 (attention, partial-failure) | 복구 (all scenarios) | 기준 이내 | Other |
 |---|---|---|---|---|---|
 | `server_mock_batch_host_01` (direct, 2 apps) | `observed_mock_notifications` (4 metrics), `observed_mock_billing` (5) | billing-worker `process.memory.usage` > 512 MiB | billing-worker `queue.messages.pending` > 100 (about 4 hours ago) | notification-worker `messaging.process.duration` < 0.2 s, billing-worker `process.cpu.utilization` < 0.9 | billing-worker CPU has no samples from 5 to 3 hours ago (수집 기록 없음); the rest have no rule |
 | `agent_demo_03` (Docker, 3 containers) | jobs/catalog-worker, jobs/notification-worker, redis | jobs/notification-worker `queue.messages.pending` > 200 | redis `redis.memory.used` > 256 MiB (about 13 hours ago, 24h range) | jobs/catalog-worker `jvm.memory.used` < 1 GiB | |
@@ -54,7 +54,7 @@ App and container metrics are 24 hours of samples (`demoMetrics.ts`): 1-minute p
 
 `agent_demo_05` (db-sidecars) is a Docker Collector merged into db-primary-01 from the start, so it is not a Docker server row. It collects metrics only; the server keeps its log and infrastructure sources.
 
-The metrics capability of `db-primary-01` is 확인 필요 with the reason 임계값 초과 (metrics tab dot, overview row, app selector); batch-host-01 also has a breached app. Both servers stay 확인 필요 with their infrastructure cause (`메모리 84.6%`, `CPU 76.1%`), because infrastructure comes before apps among causes of the same state. `normal` uses samples without the ongoing episodes, so no metric is breached or stopped; the past recoveries remain.
+The metrics capability of `db-primary-01` is 확인 필요 with the reason 기준 초과 (metrics tab dot, overview row, app selector); batch-host-01 also has a breached app. Both servers stay 확인 필요 with their infrastructure cause (`메모리 84.6%`, `CPU 76.1%`), because infrastructure comes before apps among causes of the same state. `normal` uses samples without the ongoing episodes, so no metric is breached or stopped; the past recoveries remain.
 
 Alert deliveries (`demoSends` in `mockRouter.ts`) follow the same data: in the last 24 hours only rules whose chart or outage crossed have a delivery, at the time it crossed; the other rules' deliveries start 26 hours ago. Container events use the start and end of `mockAgentIncidents`, a container's response history swings around its current response time, and a server's container uptime is the sum of its containers' daily checks. `demoData.test.ts` checks these.
 

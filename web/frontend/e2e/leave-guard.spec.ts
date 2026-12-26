@@ -7,7 +7,7 @@ import { uptimeFixture } from './fixtures/uptime';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
-const confirm = (page: Page) => page.getByRole('dialog', { name: '입력한 내용을 버릴까요?' });
+const confirm = (page: Page) => page.getByRole('dialog', { name: /^저장하지 않고 .+까요\?$/ });
 const serverPanel = (page: Page) => page.getByRole('dialog', { name: '서버 추가' });
 const navLink = (page: Page, name: RegExp) => page.getByRole('complementary').getByRole('link', { name }).first();
 
@@ -19,13 +19,13 @@ test('browser back with a half-typed server asks first; keep editing stays, disc
 
   await page.goBack();
   await expect(confirm(page)).toBeVisible();
-  await confirm(page).getByRole('button', { name: '계속 입력' }).click();
+  await confirm(page).getByRole('button', { name: '계속 작성' }).click();
   await expect(confirm(page)).toHaveCount(0);
   await expect(page).toHaveURL(/\/servers\/new$/);
   await expect(serverPanel(page).getByRole('textbox', { name: '이름' })).toHaveValue('half-typed');
 
   await page.goBack();
-  await confirm(page).getByRole('button', { name: '버리고 이동' }).click();
+  await confirm(page).getByRole('button', { name: '저장하지 않고 이동' }).click();
   await expect(page).toHaveURL(/\/servers$/);
   await expect(serverPanel(page)).toHaveCount(0);
 });
@@ -49,12 +49,12 @@ test('an untouched server panel and the panel own close button never ask', async
 
 test('a channel page with typed input asks before a link leaves it', async ({ page }) => {
   await page.goto('./alerts/channels/new');
-  const name = page.getByLabel('표시 이름');
+  const name = page.getByLabel('채널 이름');
   await name.fill('운영팀');
 
   await navLink(page, /^서버/).click();
   await expect(confirm(page)).toBeVisible();
-  await confirm(page).getByRole('button', { name: '계속 입력' }).click();
+  await confirm(page).getByRole('button', { name: '계속 작성' }).click();
   await expect(page).toHaveURL(/\/alerts\/channels\/new$/);
   await expect(name).toHaveValue('운영팀');
 
@@ -65,9 +65,9 @@ test('a channel page with typed input asks before a link leaves it', async ({ pa
   await expect(confirm(page)).toHaveCount(0);
 
   await page.goto('./alerts/channels/new');
-  await page.getByLabel('표시 이름').fill('운영팀');
+  await page.getByLabel('채널 이름').fill('운영팀');
   await navLink(page, /^서버/).click();
-  await confirm(page).getByRole('button', { name: '버리고 이동' }).click();
+  await confirm(page).getByRole('button', { name: '저장하지 않고 이동' }).click();
   await expect(page).toHaveURL(/\/servers$/);
 });
 
@@ -99,7 +99,7 @@ test('an alert rule panel with a typed name asks on browser back and on a palett
 
   await page.goBack();
   await expect(confirm(page)).toBeVisible();
-  await confirm(page).getByRole('button', { name: '계속 입력' }).click();
+  await confirm(page).getByRole('button', { name: '계속 작성' }).click();
   await expect(page).toHaveURL(/\/alerts(\?.*)?$/);
   await expect(name).toHaveValue('CPU 경고');
 
@@ -108,11 +108,11 @@ test('an alert rule panel with a typed name asks on browser back and on a palett
   await palette.getByRole('combobox').fill('앱 로그');
   await palette.getByRole('option', { name: /^앱 로그/ }).first().click();
   await expect(confirm(page)).toBeVisible();
-  await confirm(page).getByRole('button', { name: '계속 입력' }).click();
+  await confirm(page).getByRole('button', { name: '계속 작성' }).click();
   await expect(name).toHaveValue('CPU 경고');
 
   await page.goBack();
-  await confirm(page).getByRole('button', { name: '버리고 이동' }).click();
+  await confirm(page).getByRole('button', { name: '저장하지 않고 이동' }).click();
   await expect(page).toHaveURL(/\/servers$/);
 });
 
@@ -128,7 +128,7 @@ test('a saved alert rule and an untouched rule panel never ask', async ({ page }
   await page.goForward();
   // 이 모니터에 걸린 규칙이 없으면 빈 상태에도 `규칙 추가`가 있다. 머리말의 주 버튼(첫째)을 누른다.
   await page.getByRole('button', { name: '규칙 추가', exact: true }).first().click();
-  await rulePanel(page).getByLabel('규칙 이름').fill('Checkout 다운');
+  await rulePanel(page).getByLabel('규칙 이름').fill('Checkout 장애');
   await page.locator('button[type="submit"][form="alert-rule-form"]').click();
   await expect(rulePanel(page)).toHaveCount(0);
   await page.goBack();
@@ -143,7 +143,7 @@ test.describe('saved forms', () => {
     await uptimeFixture(page);
     await page.goto('./alerts/channels/new');
     await page.locator('label', { has: page.locator('input[type="radio"][value="webhook"]') }).click();
-    await page.getByLabel('표시 이름').fill('n8n 장애 흐름');
+    await page.getByLabel('채널 이름').fill('n8n 장애 흐름');
     await page.getByLabel('URL').fill('https://hooks.example.com/everyup');
     await page.locator('button[type="submit"][form="channel-form"]').click();
     await expect(page).toHaveURL(/\/alerts$/);

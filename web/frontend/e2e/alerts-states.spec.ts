@@ -54,7 +54,7 @@ test('empty history says what collects there and why nothing does without channe
   await alerts(page);
   await page.goto('./alerts?tab=history');
   await expect(page.getByText('최근 7일 동안 보낸 알림이 없습니다')).toBeVisible();
-  await expect(page.getByText('알림 채널이 없어 규칙이 발동해도 보내지 않습니다.')).toBeVisible();
+  await expect(page.getByText('알림 채널이 없어 규칙이 발동해도 알림을 보내지 않습니다.')).toBeVisible();
   await page.getByRole('button', { name: '채널 추가' }).click();
   await expect(page.getByRole('dialog', { name: '채널 추가' })).toBeVisible();
 });
@@ -66,14 +66,14 @@ test('empty lists name what the button adds (L4)', async ({ page }) => {
   await tab(page, '알림 채널').click();
   // 채널 탭의 추가 버튼은 머리말 하나다(빈 상태에 같은 버튼을 두지 않는다, 2026-12-18).
   await expect(page.getByRole('button', { name: '채널 추가' })).toHaveCount(1);
-  await expect(page.getByRole('button', { name: '추가', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^추가$/ })).toHaveCount(0);
 });
 
 test('a failed delivery explains the cause in Korean (L14)', async ({ page }) => {
   const failed: NotificationHistory = { id: 1, channelId: 'c1', channelName: '운영 Slack', channelType: 'slack', alertType: 'resource', message: 'CPU 92%', status: 'failed', errorMessage: 'Webhook delivery timeout', retryCount: 3, createdAt: at };
   await alerts(page, { channels: [channel], history: [failed] });
   await page.goto('./alerts?tab=history');
-  await expect(page.getByText('채널이 제때 응답하지 않았습니다. 채널 주소와 네트워크를 확인하세요 · 3회 재시도')).toBeVisible();
+  await expect(page.getByText('채널 서버의 응답 시간이 초과되었습니다. 채널 주소와 네트워크를 확인하세요 · 3회 재시도')).toBeVisible();
   await expect(page.getByText('Webhook delivery timeout')).toHaveCount(0);
 });
 
@@ -86,7 +86,7 @@ test('deleting a channel says which rules lose it and which then go to every cha
   await page.goto('./alerts?tab=channels');
   await page.getByRole('button', { name: '운영 Slack 삭제' }).click();
   const dialog = page.getByRole('dialog', { name: '운영 Slack 채널을 삭제할까요?' });
-  await expect(dialog).toContainText('규칙 2개에서 빠집니다. 이 채널만 쓰던 규칙 1개는 켜진 채널 전체로 보내게 됩니다.');
+  await expect(dialog).toContainText('이 채널만 사용하던 규칙 1개는 켜진 채널 전체로 알림을 보냅니다.');
   await expect(dialog.getByRole('button', { name: '채널 삭제' })).toBeVisible();
 });
 
@@ -119,7 +119,7 @@ test('a container dropped by the certificate metric asks for a target instead of
   await panel.getByLabel('규칙 이름').fill('인증서');
   await panel.getByRole('button', { name: '인증서 남은 기간', exact: true }).click();
   await expect(target).toHaveText('대상 선택');
-  await expect(panel.getByText('대상을 고르면 조건이 여기에 보입니다.')).toBeVisible();
+  await expect(panel.getByText('대상을 선택하면 조건이 여기에 표시됩니다.')).toBeVisible();
   // 지표를 되돌려도 `전체`가 되지 않는다.
   await panel.getByRole('button', { name: 'HTTP 상태', exact: true }).click();
   await expect(target).toHaveText('대상 선택');
@@ -129,21 +129,21 @@ test('a container dropped by the certificate metric asks for a target instead of
   expect(state.requests.filter((request) => request.method === 'POST' && request.path === '/alert-rules')).toHaveLength(0);
   // `전체`를 직접 고르면 그대로 저장한다.
   await target.click();
-  await page.getByRole('option', { name: '전체 업타임 대상' }).click();
+  await page.getByRole('option', { name: '모든 업타임 대상' }).click();
   await expect(target).not.toHaveAttribute('aria-invalid', 'true');
   await save.click();
   await expect.poll(() => state.requests.find((request) => request.method === 'POST' && request.path === '/alert-rules')?.body)
     .toMatchObject({ agentId: null, serviceKey: null, serviceId: null });
 
-  // 서버 보고 끊김은 연산자·임계값·쿨다운 없이 시간만 정한다.
+  // 서버 수신 끊김은 연산자·임계값·쿨다운 없이 시간만 정한다.
   await page.getByRole('button', { name: '규칙 추가' }).first().click();
   await panel.getByRole('button', { name: '인프라', exact: true }).click();
-  await panel.getByRole('button', { name: '보고 끊김', exact: true }).click();
+  await panel.getByRole('button', { name: '수신 끊김', exact: true }).click();
   await expect(target).toHaveText('모든 서버');
   await expect(panel.getByLabel('임계값')).toHaveCount(0);
   await expect(panel.getByLabel('쿨다운 (초)')).toHaveCount(0);
   await panel.getByLabel('규칙 이름').fill('서버 끊김');
-  const minutes = panel.getByLabel('보고가 없는 시간 (분)');
+  const minutes = panel.getByLabel('수신이 없는 시간 (분)');
   await expect(minutes).toHaveValue('5');
   await minutes.fill('1');
   await save.click();

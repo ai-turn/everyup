@@ -13,8 +13,8 @@ export function AttachedSignals({ app, signals, onChanged, onDone, doneLabel }: 
   return <>
     <div className="modal-body space-y-item p-6">
       <h3 className="type-card-title text-text">{app.name}에 {names}{objectParticle(names)} 연결했습니다</h3>
-      {app.setup === SERVER_LOGS ? <p className="type-body text-text">앱에 OpenTelemetry를 설정해야 데이터가 들어옵니다. 앱에 넣을 환경 변수는 API Key를 재발급하면 나옵니다.</p> : <div className="space-y-label">
-        <p className="type-body text-text">앱의 환경 변수에 이 줄이 있으면 지우고 앱을 다시 시작하세요. API Key는 그대로 씁니다.</p>
+      {app.setup === SERVER_LOGS ? <p className="type-body text-text">앱에 OpenTelemetry를 설정해야 데이터가 들어옵니다. API Key를 재발급하면 앱에 설정할 환경 변수가 표시됩니다.</p> : <div className="space-y-label">
+        <p className="type-body text-text">앱의 환경 변수에 아래 줄이 있으면 삭제하고 앱을 재시작하세요. API Key는 바꾸지 않아도 됩니다.</p>
         <SecretBox value={signals.map(exporterOff).join('\n')} label="지울 환경 변수" toastMessage="지울 환경 변수를 복사했습니다" />
       </div>}
       <AppReceipts app={app} signals={signals} onEnabled={onChanged} />

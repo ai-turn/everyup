@@ -11,8 +11,8 @@ export type DismissGuard = (close: () => void) => void;
  */
 export const DismissGuardContext = createContext<RefObject<DismissGuard | null> | null>(null);
 
-/** 확인 창의 문구. 넘기지 않으면 입력 폼의 말이다. */
-export interface LeaveCopy { title: string; message: string; confirmLabel: string; cancelLabel: string }
+/** 확인 창에서 화면마다 다른 문구. 넘기지 않으면 입력 폼의 말이다. 제목과 확정 버튼은 어디서나 같다. */
+export interface LeaveCopy { message: string; cancelLabel: string }
 
 /**
  * 저장하지 않은 입력이 있는 동안 화면을 떠나려 하면 확인한다(DESIGN.md §6 "저장하지 않은 입력").
@@ -20,7 +20,7 @@ export interface LeaveCopy { title: string; message: string; confirmLabel: strin
  * 주소(경로나 쿼리)가 그대로인 이동은 막지 않는다. `allow`가 true를 돌려주는 이동도 지나간다.
  *
  * 층(패널·대화 상자)을 머리의 ×·Escape·스크림 클릭으로 닫을 때도 묻는다(`dismiss`). 세 길은 결과가 같아야 한다:
- * ×만 바로 닫으면 같은 패널이 닫는 길에 따라 입력을 잃었다. 바닥의 `취소`는 버린다는 뜻이 이름에 있어 묻지 않는다.
+ * ×만 바로 닫으면 같은 패널이 닫는 길에 따라 입력을 잃었다. 바닥의 `취소`는 저장하지 않는다는 뜻이 이름에 있어 묻지 않는다.
  *
  * 저장에 성공한 뒤 곧바로 이동하거나 사용자가 직접 닫을 때는 이동 전에 `release()`를 부른다. 같은 틱의 이동은 아직 dirty인
  * 렌더를 보기 때문이다. 다시 깨끗해지면(`dirty=false`) 풀림도 되돌아간다.
@@ -51,8 +51,8 @@ export function useLeaveGuard(dirty: boolean, allow?: BlockerFunction, copy?: Le
         {dirty && <LeaveGuardDialog released={released} allow={allow} copy={copy} />}
         <ConfirmDialog isOpen={pending !== null} onClose={() => setPending(null)}
           onConfirm={() => { released.current = true; setPending(null); pending?.(); }}
-          title="입력한 내용을 버릴까요?" message="닫으면 지금 입력한 내용이 사라집니다."
-          confirmLabel="버리고 닫기" cancelLabel="계속 입력" {...copy} />
+          title="저장하지 않고 닫을까요?" message="입력한 내용이 사라집니다."
+          confirmLabel="저장하지 않고 닫기" cancelLabel="계속 작성" {...copy} />
       </>
     ),
     release: () => { released.current = true; },

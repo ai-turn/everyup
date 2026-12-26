@@ -7,9 +7,9 @@ test('uptime response chart shows realistic samples, an outage and keyboard tool
   await expect(page.getByRole('group', { name: '기간' }).getByRole('button', { name: '6시간', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(card.locator('.recharts-line:not(.chart-hero-glow) .recharts-line-curve')).toBeVisible();
   await expect(card.locator('.response-outage')).toHaveCount(1);
-  // 장애가 있으면 실패 수가 왼쪽 큰 수치이고, 성공한 응답 평균과 p95가 그 오른쪽이다(실패 왼쪽, 지연 오른쪽).
+  // 장애가 있으면 실패 수가 왼쪽 큰 수치이고, 평균 응답과 p95가 그 오른쪽이다(실패 왼쪽, 지연 오른쪽).
   const terms = card.locator('[data-response-average] dt');
-  await expect(terms).toHaveText([/^체크 [\d,]+회 중 실패$/, '성공한 응답 평균', 'p95']);
+  await expect(terms).toHaveText([/^체크 [\d,]+회 중 실패$/, '평균 응답', 'p95']);
   await expect(card.locator('[data-response-failed]')).toHaveText('17');
   await expect(card.locator('[data-response-average] dd').nth(1)).toContainText('ms');
   const plot = card.getByRole('application', { name: /체크 응답 시간 추이/ });

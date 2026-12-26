@@ -43,9 +43,9 @@ describe('target labels', () => {
 
   it('labels rules without a target by what they watch', () => {
     expect(targetParts(rule({ type: 'service', metric: 'otel_metric' }), names()).label).toBe('모든 대상');
-    expect(targetParts(rule({ type: 'service', metric: 'http_status' }), names()).label).toBe('전체 업타임 대상');
+    expect(targetParts(rule({ type: 'service', metric: 'http_status' }), names()).label).toBe('모든 업타임 대상');
     expect(targetParts(rule({ type: 'log', metric: 'log_level' }), names()).label).toBe('로그를 보내는 모든 대상');
-    expect(targetParts(rule({}), names()).label).toBe('전체 인프라');
+    expect(targetParts(rule({}), names()).label).toBe('모든 서버');
     expect(targetParts(rule({ isSystem: true }), names()).label).toBe('EveryUp');
     expect(targetParts(rule({ metric: 'no_report' }), names()).label).toBe('모든 서버');
     expect(targetParts(rule({ type: 'service', metric: 'container_down' }), names()).label).toBe('모든 컨테이너');
@@ -62,7 +62,7 @@ describe('target labels', () => {
   });
 
   it('writes the condition of an outage rule without an operator or a threshold', () => {
-    expect(compactTrigger(rule({ metric: 'no_report', operator: 'gte', threshold: 1 }))).toMatch(/^보고 끊김.*5분 지속$/);
+    expect(compactTrigger(rule({ metric: 'no_report', operator: 'gte', threshold: 1 }))).toMatch(/^수신 끊김.*5분 지속$/);
     expect(compactTrigger(rule({ type: 'service', metric: 'container_down', operator: 'gte', threshold: 1, duration: 3 }))).toMatch(/^컨테이너 장애.*3회 연속$/);
   });
 

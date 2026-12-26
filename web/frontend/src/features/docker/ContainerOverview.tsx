@@ -13,7 +13,7 @@ export type ContainerIncidents = AgentIncident[] | null | undefined;
 
 /**
  * 컨테이너의 장애 카드: 응답하지 않는 동안만 개요 맨 위에 둔다(모니터와 같은 `IncidentCard`). 원인은 서버 배너와 같은 이름과 까닭(`outageCause`)이고,
- * 알림·맡은 사람 대신 재시작과 7일 장애 수가 이어진다.
+ * 알림·담당자 대신 재시작과 7일 장애 수가 이어진다.
  */
 export function ContainerIncidentCard({ service, incidents }: { service: AgentServiceFlat; incidents: ContainerIncidents }) {
   if (service.healthy || !service.seen) return null;
@@ -22,7 +22,7 @@ export function ContainerIncidentCard({ service, incidents }: { service: AgentSe
   return <IncidentCard durationSec={active?.durationSec} startedAt={active?.startedAt} cause={outageCause(service)}
     cells={<>
       <IncidentCell label="재시작" narrow><span className="tabular-nums">{(service.restartCount ?? 0).toLocaleString()}회</span></IncidentCell>
-      <IncidentCell label="7일 장애" narrow><span className="tabular-nums">{incidents === undefined ? '확인 중' : incidents ? `${incidents.length}건 · 복구 ${resolved}건` : '확인 불가'}</span></IncidentCell>
+      <IncidentCell label="장애 · 7일" narrow><span className="tabular-nums">{incidents === undefined ? '확인 중' : incidents ? `${incidents.length}건 · 복구 ${resolved}건` : '확인 불가'}</span></IncidentCell>
     </>} />;
 }
 
@@ -40,7 +40,7 @@ export function RecentContainerLogs({ agentId, serviceKey, refreshKey, onOpenLog
   const dated = hasDatedTimes((logs ?? []).map((log) => log.createdAt));
   return (
     <Section label="최근 로그" title="최근 로그"
-      actions={<button type="button" onClick={onOpenLogs} className="inline-flex min-h-11 cursor-pointer items-center type-caption text-text-muted link-underline sm:min-h-0">전체 로그</button>}>
+      actions={<button type="button" onClick={onOpenLogs} className="inline-flex min-h-11 cursor-pointer items-center type-caption text-text-muted link-underline sm:min-h-0">전체 로그 보기</button>}>
       {logs === undefined ? <Skeleton className="h-32 rounded-md" label="최근 로그 불러오는 중…" />
         : logs === null ? <LoadErrorBanner inline title="로그를 불러오지 못했습니다" onRetry={() => { setLogs(undefined); setAttempt((n) => n + 1); }} />
           : logs.length === 0 ? <p className="py-3 type-body text-text-muted">로그 없음</p> : (

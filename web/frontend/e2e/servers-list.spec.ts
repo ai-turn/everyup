@@ -38,7 +38,7 @@ test('server list puts the failing server first with its cause', async ({ page }
 
   // Docker 서버의 오류 로그는 `-`(값을 아직 모름)가 아니라 `집계 제외`다: 이 열은 직접 연결한 앱의 로그만 센다(§2.8). 숫자 열에 링크를 두지 않는다.
   const dockerLogs = rowOf(page, 'prod-server').getByRole('cell').nth(4);
-  await expect(dockerLogs).toHaveText('집계 제외, Docker Collector 로그는 이 열에 세지 않습니다');
+  await expect(dockerLogs).toHaveText('집계 제외, Docker Collector 로그는 이 열에 집계하지 않습니다');
   await expect(dockerLogs.getByRole('link')).toHaveCount(0);
   await expect(rowOf(page, 'prod-server').getByText('-', { exact: true })).toHaveCount(0);
 
@@ -50,13 +50,13 @@ test('search finds servers by their targets and keeps the query in the address',
   await page.goto('./servers');
   await expect(dataRows(page).first()).toBeVisible();
   // 모니터 Orders PostgreSQL의 주소에만 있는 값이다. 같은 서버의 앱 이름에는 없다.
-  await page.getByRole('textbox', { name: '서버 또는 대상 검색' }).fill('orders-db');
+  await page.getByRole('textbox', { name: '서버, 앱, 모니터 검색' }).fill('orders-db');
   await expect(dataRows(page)).toHaveCount(1);
   await expect(dataRows(page).first()).toContainText('batch-host-01');
   await expect(dataRows(page).first()).toContainText('Orders PostgreSQL');
   await expect(page).toHaveURL(/[?&]q=orders-db/);
 
-  await page.getByRole('textbox', { name: '서버 또는 대상 검색' }).fill('no-such-target');
+  await page.getByRole('textbox', { name: '서버, 앱, 모니터 검색' }).fill('no-such-target');
   await expect(page.getByText("검색어 'no-such-target'에 맞는 서버가 없습니다")).toBeVisible();
   await page.getByRole('button', { name: '필터 해제', exact: true }).click();
   await expect(dataRows(page)).toHaveCount(13);
@@ -64,7 +64,7 @@ test('search finds servers by their targets and keeps the query in the address',
 
 test('the search box follows the address when it changes from outside', async ({ page }) => {
   await page.goto('./servers?q=orders-db');
-  const search = page.getByRole('textbox', { name: '서버 또는 대상 검색' });
+  const search = page.getByRole('textbox', { name: '서버, 앱, 모니터 검색' });
   await expect(search).toHaveValue('orders-db');
   await expect(dataRows(page)).toHaveCount(1);
   // 같은 화면에서 q가 없는 주소로 이동한다(뒤로 가기·링크와 같은 경로).
@@ -130,7 +130,7 @@ test('the connection filter splits Docker servers from directly connected ones',
   await expect(rowOf(page, 'edge-host-01')).toBeVisible();
   // 대상이 없는 서버는 어느 연결 방식도 아니다.
   await expect(rowOf(page, 'staging-empty')).toHaveCount(0);
-  await page.getByRole('textbox', { name: '서버 또는 대상 검색' }).fill('no-such-target');
+  await page.getByRole('textbox', { name: '서버, 앱, 모니터 검색' }).fill('no-such-target');
   await page.getByRole('button', { name: '필터 해제', exact: true }).click();
   await expect(page).not.toHaveURL(/connection=/);
   await expect(dataRows(page)).toHaveCount(13);
@@ -158,7 +158,7 @@ test('partial failure keeps the rows and says what is missing', async ({ page })
 
 test('empty scenario guides adding a server', async ({ page }) => {
   await page.goto('./servers');
-  await chooseScenario(page, '첫 시작');
+  await chooseScenario(page, '설치 직후');
   const empty = page.getByRole('heading', { name: '아직 서버가 없습니다' });
   await expect(empty).toBeVisible();
   // 첫 서버는 안내 바로 아래에서 추가한다. 머리말의 버튼이 이 자리로 옮겨 와 추가 버튼은 여전히 하나다.

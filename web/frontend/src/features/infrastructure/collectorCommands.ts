@@ -4,7 +4,7 @@
 export const COLLECTOR_VERSION = '0.167.0';
 
 /** 설치 명령으로 연결했는데 데이터가 오지 않을 때 확인할 것. 서비스 이름은 Linux와 Windows가 같다. */
-export const INSTALL_QUESTIONS = ['설치 명령이 끝나고 Done.이 표시됐나요?', 'otelcol-contrib 서비스가 실행 중인가요?', '그 서버에서 EveryUp 주소에 접속되나요?'];
+export const INSTALL_QUESTIONS = ['설치 명령이 끝나고 Done.이 표시됐나요?', 'otelcol-contrib 서비스가 실행 중인가요?', '연결할 서버에서 EveryUp 주소에 접속할 수 있나요?'];
 
 const quotable = (baseUrl: string) => baseUrl.trim().replace(/\/+$/, '').replace(/'/g, '%27');
 

@@ -38,7 +38,7 @@ describe('everything the server can record', () => {
     expect(note).toMatch(korean);
   });
 
-  // 서버가 CSV의 `보충` 열을 만든다(auditNote). Go 테스트(TestAuditCSV_NoteAndTokenOwner)가 같은 파일로 같은 말인지 본다.
+  // 서버가 CSV의 `비고` 열을 만든다(auditNote). Go 테스트(TestAuditCSV_NoteAndTokenOwner)가 같은 파일로 같은 말인지 본다.
   it.each(notes)('the CSV note of $action says what the screen says: $note', ({ action, metadata, note }) => {
     expect(describeAudit(event({ action, metadata: metadata && JSON.stringify(metadata) })).note ?? '').toBe(note);
   });

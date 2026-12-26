@@ -60,7 +60,7 @@ for (const [path, label] of [['/uptime', '90일 이력']]) {
   });
 }
 
-// 상태 판정(일시정지·확인 대기·수집 지연)은 operationalStatus.test.ts의 dockerUptimeState가, 화면 라벨은 uptime-docker-list가 본다.
+// 상태 판정(일시정지·확인 대기·수신 끊김)은 operationalStatus.test.ts의 dockerUptimeState가, 화면 라벨은 uptime-docker-list가 본다.
 
 // 모니터 상세와 같은 수치 묶음이다(DESIGN.md §4.7 대상 상세).
 const kpis = (page: Page) => page.getByRole('region', { name: '응답률 90일' });
@@ -125,7 +125,7 @@ test('a container outage is a band on its response chart, and its start is told 
   await expect(page.locator('[data-response-failed]')).toHaveClass(/text-crit-text/);
   const main = page.getByRole('main');
   const events = page.getByRole('region', { name: '이벤트' });
-  await expect(events).toContainText('이번 장애 말고는 이벤트가 없습니다');
+  await expect(events).toContainText('이번 장애 외에는 이벤트가 없습니다');
   await expect(events).toContainText('최근 0건');
   await expect(main.getByText(/connection refused/)).toHaveCount(1);
   // 장애 목록은 한 번 받아 함께 쓴다.

@@ -19,7 +19,7 @@ test('the add panel pushes the list aside, keeps it usable and closes back to th
   await expect(panel(page).getByRole('textbox', { name: '이름' })).toBeFocused();
 
   // 열린 동안에도 목록을 거를 수 있다. 필터는 주소에 남고 패널은 그대로다.
-  await page.getByRole('textbox', { name: '서버 또는 대상 검색' }).fill('edge');
+  await page.getByRole('textbox', { name: '서버, 앱, 모니터 검색' }).fill('edge');
   await expect(page).toHaveURL(/\/servers\/new\?q=edge$/);
   await expect(serverRow(page, 'edge-host-01')).toBeVisible();
   await expect(serverRow(page, 'prod-server')).toHaveCount(0);
@@ -75,7 +75,7 @@ test('typing in a second field or in the list keeps focus where it is', async ({
   await expect(name).toHaveValue('');
 
   // 비모달이라 옆 목록의 검색도 그대로 쓴다.
-  const search = page.getByRole('textbox', { name: '서버 또는 대상 검색' });
+  const search = page.getByRole('textbox', { name: '서버, 앱, 모니터 검색' });
   await search.click();
   await search.pressSequentially('edge');
   await expect(search).toHaveValue('edge');
@@ -144,21 +144,21 @@ test('leaving the servers page with typed input asks first, and an empty panel j
   const alerts = page.getByRole('complementary').getByRole('link', { name: /^알림/ }).or(page.getByRole('navigation').getByRole('link', { name: /^알림/ })).first();
   await panel(page).getByRole('textbox', { name: '이름' }).fill('half-typed');
   await alerts.click();
-  const confirm = page.getByRole('dialog', { name: '입력한 내용을 버릴까요?' });
+  const confirm = page.getByRole('dialog', { name: /^저장하지 않고 .+까요\?$/ });
   await expect(confirm).toBeVisible();
-  await confirm.getByRole('button', { name: '계속 입력' }).click();
+  await confirm.getByRole('button', { name: '계속 작성' }).click();
   await expect(page).toHaveURL(/\/servers\/new$/);
   await expect(panel(page).getByRole('textbox', { name: '이름' })).toHaveValue('half-typed');
 
   await alerts.click();
-  await confirm.getByRole('button', { name: '버리고 이동' }).click();
+  await confirm.getByRole('button', { name: '저장하지 않고 이동' }).click();
   await expect(page).toHaveURL(/\/alerts$/);
 
   await page.goto('./servers/new');
   await expect(panel(page)).toBeVisible();
   await alerts.click();
   await expect(page).toHaveURL(/\/alerts$/);
-  await expect(page.getByRole('dialog', { name: '입력한 내용을 버릴까요?' })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: /^저장하지 않고 .+까요\?$/ })).toHaveCount(0);
 });
 
 // xl(80rem) 미만은 밀지 않고 전면 시트다(DESIGN.md §7). 1024~1279px에서 밀면 사이드바와 패널 사이에 목록이 232px만 남아 잘렸다.
@@ -260,7 +260,7 @@ test.describe('against the API', () => {
     await panel(page).getByRole('button', { name: '서버 추가', exact: true }).click();
 
     // 실패는 패널 안에 남고(사라지는 토스트가 아니다) 성공 안내는 보이지 않는다.
-    const failure = panel(page).getByRole('alert').filter({ hasText: 'Docker Collector를 만들지 못했습니다' });
+    const failure = panel(page).getByRole('alert').filter({ hasText: 'Docker Collector 설치 명령을 발급하지 못했습니다' });
     await expect(failure).toBeVisible();
     await expect(failure).toContainText('cache-03 서버는 추가했습니다');
     await expect(panel(page).getByText('서버를 추가했습니다')).toHaveCount(0);

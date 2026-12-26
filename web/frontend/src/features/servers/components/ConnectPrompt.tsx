@@ -19,7 +19,7 @@ export function ConnectPrompt({ target, title, description, children }: { target
   // 서버 상세의 h1 바로 아래 탭 패널이므로 제목은 h2다.
   return admin
     ? <EmptyState icon={ICON[target]} title={title} description={description} headingLevel="h2">{children}</EmptyState>
-    : <EmptyState icon={ICON[target]} title={`아직 ${verb}한 ${connectSubject(target)} 없습니다`} description={`관리자가 ${verb}하면 여기에 보입니다.`} headingLevel="h2" />;
+    : <EmptyState icon={ICON[target]} title={`아직 ${verb}한 ${connectSubject(target)} 없습니다`} description={`관리자가 ${verb}하면 여기에 표시됩니다.`} headingLevel="h2" />;
 }
 
 /** 탭 줄 오른쪽의 조작 자리(ServerDetailPage)에 그린다. 자리가 아직 없으면 그리지 않는다. */

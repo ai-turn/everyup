@@ -33,7 +33,7 @@ export function InfrastructureCollectorSetupDialog({
   const ref = useRef<HTMLDialogElement>(null);
   const [setup, setSetup] = useState<InfrastructureResourceSetup | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  // 서버당 호스트 지표 출처는 하나다(ADR 0012). 이 서버의 Docker Collector가 이미 모으면 하나를 고른다.
+  // 서버당 인프라 출처는 하나다(ADR 0012). 이 서버의 Docker Collector가 이미 모으면 하나를 고른다.
   const docker = useServerDockerCollector(serverId);
   const conflict = Boolean(docker && collectsHostMetrics(docker));
   const [source, setSource] = useState<MergeInfrastructure | null>(null);
@@ -49,7 +49,7 @@ export function InfrastructureCollectorSetupDialog({
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (conflict && !source) {
-      setSourceError('호스트 지표를 받을 출처를 선택하세요.');
+      setSourceError('인프라를 수집할 Collector를 선택하세요.');
       ref.current?.querySelector<HTMLInputElement>('input[name="infrastructure-source"]')?.focus();
       return;
     }
@@ -96,7 +96,7 @@ export function InfrastructureCollectorSetupDialog({
           {conflict ? (
             <InfraSourceChoice current="docker" value={source} onChange={(value) => { setSource(value); setSourceError(null); }} error={sourceError ?? undefined} descriptions={{
                 docker: 'OpenTelemetry Collector는 연결하지 않습니다.',
-                otel: 'Docker Collector의 수집에서 인프라를 뺍니다. 설정 가이드의 적용 명령을 서버에서 한 번 실행하세요.',
+                otel: 'Docker Collector의 수집 범위에서 인프라를 제외합니다. 연결한 뒤 설정 가이드의 \'다시 설치\'에서 받은 명령을 서버에서 한 번 실행하세요.',
               }} />
           ) : <DockerHostNote serverId={serverId} serverName={serverName} infrastructure />}
           {/* 결과가 달라지는 한 문장만 접지 않고 제출 버튼 앞에 둔다(DESIGN.md §9.17). Docker Collector를 남기면 키를 받지 않는다. */}

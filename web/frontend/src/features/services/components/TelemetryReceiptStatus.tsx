@@ -77,7 +77,7 @@ function useWaitedLong(since?: string) {
 /** 앱이 있는 서버에서 실행할 확인 명령에 넣을 값. 모르면 저장된 주소, 키 자리 표시, 이 안에서 고르는 운영체제다. */
 export interface CheckContext { endpoint?: string; apiKey?: string; os?: SetupOs }
 
-const APP_QUESTIONS = ['환경 변수를 넣은 뒤 앱을 다시 시작했나요?', '앱에 요청을 보냈나요?', '앱이 있는 서버에서 EveryUp에 연결되나요?'];
+const APP_QUESTIONS = ['환경 변수를 넣은 뒤 앱을 재시작했나요?', '앱에 요청을 보냈나요?', '앱이 있는 서버에서 EveryUp 주소에 접속할 수 있나요?'];
 
 function NothingArrived({ questions, signal, check }: { questions?: string[]; signal: string; check: CheckContext }) {
   const address = useConnectionAddress();
@@ -87,7 +87,7 @@ function NothingArrived({ questions, signal, check }: { questions?: string[]; si
   return <div role="status" className="space-y-label border-t border-border pt-3 type-body text-text">
     <p className="flex items-start gap-1.5 type-label"><TriangleAlert className="icon-lead text-attn-text" />2분이 지나도 데이터가 오지 않습니다</p>
     <ol className="list-decimal space-y-intra pl-5">{(questions ?? APP_QUESTIONS).map(question => <li key={question}>{question}</li>)}</ol>
-    <p className="text-text-muted">연결은 이 명령으로 확인하세요. {questions ? '200이 나오면 주소와 API Key는 맞습니다.' : '200이 나오면 주소와 API Key는 맞으니, 프로토콜이 http/protobuf인지 확인하세요.'}</p>
+    <p className="text-text-muted">아래 명령으로 연결을 확인하세요. {questions ? '200이 나오면 주소와 API Key가 맞습니다.' : '200이 나오면 주소와 API Key는 맞는 것이므로, 프로토콜이 http/protobuf인지 확인하세요.'}</p>
     {!check.os && <SegmentedControl options={OS_OPTIONS} value={os} onChange={setPicked} ariaLabel="확인 명령의 운영체제" />}
     {endpoint && <SecretBox value={checkCommand({ endpoint, apiKey: check.apiKey, signal, os })} label="확인 명령" toastMessage="확인 명령을 복사했습니다" />}
   </div>;
@@ -138,7 +138,7 @@ export function TelemetryReceiptStatus({ path, expected, hints, note, heading, s
   return <ReceiptPanel signals={data?.signals ?? []} expected={expected} error={error} note={note} heading={heading} hints={hints} notes={notes}>
     {extra.length > 0 && <ul className="space-y-label type-body">{extra.map(signal => <li key={signal} className="space-y-intra"><p className="text-text">{labels[signal] ?? signal}</p>{notes[signal]}</li>)}</ul>}
     {strangers.length > 0 && <ul className="space-y-label type-body">{strangers.map(({ source, reason, at }) => <li key={source}>
-      <Problem at={at} title={`${source}에서 온 데이터를 받지 않았습니다`}>{questions && reason === 'missing_key' ? COLLECTOR_MISSING_KEY : UNIDENTIFIED_COPY[reason]}</Problem>
+      <Problem at={at} title={`${source}에서 보낸 데이터를 거부했습니다`}>{questions && reason === 'missing_key' ? COLLECTOR_MISSING_KEY : UNIDENTIFIED_COPY[reason]}</Problem>
     </li>)}</ul>}
     {data && late && nothing && rejections.length === 0 && <NothingArrived questions={questions} signal={expected[0] === 'infrastructure' ? 'metrics' : expected[0]} check={check} />}
   </ReceiptPanel>;

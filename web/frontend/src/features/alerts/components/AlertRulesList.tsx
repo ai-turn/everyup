@@ -140,7 +140,7 @@ export function RulesTable({ rules, channels, channelsFailed, names, sortKey, so
             <SortableTH className="w-24" label="심각도" active={sortKey === 'severity'} dir={sortDir} onClick={() => onSort('severity')} />
             <SortableTH className="w-[26%]" label="대상" active={sortKey === 'target'} dir={sortDir} onClick={() => onSort('target')} />
             <th scope="col" className={`${HIDE_BELOW['@3xl']} ${HEAD_CELL}`}>
-              발생 조건
+              조건
             </th>
             <th scope="col" className={`${HIDE_BELOW['@4xl']} w-36 @6xl:w-48 ${HEAD_CELL}`}>
               채널

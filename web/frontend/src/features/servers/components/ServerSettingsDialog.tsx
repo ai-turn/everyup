@@ -64,12 +64,12 @@ export function ServerSettingsDialog({ row, onClose, onSaved, onMerge, onDelete 
         <section aria-labelledby="server-settings-manage" className="space-y-heading border-t border-border px-6 py-5">
           <h3 id="server-settings-manage" className="type-label text-text-muted">서버 관리</h3>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="min-w-0 flex-1 basis-56 type-body text-text-muted">선택한 서버의 대상을 모두 이 서버로 옮기고, 선택한 서버는 삭제합니다.</p>
+            <p className="min-w-0 flex-1 basis-56 type-body text-text-muted">다른 서버를 선택해 대상을 모두 이 서버로 옮깁니다. 선택한 서버는 삭제됩니다.</p>
             <Button type="button" variant="secondary" onClick={onMerge} disabled={saving} className="min-w-30">다른 서버 합치기</Button>
           </div>
           {/* Docker Collector가 있는 서버는 삭제하지 않는다(백엔드 409). 서버는 Docker Collector를 비활성화할 때 함께 사라진다. */}
           {row.targets.docker ? (
-            <p className="type-body text-text-muted">Docker Collector가 있는 서버는 삭제할 수 없습니다. Docker Collector 관리 메뉴의 비활성화로 수집을 멈춥니다.</p>
+            <p className="type-body text-text-muted">Docker Collector가 있는 서버는 삭제할 수 없습니다. 먼저 Docker Collector 관리 메뉴에서 연결을 해제하세요.</p>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="min-w-0 flex-1 basis-56 type-body text-text-muted">연결된 대상과 수집된 데이터를 함께 삭제합니다.</p>
@@ -113,17 +113,17 @@ export function DeleteServerDialog({ row, onClose, onDeleted, onFailed }: {
   };
 
   return (
-    <ConfirmDialog isOpen onClose={onClose} onConfirm={() => void remove()} title={`${row.server.name} 서버를 삭제할까요?`} confirmLabel="삭제" variant="danger" isProcessing={deleting}
+    <ConfirmDialog isOpen onClose={onClose} onConfirm={() => void remove()} title={`${row.server.name} 서버를 삭제할까요?`} confirmLabel="서버 삭제" variant="danger" isProcessing={deleting}
       message={hasTargets(row.targets) ? (
         <div className="space-y-label">
-          <p>다음 대상이 함께 삭제됩니다.</p>
+          <p>다음 항목과 수집한 데이터가 함께 삭제됩니다.</p>
           <TargetCountList rows={[row]} />
-          <p>수집된 데이터도 함께 삭제됩니다.</p>
+          <p>되돌릴 수 없습니다.</p>
         </div>
       ) : row.unknownCapabilities.length > 0 || row.staleCapabilities.length > 0
         // 알려진 대상이 없어도 불러오지 못한 목록에 있을 수 있다(이전 목록이면 그 뒤에 생겼을 수 있다). 없다고 단정하지 않는다.
-        ? <p>대상 목록을 불러오지 못해 함께 삭제될 대상을 확인하지 못했습니다. 연결된 대상이 있으면 함께 삭제됩니다.</p>
-        : <p>이 서버에는 연결된 대상이 없습니다.</p>}
+        ? <p>대상 목록을 불러오지 못해 함께 삭제될 대상을 확인하지 못했습니다. 연결된 대상이 있으면 함께 삭제됩니다. 되돌릴 수 없습니다.</p>
+        : <p>이 서버에는 연결된 대상이 없습니다. 되돌릴 수 없습니다.</p>}
       description={error && <span role="alert" className="text-crit-text">{error}</span>}
     />
   );

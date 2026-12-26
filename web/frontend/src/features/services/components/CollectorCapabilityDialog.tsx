@@ -26,7 +26,7 @@ export function CollectorCapabilityDialog({ agent, capability, onClose, onApply 
   const ref = useRef<HTMLDialogElement>(null);
   const [saving, setSaving] = useState(false);
   const { data: status, error: statusError } = useSetupStatus<CollectorSetupStatus>(`/agents/${agent.id}/setup-status`);
-  // 서버당 호스트 지표 출처는 하나다(ADR 0012). 이 서버에 OpenTelemetry Collector 인프라가 있으면 인프라를 더하는 것이 출처를 바꾸는 일이다.
+  // 서버당 인프라 출처는 하나다(ADR 0012). 이 서버에 OpenTelemetry Collector 인프라가 있으면 인프라를 더하는 것이 출처를 바꾸는 일이다.
   const otelInfrastructure = useActiveOtelInfrastructure(capability === 'infrastructure' ? agent.serverId : undefined) === true;
   // 연 버튼으로 포커스를 돌려주고 Tab을 창 안에 가둔다(버튼이 사라졌으면 본문으로).
   useModalDialog(true, ref);
@@ -52,8 +52,8 @@ export function CollectorCapabilityDialog({ agent, capability, onClose, onApply 
     <div className="modal-body space-y-label p-6">
       <ApplyScope scope={APPLY_SCOPE.dockerCapability} />
       {otelInfrastructure && (
-        // 결과가 달라지는 문장이라 접지 않는다(DESIGN.md §9.17). 서버의 호스트 지표 출처는 하나다(ADR 0012).
-        <p className="type-label text-text">인프라를 더하면 OpenTelemetry Collector 연결을 중지합니다. 수집한 기록은 남습니다.</p>
+        // 결과가 달라지는 문장이라 접지 않는다(DESIGN.md §9.17). 서버의 인프라 출처는 하나다(ADR 0012).
+        <p className="type-label text-text">인프라를 추가하면 OpenTelemetry Collector 연결은 중지됩니다. 수집한 데이터는 그대로 남습니다.</p>
       )}
       <CapabilityStatus status={status} statusError={statusError} capability={capability} />
     </div>
@@ -74,10 +74,10 @@ function CapabilityStatus({ status, statusError, capability }: {
   if (!status) return <p className="type-body text-text-muted">수집 설정 확인 중…</p>;
   const enabled = status.profile.capabilities.includes(capability);
   return <>
-    <p className="type-body text-text-muted">{status.connected ? '최근 Docker Collector 통신 확인됨' : '최근 Docker Collector 통신 없음'} · 현재 선택: {enabledCapabilities(status).map(item => labels[item]).join(', ')}</p>
+    <p className="type-body text-text-muted">{status.connected ? 'Docker Collector 연결됨' : 'Docker Collector 수신 끊김'} · 수집 범위: {enabledCapabilities(status).map(item => labels[item]).join(', ')}</p>
     {enabled ? <>
-      <p className="type-body text-text">이미 선택된 기능입니다. 데이터 수신 기록을 확인하세요.</p>
+      <p className="type-body text-text">이미 수집 범위에 포함된 기능입니다. 아래에서 수신 여부를 확인하세요.</p>
       <ReceiptPanel signals={status.signals} expected={[capability === 'api' ? 'traces' : capability]} />
-    </> : (capability === 'api' ? <p className="type-body text-text-muted">API 요청 수집은 eBPF Observer와 호스트 권한을 추가합니다.</p> : null)}
+    </> : (capability === 'api' ? <p className="type-body text-text-muted">API 요청을 수집하면 호스트 권한을 쓰는 eBPF Observer도 함께 실행됩니다.</p> : null)}
   </>;
 }

@@ -14,9 +14,9 @@ async function tabTo(page: Page, target: Locator) {
 
 /** 바뀐 입력이 남은 창을 닫으려 하면 뜨는 확인에서 버린다. 처음 포커스는 안전한 `계속 입력`이다. */
 async function discardDraft(page: Page) {
-  const ask = page.getByRole('dialog', { name: '입력한 내용을 버릴까요?' });
-  await expect(ask.getByRole('button', { name: '계속 입력' })).toBeFocused();
-  await ask.getByRole('button', { name: '버리고 닫기' }).click();
+  const ask = page.getByRole('dialog', { name: /^저장하지 않고 .+까요\?$/ });
+  await expect(ask.getByRole('button', { name: '계속 작성' })).toBeFocused();
+  await ask.getByRole('button', { name: '저장하지 않고 닫기' }).click();
 }
 
 test('[16] add/edit/delete dialogs trap focus and return it to their keyboard trigger', async ({ page }) => {

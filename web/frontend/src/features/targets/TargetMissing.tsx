@@ -42,7 +42,7 @@ export function TargetMissing({ row, loading, error, unverified, onRetry, copy }
   }
   return (
     <EmptyState icon={SearchX} title={copy.notHere} description={copy.gone} headingLevel="h1">
-      <ButtonLink to={serverPath(row.server.id)}>{`${row.server.name} 서버로`}</ButtonLink>
+      <ButtonLink to={serverPath(row.server.id)}>{`${row.server.name} 서버 보기`}</ButtonLink>
     </EmptyState>
   );
 }

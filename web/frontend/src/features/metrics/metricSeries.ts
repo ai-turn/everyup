@@ -16,7 +16,7 @@ export function metricSeriesIdentity(attributes?: Record<string, unknown>) {
 }
 
 export function metricSeriesLabel(attributes: Record<string, unknown>, streamKey = '', streamLabel = '') {
-  const label = Object.entries(JSON.parse(metricSeriesIdentity(attributes))).map(([key, value]) => `${key}=${JSON.stringify(value)}`).join(', ') || 'attribute 없음';
+  const label = Object.entries(JSON.parse(metricSeriesIdentity(attributes))).map(([key, value]) => `${key}=${JSON.stringify(value)}`).join(', ') || 'Attribute 없음';
   return streamKey ? `${streamLabel || 'stream'} [${streamKey.slice(0, 8)}], ${label}` : label;
 }
 

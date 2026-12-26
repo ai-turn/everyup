@@ -41,12 +41,12 @@ test('a monitor no enabled rule covers says so and turns its alert on', async ({
   const off = rule('Off', 400, { metric: 'http_status', operator: 'gte', serviceId: monitor.id, isEnabled: false });
   state.responses.set('GET /alert-rules', [off]);
   await page.goto(`./servers/server-1/monitors/${monitor.id}`);
-  await expect(page.getByText('장애 알림 없음', { exact: true })).toBeVisible();
+  await expect(page.getByText('장애 알림 꺼짐', { exact: true })).toBeVisible();
   // 꺼 둔 규칙이 있으면 새로 만들지 않고 그 규칙을 켠다.
   state.responses.set('POST /alert-rules/Off/toggle', { id: 'Off', isEnabled: true });
   await page.route('**/alert-rules/Off/toggle', async (route) => { state.responses.set('GET /alert-rules', [{ ...off, isEnabled: true }]); await route.fallback(); });
   await page.getByRole('button', { name: '알림 켜기', exact: true }).click();
-  await expect(page.getByText('장애 알림 없음', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('장애 알림 꺼짐', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '일시정지', exact: true })).toBeFocused();
   expect(state.requests.filter((request) => request.method === 'POST').map((request) => request.path)).toEqual(['/alert-rules/Off/toggle']);
 });

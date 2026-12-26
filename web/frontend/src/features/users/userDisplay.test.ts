@@ -48,7 +48,7 @@ describe('userDisplay', () => {
   it('copies the address, login ID and temporary password together', () => {
     const result = { user: user({}), temporary_password: 'tmp-pw', login_url: '' };
     expect(loginInfoCopy(result, 'http://localhost:3001/')).toMatchObject({
-      text: '접속 주소: http://localhost:3001/\n이메일: a@example.com\n임시 비밀번호: tmp-pw', localOnly: true,
+      text: '접속 주소: http://localhost:3001/\n로그인 ID: a@example.com\n임시 비밀번호: tmp-pw', localOnly: true,
     });
     expect(loginInfoCopy({ ...result, login_url: 'https://up.acme.dev' }, 'http://localhost:3001/')).toMatchObject({
       text: expect.stringContaining('접속 주소: https://up.acme.dev\n'), localOnly: false,

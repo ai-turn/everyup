@@ -24,13 +24,13 @@ test('webhook: URL in front, secret header folded, test and add send the same co
   const panel = await openChannelForm(page, 'webhook');
 
   await expect(panel.getByLabel('헤더 이름')).toBeHidden();
-  await panel.getByLabel('표시 이름').fill('n8n 장애 흐름');
+  await panel.getByLabel('채널 이름').fill('n8n 장애 흐름');
   await panel.getByLabel('URL').fill('ftp://hooks.example.com');
   await panel.getByRole('button', { name: '테스트 발송' }).click();
   await expect(panel.getByText('http:// 또는 https://로 시작하는 주소를 입력하세요')).toBeVisible();
 
   await panel.getByLabel('URL').fill('https://hooks.example.com/everyup');
-  await panel.getByText('비밀 헤더').click();
+  await panel.getByText('인증 헤더').click();
   await panel.getByLabel('헤더 이름').fill('X-Key');
   await panel.getByLabel('헤더 값').fill('s3cret');
   await expect(panel.getByText('X-Key', { exact: true })).toBeVisible();
@@ -53,7 +53,7 @@ test('email: security folded with its default, recipients split, no clear-text p
   await expect(panel.getByText('STARTTLS · 포트 587')).toBeVisible();
   await expect(panel.getByRole('group', { name: '연결 보안' })).toBeHidden();
 
-  await panel.getByLabel('표시 이름').fill('운영팀 메일');
+  await panel.getByLabel('채널 이름').fill('운영팀 메일');
   await panel.getByLabel('SMTP 서버').fill('smtp.example.com');
   await panel.getByLabel('사용자 이름').fill('alerts');
   await panel.getByLabel('비밀번호').fill('pw');
@@ -64,7 +64,7 @@ test('email: security folded with its default, recipients split, no clear-text p
   await panel.getByRole('button', { name: '암호화 안 함' }).click();
   await expect(panel.getByText('암호화 안 함 · 포트 587')).toBeVisible();
   await page.locator('button[type="submit"][form="channel-form"]').click();
-  await expect(panel.getByText('비밀번호를 쓰려면 연결 보안을 STARTTLS나 TLS로 고르세요')).toBeVisible();
+  await expect(panel.getByText('비밀번호를 쓰려면 연결 보안을 STARTTLS나 TLS로 선택하세요')).toBeVisible();
   expect(sent(state, '/notifications')).toHaveLength(0);
 
   await panel.getByRole('button', { name: 'TLS', exact: true }).click();
@@ -82,10 +82,10 @@ test('ntfy: topic is checked, server defaults to ntfy.sh', async ({ page }) => {
   const state = await uptimeFixture(page);
   const panel = await openChannelForm(page, 'ntfy');
 
-  await panel.getByLabel('표시 이름').fill('내 휴대폰');
+  await panel.getByLabel('채널 이름').fill('내 휴대폰');
   await panel.getByLabel('토픽').fill('my alerts');
   await page.locator('button[type="submit"][form="channel-form"]').click();
-  await expect(panel.getByText('영문·숫자·-·_로 된 토픽 이름을 입력하세요 (64자까지)')).toBeVisible();
+  await expect(panel.getByText('토픽 이름은 영문, 숫자, -, _만 사용해 64자까지 입력하세요')).toBeVisible();
 
   await panel.getByLabel('토픽').fill('everyup-alerts');
   await page.locator('button[type="submit"][form="channel-form"]').click();

@@ -24,7 +24,7 @@ const INSTALLERS = {
     where: 'Windows Server 2016 이상에서 사용할 수 있습니다.',
   },
 };
-const ADDRESS_NEEDED = '연결할 서버에서 열리는 EveryUp 주소를 입력하세요.';
+const ADDRESS_NEEDED = '연결할 서버에서 접속할 수 있는 EveryUp 주소를 입력하세요.';
 
 export function InfrastructureCollectorSetupResult({
   setup,
@@ -55,14 +55,14 @@ export function InfrastructureCollectorSetupResult({
     <>
     <div className="modal-body space-y-item p-6">
       <h3 className="flex items-start gap-2 type-card-title text-text"><CircleCheck className="icon-lead text-ok-text" />{title}</h3>
-      <ConnectionAddressField address={address} hint="OpenTelemetry Collector가 접속할 EveryUp 주소입니다. 다른 기기에서 열리는 주소를 입력하세요." />
+      <ConnectionAddressField address={address} hint="OpenTelemetry Collector가 접속할 EveryUp 주소입니다. 모니터링할 서버에서 접속할 수 있는 주소를 입력하세요." />
       <div className="space-y-label">
         <p className="type-label text-text">실행 방법</p>
         <SegmentedControl options={RUN_MODES} value={mode} onChange={setMode} ariaLabel="OpenTelemetry Collector 실행 방법" />
         <p className="type-body text-text-muted">
           {installer
             ? `${installer.how} OpenTelemetry Collector를 설치하고, 서버를 다시 시작해도 계속 실행되게 합니다.`
-            : 'Docker가 있는 Linux 서버에서 실행합니다. 호스트의 /를 읽기 전용으로 마운트해 컨테이너가 아닌 호스트를 측정합니다.'}
+            : 'Docker가 있는 Linux 서버에 아래 설정을 otelcol-contrib.yaml로 저장하고, 같은 폴더에서 실행 명령을 실행하세요. 호스트의 /를 읽기 전용으로 마운트해 컨테이너가 아닌 호스트를 측정합니다.'}
         </p>
       </div>
       {installer ? (
@@ -97,8 +97,8 @@ export function InfrastructureCollectorSetupResult({
       <TelemetryReceiptStatus
         path={`/infrastructure-resources/${setup.id}/setup-status`}
         expected={['infrastructure']}
-        note={installer ? '명령이 끝나면 30초 안에 첫 메트릭이 들어옵니다. 5초마다 수신 기록을 확인합니다.' : 'OpenTelemetry Collector를 실행하면 30초 안에 첫 메트릭이 들어옵니다. 5초마다 수신 기록을 확인합니다.'}
-        questions={installer ? INSTALL_QUESTIONS : ['실행 명령이 오류 없이 끝났나요?', 'everyup-collector 컨테이너가 실행 중인가요?', '그 서버에서 EveryUp 주소에 접속되나요?']}
+        note={installer ? '명령이 끝나면 30초 안에 첫 메트릭이 들어옵니다. 수신 여부는 5초마다 자동으로 확인합니다.' : 'OpenTelemetry Collector를 실행하면 30초 안에 첫 메트릭이 들어옵니다. 수신 여부는 5초마다 자동으로 확인합니다.'}
+        questions={installer ? INSTALL_QUESTIONS : ['실행 명령이 오류 없이 끝났나요?', 'everyup-collector 컨테이너가 실행 중인가요?', '연결할 서버에서 EveryUp 주소에 접속할 수 있나요?']}
         check={{ endpoint: address.endpoint, apiKey: setup.apiKey, os: mode === 'windows' ? 'windows' : 'unix' }}
       />
     </div>

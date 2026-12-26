@@ -92,8 +92,8 @@ function describeControl(children: ReactNode, idBase: string, htmlFor?: string, 
 }
 
 /** 폼 제출 바. 순서·라벨은 DESIGN.md §7 — [취소][주 액션], 생성=추가 / 편집=저장. */
-export function FormActions({ formId, isEdit, isSubmitting, disabled, onCancel }: {
-    formId: string; isEdit: boolean; isSubmitting: boolean; disabled?: boolean; onCancel: () => void;
+export function FormActions({ formId, noun, isEdit, isSubmitting, disabled, onCancel }: {
+    formId: string; noun: string; isEdit: boolean; isSubmitting: boolean; disabled?: boolean; onCancel: () => void;
 }) {
     return (
         <div className="flex items-center gap-2 shrink-0">
@@ -102,7 +102,7 @@ export function FormActions({ formId, isEdit, isSubmitting, disabled, onCancel }
             </Button>
             <Button type="submit" form={formId} disabled={disabled} loading={isSubmitting}>
                 {!isEdit && <Plus />}
-                {isEdit ? '저장' : '추가'}
+                {isEdit ? '저장' : `${noun} 추가`}
             </Button>
         </div>
     );

@@ -32,7 +32,7 @@ interface DirectProps extends SharedProps {
 type RequestSource = { kind: 'agent'; agentId: string; serviceKey: string; runtime?: string } | { kind: 'direct'; observedServiceId: string };
 
 /**
- * API 요청 탭의 본문(DESIGN.md §4.2 요청 화면). 위에서 아래로 상태 줄 → 요청 추이(요청 수·p95, 장애 띠) → 오류 묶음 → Endpoint → 전체 요청이다.
+ * API 요청 탭의 본문(DESIGN.md §4.2 요청 화면). 위에서 아래로 상태 줄 → 요청 추이(요청 수·p95, 장애 띠) → 오류 유형 → Endpoint → 전체 요청이다.
  * 차트에서 고른 구간(`?at=`)은 그 아래 세 블록을 모두 그 구간으로 좁힌다: 언제 → 어떤 API → 무슨 오류 → 원본 요청이 한 동작으로 이어진다.
  */
 function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter, window: controlledWindow, emptyState, incidents }: SharedProps & { source: RequestSource; emptyState?: ReactNode }) {
@@ -90,7 +90,7 @@ function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter,
     searchRef.current?.focus();
   };
   const target: TraceTarget = source.kind === 'direct' ? { kind: 'direct', observedServiceId: source.observedServiceId } : { kind: 'agent', agentId: source.agentId, serviceKey: source.serviceKey };
-  // 오류 묶음 하나 = Endpoint + 상태 코드 + 메시지. Endpoint 표는 코드·메시지 없이 고른다.
+  // 오류 유형 하나 = Endpoint + 상태 코드 + 메시지. Endpoint 표는 코드·메시지 없이 고른다.
   const exactCode = status && !status.endsWith('xx') ? Number(status) : undefined;
   const selectedGroup: ErrorGroupKey | undefined = method && pathTemplate && exactCode !== undefined && errorMessage !== undefined ? { method, path: pathTemplate, statusCode: exactCode, message: errorMessage } : undefined;
   const selectedEndpoint = method && pathTemplate && exactCode === undefined ? { method, path: pathTemplate } : undefined;
@@ -102,7 +102,7 @@ function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter,
   return <div className="space-y-section">
     <div className="page-stack">
       {trends}
-      {/* 차트에서 고른 구간은 아래 세 블록 모두에 걸린다. 칩이 그 구간을 말하고, 지우면 전체 기간으로 돌아간다. */}
+      {/* 차트에서 선택한 구간은 아래 세 블록 모두에 걸린다. 칩이 그 구간을 말하고, 지우면 전체 기간으로 돌아간다. */}
       {selectedAt !== undefined && <div role="group" aria-label="고른 구간" className="flex flex-wrap items-center gap-2 type-caption text-text">
         <span className="inline-flex h-6 items-center gap-1 rounded-full surface-raised pl-2.5 pr-1 type-label-sm tabular-nums">
           {formatDateTimeRange(selectedAt, selectedAt + bucketMins * 60_000)}
@@ -125,7 +125,7 @@ function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter,
     <div className="flex flex-wrap items-center gap-3">
       {/* 눌림은 채움·안쪽 선과 아이콘(✓)으로 말한다. 빨간 글자만으로는 켜졌는지 갈리지 않았다(색만으로 전달). */}
       <Button variant="secondary" aria-pressed={errorsOnly}
-        title="5xx 또는 OpenTelemetry에서 오류로 기록한 요청" onClick={() => update({ errorsOnly: errorsOnly ? null : 'true', page: null })}>
+        title="5xx로 응답했거나 OpenTelemetry에서 오류로 기록한 요청" onClick={() => update({ errorsOnly: errorsOnly ? null : 'true', page: null })}>
         {errorsOnly ? <Check /> : <CircleAlert />}오류만
       </Button>
       <form className="flex min-w-0 flex-1 gap-2 max-sm:basis-full" onSubmit={event => {
@@ -152,8 +152,8 @@ function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter,
     {!result.loading && !result.error && !filtered && result.rows.length === 0 && !emptyState && <details className="group">
       <summary className={FOLD_SUMMARY}>수집 설정 안내<FoldChevron /></summary>
       <div className="mt-4 max-w-2xl space-y-heading">
-        <p className="type-body text-text-muted">API 요청은 method와 HTTP 상태 코드가 있는 SERVER span에서 만듭니다. 다른 span을 받아도 이 목록은 비어 있을 수 있습니다.</p>
-        {source.kind === 'agent' && <p className="type-body text-text-muted">{source.runtime ? `${runtimeLabel(source.runtime)} 컨테이너의 ` : ''}API 수집 설정은 {serverId ? <Link to={serverPath(serverId)} className="link-underline text-text">서버 개요의 Docker Collector 설정 가이드</Link> : '서버 개요의 Docker Collector 설정 가이드'}에서 확인하세요. 앱에 OpenTelemetry를 연결하거나 Docker Collector의 everyup-ebpf 수집을 설정할 수 있습니다.</p>}
+        <p className="type-body text-text-muted">API 요청 목록에는 method와 HTTP 상태 코드가 있는 SERVER span만 표시합니다. 다른 span만 받으면 목록이 비어 있습니다.</p>
+        {source.kind === 'agent' && <p className="type-body text-text-muted">{source.runtime ? `${runtimeLabel(source.runtime)} 컨테이너의 ` : ''}API 요청 수집 설정은 {serverId ? <Link to={serverPath(serverId)} className="link-underline text-text">서버 개요의 Docker Collector 설정 가이드</Link> : '서버 개요의 Docker Collector 설정 가이드'}에서 확인하세요. 앱에 OpenTelemetry를 연결하거나 eBPF Observer를 사용할 수 있습니다.</p>}
       </div>
     </details>}
     {activeTraceId && <TracePanel traceId={activeTraceId} target={target} onClose={() => setActiveTraceId(null)} />}

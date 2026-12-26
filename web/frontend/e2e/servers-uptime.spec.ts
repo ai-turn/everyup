@@ -46,13 +46,13 @@ test('adding the first monitor to an empty server opens it and the server is no 
   await emptyRow.getByRole('link', { name: 'staging-empty', exact: true }).click();
   await page.getByRole('tablist', { name: '서버 기능' }).getByRole('tab', { name: /^업타임/ }).click();
   await expect(page).toHaveURL(new RegExp(`/servers/${EMPTY}/uptime$`));
-  await expect(panel(page).getByRole('heading', { level: 2, name: '외부 업타임 모니터를 추가하세요' })).toBeVisible();
+  await expect(panel(page).getByRole('heading', { level: 2, name: '업타임 모니터를 추가하세요' })).toBeVisible();
 
   await panel(page).getByRole('button', { name: '업타임 모니터 추가' }).click();
   const dialog = page.getByRole('dialog', { name: '업타임 모니터 추가' });
   await dialog.getByRole('textbox', { name: '이름', exact: true }).fill('Staging probe');
   await dialog.getByRole('textbox', { name: 'URL', exact: true }).fill('https://staging.example.com/health');
-  await dialog.getByRole('button', { name: '추가', exact: true }).click();
+  await dialog.getByRole('button', { name: '모니터 추가', exact: true }).click();
 
   await expect(page).toHaveURL(new RegExp(`/servers/${EMPTY}/monitors/uptime_mock_[^/]+$`));
   await expect(title(page, 'Staging probe')).toBeVisible();
@@ -79,11 +79,11 @@ test('moving a monitor goes to its page under the new server and it leaves the o
   const names = await choices.evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).labels?.[0]?.textContent ?? ''));
   expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
   await dialog.getByRole('radio', { name: 'Public status' }).check();
-  await dialog.getByRole('button', { name: '옮기기' }).click();
+  await dialog.getByRole('button', { name: '다른 서버로 옮기기' }).click();
 
   await expect(dialog).toBeHidden();
   // 옮겨서 이 서버에서 빠진 것은 삭제가 아니다.
-  await expect(page.getByText('대상이 삭제되어 옮길 수 없습니다')).toHaveCount(0);
+  await expect(page.getByText('이미 삭제되어 이동할 수 없습니다')).toHaveCount(0);
   await expect(page).toHaveURL(/\/servers\/server_mock_public_status\/monitors\/uptime_mock_store$/);
   await expect(page.getByRole('banner')).toContainText('Public status');
   await expect(title(page, 'Storefront')).toBeVisible();
@@ -99,7 +99,7 @@ test('deleting a monitor returns to the list it was opened from', async ({ page 
   await page.goto(`./servers/${EDGE}/uptime`);
   await rowNames(page).filter({ hasText: 'Storefront' }).click();
   await (await menuItem(header(page), '삭제')).click();
-  await page.getByRole('dialog', { name: /모니터를 삭제할까요\?$/ }).getByRole('button', { name: '삭제' }).click();
+  await page.getByRole('dialog', { name: /모니터를 삭제할까요\?$/ }).getByRole('button', { name: '모니터 삭제' }).click();
   await expect(page).toHaveURL(new RegExp(`/servers/${EDGE}/uptime$`));
   await expect(rowNames(page)).toHaveText(['Checkout API']);
   await expect(panel(page)).toBeFocused();
@@ -130,7 +130,7 @@ test('status filter and bulk pause stay inside the server', async ({ page }) => 
   // 카드 보기의 선택지는 이 서버의 모니터뿐이다.
   await expect(panel(page).getByRole('checkbox')).toHaveCount(2);
   await panel(page).getByRole('checkbox', { name: 'Storefront 선택' }).check();
-  const bar = panel(page).getByRole('region', { name: '선택한 대상 작업' });
+  const bar = panel(page).getByRole('region', { name: '선택한 모니터 작업' });
   await bar.getByRole('button', { name: '일시정지' }).click();
   await expect(panel(page).getByRole('button', { name: 'Storefront 재개' })).toBeVisible();
   await expect(panel(page).getByRole('button', { name: 'Checkout API 일시정지' })).toBeVisible();
@@ -202,7 +202,7 @@ test.describe('with an intercepted API', () => {
     state.holds.clear();
     await expect(header(page).getByRole('button', { name: '재개', exact: true })).toBeEnabled();
     await dialog.getByRole('radio', { name: /web-02/ }).check();
-    await dialog.getByRole('button', { name: '옮기기' }).click();
+    await dialog.getByRole('button', { name: '다른 서버로 옮기기' }).click();
     await expect(page).toHaveURL(/\/servers\/s2\/monitors\/http-monitor$/);
     const move = state.requests.filter((request) => request.method === 'PUT').at(-1)!;
     expect(move.body).toMatchObject({ serverId: 's2', isActive: false });
@@ -220,7 +220,7 @@ test.describe('with an intercepted API', () => {
     await (await menuItem(header(page), '다른 서버로 옮기기')).click();
     const dialog = page.getByRole('dialog', { name: '다른 서버로 옮기기' });
     await dialog.getByRole('radio', { name: /web-02/ }).check();
-    await dialog.getByRole('button', { name: '옮기기' }).click();
+    await dialog.getByRole('button', { name: '다른 서버로 옮기기' }).click();
     await expect.poll(() => state.requests.filter((request) => request.method === 'PUT').length).toBe(2);
     // 이동 요청은 화면의 옛 모니터가 아니라 다시 읽은 모니터로 만든다. 일시정지를 되돌리지 않는다.
     const move = state.requests.filter((request) => request.method === 'PUT').at(-1)!;
@@ -254,7 +254,7 @@ test.describe('with an intercepted API', () => {
     await expect(title(page, 'Public API')).toBeVisible();
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('radio', { name: /web-02/ })).toBeVisible();
-    await expect(page.getByText('대상이 삭제되어 옮길 수 없습니다')).toHaveCount(0);
+    await expect(page.getByText('이미 삭제되어 이동할 수 없습니다')).toHaveCount(0);
   });
 
   test('deleting the only monitor leaves no busy screen behind when the reload fails', async ({ page }) => {
@@ -286,7 +286,7 @@ test.describe('with an intercepted API', () => {
     await dialog.getByRole('textbox', { name: 'URL', exact: true }).fill('https://probe.example.com');
     state.responses.delete('GET /servers');
     state.failures.set('GET /servers', 500);
-    await dialog.getByRole('button', { name: '추가', exact: true }).click();
+    await dialog.getByRole('button', { name: '모니터 추가', exact: true }).click();
     await expect(page).toHaveURL(/\/servers\/s1\/monitors\/created-0$/);
     // 모니터 페이지는 서버 데이터를 새로 불러온다. 서버 목록을 불러오지 못했으면 다른 서버의 것이라고 하지 않고 다시 시도를 둔다.
     await expect(page.getByRole('heading', { level: 1, name: '모니터 정보를 불러오지 못했습니다' })).toBeVisible();

@@ -142,7 +142,7 @@ export function createServiceTelemetry(
     createdAt: new Date(Date.parse(row.createdAt) - 7 * 24 * 3600_000).toISOString(),
   })));
   // 진행 중 장애: 마지막 `minutes`분 동안 요청이 촘촘히 들어오고, 장애 경로는 뒤로 갈수록 자주 실패하며 느려진다.
-  // 같은 Endpoint·503에서도 다른 메시지가 나타나므로 오류 묶음 선택을 데모에서도 확인할 수 있다.
+  // 같은 Endpoint·503에서도 다른 메시지가 나타나므로 오류 유형 선택을 데모에서도 확인할 수 있다.
   const incident = withIncident ? profile.incident : undefined;
   if (incident) {
     const perMinute = 6;

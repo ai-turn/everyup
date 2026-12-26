@@ -166,7 +166,7 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
       <div
         tabIndex={0}
         role="group"
-        aria-label="로그 발생량 차트. 좌우 화살표로 구간을 고르고 Enter로 그 구간 로그만 봅니다."
+        aria-label="로그 발생량 차트. 좌우 방향키로 구간을 선택하고 Enter로 그 구간의 로그만 표시합니다."
         className="relative rounded-lg focus-visible:-outline-offset-2"
         data-plot
         onKeyDown={onKeyDown}
@@ -191,7 +191,7 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
                 theme={theme}
                 valueFormatter={(v) => v.toLocaleString('en-US')}
                 // The hint lives where the pointer already is, not as a sentence under the chart.
-                footer="누르면 이 구간 로그만 봅니다"
+                footer="누르면 이 구간의 로그만 표시합니다"
               /></CardTooltip>
             )} />
             <ActiveBucketSync onChange={syncHovered} />
@@ -535,7 +535,7 @@ function ServiceLogsPanel(props: Props) {
         {/* Active pattern filter, set by following a recurring error from the logs page */}
         {pattern && (
           <Button variant="ghost" size="sm" className="max-sm:order-last" onClick={() => { clearParam('pattern'); afterChipRemoved(); }}>
-            <span>같은 패턴만</span><span className="sr-only"> 필터 해제</span>
+            <span>선택한 패턴만</span><span className="sr-only"> 필터 해제</span>
             <X />
           </Button>
         )}
@@ -571,7 +571,7 @@ function ServiceLogsPanel(props: Props) {
 
       {/* Volume histogram — stacked per-level counts over the header range */}
       {histogramFailed && (
-        <LoadErrorBanner role="status" title="로그 발생량을 불러오지 못했습니다" retryLabel="발생량 다시 시도" onRetry={fetchHistogram} />
+        <LoadErrorBanner role="status" title="로그 발생량을 불러오지 못했습니다" retryLabel="로그 발생량 다시 불러오기" onRetry={fetchHistogram} />
       )}
       {/* 첫 로드: 차트 자리를 미리 둔다. 휴대폰은 접힌 한 줄이라 두지 않는다. */}
       {histogram.window[0] === 0 && !histogramFailed && !traceId && (

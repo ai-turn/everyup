@@ -115,7 +115,7 @@ export const APP_SETUPS: readonly AppSetup[] = [
       NEW_ENV,
       run('node --require @opentelemetry/auto-instrumentations-node/register server.js', 'server.js는 앱의 시작 파일로 바꾸세요.'),
     ],
-    logHint: 'pino와 bunyan으로 남긴 로그가 들어옵니다. winston은 @opentelemetry/winston-transport도 설치하세요. console.log는 들어오지 않습니다.',
+    logHint: 'pino와 bunyan으로 남긴 로그를 수집합니다. winston은 @opentelemetry/winston-transport도 설치하세요. console.log로 출력한 내용은 수집하지 않습니다.',
   },
   {
     key: 'python', label: 'Python',
@@ -124,7 +124,7 @@ export const APP_SETUPS: readonly AppSetup[] = [
       NEW_ENV,
       run('opentelemetry-instrument python app.py', 'python app.py는 앱의 시작 명령으로 바꾸세요.'),
     ],
-    logHint: 'logging 모듈로 남긴 로그가 들어옵니다. print는 들어오지 않습니다.',
+    logHint: 'logging 모듈로 남긴 로그를 수집합니다. print로 출력한 내용은 수집하지 않습니다.',
   },
   {
     key: 'java', label: 'Java',
@@ -133,7 +133,7 @@ export const APP_SETUPS: readonly AppSetup[] = [
       NEW_ENV,
       run('java -javaagent:./opentelemetry-javaagent.jar -jar app.jar', 'app.jar는 앱의 jar 파일로 바꾸세요.'),
     ],
-    logHint: 'Logback, Log4j 2, java.util.logging으로 남긴 로그가 들어옵니다. System.out.println은 들어오지 않습니다.',
+    logHint: 'Logback, Log4j 2, java.util.logging으로 남긴 로그를 수집합니다. System.out.println으로 출력한 내용은 수집하지 않습니다.',
   },
   {
     key: 'go', label: 'Go',
@@ -142,16 +142,16 @@ export const APP_SETUPS: readonly AppSetup[] = [
       {
         kind: 'code', title: '코드',
         blocks: [{ label: 'otel.go', text: GO_SETUP }, { label: 'main.go', text: GO_MAIN }],
-        note: 'otel.go를 앱에 더하고, main.go처럼 시작할 때 setupOTel을 부르고 HTTP 핸들러를 otelhttp로 감싸세요.',
+        note: 'otel.go를 앱에 추가하고, main.go 예시처럼 앱이 시작할 때 setupOTel을 호출한 뒤 HTTP 핸들러를 otelhttp로 감싸세요.',
       },
       NEW_ENV,
       run('go mod tidy\ngo run .'),
     ],
-    logHint: 'otelslog로 만든 logger의 로그가 들어옵니다. fmt.Println은 들어오지 않습니다.',
+    logHint: 'otelslog로 만든 logger의 로그를 수집합니다. fmt.Println으로 출력한 내용은 수집하지 않습니다.',
   },
   {
     key: 'otel', label: '이미 OpenTelemetry 사용 중',
-    steps: [{ kind: 'env', note: '앱의 환경 변수에 넣고 앱을 다시 시작하세요.', keepExisting: true }],
+    steps: [{ kind: 'env', note: '앱의 환경 변수에 넣고 앱을 재시작하세요.', keepExisting: true }],
   },
   // 앱을 고치지 않고 서버에 이미 있는 로그를 읽는다. 단계는 ServerLogSteps가 그린다.
   { key: SERVER_LOGS, label: '로그 파일 · 시스템 로그', steps: [], only: ['logs'] },

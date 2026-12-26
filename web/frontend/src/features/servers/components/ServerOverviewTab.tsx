@@ -46,20 +46,20 @@ function apiCell(requests: RecentRequests): MetricCell {
   const { value, unit, few } = errorFigure(requests);
   const detail = [`요청 ${recent.count.toLocaleString()}건`, 
     // 1440px 칸에서 한 줄이다. 출처가 여럿이면 p95 대신 무엇의 값인지를 말한다(p95는 API 요청 탭에 있다).
-    of > 1 ? `${of}개 중 최고` : recent.p95 === null ? null : `p95 ${withUnit(recent.p95.toLocaleString(), 'ms')}`];
+    of > 1 ? `${of}개 중 최대` : recent.p95 === null ? null : `p95 ${withUnit(recent.p95.toLocaleString(), 'ms')}`];
   return { ...cell, label: few ? 'API 오류 · 10분' : cell.label, status: judged.attention ? ATTENTION_STATUS : undefined, value, unit, detail: detail.filter(Boolean).join(' · ') };
 }
 
 /** API 카드: 수치와, 같은 출처의 6시간 추세. 오류율이면 0부터 기준(20%)과 최댓값 중 큰 쪽까지, 건수면 0부터 4건 이상까지다. */
 function apiCard(requests: RecentRequests, buckets: ApiRequestStatBucket[] | null | undefined, to: string, since?: string): MetricCard {
   const card = { ...apiCell(requests), to };
-  if (buckets === null) return { ...card, noTrend: '요청이 많아 추세를 그리지 않습니다' };
+  if (buckets === null) return { ...card, noTrend: '요청이 많아 추이를 표시하지 않습니다' };
   if (requests.state !== 'ready' || !buckets) return card;
   const { few, points } = errorTrend(buckets, requests, since ? Date.parse(since) : 0);
   if (points.length === 0) return card;
   const values = points.map((point) => point.v);
   const top = Math.max(...values);
-  return { ...card, peak: few ? `10분마다 최고 ${top}건` : `최고 ${top.toFixed(1)}%`, trend: {
+  return { ...card, peak: few ? `10분당 최대 ${top}건` : `최대 ${top.toFixed(1)}%`, trend: {
     points, window: [requests.at - TREND_MS, requests.at],
     // 1건이 카드 꼭대기까지 솟아 큰 사건처럼 보이지 않게 한다(요청 추이의 막대와 같다).
     yMax: Math.max(top, few ? 4 : ATTENTION_ERROR_RATE), base: few ? undefined : thresholdBase(values, ATTENTION_ERROR_RATE),
@@ -69,13 +69,13 @@ function apiCard(requests: RecentRequests, buckets: ApiRequestStatBucket[] | nul
 /** 네트워크 카드. 지금 값은 호스트 조회에만 있어 다른 카드보다 늦게 온다. 자리는 처음부터 잡는다. */
 function networkCard(to: string, chart: ChartData | undefined, info: SystemInfo | null | undefined, failed: boolean): MetricCard {
   const card = { key: 'network', label: '네트워크 수신', to };
-  if (!info?.network) return { ...card, value: '-', detail: failed ? '확인 불가' : info === undefined ? '불러오는 중' : '아직 수집한 값 없음' };
+  if (!info?.network) return { ...card, value: '-', detail: failed ? '확인 불가' : info === undefined ? '불러오는 중' : '아직 수집된 값 없음' };
   // Docker Collector가 서버의 어댑터를 읽지 못했거나 아직 두 번 재지 못했다. 0으로 보이면 트래픽이 없는 서버로 읽힌다.
   if (info.network.in === null || info.network.out === null) return { ...card, value: '-', detail: '수집한 값 없음' };
   const received = formatThroughput(info.network.in);
   const sent = formatThroughput(info.network.out);
   const most = (key: string) => chart ? withUnit(formatMetricValue(Math.max(0, ...chart.data.map((point) => point[key] ?? 0))), chart.unit) : '';
-  return { ...card, ...received, detail: `송신 ${withUnit(sent.value, sent.unit)}`, trend: chart && networkTrend(chart), peak: chart && `최고 수신 ${most('netIn')}, 송신 ${most('netOut')}` };
+  return { ...card, ...received, detail: `송신 ${withUnit(sent.value, sent.unit)}`, trend: chart && networkTrend(chart), peak: chart && `최대 수신 ${most('netIn')}, 송신 ${most('netOut')}` };
 }
 
 const CONTAINER_PREVIEW = 6;
@@ -110,9 +110,9 @@ function ContainersSection({ row, onRetry }: { row: ServerRow; onRetry: () => vo
   return (
     <Section label={title} title={title} meta={meta || undefined}
       // 탭으로 가는 링크는 이것 하나다. 목록이 잘렸으면 링크가 전체 개수를 말한다.
-      actions={<Link to={serverPath(row.server.id, 'containers')} className={OPEN_LINK}>{all.length > CONTAINER_PREVIEW ? `컨테이너 ${all.length}개 모두 보기` : '컨테이너 열기'}</Link>}>
+      actions={<Link to={serverPath(row.server.id, 'containers')} className={OPEN_LINK}>{all.length > CONTAINER_PREVIEW ? `컨테이너 ${all.length}개 모두 보기` : '컨테이너 보기'}</Link>}>
       {failed && apps.length === 0 ? <div className="border-t border-border pt-3"><LoadErrorBanner inline title="컨테이너를 불러오지 못했습니다" onRetry={onRetry} /></div>
-        : lines.length === 0 ? <p className="py-3 type-body text-text-muted">{installing ? '아직 받은 데이터 없음' : '발견한 컨테이너 없음'}</p> : (
+        : lines.length === 0 ? <p className="py-3 type-body text-text-muted">{installing ? 'Docker Collector를 설치하면 컨테이너가 표시됩니다.' : '컨테이너 없음'}</p> : (
         <div className="space-y-label">
         <ResourceTable rows={lines} rowKey={(line) => line.kind === 'app' ? `app:${line.app.id}` : line.container.key} ariaLabel={`${title} 요약`} columns={[
           { key: 'name', label: apps.length ? '이름' : '컨테이너', className: '@4xl:w-76', render: (line) => line.kind === 'app'
@@ -156,12 +156,12 @@ function RecentErrorLogs({ row, refreshToken }: { row: ServerRow; refreshToken: 
     return container ? `${containerPath(serverId, container.key)}?tab=logs&range=24h` : serverPath(serverId, 'logs');
   };
   return (
-    <Section label="최근 오류 로그" title="최근 오류 로그" meta={summary ? `24시간 · 오류 ${errors}건 · 대상 ${(summary ?? []).filter(service => service.latest).length}개` : undefined}
-      actions={<Link to={serverPath(serverId, 'logs')} className={OPEN_LINK}>로그 열기</Link>}>
+    <Section label="최근 오류 로그" title="최근 오류 로그" meta={summary ? `24시간 · 오류 ${errors}건, 앱·컨테이너 ${(summary ?? []).filter(service => service.latest).length}개` : undefined}
+      actions={<Link to={serverPath(serverId, 'logs')} className={OPEN_LINK}>로그 보기</Link>}>
       {summary === undefined ? <Skeleton className="h-24 rounded-md" label="최근 오류 로그 불러오는 중…" />
         : summary === null ? <div className="border-t border-border pt-3"><LoadErrorBanner inline title="로그를 불러오지 못했습니다" onRetry={() => { setSummary(undefined); setAttempt((n) => n + 1); }} /></div>
           // 한 번도 로그를 받지 않았으면 오류가 없는지 아직 모른다.
-          : lines.length === 0 ? <p className="py-3 type-body text-text-muted">{summary.some((s) => s.lastReceivedAt) ? '24시간 오류·경고 없음' : '아직 받은 로그 없음'}</p> : (
+          : lines.length === 0 ? <p className="py-3 type-body text-text-muted">{summary.some((s) => s.lastReceivedAt) ? '24시간 오류·경고 없음' : '아직 수집된 로그 없음'}</p> : (
             <ul className={LOG_LIST}>
               {lines.map((s) => (
                 <li key={`${s.serviceId ?? s.agentId}-${s.serviceName}`}>
@@ -209,7 +209,7 @@ function UptimeCard({ row, refreshToken }: { row: ServerRow; refreshToken: numbe
   // 대표 업타임은 90일이고 24시간은 보조 줄이다. 모니터 목록을 불러오지 못했으면 이전 값을 지금 값처럼 두지 않는다(row.uptime이 없다).
   const { uptime, uptime24h } = row;
   const detail = uptime === undefined ? capabilityUnverified(row, 'uptime') ? '확인 불가' : '아직 체크 기록 없음'
-    : [uptime24h !== undefined ? `24시간 ${uptimeFigure(uptime24h)}%` : null, several ? `${monitorIds.length}개 중 최저` : null].filter(Boolean).join(' · ') || '모니터 1개';
+    : [uptime24h !== undefined ? `24시간 ${uptimeFigure(uptime24h)}%` : null, several ? `모니터 ${monitorIds.length}개 중 최저` : null].filter(Boolean).join(' · ') || '모니터 1개';
   return (
     <UptimeOverview label="업타임 90일" days={days} loading={loading} error={error}
       stat={{ label: '업타임 · 90일', to: serverPath(row.server.id, 'uptime'), ...(uptime === undefined ? { value: '-' } : { value: uptimeFigure(uptime), unit: '%' }), detail }}
@@ -260,7 +260,7 @@ export function ServerOverviewTab({ row, onConnectApp, onInstallDocker, onRetry,
     return (
       // 시작점은 설치가 필요 없는 업타임 모니터, 앱 연결, 한 번에 모으는 Docker Collector 셋이다. 나머지 기능은 바로 위 탭이 같은 일을 한다
       // (버튼 여섯 개가 휴대폰에서 세 줄로 흩어졌다, DESIGN.md §4.7 대상이 없는 서버).
-      <EmptyState icon={Server} headingLevel="h2" title="아직 연결한 기능이 없습니다" description={isAdmin ? '업타임 모니터는 설치 없이 추가합니다. 인프라는 위 탭에서 연결합니다.' : '관리자가 기능을 연결하면 여기에 보입니다.'}>
+      <EmptyState icon={Server} headingLevel="h2" title="아직 연결한 기능이 없습니다" description={isAdmin ? '업타임 모니터는 설치 없이 바로 추가할 수 있습니다. 인프라는 위 탭에서 연결하세요.' : '관리자가 기능을 연결하면 여기에 표시됩니다.'}>
         <AdminOnly><div className="flex flex-wrap justify-center gap-2">
           <ButtonLink {...connectTo('uptime')}>{connectAction('uptime')}</ButtonLink>
           <Button variant="secondary" onClick={onConnectApp}>{CONNECT_APP}</Button>
@@ -281,7 +281,7 @@ export function ServerOverviewTab({ row, onConnectApp, onInstallDocker, onRetry,
     const chart = chartOf(series);
     const trend = chart && usageTrend(chart, value, WARNING_PCT);
     return [{ key, label, to: infraPath, value: value.toFixed(1), unit: '%', detail, status: warnAt(value), trend,
-      peak: trend && `최고 ${Math.max(...trend.points.map((point) => point.v ?? 0)).toFixed(1)}%` }];
+      peak: trend && `최대 ${Math.max(...trend.points.map((point) => point.v ?? 0)).toFixed(1)}%` }];
   };
   const infraCards = [
     ...usage('cpu', 'CPU', 'cpu', row.cpu, info ? formatCores(info.cpu.cores) : undefined),

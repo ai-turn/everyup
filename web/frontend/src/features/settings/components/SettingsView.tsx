@@ -9,15 +9,15 @@ import { UserDialog } from '../../users/UserDialogs';
 import { Field } from '../../alerts/components/FormLayout';
 import { formatDuration } from '../../../utils/incidentFormat';
 import { isFromEnv, readSetting, RETENTION_KEYS, SETTING_LABEL, settingName, settingValueLabel, shortenWarning, type ChoiceKey, type SettingKey, type SettingValues } from '../settingsSave';
-import { objectParticle } from '../../incidents/ackText';
+import { subjectParticle } from '../../incidents/ackText';
 import { AccountSection } from './AccountSection';
 import { ChoiceEditor, SwitchRow, ValueRow, type Draft } from './SettingRow';
 
 /** 모든 계정 삭제 창에 직접 입력해야 하는 낱말. 모든 계정을 지우는 일이라 버튼 한 번으로 끝나지 않게 한다. */
 const RESET_WORD = '삭제';
 
-/** 무엇이 지워지고 무엇이 남는지. 구역과 확인 창이 같은 말을 쓴다. */
-const RESET_SCOPE = '모든 계정과 API 토큰을 지웁니다. 서버, 알림, 설정, 수집한 데이터는 남습니다.';
+/** 무엇이 삭제되고 무엇이 남는지. */
+const RESET_SCOPE = '모든 계정과 API 토큰을 삭제합니다. 서버, 알림, 설정, 수집한 데이터는 그대로 남습니다.';
 
 const GROUPS: { title: string; keys: readonly SettingKey[] }[] = [
   { title: '모니터링', keys: ['consecutiveFailures', 'ackNotify', 'collectInterval'] },
@@ -42,7 +42,7 @@ interface SettingsViewProps {
 function pendingInterval({ system }: AppSettings): string | undefined {
   const running = system.runningCollectInterval;
   if (!running || running === system.collectInterval) return undefined;
-  return `지금은 ${formatDuration(running, { exact: true })} 간격입니다. EveryUp을 다시 시작하면 바뀝니다.`;
+  return `지금은 ${formatDuration(running, { exact: true })} 간격입니다. EveryUp을 다시 시작하면 새 주기가 적용됩니다.`;
 }
 
 /**
@@ -56,10 +56,10 @@ function useSettingEditor(settings: AppSettings | null, onSave: SaveSetting) {
   const [ack, setAck] = useState<{ to: boolean; saving: boolean; error?: string } | null>(null);
   const [saved, setSaved] = useState<SettingKey | null>(null);
   const editing = open !== 'theme' ? open : null;
-  // 입력한 것도 닫는 것도 없는 화면이라, 공용 문구 대신 무엇이 그대로 남는지 묻는다.
+  // 입력한 내용이 아니라 고른 값 하나라, 어느 값이 저장되지 않는지 말한다.
   const name = editing ? settingName(editing) : '';
   const leave = useLeaveGuard(Boolean(settings && editing && draft && draft.value !== readSetting(settings, editing)), undefined, {
-    title: `${name}${objectParticle(name)} 바꾸지 않을까요?`, message: '저장하지 않은 값은 사라집니다.', confirmLabel: '바꾸지 않기', cancelLabel: '계속 고르기',
+    message: `변경한 ${name}${subjectParticle(name)} 저장되지 않습니다.`, cancelLabel: '계속 수정',
   });
 
   // 저장·취소·Escape로 접으면 누른 버튼이 함께 사라진다. 포커스를 그 줄로 돌려보낸다.
@@ -128,7 +128,7 @@ function SystemRow({ setting, settings, editor }: { setting: SettingKey; setting
   if (isFromEnv(settings, setting)) {
     // 수집 주기는 지금 쓰는 값이 환경변수 값이다. API로 저장한 값은 쓰이지 않는다.
     const value = (setting === 'collectInterval' && settings.system.runningCollectInterval) || readSetting(settings, setting);
-    return <ValueRow label={label} scope="환경변수로 정함" value={settingValueLabel(setting, value)} chevronSpace={isAdmin} />;
+    return <ValueRow label={label} scope="환경 변수로 설정됨" value={settingValueLabel(setting, value)} chevronSpace={isAdmin} />;
   }
   const value = readSetting(settings, setting);
   const note = setting === 'collectInterval' ? pendingInterval(settings) : undefined;
@@ -216,12 +216,11 @@ function ResetAccountDialog({ onClose, onConfirm }: { onClose: () => void; onCon
     try { await onConfirm(); } finally { setBusy(false); }
   };
   return (
-    <UserDialog danger title="모든 계정을 삭제할까요?" description={`되돌릴 수 없습니다. ${RESET_SCOPE}`} onClose={onClose} busy={busy} onSubmit={() => void submit()}
+    <UserDialog danger title="모든 계정을 삭제할까요?" description="모든 계정과 API 토큰이 삭제되고 모두 로그아웃됩니다. 서버, 알림, 설정, 수집한 데이터는 그대로 남습니다. 이후 처음 접속하는 사람이 관리자 계정을 만듭니다. 되돌릴 수 없습니다." onClose={onClose} busy={busy} onSubmit={() => void submit()}
       footer={<>
         <Button type="button" variant="secondary" onClick={onClose}>취소</Button>
         <Button type="submit" variant="danger" disabled={!confirmed} loading={busy}>모든 계정 삭제</Button>
       </>}>
-      <p className="type-body text-text-muted">모두 로그아웃되고, 다음에 처음 접속한 사람이 관리자 계정을 만듭니다.</p>
       <Field label={`확인하려면 "${RESET_WORD}"를 입력하세요`} htmlFor={`${id}-word`}>
         <Input id={`${id}-word`} data-autofocus autoComplete="off" spellCheck={false} value={typed} placeholder={RESET_WORD} onChange={(event) => setTyped(event.target.value)} />
       </Field>

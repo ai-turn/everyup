@@ -70,7 +70,7 @@ export function ServerLogSteps({ app, onAppChanged, onDone, doneLabel, onKeyCopi
             <Textarea id="server-log-names" data-autofocus mono rows={2} spellCheck={false} autoCapitalize="off" value={text} placeholder={input.placeholder} invalid={checked && Boolean(error)}
               onChange={event => setText(event.target.value)} onBlur={() => setChecked(true)} />
           </Field>
-          {os === 'windows' && kind === 'file' && <Field label="문자 인코딩" htmlFor="server-log-encoding" hint="파일과 다르면 명령을 실행할 때 알맞은 인코딩을 안내합니다.">
+          {os === 'windows' && kind === 'file' && <Field label="문자 인코딩" htmlFor="server-log-encoding" hint="파일과 다르면 명령을 실행할 때 알맞은 인코딩을 안내합니다">
             <Select id="server-log-encoding" wrapperClassName="w-full sm:w-56" value={encoding} onChange={event => setEncoding(event.target.value)}>
               {LOG_ENCODINGS.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
             </Select>
@@ -80,7 +80,7 @@ export function ServerLogSteps({ app, onAppChanged, onDone, doneLabel, onKeyCopi
       <FormStep n={2} title="설치 명령">
         <div className="space-y-label">
           <p className="type-body text-text-muted">{HOW[os]}</p>
-          {(!address.saved || !address.valid) && <ConnectionAddressField address={address} hint="로그가 있는 서버에서 접속할 EveryUp 주소입니다." />}
+          {(!address.saved || !address.valid) && <ConnectionAddressField address={address} hint="로그가 있는 서버에서 접속할 EveryUp 주소입니다" />}
           {ready
             ? <>
               <p className="flex items-start gap-1.5 type-label text-text"><TriangleAlert className="icon-lead text-attn-text" />지금 복사하세요. 명령에 API Key가 들어 있어 이 창을 닫으면 다시 볼 수 없습니다.</p>
@@ -91,7 +91,7 @@ export function ServerLogSteps({ app, onAppChanged, onDone, doneLabel, onKeyCopi
       </FormStep>
       {others.length > 0 && <FormStep n={3} title="앱의 환경 변수">
         <EnvBlock value={envText({ name: app.name, endpoint: address.endpoint, apiKey: app.apiKey, signals: others, os: setupOs })} valid={address.valid} onCopied={onKeyCopied} copyable>
-          <p className="type-body text-text-muted">{signalList(others)}{objectParticle(signalList(others))} 보내는 앱에 넣고 앱을 다시 시작하세요.</p>
+          <p className="type-body text-text-muted">{signalList(others)}{objectParticle(signalList(others))} 보내는 앱에 설정한 뒤 앱을 재시작하세요.</p>
         </EnvBlock>
       </FormStep>}
       <FormStep n={others.length > 0 ? 4 : 3} title="수신 확인">

@@ -13,19 +13,19 @@ export const SCOPE_LABEL: Record<ApiTokenScope, string> = { read: '읽기', writ
 // 범위 설명의 단일 출처(만들기 창). 한 구절만 쓰고, 나머지 규칙(만든 사람의 지금 역할까지만 된다)은 문서에 둔다.
 // 서버(middleware/jwtauth.go tokenGuard)는 어느 범위든 사용자·토큰·감사 로그를 막는다.
 export const SCOPE_DESCRIPTION: Record<ApiTokenScope, string> = {
-  read: '사용자·API 토큰·감사 로그를 뺀 조회',
-  write: '사용자·API 토큰·감사 로그를 뺀 조회와 추가·수정·삭제',
+  read: '조회(사용자·API 토큰·감사 로그 제외)',
+  write: '조회·추가·수정·삭제(사용자·API 토큰·감사 로그 제외)',
 };
 
 /**
  * 쓰기 토큰인데 읽기만 된다: 토큰은 만든 사람의 지금 역할을 넘지 못한다(서버의 tokenGuard). 목록의 범위는 실제로 되는 일을 보인다.
  */
 export const limitedByCreator = (token: Pick<ApiToken, 'scope' | 'creator_role'>) => token.scope === 'write' && token.creator_role !== 'admin';
-export const LIMITED_BY_CREATOR = '만든 사람이 읽기 전용';
+export const LIMITED_BY_CREATOR = '만든 계정이 읽기 전용';
 export const effectiveScopeLabel = (token: Pick<ApiToken, 'scope' | 'creator_role'>) => SCOPE_LABEL[limitedByCreator(token) ? 'read' : token.scope];
 
 /** 한 번도 쓰지 않은 토큰의 마지막 사용. 목록의 열, 좁은 폭의 접은 줄, 폐기 확인이 같은 말을 쓴다. */
-export const NEVER_USED = '사용 전';
+export const NEVER_USED = '없음';
 /** 마지막 사용: `3분 전`(하루 안) 또는 날짜, 쓰지 않았으면 `사용 전`. */
 export const lastUsedLabel = (token: Pick<ApiToken, 'last_used_at'>) => (token.last_used_at ? lastLoginLabel(token.last_used_at) : NEVER_USED);
 
@@ -54,14 +54,14 @@ export function oldTokenNote(token: Pick<ApiToken, 'expires_at'>, now = Date.now
   if (!token.expires_at) return '기존 토큰은 폐기하기 전까지 계속 쓸 수 있습니다.';
   const at = formatLongDateTime(token.expires_at);
   return isExpired(token, now)
-    ? `기존 토큰은 ${at}에 만료되어 이미 쓸 수 없습니다.`
-    : `새 토큰을 만들어도 기존 토큰은 바로 끊기지 않고 ${at}에 만료됩니다. 그 전에 새 토큰으로 바꾸세요.`;
+    ? `기존 토큰은 ${at}에 만료되었습니다.`
+    : `새 토큰을 만들어도 기존 토큰은 ${at}까지 쓸 수 있습니다. 그 전에 새 토큰으로 교체하세요.`;
 }
 
 /** 만들기 창의 만료 안내. */
 export function expiryHint(days: number, now = Date.now()): string {
-  if (days === 0) return '폐기하기 전까지 계속 쓸 수 있습니다.';
-  return `${formatLongDate(new Date(now + days * 86_400_000))}에 만료됩니다.`;
+  if (days === 0) return '폐기하기 전까지 계속 쓸 수 있습니다';
+  return `${formatLongDate(new Date(now + days * 86_400_000))}에 만료됩니다`;
 }
 
 /** 목록의 만료 칸: 날짜와, 7일 안이면 남은 시간(attn), 지났으면 `만료됨`(중립). 색은 `EXPIRY_TEXT`(userDisplay)다. */

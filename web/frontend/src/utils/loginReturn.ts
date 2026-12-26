@@ -1,4 +1,4 @@
-// 로그인 뒤 돌아올 주소. 알림의 확인하기 링크(`/incidents/12?ack=1`)를 로그인 전이나 세션이 끝난 채 열어도 로그인 뒤 그 링크로 돌아온다.
+// 로그인 뒤 돌아올 주소. 알림의 확인 처리 링크(`/incidents/12?ack=1`)를 로그인 전이나 세션이 끝난 채 열어도 로그인 뒤 그 링크로 돌아온다.
 
 /** 세션이 끝나 로그인 화면으로 보낼 주소. 지금 주소(basename을 뺀 경로 + 쿼리)를 `from`에 담는다. */
 export function loginRedirect(pathname: string, search: string, basename: string): string {

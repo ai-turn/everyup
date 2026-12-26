@@ -2,7 +2,12 @@
 // 그 서비스의 화면을 따르므로 pnpm lint의 글자 역할(S6)과 간격 규칙(S2·S3·S8)에서 뺀다(DESIGN.md §1.7, §3.7).
 import { IconTelegram, IconDiscord, IconSlack } from '../../../components/icons/ChannelIcons';
 import { Bell } from 'lucide-react';
-// ─── Accurate preview components (matching real backend output) ───────────────
+// 문구는 서버가 보내는 테스트 메시지와 같다(alerter/plain.go의 TestNotification).
+
+const TEST_TITLE = '[EveryUp] 테스트 알림';
+const TEST_MESSAGE = '이 채널로 알림을 받을 수 있습니다';
+/** 메시지의 시각은 서버처럼 언제나 한국 시각이다. */
+const testTime = () => `시각: ${new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 19).replace('T', ' ')} KST`;
 
 // Telegram: plain-text Markdown message rendered in a chat bubble
 export function TelegramPreview({ name }: { name: string }) {
@@ -22,20 +27,9 @@ export function TelegramPreview({ name }: { name: string }) {
             {/* Chat body */}
             <div className="bg-[#0E1621] px-3 py-3">
                 <div className="bg-[#182533] rounded-lg rounded-tl-none px-3 py-2.5 max-w-[90%] space-y-1 leading-[1.6]">
-                    <p>
-                        <span className="text-[#5FBDE3]">✅ Service Recovered</span>
-                    </p>
-                    <p className="text-[#cbd5e1]">
-                        <span className="text-[#7C91A7]">Service: </span>Notification Test
-                    </p>
-                    <p className="text-[#cbd5e1]">
-                        <span className="text-[#7C91A7]">Time: </span>
-                        {new Date().toISOString().slice(0, 19).replace('T', ' ')}
-                    </p>
-                    <p className="text-[#cbd5e1]">
-                        <span className="text-[#7C91A7]">Message: </span>
-                        <span className="text-[#94a3b8]">This is a test notification. Your EVERYUP notification channel is connected correctly.</span>
-                    </p>
+                    <p className="text-[#ffffff]">ℹ️ {TEST_TITLE}</p>
+                    <p className="text-[#cbd5e1]">{TEST_MESSAGE}</p>
+                    <p className="pt-2 text-[#cbd5e1]">{testTime()}</p>
                     <p className="text-[#7C91A7] text-xs text-right">{now}</p>
                 </div>
             </div>
@@ -60,29 +54,10 @@ export function DiscordPreview({ name }: { name: string }) {
             {/* Message area */}
             <div className="bg-[#313338] px-3 pb-3 pt-1">
                 {/* Embed */}
-                <div className="border-l-4 border-[#3baa7c] bg-[#2b2d31] rounded-r-lg overflow-hidden">
+                <div className="border-l-4 border-[#3b82f6] bg-[#2b2d31] rounded-r-lg overflow-hidden">
                     <div className="px-3 py-2.5 space-y-2">
-                        {/* Embed title */}
-                        <p className="text-[#3baa7c]">✅ Service healthy: Notification Test</p>
-                        {/* Embed description */}
-                        <p className="text-[#dbdee1] leading-relaxed">
-                            This is a test notification. Your EVERYUP notification channel is connected correctly.
-                        </p>
-                        {/* Fields row */}
-                        <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 pt-1">
-                            <div>
-                                <p className="text-[#b5bac1] text-xs uppercase mb-0.5">Service ID</p>
-                                <p className="text-[#dbdee1]">test</p>
-                            </div>
-                            <div>
-                                <p className="text-[#b5bac1] text-xs uppercase mb-0.5">Status</p>
-                                <p className="text-[#dbdee1]">healthy</p>
-                            </div>
-                        </div>
-                        {/* Footer */}
-                        <p className="text-[#87898c] text-xs pt-1 border-t border-[#3f4147]">
-                            EVERYUP • {new Date().toISOString().slice(0, 10)}
-                        </p>
+                        <p className="text-[#ffffff]">ℹ️ {TEST_TITLE}</p>
+                        <p className="text-[#dbdee1] leading-relaxed">{TEST_MESSAGE}<br /><br />{testTime()}</p>
                     </div>
                 </div>
             </div>
@@ -107,30 +82,10 @@ export function SlackPreview({ name }: { name: string }) {
             {/* Message body */}
             <div className="bg-[#ffffff] dark:bg-[#1a1d21] px-3 py-2.5">
                 {/* Attachment with left colored border */}
-                <div className="border-l-4 border-[#2eb67d] pl-2.5 space-y-1.5">
-                    {/* Header section */}
-                    <p className="text-text">
-                        ✅ <span className="italic">Service healthy: Notification Test</span>
-                    </p>
-                    {/* Message section */}
-                    <p className="text-text-muted leading-relaxed">
-                        This is a test notification. Your EVERYUP notification channel is connected correctly.
-                    </p>
-                    {/* Fields row */}
-                    <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 pt-0.5">
-                        <div>
-                            <p className="text-text text-xs">Service ID</p>
-                            <p className="text-text-muted">test</p>
-                        </div>
-                        <div>
-                            <p className="text-text text-xs">Status</p>
-                            <p className="text-text-muted">healthy</p>
-                        </div>
-                    </div>
-                    {/* Context footer */}
-                    <p className="text-text-faint text-xs pt-1">
-                        EVERYUP • {new Date().toISOString().slice(0, 10).replace(/-/g, '-')} {new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
-                    </p>
+                <div className="border-l-4 border-[#3b82f6] pl-2.5 space-y-1.5">
+                    <p className="text-text">ℹ️ {TEST_TITLE}</p>
+                    <p className="text-text-muted leading-relaxed">{TEST_MESSAGE}</p>
+                    <p className="text-text-faint text-xs">{testTime()}</p>
                 </div>
             </div>
         </div>
@@ -139,9 +94,6 @@ export function SlackPreview({ name }: { name: string }) {
 
 // ─── Webhook · 이메일 · ntfy ──────────────────────────────────────────────────
 // 앱 화면을 흉내 낼 대상이 없어 우리 토큰으로 그린다. 문구는 서버(alerter/plain.go, webhook.go)의 테스트 전송과 같다.
-
-const TEST_TITLE = '[EveryUp] 테스트 알림';
-const TEST_MESSAGE = 'This is a test notification. Your EVERYUP notification channel is connected correctly.';
 
 /** 실제로 POST하는 JSON(WebhookPayload v1)의 테스트 전송 모양. */
 export function WebhookPreview(_props: { name: string }) {
@@ -168,7 +120,7 @@ export function EmailPreview(_props: { name: string }) {
             <p className="border-b border-border px-3 py-2.5 text-text">{TEST_TITLE}</p>
             <div className="space-y-2 px-3 py-2.5 leading-relaxed">
                 <p className="text-text-muted">{TEST_MESSAGE}</p>
-                <p className="text-text-faint">대상: Notification Test<br />시각: {new Date().toISOString().slice(0, 19).replace('T', ' ')}</p>
+                <p className="text-text-faint">{testTime()}</p>
             </div>
         </div>
     );

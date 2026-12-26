@@ -18,7 +18,7 @@ test('[01 audit] Docker environment states paused, unseen and delayed snapshots 
   // Docker Collector checks live in the containers tab of their Docker server, not on Uptime (ADR 0007, 0012).
   await page.goto('./servers/docker-host/containers');
   const table = page.getByRole('table', { name: '컨테이너 표' });
-  for (const [name, label] of [['Fresh up', '정상'], ['Fresh down', '장애'], ['Paused Docker', '일시정지'], ['Waiting Docker', '확인 대기'], ['Delayed Docker', '수집 지연']]) {
+  for (const [name, label] of [['Fresh up', '정상'], ['Fresh down', '장애'], ['Paused Docker', '일시정지'], ['Waiting Docker', '확인 대기'], ['Delayed Docker', '수신 끊김']]) {
     const row = table.getByRole('row').filter({ has: page.getByRole('link', { name, exact: true }) });
     await expect(row.getByText(label, { exact: true })).toBeVisible();
   }
@@ -41,7 +41,7 @@ test('Uptime lists independent monitors only (ADR 0007)', async ({ page }) => {
 test('an empty server uptime tab shows its add prompt and the server list still holds the Docker server', async ({ page }) => {
   const state = await uptimeFixture(page); state.monitors = [];
   await page.goto('./servers/server-1/uptime');
-  await expect(page.getByRole('heading', { name: '외부 업타임 모니터를 추가하세요' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '업타임 모니터를 추가하세요' })).toBeVisible();
   await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: /^서버/ }).click();
   await expect(page.getByRole('table', { name: '서버 목록' }).getByRole('link', { name: 'Production Docker', exact: true })).toBeVisible();
 });

@@ -33,26 +33,26 @@ describe('ack text', () => {
   const today = new Date();
   today.setHours(12, 41, 0, 0);
   it('names who and when', () => {
-    expect(ackLabel({ by: '김민준', at: today.toISOString(), source: 'screen' })).toBe('김민준이 12:41에 확인');
-    expect(ackLabel({ by: '박지호', at: today.toISOString(), source: 'link' })).toBe('박지호가 12:41에 확인');
+    expect(ackLabel({ by: '김민준', at: today.toISOString(), source: 'screen' })).toBe('김민준이 12:41에 확인 처리');
+    expect(ackLabel({ by: '박지호', at: today.toISOString(), source: 'link' })).toBe('박지호가 12:41에 확인 처리');
     expect(ackDetail({ by: '박지호', at: today.toISOString(), source: 'link' })).toBe('12:41, 알림 링크');
   });
   it('adds the date for an earlier day', () => {
     const earlier = new Date(today.getTime() - 3 * 86_400_000);
-    expect(ackLabel({ by: '김민준', at: earlier.toISOString(), source: 'screen' })).toMatch(/^김민준이 \d+월 \d+일 12:41에 확인$/);
+    expect(ackLabel({ by: '김민준', at: earlier.toISOString(), source: 'screen' })).toMatch(/^김민준이 \d+월 \d+일 12:41에 확인 처리$/);
   });
 });
 
 describe('repeat text', () => {
   it('summarises the rule setting', () => {
     expect(repeatSummary(0, 6)).toBe('끔');
-    expect(repeatSummary(600, 6)).toBe('확인할 때까지 10분마다, 최대 6회');
-    expect(repeatSummary(3600, 0)).toBe('확인할 때까지 1시간마다, 복구될 때까지');
-    expect(repeatSummary(5400, 6)).toBe('확인할 때까지 1시간 30분마다, 최대 6회');
+    expect(repeatSummary(600, 6)).toBe('확인 처리할 때까지 10분마다, 최대 6회');
+    expect(repeatSummary(3600, 0)).toBe('확인 처리할 때까지 1시간마다, 횟수 제한 없음');
+    expect(repeatSummary(5400, 6)).toBe('확인 처리할 때까지 1시간 30분마다, 최대 6회');
   });
   it('reports what was sent and why it stopped', () => {
-    expect(repeatStatus({ intervalSec: 600, sent: 2, max: 6 })).toBe('10분마다, 2/6회 보냄');
-    expect(repeatStatus({ intervalSec: 600, sent: 1, max: 0, stopped: 'acked' })).toBe('10분마다, 1회 보냄, 확인으로 중지');
+    expect(repeatStatus({ intervalSec: 600, sent: 2, max: 6 })).toBe('10분마다, 2/6회 발송');
+    expect(repeatStatus({ intervalSec: 600, sent: 1, max: 0, stopped: 'acked' })).toBe('10분마다, 1회 발송, 확인 처리로 중지');
   });
 });
 
@@ -69,7 +69,7 @@ describe('alertSummary', () => {
   });
   it('names the last alert, its channels and the repeat state', () => {
     const summary = alertSummary([start, { ...first, failed: undefined }, { at: at(10), kind: 'repeat', note: '반복 1/6', channels: ['Slack #ops'] }], repeat);
-    expect(summary).toEqual({ sent: '12:10:00에 보냄', detail: 'Slack #ops · 10분마다, 1/6회 보냄', failed: [] });
+    expect(summary).toEqual({ sent: '12:10:00 발송', detail: 'Slack #ops · 10분마다, 1/6회 발송', failed: [] });
   });
   it('says how often it will repeat before the first repeat', () => {
     expect(alertSummary([{ ...first, failed: undefined }], { ...repeat, sent: 0 }).detail).toBe('Slack #ops · 10분마다 반복');
@@ -81,8 +81,8 @@ describe('alertSummary', () => {
   });
   it('keeps the alert, not the acknowledgement notice, as the last one and says why repeats stopped', () => {
     const summary = alertSummary([start, { ...first, failed: undefined }, { at: at(5), kind: 'ack' }, { at: at(5), kind: 'notice', channels: ['Slack #ops'] }], { ...repeat, stopped: 'acked' });
-    expect(summary.sent).toBe('12:00:00에 보냄');
-    expect(summary.detail).toBe('Slack #ops · 10분마다, 1/6회 보냄, 확인으로 중지');
+    expect(summary.sent).toBe('12:00:00 발송');
+    expect(summary.detail).toBe('Slack #ops · 10분마다, 1/6회 발송, 확인 처리로 중지');
   });
 });
 
@@ -91,14 +91,14 @@ describe('timelineText', () => {
   it('words each kind of event', () => {
     expect(timelineText({ at, kind: 'start', message: 'HTTP 503' })).toEqual({ title: '장애 시작', detail: 'HTTP 503', tone: 'error' });
     expect(timelineText({ at, kind: 'start', message: '메모리 84.6%' }, 'warn')).toEqual({ title: '기준 초과 시작', detail: '메모리 84.6%', tone: 'warn' });
-    expect(timelineText({ at, kind: 'alert', rule: '결제 API 다운', channels: ['Slack #ops', 'Telegram 운영방'] }).detail)
-      .toBe("Slack #ops, Telegram 운영방 · 규칙 ‘결제 API 다운’");
+    expect(timelineText({ at, kind: 'alert', rule: '결제 API 장애', channels: ['Slack #ops', 'Telegram 운영방'] }).detail)
+      .toBe("Slack #ops, Telegram 운영방 · 규칙 ‘결제 API 장애’");
     expect(timelineText({ at, kind: 'repeat', note: '반복 2/6', channels: ['Slack #ops'], failed: ['Telegram 운영방'] }))
       .toEqual({ title: '반복 알림 2회째', detail: 'Slack #ops · 실패: Telegram 운영방', tone: 'sent' });
     expect(timelineText({ at, kind: 'ack', ack: { by: '박지호', at, source: 'link' } }))
-      .toEqual({ title: '박지호가 확인', detail: '알림 링크, 반복 알림 중지', tone: 'healthy' });
+      .toEqual({ title: '박지호가 확인 처리', detail: '알림 링크, 반복 알림 중지', tone: 'healthy' });
     expect(timelineText({ at, kind: 'recovered' }).title).toBe('복구');
-    expect(timelineText({ at, kind: 'notice' }).title).toBe('확인 알림 보냄');
-    expect(timelineText({ at, kind: 'recovery' }).title).toBe('복구 알림 보냄');
+    expect(timelineText({ at, kind: 'notice' }).title).toBe('확인 처리 알림 발송');
+    expect(timelineText({ at, kind: 'recovery' }).title).toBe('복구 알림 발송');
   });
 });

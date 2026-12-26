@@ -76,7 +76,7 @@ describe('metric board order and summary', () => {
     expect(order.map(item => item.metricName)).toEqual(['queue.depth', 'app.z', 'app.a', 'http.server.duration', 'jvm.memory.used']);
   });
 
-  // 같은 분류 안은 이름이 아니라 신호 역할 순서다: 두 worker의 같은 지표가 같은 칸에 온다.
+  // 같은 분류 안은 이름이 아니라 신호 역할 순서다: 두 worker의 같은 메트릭이 같은 칸에 온다.
   it('orders a group by signal role: throughput, latency, queue', () => {
     const m = (metricName: string, metricType: string) => ({ metricName, metricType }) as OtelMetricName;
     const order = orderMetrics([m('queue.messages.pending', 'gauge'), m('messaging.process.duration', 'histogram'), m('billing.jobs.completed', 'sum')], () => 0, []);
@@ -88,16 +88,16 @@ describe('metric board order and summary', () => {
 
 describe('summary headline counts only metrics that have a threshold', () => {
   it('no threshold anywhere is neutral, not "0 over"', () => {
-    expect(summaryHeadline({ count: 2, breached: 0, unset: 2, unknown: 0 })).toEqual({ text: '기준이 설정된 지표 없음', tone: 'neutral' });
+    expect(summaryHeadline({ count: 2, breached: 0, unset: 2, unknown: 0 })).toEqual({ text: '기준이 설정된 메트릭 없음', tone: 'neutral' });
   });
   it('all within thresholds is green', () => {
-    expect(summaryHeadline({ count: 3, breached: 0, unset: 0, unknown: 0 })).toEqual({ text: '모든 지표 기준 이내', tone: 'ok' });
-    expect(summaryHeadline({ count: 5, breached: 0, unset: 2, unknown: 0 })).toEqual({ text: '기준 있는 3개 모두 기준 이내', tone: 'ok', rest: '2개 기준 미설정' });
+    expect(summaryHeadline({ count: 3, breached: 0, unset: 0, unknown: 0 })).toEqual({ text: '모든 메트릭 기준 이내', tone: 'ok' });
+    expect(summaryHeadline({ count: 5, breached: 0, unset: 2, unknown: 0 })).toEqual({ text: '기준이 있는 메트릭 3개 모두 기준 이내', tone: 'ok', rest: '기준 미설정 2개' });
   });
-  // 임계값 초과는 서버 판정과 같은 확인 필요(attn)다. 기준 미설정 개수는 판정 글자에서 뗀다.
+  // 기준 초과는 서버 판정과 같은 확인 필요(attn)다. 기준 미설정 개수는 판정 글자에서 뗀다.
   it('breaches name the judged total and the unset rest', () => {
-    expect(summaryHeadline({ count: 9, breached: 1, unset: 5, unknown: 0 })).toEqual({ text: '1개 임계값 초과', tone: 'attn', rest: '5개 기준 미설정' });
-    expect(summaryHeadline({ count: 4, breached: 2, unset: 0, unknown: 0 })).toEqual({ text: '2개 임계값 초과', tone: 'attn' });
+    expect(summaryHeadline({ count: 9, breached: 1, unset: 5, unknown: 0 })).toEqual({ text: '기준 초과 1개', tone: 'attn', rest: '기준 미설정 5개' });
+    expect(summaryHeadline({ count: 4, breached: 2, unset: 0, unknown: 0 })).toEqual({ text: '기준 초과 2개', tone: 'attn' });
   });
   it('undecided metrics never read as all clear', () => {
     expect(summaryHeadline({ count: 3, breached: 0, unset: 0, unknown: 1 }).tone).toBe('neutral');

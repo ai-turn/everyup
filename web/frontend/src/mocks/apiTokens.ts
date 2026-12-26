@@ -14,7 +14,7 @@ function seed() {
   tokens = [
     { id: 5, name: 'ci-deploy', prefix: 'eu_a1b2…9xyz', scope: 'write', created_by: 1, creator_name: '데모 관리자', creator_role: 'admin', expires_at: at(89 * DAY), last_used_at: at(-3 * 60_000), last_used_ip: '10.0.4.21', created_at: at(-DAY) },
     { id: 4, name: 'backup-report', prefix: 'eu_k8Lm…Q2rt', scope: 'read', created_by: 1, creator_name: '데모 관리자', creator_role: 'admin', expires_at: at(5 * DAY), last_used_at: at(-26 * 3_600_000), last_used_ip: '10.0.4.30', created_at: at(-25 * DAY) },
-    // 만든 사람이 읽기 전용이 된 쓰기 토큰: 목록이 `읽기`와 까닭을 보인다.
+    // 만든 계정이 읽기 전용이 된 쓰기 토큰: 목록이 `읽기`와 까닭을 보인다.
     { id: 3, name: 'staging-deploy', prefix: 'eu_t4Wd…7bNs', scope: 'write', created_by: 3, creator_name: '박지호', creator_role: 'viewer', expires_at: at(322 * DAY), last_used_at: at(-2 * 3_600_000), last_used_ip: '10.0.4.35', created_at: at(-43 * DAY) },
     { id: 2, name: 'grafana-readonly', prefix: 'eu_f7qk…m2ab', scope: 'read', created_by: 2, creator_name: '이서연', creator_role: 'admin', expires_at: null, last_used_at: at(-14 * 3_600_000), last_used_ip: '10.0.4.8', created_at: at(-60 * DAY) },
     { id: 1, name: 'terraform-staging', prefix: 'eu_9hd3…q0pe', scope: 'write', created_by: 1, creator_name: '데모 관리자', creator_role: 'admin', expires_at: at(-12 * DAY), last_used_at: at(-33 * DAY), last_used_ip: '10.0.4.21', created_at: at(-102 * DAY) },

@@ -20,7 +20,7 @@ export function useRequestWindow(range: GlobalTimeRange, refreshKey: number = 0)
   }, [range, refreshKey]);
 }
 
-/** 상태 코드 필터: 대역(`5xx`) 또는 오류 묶음에서 고른 정확한 코드(`503`). 목록 조회의 minStatus/maxStatus가 된다. */
+/** 상태 코드 필터: 대역(`5xx`) 또는 오류 유형에서 고른 정확한 코드(`503`). 목록 조회의 minStatus/maxStatus가 된다. */
 export type StatusClass = '2xx' | '3xx' | '4xx' | '5xx';
 export type StatusFilter = StatusClass | `${number}`;
 const STATUS_CLASSES: StatusClass[] = ['2xx', '3xx', '4xx', '5xx'];

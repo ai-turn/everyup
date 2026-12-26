@@ -100,7 +100,7 @@ test.describe('at 1440x1000', () => {
     await expect(panel(page).getByText('확인 필요', { exact: true }).first()).toBeVisible();
     await expect(page.locator('section', { has: page.getByRole('heading', { name: '메모리', exact: true }) })).toContainText('72.8%');
     await expect(page.getByRole('heading', { name: 'edge-host-01' })).toHaveCount(1);
-    await expect(panel(page).getByRole('heading', { name: '인프라 추세' })).toHaveCount(0);
+    await expect(panel(page).getByRole('heading', { name: '인프라 추이' })).toHaveCount(0);
 
     await panel(page).getByRole('button', { name: '24시간', exact: true }).click();
     await expect(page).toHaveURL(/[?&]range=24h/);

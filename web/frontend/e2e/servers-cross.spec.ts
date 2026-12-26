@@ -84,7 +84,7 @@ test('the command palette finds servers', async ({ page }) => {
   await page.goto('./');
   await page.getByRole('button', { name: /^검색/ }).first().click();
   const palette = page.getByRole('dialog', { name: '검색' });
-  await expect(palette.getByRole('combobox')).toHaveAttribute('placeholder', '서버, 대상, 메뉴 검색…');
+  await expect(palette.getByRole('combobox')).toHaveAttribute('placeholder', '서버, 앱, 모니터, 메뉴 검색…');
   await palette.getByRole('combobox').fill('edge-host');
   // 그 서버의 모니터와 앱도 보조 문구(edge-host-01의 모니터)로 걸린다. 서버 자신은 이름이 edge-host-01로 시작한다.
   const option = palette.getByRole('option', { name: /^edge-host-01/ });
@@ -110,8 +110,8 @@ test.describe('against the API', () => {
     await page.goto('./');
     await expect(page.getByText('일부 정보를 불러오지 못했습니다')).toBeVisible();
     await expect(page.getByText(/업타임[^.]* 정보는/)).toBeVisible();
-    await expect(attention(page)).not.toContainText(/^장애·확인 필요 없음/);
-    await expect(attention(page)).toContainText('불러온 영역에서는 장애·확인 필요 없음');
+    await expect(attention(page)).not.toContainText(/^장애·확인 필요 서버 없음/);
+    await expect(attention(page)).toContainText('불러온 정보에는 장애·확인 필요 서버 없음');
   });
 
   test('an overview with no servers offers to add a server, Docker hosts included', async ({ page }) => {

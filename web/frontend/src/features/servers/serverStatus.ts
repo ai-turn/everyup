@@ -67,7 +67,7 @@ export function infrastructureState(resource: InfrastructureResource): TargetSta
   if (!resource.isActive) return { state: 'idle', detail: '연결 중지됨' };
   // 설치 전인 Docker Collector의 호스트. 이상이 아니라 아직 시작하지 않은 것이라 Collector와 같이 대기다(environmentState).
   if (resource.adapter === 'everyup-agent' && !resource.lastSeenAt) return { state: 'idle', detail: '설치 대기' };
-  if (!isCollectorFresh(resource.lastSeenAt)) return { state: 'warn', detail: '데이터 확인 필요' };
+  if (!isCollectorFresh(resource.lastSeenAt)) return { state: 'warn', detail: resource.lastSeenAt ? '인프라 수신 끊김' : '인프라 수신 대기' };
   const peak = peakUsage(resource);
   if (peak >= WARNING_PCT) {
     const label = USAGE.find(([key]) => resource[key] === peak)?.[1] ?? '사용률';
@@ -137,7 +137,7 @@ export interface ServerRow {
    * (서버 상태, 원인, 기능별 상태, 수치에 쓰지 않는다). 서버 목록 자체를 불러오지 못한 경우는 여기에 들어가지 않는다.
    */
   staleCapabilities: ServerCapability[];
-  /** 임계값을 넘은 지표가 있는 앱의 ID(지금 불러온 앱 가운데 연결이 켜진 것). 메트릭 기능에서 확인 필요다. */
+  /** 임계값을 넘은 메트릭이 있는 앱의 ID(지금 불러온 앱 가운데 연결이 켜진 것). 메트릭 기능에서 확인 필요다. */
   breachedApps: string[];
   /** 최근 10분의 API 오류율이 기준을 넘은 앱의 ID(연결이 켜진 것). API 요청 기능에서 확인 필요다. */
   apiErrorApps: string[];
@@ -146,7 +146,7 @@ export interface ServerRow {
 }
 
 /** API 요청과 메트릭의 확인 필요는 두 가지 까닭이 있다. 기준을 넘은 것이 데이터 대기보다 먼저 보인다. */
-export const BREACHED_LABEL = { api: '오류율 기준 초과', metrics: '임계값 초과' } as const;
+export const BREACHED_LABEL = { api: '오류율 기준 초과', metrics: '기준 초과' } as const;
 
 /** API 오류율을 뺀 판정에 쓰는 행. 오류율을 바로 옆에서 따로 말하는 자리(앱 머리말, 앱 범위 줄, 트레이스 탭)가 쓴다. */
 export const withoutErrorRate = (row: ServerRow): ServerRow => ({ ...row, apiErrorApps: [] });
@@ -158,7 +158,7 @@ function errorRateDetail(requests: ApiRequestCount | undefined): string | undefi
 }
 
 /**
- * 앱의 기능별 상태와 문구. API 요청은 최근 10분의 오류율이, 메트릭은 지표가 기준을 넘으면 확인 필요다.
+ * 앱의 기능별 상태와 문구. API 요청은 최근 10분의 오류율이, 메트릭은 메트릭이 기준을 넘으면 확인 필요다.
  * 로그는 수신 여부만 본다.
  */
 export function appCapabilityState(row: ServerRow, capability: 'logs' | 'api' | 'metrics', app: ObservedService): { state: StatusTone; label: string } {
@@ -194,14 +194,14 @@ export function appPanelStatus(row: ServerRow, capability: 'logs' | 'api' | 'met
 export function infrastructurePanelStatus(resource: InfrastructureResource, stale: boolean): PanelStatus {
   if (stale) return UNVERIFIED;
   const { state, detail, threshold } = infrastructureState(resource);
-  // 사용률이면 그 값과 기준, 수집 문제면 목록과 같은 수집 상태 문구(수신 대기, 수집 지연). "확인 필요 데이터 확인 필요"처럼 되풀이하지 않는다.
+  // 사용률이면 그 값과 기준, 수집 문제면 목록과 같은 수집 상태 문구(수신 대기, 수신 끊김). "확인 필요 수신 끊김"처럼 되풀이하지 않는다.
   const reason = state === 'healthy' ? undefined
     : threshold !== undefined ? withThreshold(detail, threshold)
       : state === 'warn' ? COLLECTION_STATUS_LABEL[infraCollection(resource)] : detail;
   return { tone: state, label: STATE_LABEL[state], detail: reason, stale: false };
 }
 
-const DOCKER_SILENT = 'Docker Collector 보고 없음';
+const DOCKER_SILENT = 'Docker Collector 수신 끊김';
 
 /**
  * 기능 전체의 상태 문구(탭의 상태 점, 개요의 기능 행). 기준을 넘은 앱이나 컨테이너가 있으면 그 까닭을 쓴다.
@@ -254,7 +254,7 @@ export const countTargets = (targets: ServerTargets): TargetCounts =>
 
 /** 종류별 개수를 문구로. 0개인 종류는 뺀다. */
 export const targetCountLabels = (counts: TargetCounts): string[] =>
-  ([['업타임 모니터', counts.monitors], ['앱', counts.apps], ['인프라 리소스', counts.infrastructure]] as const)
+  ([['업타임 모니터', counts.monitors], ['앱', counts.apps], ['인프라', counts.infrastructure]] as const)
     .filter(([, count]) => count > 0).map(([label, count]) => `${label} ${count}개`);
 
 // 앱 페이지의 첫 탭은 API 요청 > 로그 > 메트릭 순서로 고른다(증상 먼저, DESIGN.md §4.7).
@@ -301,7 +301,7 @@ export function buildServerRows(input: {
   services?: AgentServiceFlat[] | null;
   /** null은 조회 실패, 없으면 이 화면이 쓰지 않는 값이다(errorLogs를 만들지 않고 불러오지 못한 것으로도 보지 않는다). */
   logSummaries?: LogServiceSummary[] | null;
-  /** 모든 앱의 지표 목록(임계값 초과 판정용). null은 조회 실패: 수신 여부만으로 판정한다. */
+  /** 모든 앱의 메트릭 목록(기준 초과 판정용). null은 조회 실패: 수신 여부만으로 판정한다. */
   metricCatalog?: ObservedServiceMetricName[] | null;
   /** 앱과 컨테이너의 최근 10분 요청 수와 오류 수(API 오류율 판정용). null은 조회 실패: 오류율을 빼고 판정한다. */
   requestCounts?: ApiRequestCount[] | null;
@@ -314,9 +314,9 @@ export function buildServerRows(input: {
     apps: Boolean(input.apps) && !input.stale?.apps,
     infrastructure: Boolean(input.infrastructure) && !input.stale?.infrastructure,
   };
-  // 앱마다 임계값을 넘은 지표. 옛 메트릭 목록과 같이 연결을 끈 앱은 판정하지 않는다.
+  // 앱마다 임계값을 넘은 메트릭. 옛 메트릭 목록과 같이 연결을 끈 앱은 판정하지 않는다.
   const breaches = new Map<string, ObservedServiceMetricName[]>();
-  // Docker 컨테이너의 지표는 `Collector/컨테이너 키`로 모은다. 앱과 같이 그 컨테이너를 확인 필요로, 서버의 메트릭 탭을 ▲로 만든다.
+  // Docker 컨테이너의 메트릭은 `Collector/컨테이너 키`로 모은다. 앱과 같이 그 컨테이너를 확인 필요로, 서버의 메트릭 탭을 ▲로 만든다.
   const containerBreaches = new Map<string, ObservedServiceMetricName[]>();
   for (const metric of input.metricCatalog ?? []) {
     if (!metric.breached) continue;
@@ -325,7 +325,7 @@ export function buildServerRows(input: {
     target.set(key, [...(target.get(key) ?? []), metric]);
   }
   const breachedDetail = (breached: ObservedServiceMetricName[]) =>
-    // 첫 지표 이름과 까닭(임계값 초과), 나머지 개수: `CPU 사용률 임계값 초과 외 2개`.
+    // 첫 메트릭 이름과 까닭(기준 초과), 나머지 개수: `CPU 사용률 기준 초과 외 2개`.
     `${metricTitle(breached[0])} ${BREACHED_LABEL.metrics}${breached.length > 1 ? ` 외 ${breached.length - 1}개` : ''}`;
   const breachedOf = (app: ObservedService) => (app.isActive && app.signals.includes('metrics') ? breaches.get(app.id) ?? [] : []);
   const requestCounts = new Map((input.requestCounts ?? []).map((one) => [one.serviceId ?? `${one.agentId}/${one.serviceKey ?? ''}`, one]));
@@ -384,8 +384,8 @@ export function buildServerRows(input: {
       // 수집 중인 Docker Collector도 후보다(정상): Docker Collector만 있는 서버가 '연결한 대상 없음'이 되지 않게.
       ...(docker ? [{
         kind: 'docker' as const, id: docker.id, name: docker.name, state: dockerTone!,
-        detail: dockerState === 'install' ? '설치 대기' : dockerState === 'delayed' ? 'Docker Collector 보고 없음' : '수집 중',
-        text: dockerState === 'install' ? 'Docker Collector 설치 대기' : dockerState === 'delayed' ? 'Docker Collector 보고 없음' : 'Docker Collector 수집 중',
+        detail: dockerState === 'install' ? '설치 대기' : dockerState === 'delayed' ? 'Docker Collector 수신 끊김' : '수집 중',
+        text: dockerState === 'install' ? 'Docker Collector 설치 대기' : dockerState === 'delayed' ? 'Docker Collector 수신 끊김' : 'Docker Collector 수집 중',
         to: serverPath(server.id), observedAt: docker.lastSeenAt,
       }] : []),
       ...(input.services ? containers : []).map((service) => {
@@ -518,14 +518,14 @@ export function matchServerTargets(row: ServerRow, query: string, catalog: Obser
   return names.length ? names : null;
 }
 
-const INFRA_TAKEN = '인프라 리소스가 이미 있습니다';
+const INFRA_TAKEN = '이미 인프라가 연결되어 있습니다';
 const DOCKER_TAKEN = 'Docker Collector가 이미 있습니다';
 
-// OpenTelemetry Collector로 직접 연결한 인프라 리소스. Docker Collector의 호스트 지표(`everyup-agent`)는 Docker Collector를 따른다.
+// OpenTelemetry Collector로 직접 연결한 인프라. Docker Collector의 호스트 메트릭(`everyup-agent`)는 Docker Collector를 따른다.
 export const otelInfrastructure = (row: ServerRow) => row.targets.infrastructure?.adapter === 'otel-collector' ? row.targets.infrastructure : undefined;
 
 /**
- * 이 서버(row)와 고른 서버들을 합칠 때의 규칙(같은 호스트 합치기, ADR 0012). 고르지 않은 후보를 막는 까닭과, 호스트 지표 출처를
+ * 이 서버(row)와 고른 서버들을 합칠 때의 규칙(같은 호스트 합치기, ADR 0012). 고르지 않은 후보를 막는 까닭과, 인프라 출처를
  * 골라야 하는지를 정한다. 서버 하나에 Docker Collector와 OpenTelemetry 인프라 리소스는 각각 하나다.
  */
 export function mergeRules(row: ServerRow, selected: ServerRow[], checked: ReadonlySet<string>, infraUnknown: boolean) {
@@ -537,7 +537,7 @@ export function mergeRules(row: ServerRow, selected: ServerRow[], checked: Reado
     if (dockerTaken && candidate.targets.docker) return DOCKER_TAKEN;
     return infraTaken && otelInfrastructure(candidate) ? INFRA_TAKEN : null;
   };
-  // 합친 서버의 Docker Collector가 호스트 지표를 모으고 OpenTelemetry Collector 리소스도 있으면 출처를 고른다.
+  // 합친 서버의 Docker Collector가 인프라를 수집하고 OpenTelemetry Collector 리소스도 있으면 출처를 고른다.
   const docker = merged.find((candidate) => candidate.targets.docker);
   const needsInfraSource = Boolean(docker && dockerCollects(docker.targets, 'infrastructure')) && merged.some((candidate) => otelInfrastructure(candidate));
   return { blockedBy, needsInfraSource };

@@ -67,14 +67,14 @@ test('connecting infrastructure to an empty server shows the setup once and then
   // 키를 복사하기 전에 닫으려 하면 한 번 묻는다. 돌아가면 키가 그대로 있다.
   await dialog.getByRole('button', { name: '인프라 보기' }).click();
   const unsaved = page.getByRole('dialog', { name: 'API Key를 복사하지 않았습니다' });
-  await unsaved.getByRole('button', { name: '돌아가기' }).click();
+  await unsaved.getByRole('button', { name: '취소' }).click();
   await expect(unsaved).toHaveCount(0);
   await copyCommand.click();
   await dialog.getByRole('button', { name: '인프라 보기' }).click();
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(new RegExp(`/servers/${EMPTY}/infrastructure$`));
   await expect(infraHeading(page)).toBeAttached();
-  await expect(panel(page).getByRole('heading', { name: '첫 메트릭을 기다리는 중입니다' })).toBeVisible();
+  await expect(panel(page).getByRole('heading', { name: '메트릭 수신 대기' })).toBeVisible();
   // 서버 이름으로 만들었으므로 상태 줄에 리소스 이름을 따로 적지 않는다.
   await expect(panel(page).getByText('staging-empty', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('status').filter({ hasText: '인프라를 연결했습니다' })).toBeVisible();
@@ -89,7 +89,7 @@ test('moving infrastructure skips servers that have one and opens it on the new 
   await expect(dialog.getByRole('radio', { name: /^batch-host-01/ })).toBeDisabled();
   await expect(dialog.getByRole('radio', { name: /^edge-host-01/ })).toHaveCount(0);
   await dialog.getByRole('radio', { name: 'payments-api' }).check();
-  await dialog.getByRole('button', { name: '옮기기' }).click();
+  await dialog.getByRole('button', { name: '다른 서버로 옮기기' }).click();
 
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(/\/servers\/server_mock_payments_api\/infrastructure$/);
@@ -97,7 +97,7 @@ test('moving infrastructure skips servers that have one and opens it on the new 
   await expect(infraHeading(page)).toBeAttached();
   // 리소스 이름이 서버 이름과 다르면 상태 줄에 함께 적는다.
   await expect(panel(page).getByText('edge-host-01', { exact: true })).toBeVisible();
-  await expect(page.getByRole('status').filter({ hasText: '인프라 리소스를 옮겼습니다' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '인프라를 옮겼습니다' })).toBeVisible();
   await expect(panel(page)).toBeFocused();
 
   await page.goBack();
@@ -131,7 +131,7 @@ test.describe('collection states outside the demo data', () => {
     });
   }
 
-  // 수집 지연·연결 중지와 사용률 기준 문구는 serverStatus.test.ts의 infrastructurePanelStatus가 본다. 여기서는 상태 줄에 연결되는지만 본다.
+  // 수신 끊김·연결 중지와 사용률 기준 문구는 serverStatus.test.ts의 infrastructurePanelStatus가 본다. 여기서는 상태 줄에 연결되는지만 본다.
   for (const [name, changes, label, reason] of [
     ['not received yet', {}, '확인 필요', '수신 대기'],
   ] as const) {
@@ -141,7 +141,7 @@ test.describe('collection states outside the demo data', () => {
       const status = panel(page).getByText(label, { exact: true });
       await expect(status).toBeVisible();
       await expect(panel(page).getByText(reason, { exact: true })).toBeVisible();
-      await expect(panel(page).getByText('데이터 확인 필요')).toHaveCount(0);
+      await expect(panel(page).getByText('수신 끊김')).toHaveCount(0);
     });
   }
 });

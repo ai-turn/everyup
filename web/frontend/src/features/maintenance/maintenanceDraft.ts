@@ -74,12 +74,12 @@ export function validateDraft(draft: MaintenanceInput, now = Date.now()): DraftE
   if (!draft.name.trim()) errors.name = '이름을 입력하세요';
   if (draft.serverIds.length + draft.monitorIds.length === 0) errors.targets = '대상을 하나 이상 선택하세요';
   const [start, end] = draft.repeat === 'once' ? [draft.startsAt, draft.endsAt] : [draft.startTime, draft.endTime];
-  if (!start) errors.start = end ? '시작을 입력하세요' : '시작과 종료를 입력하세요';
-  else if (!end) errors.end = '종료를 입력하세요';
+  if (!start) errors.start = end ? '시작 시각을 입력하세요' : '시작 시각과 종료 시각을 입력하세요';
+  else if (!end) errors.end = '종료 시각을 입력하세요';
   else if (draft.repeat === 'once') {
-    if (Date.parse(end) <= Date.parse(start)) errors.end = '종료를 시작보다 늦게 정하세요';
-    else if (Date.parse(end) <= now) errors.end = '이미 끝난 시간입니다. 종료를 지금 이후로 정하세요';
-  } else if (start === end) errors.end = '종료를 시작과 다른 시각으로 정하세요';
+    if (Date.parse(end) <= Date.parse(start)) errors.end = '종료 시각을 시작 시각보다 늦게 설정하세요';
+    else if (Date.parse(end) <= now) errors.end = '이미 지난 시각입니다. 종료 시각을 현재 시각 이후로 설정하세요';
+  } else if (start === end) errors.end = '종료 시각을 시작 시각과 다르게 설정하세요';
   if (draft.repeat === 'weekly' && draft.weekdays.length === 0) errors.weekdays = '요일을 하나 이상 선택하세요';
   return errors;
 }

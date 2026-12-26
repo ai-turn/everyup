@@ -17,8 +17,8 @@ import { advancedSummary, BODY_METHODS, draftOf, EMPTY_DRAFT, FIELD_ORDER, input
 import { ChevronDown, Plus, X } from 'lucide-react';
 
 const ALERT_ON_DOWN = {
-  check: '장애와 복구 때 한 번씩, 켜진 모든 채널로 보냅니다.',
-  push: '신호가 늦거나 실패를 알릴 때와 다시 올 때 한 번씩, 켜진 모든 채널로 보냅니다.',
+  check: '장애가 생기거나 복구되면 켜진 채널 전체로 알림을 한 번씩 보냅니다.',
+  push: '신호가 늦거나 실패 신호가 오면, 그리고 복구되면 켜진 채널 전체로 알림을 한 번씩 보냅니다.',
   noChannel: '켜진 알림 채널이 없습니다. 채널을 추가하면 그때부터 알림이 옵니다.',
 };
 const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'];
@@ -59,7 +59,7 @@ function PushFields({ draft, errors, fieldId, update }: FieldsProps) {
         <DurationInput id={fieldId('every')} label="작업 주기" amount={draft.every} unit={draft.everyUnit} invalid={Boolean(errors.every)}
           onAmount={(value) => update('every', value)} onUnit={(value) => update('everyUnit', value)} />
       </Field>
-      <Field label="유예 시간" htmlFor={fieldId('grace')} error={errors.grace} hint="주기가 지나도 이만큼 더 기다립니다.">
+      <Field label="유예 시간" htmlFor={fieldId('grace')} error={errors.grace} hint="이 시간이 더 지나도 신호가 없으면 장애로 기록합니다">
         <DurationInput id={fieldId('grace')} label="유예 시간" amount={draft.grace} unit={draft.graceUnit} invalid={Boolean(errors.grace)}
           onAmount={(value) => update('grace', value)} onUnit={(value) => update('graceUnit', value)} />
       </Field>
@@ -113,13 +113,13 @@ function CheckFields({ draft, errors, fieldId, update }: FieldsProps) {
     </div>
     {draft.type === 'tcp' && <PortFields draft={draft} errors={errors} fieldId={fieldId} update={update} />}
     {draft.type === 'http' && (
-      <Field label="기대 상태 코드" htmlFor={fieldId('expectedStatus')} required error={errors.expectedStatus} hint="응답 코드가 이 값과 다르면 실패로 기록합니다.">
+      <Field label="성공 상태 코드" htmlFor={fieldId('expectedStatus')} required error={errors.expectedStatus} hint="상태 코드가 이 값과 다르면 실패로 기록합니다">
         <Input id={fieldId('expectedStatus')} type="number" inputMode="numeric" invalid={Boolean(errors.expectedStatus)} value={draft.expectedStatus} onChange={(event) => update('expectedStatus', event.target.value)} />
       </Field>
     )}
     <div className="grid grid-cols-2 gap-3">
       {/* 입력 범위는 오류가 나기 전에 라벨에서 보인다. */}
-      <Field label="확인 주기 (초, 5 이상)" htmlFor={fieldId('interval')} required error={errors.interval}>
+      <Field label="체크 주기 (초, 5 이상)" htmlFor={fieldId('interval')} required error={errors.interval}>
         <Input id={fieldId('interval')} type="number" inputMode="numeric" invalid={Boolean(errors.interval)} value={draft.interval} onChange={(event) => update('interval', event.target.value)} />
       </Field>
       <Field label="타임아웃 (초, 0.1 이상)" htmlFor={fieldId('timeout')} required error={errors.timeout}>
@@ -227,7 +227,7 @@ export function UptimeMonitorDialog({
             <Input id={fieldId('name')} invalid={Boolean(errors.name)} value={draft.name} onChange={(event) => update('name', event.target.value)} placeholder="예: 공개 API" />
           </Field>
           {/* 방식은 만든 뒤 바꿀 수 없다(저장된 기록의 뜻이 달라진다). 꺼진 이유를 칸 아래에 말한다. */}
-          <Field label="방식" htmlFor={fieldId('type')} hint={monitor ? '만든 뒤에는 바꿀 수 없습니다.' : push ? '백업 같은 정기 작업이 끝날 때마다 EveryUp 주소를 호출합니다. 신호가 끊기면 장애로 기록합니다.' : undefined}>
+          <Field label="방식" htmlFor={fieldId('type')} hint={monitor ? '만든 뒤에는 바꿀 수 없습니다.' : push ? '백업 같은 정기 작업이 끝날 때마다 보내는 신호를 받습니다. 신호가 끊기면 장애로 기록합니다.' : undefined}>
             <Select id={fieldId('type')} aria-label="방식" value={draft.type} onChange={(event) => update('type', event.target.value as UptimeMonitorType)} disabled={Boolean(monitor)}>
               {MONITOR_TYPE_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </Select>
@@ -251,7 +251,7 @@ export function UptimeMonitorDialog({
           <Button type="button" variant="secondary" onClick={onClose} disabled={saving}>취소</Button>
           <Button type="submit" loading={saving}>
             {!monitor && <Plus />}
-            {monitor ? '저장' : '추가'}
+            {monitor ? '저장' : '모니터 추가'}
           </Button>
         </div>
       </form>
@@ -273,16 +273,16 @@ function HttpAdvanced({ draft, errors, fieldId, update, open, onOpenChange }: {
   return (
     <details open={open} onToggle={(event) => onOpenChange(event.currentTarget.open)} className="group">
       <summary className="-mx-3 flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md px-3 type-control text-text transition-colors hover:bg-hover-fill active:bg-press-fill sm:min-h-9">
-        고급
+        고급 설정
         {summary && <span className="min-w-0 truncate type-caption text-text-muted">{summary}</span>}
         <ChevronDown className="ml-auto shrink-0 text-text-faint transition-transform group-open:rotate-180" />
       </summary>
       <div className="space-y-heading pt-2">
-        <Field label="응답 키워드" htmlFor={fieldId('keyword')} hint="응답 앞 64KB에서 찾고, 조건에 맞지 않으면 실패로 기록합니다.">
+        <Field label="응답 키워드" htmlFor={fieldId('keyword')} hint="응답 바디의 처음 64KB에서 찾고, 조건과 다르면 실패로 기록합니다">
           <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2">
             <Select aria-label="키워드 조건" value={draft.keywordMode} onChange={(event) => update('keywordMode', event.target.value as UptimeKeywordMode)}>
-              <option value="contains">있어야 함</option>
-              <option value="absent">없어야 함</option>
+              <option value="contains">포함</option>
+              <option value="absent">미포함</option>
             </Select>
             <Input id={fieldId('keyword')} value={draft.keyword} onChange={(event) => update('keyword', event.target.value)} placeholder="예: ok" />
           </div>
@@ -303,7 +303,7 @@ function HttpAdvanced({ draft, errors, fieldId, update, open, onOpenChange }: {
           <Textarea id={fieldId('headers')} mono rows={3} className="resize-y" invalid={Boolean(errors.headers)} value={draft.headers} onChange={(event) => update('headers', event.target.value)} placeholder="Authorization: Bearer …" />
         </Field>
         {BODY_METHODS.has(draft.method) && (
-          <Field label="본문" htmlFor={fieldId('body')}>
+          <Field label="바디" htmlFor={fieldId('body')}>
             <Textarea id={fieldId('body')} mono rows={3} className="resize-y" value={draft.body} onChange={(event) => update('body', event.target.value)} placeholder={'{"ping": true}'} />
           </Field>
         )}

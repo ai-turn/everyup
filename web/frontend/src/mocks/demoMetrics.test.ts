@@ -3,7 +3,7 @@ import { mockRouter } from '../services/mockRouter';
 import type { MockScenario } from './demoScenario';
 import type { AlertRule, AgentServiceFlat, MetricQueryResult, ObservedService, OtelMetricHealth } from '../services/api';
 
-// 서버 메트릭 탭(전체 보기) 데모: 세 서버의 지표가 24시간 표본, 기준 초과·회복·이내·미설정, 수집 공백을 모두 보인다. SCENARIOS.md.
+// 서버 메트릭 탭(전체 보기) 데모: 세 서버의 메트릭이 24시간 표본, 기준 초과·복구·이내·미설정, 수집 공백을 모두 보인다. SCENARIOS.md.
 
 function inScenario<T>(scenario: MockScenario, read: () => T): T {
   const global = globalThis as { window?: unknown };
@@ -15,7 +15,7 @@ function inScenario<T>(scenario: MockScenario, read: () => T): T {
 const over = (value: number, rule: AlertRule) => rule.operator === 'gt' ? value > rule.threshold : rule.operator === 'gte' ? value >= rule.threshold
   : rule.operator === 'lt' ? value < rule.threshold : rule.operator === 'lte' ? value <= rule.threshold : value === rule.threshold;
 
-// 서버의 앱·컨테이너 지표마다 `대상/지표 → 상태`. 상태는 health(지금)와 24시간 표본(이력)으로 판정한다.
+// 서버의 앱·컨테이너 메트릭마다 `대상/메트릭 → 상태`. 상태는 health(지금)와 24시간 표본(이력)으로 판정한다.
 function statuses(serverId: string) {
   const rules = mockRouter<AlertRule[]>('/alert-rules').filter(rule => rule.isEnabled && rule.metric === 'otel_metric');
   const apps = mockRouter<ObservedService[]>('/observed-services').filter(app => app.serverId === serverId && app.signals.includes('metrics'));
@@ -35,7 +35,7 @@ function statuses(serverId: string) {
       expect(query.pointsTruncated).toBe(false);
       const mine = target.rules.filter(rule => rule.metricName === meta.metricName);
       const hit = query.points.some(point => mine.some(rule => over(point.value, rule)));
-      result[`${target.name}/${meta.metricName}`] = meta.breached ? '초과' : !mine.length ? '미설정' : hit ? '회복' : '이내';
+      result[`${target.name}/${meta.metricName}`] = meta.breached ? '초과' : !mine.length ? '미설정' : hit ? '복구' : '이내';
     }
   }
   return result;
@@ -49,7 +49,7 @@ test('the three demo servers show every metric state on the server metrics tab',
     'notification-worker/process.memory.usage': '미설정',
     'notification-worker/messaging.client.sent.messages': '미설정',
     'billing-worker/messaging.process.duration': '미설정',
-    'billing-worker/queue.messages.pending': '회복',
+    'billing-worker/queue.messages.pending': '복구',
     'billing-worker/billing.jobs.completed': '미설정',
     'billing-worker/process.memory.usage': '초과',
     'billing-worker/process.cpu.utilization': '이내',
@@ -59,7 +59,7 @@ test('the three demo servers show every metric state on the server metrics tab',
     'jobs/catalog-worker/jvm.memory.used': '이내',
     'jobs/catalog-worker/http.server.request.duration': '미설정',
     'jobs/notification-worker/queue.messages.pending': '초과',
-    'redis/redis.memory.used': '회복',
+    'redis/redis.memory.used': '복구',
     'redis/redis.clients.connected': '미설정',
   });
   // 혼합 서버: 직접 연결 앱 + 합쳐진 Docker Collector의 컨테이너.
@@ -68,16 +68,16 @@ test('the three demo servers show every metric state on the server metrics tab',
     'catalog-worker/jvm.memory.used': '미설정',
     'catalog-worker/http.server.active_requests': '이내',
     'db/pgbouncer/pgbouncer.pools.client.active': '미설정',
-    'db/pgbouncer/pgbouncer.pools.client.waiting': '회복',
+    'db/pgbouncer/pgbouncer.pools.client.waiting': '복구',
     'db/pgbouncer/process.memory.usage': '미설정',
     'db/backup-runner/backup.duration': '미설정',
     'db/backup-runner/backup.bytes.written': '미설정',
     'db/backup-runner/process.cpu.utilization': '미설정',
   });
-  // normal 시나리오: 지금 넘은 지표가 없고, 지난 회복은 남는다.
+  // normal 시나리오: 지금 넘은 메트릭이 없고, 지난 복구는 남는다.
   const calm = inScenario('normal', () => ({ ...statuses('server_mock_batch_host_01'), ...statuses('agent_demo_03'), ...statuses('server_mock_db_primary_01') }));
   expect(Object.entries(calm).filter(([, state]) => state === '초과')).toEqual([]);
-  expect(calm['billing-worker/queue.messages.pending']).toBe('회복');
+  expect(calm['billing-worker/queue.messages.pending']).toBe('복구');
 });
 
 test('health agrees with the samples: last received, fresh series and the stopped metric', () => {

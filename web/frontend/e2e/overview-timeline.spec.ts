@@ -137,7 +137,7 @@ test('failed refresh labels retained timeline records as previous data', async (
   await expect(timeline.getByRole('status')).toContainText('이전에 불러온 기록입니다. 최신 기록은 확인할 수 없습니다.');
   await expect(timeline.getByRole('link', { name: /Storefront/ })).toBeVisible();
   await expect(timeline.getByText('7일, 확인 불가', { exact: true })).toBeAttached();
-  await expect(page.getByText('장애·확인 필요 없음', { exact: true })).toBeVisible();
+  await expect(page.getByText('장애·확인 필요 서버 없음', { exact: true })).toBeVisible();
 
   state.failed = false;
   state.incidents = [];

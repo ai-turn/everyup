@@ -24,7 +24,7 @@ export function useMoveTarget<T>(find: (id: string) => T | undefined, uncertain 
     setGoneCount((count) => count + 1);
   }
   useEffect(() => {
-    if (goneCount > 0) toast.error('대상이 삭제되어 옮길 수 없습니다');
+    if (goneCount > 0) toast.error('이미 삭제되어 이동할 수 없습니다');
   }, [goneCount]);
   return {
     moving: movingId === null ? undefined : found ?? (uncertain || moved ? lastFound : undefined),

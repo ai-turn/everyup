@@ -43,7 +43,7 @@ function BulkBar({ barRef, count, verb, disabled, canPause, canResume, onPause, 
 }) {
   const busy = (action: string) => disabled && verb !== action;
   return (
-    <div ref={barRef} role="region" aria-label="선택한 대상 작업" className="sticky bottom-[calc(var(--bottom-nav)+1rem)] z-raised flex flex-wrap items-center gap-2 rounded-card surface-float px-5 py-2 lg:bottom-4">
+    <div ref={barRef} role="region" aria-label="선택한 모니터 작업" className="sticky bottom-[calc(var(--bottom-nav)+1rem)] z-raised flex flex-wrap items-center gap-2 rounded-card surface-float px-5 py-2 lg:bottom-4">
       <p className="mr-auto type-body text-text"><span className="font-medium tabular-nums">{count}</span>개 선택</p>
       <Button size="sm" variant="secondary" disabled={busy('일시정지') || !canPause} loading={verb === '일시정지'} onClick={onPause}>
         <Pause />일시정지
@@ -130,7 +130,7 @@ export function UptimeMonitorList({ monitors, hrefFor, renderControls, controlsB
       await updateActive(monitor, !monitor.isActive);
       await afterChange();
     } catch (cause) {
-      toast.error(`${monitor.isActive ? '일시정지하지' : '재개하지'} 못했습니다. ${getErrorMessage(cause)}`);
+      toast.error(`모니터를 ${monitor.isActive ? '일시정지하지' : '재개하지'} 못했습니다. ${getErrorMessage(cause)}`);
     } finally {
       if (alive.current) setChangingMonitor(null);
     }
@@ -231,7 +231,7 @@ export function UptimeMonitorList({ monitors, hrefFor, renderControls, controlsB
         title={`모니터 ${selectedMonitors.length}개를 삭제할까요?`}
         message={<>
           <strong className="font-medium text-text wrap-anywhere">{selectedMonitors.slice(0, 3).map((monitor) => monitor.name).join(', ')}</strong>
-          {selectedMonitors.length > 3 && ` 외 ${selectedMonitors.length - 3}개`}. 수집된 상태와 체크 기록, 각 모니터만 대상으로 하는 알림 규칙도 함께 삭제됩니다. 되돌릴 수 없습니다.
+          {selectedMonitors.length > 3 && ` 외 ${selectedMonitors.length - 3}개`}. 체크 기록과 장애 이력, 각 모니터만 대상으로 하는 알림 규칙도 함께 삭제됩니다. 되돌릴 수 없습니다.
         </>}
         confirmLabel="모니터 삭제"
         isProcessing={bulkWorking}

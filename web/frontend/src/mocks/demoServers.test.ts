@@ -119,7 +119,7 @@ test('uptime figures agree across the list, the detail KPIs and the daily bars',
   });
 });
 
-// e2e servers-list에서 옮겼다: Docker Collector의 호스트 지표는 같은 ID의 Docker 서버에 붙는다(ADR 0012).
+// e2e servers-list에서 옮겼다: Docker Collector의 호스트 메트릭은 같은 ID의 Docker 서버에 붙는다(ADR 0012).
 test('Docker host metrics belong to the Docker server', () => {
   const docker = mockRouter<InfrastructureResource[]>('/infrastructure-resources').filter(row => row.adapter === 'everyup-agent');
   expect(docker.length).toBeGreaterThan(0);
@@ -202,14 +202,14 @@ test('the attention scenario flags the metric over its threshold on its server',
     metricCatalog: mockRouter<ObservedServiceMetricName[]>('/observed-services/metric-catalog'),
   });
   const db = rows().find(row => row.server.id === 'server_mock_db_primary_01')!;
-  // 첫 메트릭 앱(catalog-worker)의 첫 지표가 임계값을 넘는다. 메트릭 기능이 확인 필요이고 까닭이 임계값 초과다.
+  // 첫 메트릭 앱(catalog-worker)의 첫 메트릭이 임계값을 넘는다. 메트릭 기능이 확인 필요이고 까닭이 기준 초과다.
   expect(db.breachedApps).toEqual(['observed_mock_catalog']);
   expect(db.state).toBe('warn');
   expect(db.capabilities.metrics).toBe('warn');
-  expect(capabilityLabel(db, 'metrics', 'warn')).toBe('임계값 초과');
+  expect(capabilityLabel(db, 'metrics', 'warn')).toBe('기준 초과');
   // 서버의 원인은 같은 확인 필요 가운데 앞선 인프라(메모리)다. 대상의 순서는 모니터, 인프라, 앱이다.
   expect(db.cause?.text).toBe('메모리 84.6%(기준 70%)');
-  // normal 시나리오에는 임계값 초과가 없다.
+  // normal 시나리오에는 기준 초과가 없다.
   expect(inScenario('normal', () => rows().every(row => row.breachedApps.length === 0))).toBe(true);
 });
 

@@ -53,8 +53,8 @@ export function MetricCards({ cards, error }: { cards: MetricCard[]; error?: { o
         })}
       </div>
       {error
-        ? <LoadErrorBanner inline title="최근 6시간 추세를 불러오지 못했습니다" {...error} />
-        : <p className="text-right type-caption text-text-faint">선은 최근 6시간의 추세입니다</p>}
+        ? <LoadErrorBanner inline title="최근 6시간 추이를 불러오지 못했습니다" {...error} />
+        : <p className="text-right type-caption text-text-faint">선은 최근 6시간의 추이입니다</p>}
     </section>
   );
 }

@@ -1,6 +1,6 @@
 import type { OtelMetricName, OtelMetricPoint } from '../services/api';
 
-// 데모 앱·컨테이너의 OTel 지표 24시간. 최근 1시간은 1분, 그 앞은 5분 간격이다(지표·시리즈마다 약 340점).
+// 데모 앱·컨테이너의 OTel 메트릭 24시간. 최근 1시간은 1분, 그 앞은 5분 간격이다(메트릭·시리즈마다 약 340점).
 // 6시간·24시간 차트가 비지 않으면서 데모 시작이 느려지지 않는 밀도다. 기준 초과 판정은 mockRouter가 이 표본과 데모 규칙으로 한다.
 
 const MiB = 1_048_576;
@@ -36,7 +36,7 @@ const memory = (name: string, mib: number, extra: Partial<MetricSpec> = {}): Met
 // 꼬리 지연이 있어 격자의 p95 선이 평균보다 높다. 분포 줄(telemetryQuantiles)도 같은 관측을 쓴다.
 const RAW_SPREAD = [0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 0.9, 0.95, 1, 1, 1.05, 1.1, 1.1, 1.15, 1.2, 1.3, 1.4, 1.8, 2.3];
 export const HISTOGRAM_SPREAD = RAW_SPREAD.map(m => m / (RAW_SPREAD.reduce((sum, v) => sum + v, 0) / RAW_SPREAD.length));
-/** 지표마다 고정된 버킷 상한: 평소 값(base)의 2^(k/8)배(약 9% 간격). 실제 SDK처럼 한 지표 안에서 상한이 바뀌지 않는다. */
+/** 메트릭마다 고정된 버킷 상한: 평소 값(base)의 2^(k/8)배(약 9% 간격). 실제 SDK처럼 한 메트릭 안에서 상한이 바뀌지 않는다. */
 const bucketBounds = (base: number) => Array.from({ length: 49 }, (_, k) => Number((base * 2 ** ((k - 24) / 8)).toPrecision(4)));
 function histogramBuckets(bounds: number[], mean: number) {
   const counts = Array<number>(bounds.length + 1).fill(0);
@@ -47,7 +47,7 @@ function histogramBuckets(bounds: number[], mean: number) {
   return counts;
 }
 
-// 서비스 ID(직접 연결 앱) 또는 컨테이너 키별 지표. 없으면 아래 defaultSpecs다.
+// 서비스 ID(직접 연결 앱) 또는 컨테이너 키별 메트릭. 없으면 아래 defaultSpecs다.
 const specs: Record<string, MetricSpec[]> = {
   // db-primary-01(혼합): catalog-worker 응답 시간이 지금 기준(0.5초) 초과, JVM 메모리는 7분째 수신 없음.
   observed_mock_catalog: [
@@ -55,7 +55,7 @@ const specs: Record<string, MetricSpec[]> = {
     memory('jvm.memory.used', 410, { stale: 7 }),
     { name: 'http.server.active_requests', type: 'sum', unit: '{request}', base: 14, swing: 0.4 },
   ],
-  // db-primary-01의 Docker 컨테이너: 대기 연결이 기준(20)을 넘었다가 회복, backup-runner에는 기준이 없다.
+  // db-primary-01의 Docker 컨테이너: 대기 연결이 기준(20)을 넘었다가 복구, backup-runner에는 기준이 없다.
   'db:pgbouncer': [
     { name: 'pgbouncer.pools.client.active', type: 'gauge', unit: '{connection}', base: 64, swing: 0.3 },
     { name: 'pgbouncer.pools.client.waiting', type: 'gauge', unit: '{connection}', base: 2, swing: 0.5, episodes: [{ from: 180, to: 140, peak: 35 }] },
@@ -66,7 +66,7 @@ const specs: Record<string, MetricSpec[]> = {
     { name: 'backup.bytes.written', type: 'sum', unit: 'By', base: 0, rate: 48 * MiB },
     { name: 'process.cpu.utilization', type: 'gauge', unit: '1', base: 0.1, swing: 0.5 },
   ],
-  // batch-host-01(일반): notification-worker는 기준 이내·미설정, billing-worker는 메모리 초과·대기열 회복·CPU 수집 공백.
+  // batch-host-01(일반): notification-worker는 기준 이내·미설정, billing-worker는 메모리 초과·대기열 복구·CPU 수집 공백.
   observed_mock_notifications: [
     histogram('messaging.process.duration', 0.075, ['email.send', 'push.send']),
     { name: 'queue.messages.pending', type: 'gauge', unit: '{message}', base: 18, swing: 0.4 },
@@ -80,7 +80,7 @@ const specs: Record<string, MetricSpec[]> = {
     memory('process.memory.usage', 380, { episodes: [{ from: 50, to: 0, peak: 640 * MiB }] }),
     { name: 'process.cpu.utilization', type: 'gauge', unit: '1', base: 0.42, swing: 0.2, gap: [300, 180] },
   ],
-  // worker-cluster(Docker): notification-worker 대기열 초과, redis 메모리 회복, catalog-worker JVM 메모리 기준 이내.
+  // worker-cluster(Docker): notification-worker 대기열 초과, redis 메모리 복구, catalog-worker JVM 메모리 기준 이내.
   'jobs:notification-worker': [
     histogram('messaging.process.duration', 0.075, ['email.send', 'push.send']),
     { name: 'queue.messages.pending', type: 'gauge', unit: '{message}', base: 40, swing: 0.3, episodes: [{ from: 40, to: 0, peak: 260 }] },

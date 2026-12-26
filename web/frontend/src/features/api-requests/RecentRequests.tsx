@@ -17,14 +17,14 @@ function VerdictNote({ judged }: { judged: RecentVerdict }) {
 function FailedLine({ retry }: { retry: () => void }) {
   return (
     <p role="status" className="flex min-h-6 flex-wrap items-center gap-x-3 gap-y-1">
-      <span className="inline-flex items-center gap-2"><StatusShape tone="idle" /><span className="type-label text-text">최근 {RECENT_MINUTES}분 확인 불가</span></span>
+      <span className="inline-flex items-center gap-2"><StatusShape tone="idle" /><span className="type-label text-text">최근 {RECENT_MINUTES}분 요청 확인 불가</span></span>
       <Button variant="ghost" size="sm" onClick={retry}>다시 시도</Button>
     </p>
   );
 }
 
 /**
- * 최근 10분 요청(RED)의 지표 띠: 요청 · 오류율 · p95 세 칸(G19 순서). 기간 선택과 무관하고, 아래 차트 머리의 기간 합계와 무게를 가른다.
+ * 최근 10분 요청(RED)의 메트릭 띠: 요청 · 오류율 · p95 세 칸(G19 순서). 기간 선택과 무관하고, 아래 차트 머리의 기간 합계와 무게를 가른다.
  * 오류율이 기준을 넘으면 그 칸 라벨 옆에 `▲ 확인 필요`, 지난주와 견준 판정은 그 까닭의 칸 아래 줄이다(DESIGN.md §4.2 요청 화면).
  * API 요청 탭(서버·앱·컨테이너)과 컨테이너 개요가 쓴다.
  */
@@ -45,7 +45,7 @@ export function RecentRequestCells({ result, retry }: ReturnType<typeof useRecen
   const note = (on: RecentVerdict['on'] | 'count', lastWeek: string | null) => {
     const verdict = judged.verdict !== null && judged.on === on;
     if (!verdict && lastWeek === null) return undefined;
-    return <span className="inline-flex flex-wrap items-center gap-x-2">{verdict && <VerdictNote judged={judged} />}{lastWeek !== null && <span>지난주 {lastWeek}</span>}</span>;
+    return <span className="inline-flex flex-wrap items-center gap-x-2">{verdict && <VerdictNote judged={judged} />}{lastWeek !== null && <span>지난주 같은 시간 {lastWeek}</span>}</span>;
   };
   const cells: MetricCell[] = [
     { key: 'count', label: `요청 · 최근 ${RECENT_MINUTES}분`, value: recent.count.toLocaleString(), unit: '건', detail: note('count', baseline.count === null ? null : `${baseline.count.toLocaleString()}건`) },
@@ -65,7 +65,7 @@ export function RecentRequestLine({ fetchSummary, refreshKey }: { fetchSummary: 
   const fetches = useMemo(() => [fetchSummary], [fetchSummary]);
   const { result } = useRecentRequests(fetches, refreshKey);
   if (result.state === 'loading') return null;
-  if (result.state === 'failed') return <span>최근 {RECENT_MINUTES}분 확인 불가</span>;
+  if (result.state === 'failed') return <span>최근 {RECENT_MINUTES}분 요청 확인 불가</span>;
   const { recent, judged } = result;
   // 요청이 적으면 `3건 중 1건 실패`가 요청 수와 오류를 함께 말한다.
   const few = fewRequestsText(recent.count, recent.errorCount);

@@ -27,20 +27,20 @@ const profileLabels = {
 
 // 원인 뒤에 할 일을 붙인다. 고칠 수 없는 이유는 무엇이 계속 되는지 말한다(capabilities.go의 판정 순서).
 const capabilityReasons: Record<string, string> = {
-  disabled: '수집 범위에서 뺀 기능입니다',
-  docker_unreachable: 'Docker 소켓에 연결하지 못했습니다. Docker가 실행 중인지와 Docker Collector의 Docker 소켓 마운트를 확인하세요',
-  hostfs_unavailable: '호스트 파일시스템을 읽지 못했습니다. Docker Collector의 호스트 마운트를 확인하세요',
-  unsupported_arch: '이 CPU 아키텍처에서는 쓸 수 없습니다(amd64·arm64만). 나머지 수집은 계속됩니다',
-  kernel_unknown: '호스트 커널 버전을 읽지 못했습니다. Docker Collector의 호스트 마운트를 확인하세요',
-  unsupported_kernel: 'Linux 커널 5.8 이상(RHEL 계열은 8 이상)이 필요합니다. 대신 컨테이너의 상세 수집을 설정하거나 앱에 OpenTelemetry를 연결하세요. 나머지 수집은 계속됩니다',
-  btf_missing: '커널에 BTF 정보가 없어 쓸 수 없습니다. 대신 컨테이너의 상세 수집을 설정하거나 앱에 OpenTelemetry를 연결하세요. 나머지 수집은 계속됩니다',
+  disabled: '수집 범위에 포함되지 않은 기능입니다',
+  docker_unreachable: 'Docker 소켓에 연결하지 못했습니다. Docker가 실행 중인지, Docker Collector에 Docker 소켓이 마운트되어 있는지 확인하세요.',
+  hostfs_unavailable: '호스트 파일시스템을 읽지 못했습니다. Docker Collector의 호스트 마운트를 확인하세요.',
+  unsupported_arch: '지원하지 않는 CPU 아키텍처입니다(amd64·arm64만 지원). 나머지 수집은 계속됩니다.',
+  kernel_unknown: '호스트 커널 버전을 읽지 못했습니다. Docker Collector의 호스트 마운트를 확인하세요.',
+  unsupported_kernel: 'Linux 커널 5.8 이상이 필요합니다(RHEL 계열은 RHEL 8 이상). 대신 컨테이너의 상세 수집을 설정하거나 앱에 OpenTelemetry를 연결하세요. 나머지 수집은 계속됩니다.',
+  btf_missing: '커널에 BTF 정보가 없어 사용할 수 없습니다. 대신 컨테이너의 상세 수집을 설정하거나 앱에 OpenTelemetry를 연결하세요. 나머지 수집은 계속됩니다.',
   docker_required: '컨테이너 상태 수집을 함께 켜야 합니다',
-  observer_not_running: 'eBPF Observer가 실행 중이 아닙니다. 서버에서 docker logs everyup-ebpf로 원인을 확인하세요',
-  automatic_tracing_unavailable: 'API 요청 자동 수집을 먼저 쓸 수 있어야 합니다',
-  not_enabled: '선택 기능이 꺼져 있습니다. API 요청 수집은 그대로입니다',
-  kernel_too_old: 'Linux 5.17 이상이 필요합니다. API 요청 수집은 그대로입니다',
-  kernel_lockdown: '커널 Lockdown 정책이 eBPF 쓰기를 막습니다. API 요청 수집은 그대로입니다',
-  lockdown_unknown: '커널 Lockdown 상태를 읽지 못했습니다. API 요청 수집은 그대로입니다',
+  observer_not_running: 'eBPF Observer가 실행 중이 아닙니다. 서버에서 docker logs everyup-ebpf로 원인을 확인하세요.',
+  automatic_tracing_unavailable: '먼저 API 요청 자동 수집이 동작해야 합니다',
+  not_enabled: '선택 기능이 꺼져 있습니다. API 요청 수집은 계속됩니다.',
+  kernel_too_old: 'Linux 5.17 이상이 필요합니다. API 요청 수집은 계속됩니다.',
+  kernel_lockdown: '커널 Lockdown 정책이 eBPF 쓰기를 막습니다. API 요청 수집은 계속됩니다.',
+  lockdown_unknown: '커널 Lockdown 상태를 읽지 못했습니다. API 요청 수집은 계속됩니다.',
 };
 
 interface SetupStepProps {
@@ -194,8 +194,8 @@ export function MonitoringSetupPanel({ overviewActions, agent, services, setupSt
   const basicDescription = containerCollection && infrastructure
     ? '컨테이너 상태, stdout 로그와 인프라를 수집합니다.'
     : containerCollection ? '컨테이너 상태와 stdout 로그를 수집합니다.'
-    : infrastructure ? '호스트 CPU·메모리·디스크를 수집합니다.'
-    : '이 수집 범위에서는 기본 Docker Collector를 시작하지 않습니다.';
+    : infrastructure ? '호스트 CPU·메모리·디스크·네트워크를 수집합니다.'
+    : '컨테이너 상태, 로그, 인프라를 수집합니다.';
   // 모달·패널(compact)은 그 창의 h2 아래라 h3이다. 서버 개요에서는 섹션(h2)이다.
   const Heading = compact ? 'h3' : 'h2';
   const stepHeading = compact ? 'h4' : 'h3';
@@ -212,13 +212,13 @@ export function MonitoringSetupPanel({ overviewActions, agent, services, setupSt
           <div className="flex flex-wrap items-baseline gap-x-2">
             <Heading className={`${compact ? 'type-card-title' : 'type-section-title'} text-text`}>{summarized ? 'Docker Collector' : 'Docker Collector 설정 가이드'}</Heading>
             <span className={`whitespace-nowrap type-caption tabular-nums ${requiredComplete ? 'text-ok-text' : 'text-text-muted'}`}>
-              필수 {requiredReady}/{requiredTotal}
+              필수 항목 {requiredReady}/{requiredTotal}
               {summarized && ` · 데이터 수신 ${receiving}/${expectedSignals.length}`}
               {summarized && report && ` · ${formatDateTime(report.checkedAt)} 확인`}
             </span>
           </div>
           {(!summarized || expanded) && <p className="mt-intra flex flex-wrap gap-x-4 type-body text-text-muted">
-            <span>수집 범위: {profileLabels[profile?.kind ?? 'all-in-one']}</span><span>사용: {enabledCapabilityLabels.join(', ') || '없음'}</span>
+            <span>수집 범위: {profileLabels[profile?.kind ?? 'all-in-one']}</span><span>선택: {enabledCapabilityLabels.join(', ') || '없음'}</span>
             {/* 연결 버튼이 있으면 그 줄이 미선택 기능을 말한다. */}
             {!onAddCapability && unavailableCapabilities.length > 0 && <span>미선택: {unavailableCapabilities.map((item) => item.label).join(', ')}</span>}
           </p>}
@@ -260,12 +260,12 @@ export function MonitoringSetupPanel({ overviewActions, agent, services, setupSt
           title="Docker Collector 설치"
           description="이 서버와 EveryUp을 연결합니다."
           state={connected ? 'ready' : 'waiting'}
-          // 설치 전인지는 목록·머리말과 같은 판정이다(environmentState). 설치했는데 보고가 끊겼으면 설치하라고 하지 않는다.
-          // 끊긴 상태는 머리말 원인(`Docker Collector 보고 없음`)과 같은 말이다.
-          stateLabel={connected ? '완료' : installed ? '보고 없음' : '설치 대기'}
+          // 설치 전인지는 목록·머리말과 같은 판정이다(environmentState). 설치했는데 수신이 끊겼으면 설치하라고 하지 않는다.
+          // 끊긴 상태는 머리말 원인(`Docker Collector 수신 끊김`)과 같은 말이다.
+          stateLabel={connected ? '완료' : installed ? '수신 끊김' : '설치 대기'}
           detail={connected
             ? `${collectorVersion(agent.version)} 연결됨`
-            : installed ? '최근 2분 동안 Docker Collector 보고가 없습니다. 서버에서 Docker Collector가 실행 중인지 확인하세요.' : '설치 명령을 서버에서 실행하세요.'}
+            : installed ? '최근 2분 동안 Docker Collector가 보낸 데이터가 없습니다. 서버에서 Docker Collector가 실행 중인지 확인하세요.' : '설치 명령을 서버에서 실행하세요.'}
           // 설치 전의 `설치 명령 보기`는 서버 머리말의 주 조작 하나다(같은 버튼이 두 번 있었다). 설치 뒤에는 여기서 다시 설치한다.
           actionLabel={onInstall && (connected || installed) ? '다시 설치' : undefined}
           onAction={onInstall}
@@ -293,14 +293,14 @@ export function MonitoringSetupPanel({ overviewActions, agent, services, setupSt
           number={4}
           heading={stepHeading}
           title="헤더·바디 상세 수집"
-          description="Java·Node.js 앱에 OpenTelemetry를 붙여 요청 진단 정보를 늘립니다."
+          description="OpenTelemetry로 Java·Node.js 앱의 헤더와 바디를 수집합니다(바디는 Node.js만)."
           state="optional"
           stateLabel="선택 기능"
           detail={!receivesTelemetry(agent)
             ? '수집 범위에 API 요청을 추가하면 적용할 수 있습니다.'
             : injectable.length > 0
             ? `컨테이너 ${injectable.length}개에 적용할 수 있습니다.`
-            : services.length > 0 ? '자동으로 적용할 수 있는 Java·Node.js 컨테이너가 없습니다.' : '컨테이너가 발견되면 적용 대상을 확인합니다.'}
+            : services.length > 0 ? '자동으로 적용할 수 있는 Java·Node.js 컨테이너가 없습니다.' : '컨테이너를 감지하면 적용할 수 있는 컨테이너 수가 표시됩니다.'}
           actionLabel={injectable.length > 0 && onInstrument && receivesTelemetry(agent) ? '상세 수집 설정' : undefined}
           onAction={onInstrument}
         />
@@ -310,7 +310,7 @@ export function MonitoringSetupPanel({ overviewActions, agent, services, setupSt
           signals={status?.signals ?? []}
           expected={expectedSignals}
           error={statusError}
-          note={!installed ? undefined : !connected ? '최근 Docker Collector 통신을 확인하는 중입니다.' : status?.configApplied ? '요청한 수집 설정의 적용을 확인했습니다.' : '설정 적용 확인이 필요합니다. 최신 설치 명령을 실행하세요.'}
+          note={!installed ? undefined : !connected ? 'Docker Collector 수신 여부를 확인하는 중입니다.' : status?.configApplied ? '수집 설정이 적용되었습니다.' : "수집 설정이 아직 적용되지 않았습니다. '다시 설치'에서 받은 명령을 서버에서 실행하세요."}
         />
       </div>}
       {summarized && overviewActions}

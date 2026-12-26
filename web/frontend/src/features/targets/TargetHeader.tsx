@@ -13,7 +13,7 @@ export type TargetConnectionKind = 'docker' | 'otel';
 
 const KIND: Record<TargetConnectionKind, { label: string; icon: LucideIcon }> = {
   docker: { label: 'Docker Collector', icon: Container },
-  otel: { label: '직접 OpenTelemetry', icon: AppWindow },
+  otel: { label: 'OpenTelemetry', icon: AppWindow },
 };
 
 export interface TargetConnection {

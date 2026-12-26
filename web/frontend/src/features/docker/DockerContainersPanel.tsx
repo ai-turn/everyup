@@ -170,10 +170,10 @@ export function DockerContainersPanel({ serverId, agentId, containers, issues, f
         {failed ? (
           <LoadErrorBanner inline title="컨테이너를 불러오지 못했습니다" onRetry={onRetry} />
         ) : containers.length === 0 ? (
-          installing ? <p className="py-3 type-body text-text-muted">아직 받은 데이터 없음</p>
-            : <EmptyState icon={Container} title="발견한 컨테이너가 없습니다" description="Docker Collector가 실행 중인 컨테이너를 찾으면 여기에 나타납니다."
+          installing ? <p className="py-3 type-body text-text-muted">Docker Collector를 설치하면 컨테이너가 표시됩니다.</p>
+            : <EmptyState icon={Container} title="컨테이너가 없습니다" description="Docker Collector가 실행 중인 컨테이너를 감지하면 여기에 표시됩니다."
               action={{ to: serverPath(serverId), label: '설정 가이드 보기' }} />
-        ) : sorted.length === 0 ? <p className="py-3 type-body text-text-muted">이 상태의 컨테이너 없음</p> : view === 'grid' ? (
+        ) : sorted.length === 0 ? <p className="py-3 type-body text-text-muted">조건에 맞는 컨테이너가 없습니다</p> : view === 'grid' ? (
           <ResourceTable rows={sorted} rowKey={(row) => row.key} ariaLabel="컨테이너 표" columns={[
             { key: 'name', label: '컨테이너', className: '@4xl:w-76', render: (row) => <div className="min-w-0">
               <Tooltip content={row.name} overflow><Link to={to(row.key)} state={{ returnTo }} data-row-link className="block wrap-anywhere font-medium text-text"><ContainerName name={row.name} /></Link></Tooltip>
@@ -204,7 +204,7 @@ export function DockerContainersPanel({ serverId, agentId, containers, issues, f
         {/* 장애 이력 | 배포 이력: 카드 없이 제목과 간격으로 나눈 두 구역(DESIGN.md §3.1). 놓인 자리의 폭으로 나란히 둔다. */}
         <div className="grid grid-cols-1 gap-x-10 gap-y-section @4xl:grid-cols-2">
           <Section title="장애 이력" meta={countMeta(incidents.value, past?.length ?? 0, HISTORY_LIMIT)}>
-            <SideState value={incidents.value && past} error={incidents.error} label="장애 이력" failTitle="장애 이력을 불러오지 못했습니다" empty={`${incidents.value?.length ? '진행 중인 장애 말고는 ' : ''}30일 동안 장애 없음`} onRetry={incidents.retry}>
+            <SideState value={incidents.value && past} error={incidents.error} label="장애 이력" failTitle="장애 이력을 불러오지 못했습니다" empty={`${incidents.value?.length ? '진행 중인 장애 외에는 ' : ''}30일 동안 장애 없음`} onRetry={incidents.retry}>
               {(rows) => <Preview rows={rows} noun="장애">{(shownRows) => (
                 <List>
                   {shownRows.map((incident) => (

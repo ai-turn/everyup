@@ -14,7 +14,7 @@ test('existing collector gains metrics from its Docker server', async ({ page })
   const installer = page.getByRole('dialog', { name: '적용 명령' });
   await expect(installer.getByText('적용 명령 실행을 기다리는 중', { exact: true })).toBeVisible();
   await expect(installer.getByText(/사용: 컨테이너 상태, 로그, 메트릭/)).toBeVisible();
-  await expect(installer.getByLabel('EveryUp 외부 연결 주소')).toHaveValue('https://monitor.example.com');
+  await expect(installer.getByLabel('EveryUp 연결 주소')).toHaveValue('https://monitor.example.com');
   await expect(installer.getByRole('button', { name: '적용 명령 복사' })).toBeEnabled();
   await expect(installer.getByText('Docker Collector 연결을 확인했습니다', { exact: true })).toHaveCount(0);
   await installer.getByRole('button', { name: '나중에 확인' }).click();
@@ -47,7 +47,7 @@ test('connecting an app turns on all three data types at once and waits for actu
   await expect(dialog.getByRole('group', { name: '실행 명령' })).not.toContainText('.env');
   // The key is shown once; a click on the backdrop asks first, like × and Escape.
   await page.mouse.click(5, 5);
-  await page.getByRole('dialog', { name: 'API Key를 복사하지 않았습니다' }).getByRole('button', { name: '돌아가기' }).click();
+  await page.getByRole('dialog', { name: 'API Key를 복사하지 않았습니다' }).getByRole('button', { name: '취소' }).click();
   await expect(dialog.getByText('이 창을 닫으면 API Key를 다시 볼 수 없습니다.', { exact: false })).toBeVisible();
 });
 
@@ -59,7 +59,7 @@ test('a data type left out is turned off in the environment and has no receipt r
   await dialog.getByRole('button', { name: 'Go', exact: true }).click();
   for (const name of ['API 요청', '로그', '메트릭']) await dialog.getByRole('checkbox', { name, exact: true }).uncheck();
   await dialog.getByRole('button', { name: '연결', exact: true }).click();
-  await expect(dialog.getByText('받을 데이터를 하나 이상 고르세요', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('받을 데이터를 하나 이상 선택하세요', { exact: true })).toBeVisible();
   await dialog.getByRole('checkbox', { name: '로그', exact: true }).check();
   await dialog.getByRole('button', { name: '연결', exact: true }).click();
   await expect(dialog.getByRole('group', { name: 'main.go', exact: true })).toContainText('setupOTel');
@@ -80,7 +80,7 @@ test('a silent server connection asks about the command, the service and the add
   await app.getByRole('button', { name: '로그 파일 · 시스템 로그', exact: true }).click();
   await app.getByRole('button', { name: '연결', exact: true }).click();
   const receipt = page.getByRole('region', { name: '데이터 수신 확인' });
-  const questions = ['설치 명령이 끝나고 Done.이 표시됐나요?', 'otelcol-contrib 서비스가 실행 중인가요?', '그 서버에서 EveryUp 주소에 접속되나요?'];
+  const questions = ['설치 명령이 끝나고 Done.이 표시됐나요?', 'otelcol-contrib 서비스가 실행 중인가요?', '연결할 서버에서 EveryUp 주소에 접속할 수 있나요?'];
   await expect(app.getByLabel('파일 경로')).toBeFocused();
   await page.clock.fastForward(121_000);
   await expect(app.locator('ol li')).toHaveText(questions);
@@ -192,12 +192,12 @@ test('instrumentation requires explicit targets and invalidates changed previews
   await dialog.getByRole('checkbox', { name: 'shop/api 상세 수집' }).check();
   await dialog.getByRole('button', { name: '변경 사항 확인' }).click();
   await expect(dialog.getByText('재시작 대상: shop/api', { exact: true })).toBeVisible();
-  await expect(dialog.getByRole('button', { name: '서버 변경 미리보기 복사' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: '변경 미리보기 명령 복사' })).toBeVisible();
   await expect(dialog.locator('pre')).toContainText('--report=');
   await expect(dialog.locator('pre')).toContainText("'api=node'");
   await expect(dialog.getByRole('region', { name: '상세 수집 적용 결과' })).toContainText('서버에서 명령 실행 대기');
   await dialog.getByRole('checkbox', { name: 'shop/api 상세 수집' }).uncheck();
-  await expect(dialog.getByRole('button', { name: '안전 적용 명령 복사' })).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: '적용 명령 복사' })).toHaveCount(0);
 });
 
 test('detailed collection on a scope that receives no app data asks for API requests instead of showing a command', async ({ page }) => {
@@ -235,17 +235,17 @@ test('every connection dialog states its scope before it issues anything', async
   await page.getByRole('tabpanel').getByRole('button', { name: '인프라 연결', exact: true }).click();
   const infra = page.getByRole('dialog', { name: '인프라 연결' });
   // 접힌 줄에 요약, 결과가 달라지는 한 문장(키는 한 번만)은 접지 않고 버튼 앞에 둔다.
-  await expect(infra.getByText('이 서버 · OpenTelemetry Collector 실행', { exact: true })).toBeVisible();
+  await expect(infra.getByText('이 서버만 · OpenTelemetry Collector 실행 필요', { exact: true })).toBeVisible();
   await expect(infra.getByText('API Key는 한 번만 표시됩니다.', { exact: true })).toBeVisible();
   await expect(infra.getByText(/Docker Collector/)).toHaveCount(0);
   await infra.getByRole('button', { name: '취소', exact: true }).click();
   // 업타임: 설치할 것이 없다.
   await page.goto('./servers/server_mock_staging_empty/uptime');
   await page.getByRole('tabpanel').getByRole('button', { name: '업타임 모니터 추가', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: '업타임 모니터 추가' }).getByText('이 모니터 하나 · 설치 없음', { exact: true })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: '업타임 모니터 추가' }).getByText('이 모니터만 · 설치 없음', { exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   // Docker 기능: 서버의 Docker Collector 전체, 적용 명령 한 번.
   await page.goto('./servers/agent_demo_02');
   await page.getByRole('button', { name: 'Docker로 메트릭 수집', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: '메트릭 연결' }).getByText('Docker Collector 전체 · 적용 명령 한 번', { exact: true })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: '메트릭 연결' }).getByText('이 서버의 Docker Collector · 적용 명령 1회 실행', { exact: true })).toBeVisible();
 });

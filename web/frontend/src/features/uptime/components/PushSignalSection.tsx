@@ -24,7 +24,7 @@ function pushExamples(url: string): Record<Example, string> {
 }
 
 /**
- * 하트비트의 신호 주소와 명령 예시. 첫 신호가 오기 전에는 예시를 펼쳐 두고, 신호가 오기 시작하면 접는다 —
+ * 하트비트 URL과 명령 예시. 첫 신호가 오기 전에는 예시를 펼쳐 두고, 신호가 오기 시작하면 접는다 —
  * 그때부터는 주소를 다시 볼 일이 드물다.
  */
 export function PushSignalSection({ monitor, disabled, onChanged }: { monitor: UptimeMonitor; disabled: boolean; onChanged: () => Promise<void> }) {
@@ -45,26 +45,26 @@ export function PushSignalSection({ monitor, disabled, onChanged }: { monitor: U
     try {
       await api.regeneratePushToken(monitor.id);
       await onChanged();
-      toast.success('새 신호 주소를 만들었습니다. 작업에 넣어 둔 주소를 바꾸세요.');
+      toast.success('하트비트 URL을 다시 만들었습니다. 작업에 설정한 URL을 새 URL로 바꾸세요.');
       setConfirming(false);
     } catch (cause) {
-      toast.error(`신호 주소를 다시 만들지 못했습니다. ${getErrorMessage(cause)}`);
+      toast.error(`하트비트 URL을 다시 만들지 못했습니다. ${getErrorMessage(cause)}`);
     } finally {
       setWorking(false);
     }
   };
 
   return (
-    <Section id="push-signal" title="신호 주소" meta={monitor.lastPushAt ? undefined : '첫 신호 대기'}
+    <Section id="push-signal" title="하트비트 URL" meta={monitor.lastPushAt ? undefined : '첫 신호 대기'}
       // 줄 끝의 글자 버튼은 여백만큼 바깥으로 내어 글자 끝이 아래 내용의 오른쪽 끝과 맞는다.
-      actions={<Button size="sm" variant="ghost" className="-me-3" disabled={disabled || working} onClick={() => setConfirming(true)}><RefreshCw />주소 다시 만들기</Button>}>
+      actions={<Button size="sm" variant="ghost" className="-me-3" disabled={disabled || working} onClick={() => setConfirming(true)}><RefreshCw />URL 다시 만들기</Button>}>
       <div className="space-y-heading">
         {(!address.valid || edited) && <ConnectionAddressField address={addressField}
-          hint="신호를 보낼 서버에서 닿는 주소입니다. EVERYUP_PUBLIC_URL을 설정하면 입력하지 않아도 됩니다." />}
+          hint="신호를 보낼 서버에서 접속할 수 있는 EveryUp 주소입니다. EVERYUP_PUBLIC_URL을 설정하면 입력하지 않아도 됩니다." />}
         {/* 안쪽 버튼은 작은 크기와 작은 모서리다. 상자 안의 상자가 바깥 상자보다 더 둥글지 않게 한다. */}
         <div className="flex items-center gap-2 surface-sunken py-1.5 pr-1.5 pl-4">
           <code data-push-url className="min-w-0 flex-1 break-all font-mono text-xs text-text">{url}</code>
-          <CopyButton onCopy={() => copy(url)} title="신호 주소 복사" className={`${ICON_ACTION_SM} rounded-md`} />
+          <CopyButton onCopy={() => copy(url)} title="하트비트 URL 복사" className={`${ICON_ACTION_SM} rounded-md`} />
         </div>
         <details open={!monitor.lastPushAt} className="group">
           {/* 브라우저 기본 삼각형 대신 다른 접힘(DetailMeta)과 같은 회전 화살표와 hover다. */}
@@ -85,9 +85,9 @@ export function PushSignalSection({ monitor, disabled, onChanged }: { monitor: U
         isOpen={confirming}
         onClose={() => setConfirming(false)}
         onConfirm={() => void regenerate()}
-        title="신호 주소를 다시 만들까요?"
-        message="지금 주소는 바로 멈춥니다. 작업에 넣어 둔 주소를 새 주소로 바꾸기 전까지 신호가 오지 않아 장애로 기록될 수 있습니다."
-        confirmLabel="다시 만들기"
+        title="하트비트 URL을 다시 만들까요?"
+        message="기존 URL은 바로 쓸 수 없게 됩니다. 작업에 설정한 URL을 바꾸기 전까지 신호를 받지 못해 장애로 기록될 수 있습니다."
+        confirmLabel="URL 다시 만들기"
         isProcessing={working}
       />
     </Section>

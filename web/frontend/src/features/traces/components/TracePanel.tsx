@@ -586,11 +586,11 @@ function CapturedHeadersList({ items, container, onCopy }: { items: CapturedHead
 function RestrictedBodyNotice({ count }: { count: number }) {
 
   return (
-    <PanelSection title="캡처된 바디" count={count}>
+    <PanelSection title="요청·응답 바디" count={count}>
       <div className="flex items-center gap-3 surface-sunken px-4 py-3 type-control">
         <Lock className="text-attn-text" />
         <p className="text-text-muted">
-          캡처된 바디를 볼 권한이 없습니다.
+          요청·응답 바디를 볼 권한이 없습니다.
         </p>
       </div>
     </PanelSection>
@@ -600,7 +600,7 @@ function RestrictedBodyNotice({ count }: { count: number }) {
 function CapturedBodyList({ items, container, onCopy }: { items: CapturedBody[]; container: boolean; onCopy: CopyFn }) {
 
   return (
-    <PanelSection title="캡처된 바디" count={items.length}>
+    <PanelSection title="요청·응답 바디" count={items.length}>
       <p className="mb-2 flex items-center gap-1.5 type-caption text-text-faint">
         <ShieldCheck className="size-3.5" />
         모든 열람은 감사 로그에 기록됩니다
@@ -626,10 +626,10 @@ function CapturedBodyList({ items, container, onCopy }: { items: CapturedBody[];
               )}
               {item.truncated && (
                 <span className="type-caption text-attn-text">
-                  잘림
+                  일부만 저장
                 </span>
               )}
-              {copyButton(() => onCopy(formatCapturedBodyCopy(item)), '캡처된 바디 복사')}
+              {copyButton(() => onCopy(formatCapturedBodyCopy(item)), '바디 복사')}
             </div>
             <pre className="max-h-48 overflow-y-auto whitespace-pre-wrap break-all border-t border-border pt-2 font-mono text-xs text-text">{item.body}</pre>
           </li>
@@ -661,7 +661,7 @@ function ApiRequestList({ items, onCopy }: { items: ApiRequest[]; onCopy: CopyFn
               <span className="text-text-muted shrink-0 tabular-nums">
                 {formatMs(req.durationMs)}
               </span>
-              {copyButton(() => onCopy(formatApiRequestCopy(req)), 'API 요청 행 복사')}
+              {copyButton(() => onCopy(formatApiRequestCopy(req)), 'API 요청 복사')}
             </div>
             {req.error && <p className="mt-1 wrap-anywhere font-mono type-caption-stack text-text">{req.error}</p>}
           </li>

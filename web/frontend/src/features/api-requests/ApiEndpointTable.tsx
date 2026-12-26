@@ -19,7 +19,7 @@ const p95 = (row: ApiEndpointStat) => row.timed > 0 ? withUnit(row.p95.toLocaleS
 
 /**
  * "어느 API가 문제인가"에 답하는 표. 서버가 오류 수 → p95 순으로 준다. p95 추이는 조회 기간 전체의 구간별 값이고,
- * 요청·오류율·p95는 `window`(차트에서 고른 구간이 있으면 그 구간)의 값이다. 언제 어떤 오류가 났는지는 위 오류 묶음이 말한다.
+ * 요청·오류율·p95는 `window`(차트에서 고른 구간이 있으면 그 구간)의 값이다. 언제 어떤 오류가 났는지는 위 오류 유형이 말한다.
  * Endpoint 버튼으로 고르면 아래 요청 목록이 그 method + template로 걸러진다(경로 검색 q는 부분 일치라 /orders가 /orders/:id/cancel까지 잡는다).
  */
 export function ApiEndpointTable({ source, window, series, bucketMins, refreshKey, selected, onSelect }: {
@@ -68,10 +68,10 @@ export function ApiEndpointTable({ source, window, series, bucketMins, refreshKe
     return frame(<span className="sr-only">Endpoint 요약을 불러오는 중…</span>, <Skeleton className="h-32 rounded-xl" />);
   }
   if (result.error) {
-    return frame(null, <LoadErrorBanner inline title="Endpoint 요약을 불러오지 못했습니다" message={result.error} retryLabel="Endpoint 다시 시도" onRetry={() => setRetryKey(key => key + 1)} />);
+    return frame(null, <LoadErrorBanner inline title="Endpoint 요약을 불러오지 못했습니다" message={result.error} retryLabel="Endpoint 다시 불러오기" onRetry={() => setRetryKey(key => key + 1)} />);
   }
   if (result.data?.truncated) {
-    return frame(null, <p className="type-body text-text-muted">조회 범위의 요청이 많아 Endpoint 요약을 표시하지 못했습니다. 기간을 줄이세요.</p>);
+    return frame(null, <p className="type-body text-text-muted">조회 기간의 요청이 너무 많아 Endpoint 요약을 표시하지 못했습니다. 기간을 줄이세요.</p>);
   }
   if (rows.length === 0) return scoped ? frame(null, <p className="type-body text-text-muted">이 구간에 요청 없음</p>) : null; // 아래 요청 목록의 빈 상태가 설명한다
 

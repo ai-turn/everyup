@@ -71,7 +71,7 @@ export function AppConnectForm({ serverId, serverName, apps, onOpenInstrumentati
       return;
     }
     if (wanted.length === 0) {
-      setSignalError('받을 데이터를 하나 이상 고르세요');
+      setSignalError('받을 데이터를 하나 이상 선택하세요');
       signalsRef.current?.querySelector('input')?.focus();
       return;
     }

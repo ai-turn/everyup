@@ -4,7 +4,7 @@ import { formatClock, formatDateTime, formatDuration, formatIncidentTime } from 
 
 /**
  * 이름 뒤의 주격 조사. "김민준" → "이", "박지호" → "가". 영문은 한국어로 읽는 끝소리로 고른다
- * ("admin" → "이", "ci-deploy" → "가"). 서버의 확인 알림(alerter.SubjectParticle)과 같은 규칙이다.
+ * ("admin" → "이", "ci-deploy" → "가").
  */
 export function subjectParticle(name: string): '이' | '가' {
   return endsWithVowel(name) ? '가' : '이';
@@ -35,9 +35,9 @@ const ackTime = (at: string) => {
   return day === clock ? clock : `${day} ${clock}`;
 };
 
-/** "김민준이 12:41에 확인" */
+/** "김민준이 12:41에 확인 처리" */
 export function ackLabel(ack: Acknowledgement): string {
-  return `${ack.by}${subjectParticle(ack.by)} ${ackTime(ack.at)}에 확인`;
+  return `${ack.by}${subjectParticle(ack.by)} ${ackTime(ack.at)}에 확인 처리`;
 }
 
 /**
@@ -54,7 +54,7 @@ export function incidentTone(incident: { resolvedAt?: string; severity?: string;
 const BREACH_METRIC: Record<string, string> = { cpu: 'CPU', memory: '메모리', disk: '디스크' };
 
 /** 자원 규칙 위반의 차트 띠 이름표: 한 화면의 차트 넷에 같은 띠가 서므로 무엇이 넘었는지 말한다. 지표를 모르면(옛 서버) `기준 초과`다. */
-export const breachLabel = (metric?: string) => metric === 'no_report' ? '보고 끊김' : [BREACH_METRIC[metric ?? ''], '기준 초과'].filter(Boolean).join(' ');
+export const breachLabel = (metric?: string) => metric === 'no_report' ? '수신 끊김' : [BREACH_METRIC[metric ?? ''], '기준 초과'].filter(Boolean).join(' ');
 
 /** 진행 중인 것의 경과: `6분째`(모니터 상세·장애 화면·알림 규칙 표의 발동 칸이 같은 말이다). */
 export function elapsedSince(startedAt: string, now = Date.now()): string {
@@ -77,22 +77,22 @@ export function incidentFacts(incident: Pick<IncidentView, 'startedAt' | 'resolv
 
 /** 장애 이력 행의 둘째 줄: "12:41, 알림 링크" */
 export function ackDetail(ack: Acknowledgement): string {
-  return `${ackTime(ack.at)}, ${ack.source === 'link' ? '알림 링크' : '화면에서'}`;
+  return `${ackTime(ack.at)}, ${ack.source === 'link' ? '알림 링크' : 'EveryUp 화면'}`;
 }
 
-/** 규칙 폼의 접힌 줄과 규칙 목록: "확인할 때까지 10분마다, 최대 6회" / "끔" */
+/** 규칙 폼의 접힌 줄과 규칙 목록: "확인 처리할 때까지 10분마다, 최대 6회" / "끔" */
 export function repeatSummary(intervalSec = 0, max = 0): string {
   if (intervalSec <= 0) return '끔';
-  return `확인할 때까지 ${formatDuration(intervalSec, { exact: true })}마다, ${max > 0 ? `최대 ${max}회` : '복구될 때까지'}`;
+  return `확인 처리할 때까지 ${formatDuration(intervalSec, { exact: true })}마다, ${max > 0 ? `최대 ${max}회` : '횟수 제한 없음'}`;
 }
 
 const STOPPED: Record<NonNullable<RepeatState['stopped']>, string> = {
-  acked: '확인으로 중지', max: '최대 횟수 도달', maintenance: '점검 시간으로 중지', off: '반복 꺼짐',
+  acked: '확인 처리로 중지', max: '최대 횟수 도달', maintenance: '점검 시작으로 중지', off: '반복 꺼짐',
 };
 
-/** 장애 카드의 반복 상태: "10분마다, 2/6회 보냄" (멈췄으면 이유를 붙인다) */
+/** 장애 카드의 반복 상태: "10분마다, 2/6회 발송" (멈췄으면 이유를 붙인다) */
 export function repeatStatus(state: RepeatState): string {
-  const sent = state.max > 0 ? `${state.sent}/${state.max}회 보냄` : `${state.sent}회 보냄`;
+  const sent = state.max > 0 ? `${state.sent}/${state.max}회 발송` : `${state.sent}회 발송`;
   const text = `${formatDuration(state.intervalSec, { exact: true })}마다, ${sent}`;
   return state.stopped ? `${text}, ${STOPPED[state.stopped]}` : text;
 }
@@ -116,7 +116,7 @@ export function alertSummary(events: IncidentEvent[], repeat?: RepeatState): { s
     event.failed?.forEach((channel) => reached.set(channel, false));
   }
   return {
-    sent: last && `${formatDateTime(last.at)}에 보냄`,
+    sent: last && `${formatDateTime(last.at)} 발송`,
     detail: [last?.channels?.join(', '), repeat && (repeat.sent === 0 && !repeat.stopped ? `${formatDuration(repeat.intervalSec, { exact: true })}마다 반복` : repeatStatus(repeat))].filter(Boolean).join(' · ') || undefined,
     failed: [...reached].filter(([, ok]) => !ok).map(([channel]) => channel),
   };
@@ -132,8 +132,8 @@ export function timelineText(event: IncidentEvent, startTone: StatusTone = 'erro
       return { title: startTone === 'warn' ? '기준 초과 시작' : '장애 시작', detail: event.message ?? '', tone: startTone };
     case 'ack':
       return {
-        title: event.ack ? `${event.ack.by}${subjectParticle(event.ack.by)} 확인` : '확인',
-        detail: `${event.ack?.source === 'link' ? '알림 링크' : '화면에서'}, 반복 알림 중지`, tone: 'healthy',
+        title: event.ack ? `${event.ack.by}${subjectParticle(event.ack.by)} 확인 처리` : '확인 처리',
+        detail: `${event.ack?.source === 'link' ? '알림 링크' : 'EveryUp 화면'}, 반복 알림 중지`, tone: 'healthy',
       };
     case 'recovered':
       return { title: '복구', detail: '', tone: 'healthy' };
@@ -142,15 +142,15 @@ export function timelineText(event: IncidentEvent, startTone: StatusTone = 'erro
       return { title: n ? `반복 알림 ${n}회째` : '반복 알림', detail: channelText(event), tone: 'sent' };
     }
     case 'notice':
-      return { title: '확인 알림 보냄', detail: channelText(event), tone: 'sent' };
+      return { title: '확인 처리 알림 발송', detail: channelText(event), tone: 'sent' };
     case 'recovery':
-      return { title: '복구 알림 보냄', detail: channelText(event), tone: 'sent' };
+      return { title: '복구 알림 발송', detail: channelText(event), tone: 'sent' };
     default:
-      return { title: '알림 보냄', detail: channelText(event), tone: 'sent' };
+      return { title: '알림 발송', detail: channelText(event), tone: 'sent' };
   }
 }
 
 /** 장애 목록에서 담당자를 한 줄로 표시한다. */
 export function ackNote(ack?: Acknowledgement): string {
-  return ack ? `${ack.by} 확인` : '맡은 사람 없음';
+  return ack ? `담당자 ${ack.by}` : '담당자 없음';
 }

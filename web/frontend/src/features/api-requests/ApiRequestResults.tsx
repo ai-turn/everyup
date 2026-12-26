@@ -24,7 +24,7 @@ function ApiRequestRow({ request: req, onSelect }: { request: ApiRequest; onSele
       <div className="flex min-h-8 min-w-0 items-baseline gap-2 pt-1.5 max-sm:min-h-11 max-sm:pt-3 [&_button]:-my-1.5 max-sm:[&_button]:-my-3">
         <span className="shrink-0 font-mono text-text-muted">{req.method.toUpperCase()}</span>
         {/* 긴 경로는 말줄임하고, 잘렸을 때만 버튼 자기 포커스·hover로 전체 경로를 읽는다(Tooltip overflow). */}
-        {/* 경로 뒤 `오류` 글자는 없앴다: 오류 묶음은 4xx도 세는데 이 글자는 5xx에만 붙어 엇갈렸다. 상태 코드 색이 4xx·5xx를 가른다(2026-12-19).
+        {/* 경로 뒤 `오류` 글자는 없앴다: 오류 유형은 4xx도 세는데 이 글자는 5xx에만 붙어 엇갈렸다. 상태 코드 색이 4xx·5xx를 가른다(2026-12-19).
             버튼의 -ml-3은 이 감싸개가 갖는다:
             버튼에 있으면 감싸개가 버튼보다 12px 좁아지고 max-w-full(감싸개의 100%)이 경로를 그만큼 잘라 `/v1/ord…`가 되었다(2026-12-13). */}
         {traceId ? <div className="-ml-3 min-w-0"><Tooltip content={req.path} overflow><Button type="button" variant="text" size="sm" data-row-link onClick={() => onSelect(traceId)}
@@ -78,7 +78,7 @@ export function ApiRequestResults({ requests, total, page, pageSize, loading, er
           <table aria-label="API 요청 목록" className="w-full table-fixed border-b border-border type-caption">
             <thead><tr>
               <th scope="col" className={HEAD_CELL}>요청</th>
-              <th scope="col" className={`hidden w-20 @xl:table-cell ${HEAD_CELL_END}`}>상태</th>
+              <th scope="col" className={`hidden w-20 @xl:table-cell ${HEAD_CELL_END}`}>상태 코드</th>
               <th scope="col" className={`hidden w-24 @xl:table-cell ${HEAD_CELL_END}`}>응답 시간</th>
               <th scope="col" className={`hidden w-44 @3xl:table-cell ${HEAD_CELL_END}`}>시작</th>
             </tr></thead>

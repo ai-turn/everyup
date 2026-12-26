@@ -104,13 +104,13 @@ export function edgeAnchor(pct: number): { left?: string; right?: string; transf
 
 /**
  * 수집 공백 이름표 — 창의 15%를 넘는 가장 넓은 공백 하나에만 단다(`windowGaps`). 공백 위쪽 안에 놓인다.
- * 끝난 공백은 `17:19–19:20 수집 기록 없음`, 창 시작부터면 `19:20까지`, 지금까지 이어지면 `17:19부터`다.
+ * 끝난 공백은 `17:19 ~ 19:20 수집 기록 없음`, 창 시작부터면 `19:20까지`, 지금까지 이어지면 `17:19부터`다.
  */
 export function gapNote(gaps: [number, number][], [from, to]: [number, number]): SpanLabel | null {
   const widest = gaps.reduce<[number, number] | undefined>((best, gap) => !best || gap[1] - gap[0] > best[1] - best[0] ? gap : best, undefined);
   if (!widest || widest[1] - widest[0] <= (to - from) * 0.15) return null;
   const [a, b] = widest;
-  const when = a <= from ? `${formatTimeTick(b)}까지` : b >= to ? `${formatTimeTick(a)}부터` : `${formatTimeTick(a)}–${formatTimeTick(b)}`;
+  const when = a <= from ? `${formatTimeTick(b)}까지` : b >= to ? `${formatTimeTick(a)}부터` : `${formatTimeTick(a)} ~ ${formatTimeTick(b)}`;
   return { id: 'gap', x1: a, x2: b, text: `${when} 수집 기록 없음`, tone: 'muted', band: true };
 }
 

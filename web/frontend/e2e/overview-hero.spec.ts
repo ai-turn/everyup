@@ -50,7 +50,7 @@ test('all healthy: the lowest 90-day monitor is the hero with its latest value a
   await expect(card.locator('[data-hero-value]')).toHaveText('300 ms');
   await expect(card).toContainText('1시간 평균 200 ms');
   // 90일을 채우지 못한 값은 며칠의 기록인지 함께 말한다.
-  await expect(page.getByRole('region', { name: '요약' })).toContainText(/Database · .*기록 8\/90일/);
+  await expect(page.getByRole('region', { name: '요약' })).toContainText(/Database · .*90일 중 8일 기록/);
 });
 
 test('too few checks, paused-only and no monitors each say why instead of drawing', async ({ page }) => {

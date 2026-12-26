@@ -12,7 +12,7 @@ export async function readLatest<T>(read: () => Promise<T>, action: string): Pro
   try {
     return await read();
   } catch (cause) {
-    if (cause instanceof ApiError && cause.status === 404) throw new TargetGoneError(`대상이 삭제되어 ${action}할 수 없습니다`);
+    if (cause instanceof ApiError && cause.status === 404) throw new TargetGoneError(`이미 삭제되어 ${action}할 수 없습니다`);
     throw cause;
   }
 }

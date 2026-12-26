@@ -3,7 +3,7 @@ import { useIsAdmin } from '../../contexts/AuthContext';
 import { ViewerLockContext } from './controlSize';
 
 // 누구에게 요청할지까지 말한다(서버의 READ_ONLY 오류 문구와 같은 말).
-const READ_ONLY_REASON = '읽기 전용 계정은 바꿀 수 없습니다. 관리자에게 요청하세요';
+const READ_ONLY_REASON = '읽기 전용 계정으로는 변경할 수 없습니다. 관리자에게 요청하세요.';
 
 /**
  * 상세 머리말의 주 조작(수정, 일시 중지, 서버 설정)처럼 "없으면 고장으로 보이는" 자리에만 쓴다. 읽기 전용 계정에게는 그대로 보이되

@@ -1,14 +1,14 @@
 import { expect, test } from '@playwright/test';
 
 // Docker 환경은 같은 ID의 서버다(ADR 0012). Docker Collector가 있는 서버는 컨테이너 탭을 갖고,
-// Docker Collector가 모으는 호스트 지표·컨테이너 로그·요청은 그 서버의 기능 탭에 함께 보인다.
+// Docker Collector가 모으는 인프라·컨테이너 로그·요청은 그 서버의 기능 탭에 함께 보인다.
 test.describe('docker server', () => {
   test('the server list holds the Docker host and finds it by a container name', async ({ page }) => {
     await page.goto('./servers');
     const grid = page.getByRole('table', { name: '서버 목록' });
     const row = grid.getByRole('row').filter({ has: page.getByRole('link', { name: 'prod-server', exact: true }) });
     await expect(row.getByText(/컨테이너 \d+개/)).toBeVisible();
-    await page.getByRole('textbox', { name: '서버 또는 대상 검색' }).fill('payment-worker');
+    await page.getByRole('textbox', { name: '서버, 앱, 모니터 검색' }).fill('payment-worker');
     await expect(grid.getByRole('link', { name: 'prod-server', exact: true })).toBeVisible();
   });
 
@@ -90,7 +90,7 @@ test.describe('docker server', () => {
     await page.goto('./servers/agent_demo_01');
     await page.getByRole('button', { name: 'Docker Collector 관리', exact: true }).click();
     await expect(page.getByRole('menuitem', { name: 'API Key 보기' })).toBeVisible();
-    await expect(page.getByRole('menuitem', { name: 'Docker Collector 비활성화' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Docker Collector 연결 해제' })).toBeVisible();
   });
 
   test('a server without Docker Collector has no containers tab, and its containers address opens the overview', async ({ page }) => {

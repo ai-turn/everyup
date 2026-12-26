@@ -57,17 +57,17 @@ test('merging brings the chosen servers into this one and removes them', async (
   const merge = await openMerge(page);
   await expect(merge).toContainText('선택한 서버의 대상을 모두 이 서버로 옮기고, 선택한 서버는 삭제합니다.');
   await expect(merge.getByRole('checkbox', { name: /^staging-empty/ })).toHaveCount(0);
-  await expect(merge.getByRole('list', { name: '합칠 서버 (12개)' })).toBeVisible();
+  await expect(merge.getByRole('list', { name: '합칠 서버 (12대)' })).toBeVisible();
   const payments = merge.getByRole('checkbox', { name: /^payments-api/ });
   await expect(payments).toHaveAccessibleName(/업타임 모니터 1개, 앱 1개/);
   await payments.check();
   await merge.getByRole('checkbox', { name: /^Mail relay/ }).check();
   await expect(merge.getByRole('list', { name: '대상 개수' }).getByRole('listitem')).toHaveText(['업타임 모니터 2개', '앱 1개']);
-  await expect(merge).toContainText('선택한 서버 2개는 삭제됩니다.');
-  await merge.getByRole('button', { name: '합치기' }).click();
+  await expect(merge).toContainText('선택한 서버 2대는 삭제됩니다.');
+  await merge.getByRole('button', { name: '서버 합치기' }).click();
 
   await expect(merge).toBeHidden();
-  await expect(page.getByRole('status').filter({ hasText: '서버 2개를 합쳤습니다' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '서버 2대를 합쳤습니다' })).toBeVisible();
   await expect(page.getByRole('tabpanel')).toBeFocused();
   await expect(page).toHaveURL(/\/servers\/server_mock_staging_empty$/);
   const tabs = page.getByRole('tablist', { name: '서버 기능' });
@@ -100,9 +100,9 @@ test('deleting a server lists what goes with it and returns to the list as it wa
   const settings = await openSettings(page);
   await settings.getByRole('button', { name: '서버 삭제' }).click();
   const confirm = page.getByRole('dialog', { name: 'batch-host-01 서버를 삭제할까요?' });
-  await expect(confirm.getByRole('listitem')).toHaveText(['업타임 모니터 2개', '앱 2개', '인프라 리소스 1개']);
-  await expect(confirm).toContainText('수집된 데이터도 함께 삭제됩니다.');
-  await confirm.getByRole('button', { name: '삭제' }).click();
+  await expect(confirm.getByRole('listitem')).toHaveText(['업타임 모니터 2개', '앱 2개', '인프라 1개']);
+  await expect(confirm).toContainText('다음 항목과 수집한 데이터가 함께 삭제됩니다.');
+  await confirm.getByRole('button', { name: '서버 삭제' }).click();
 
   // 보던 목록의 필터가 남고, 삭제된 서버의 주소는 기록에서 바뀌었다.
   await expect(page).toHaveURL(/\/servers\?status=warn$/);
@@ -154,15 +154,15 @@ test.describe('against the API', () => {
     await page.goto('./servers/s1');
     const merge = await openMerge(page);
     for (const name of ['api-02', 'api-03', 'api-04']) await merge.getByRole('checkbox', { name: new RegExp(`^${name}`) }).check();
-    await merge.getByRole('button', { name: '합치기' }).click();
-    await expect(merge.getByRole('alert')).toContainText('서버 1개를 합친 뒤 api-03에서 멈췄습니다.');
+    await merge.getByRole('button', { name: '서버 합치기' }).click();
+    await expect(merge.getByRole('alert')).toContainText('서버 1대를 합친 뒤 api-03 서버를 합치지 못했습니다.');
     // 합쳐진 서버는 다시 불러온 목록에서도, 선택에서도 빠진다.
     await expect(merge.getByRole('checkbox', { name: /^api-02/ })).toHaveCount(0);
-    await expect(merge).toContainText('선택한 서버 2개는 삭제됩니다.');
+    await expect(merge).toContainText('선택한 서버 2대는 삭제됩니다.');
     expect(merges).toEqual(['s2', 's3']);
 
     failOn = null;
-    await merge.getByRole('button', { name: '합치기' }).click();
+    await merge.getByRole('button', { name: '서버 합치기' }).click();
     await expect(merge).toBeHidden();
     expect(merges).toEqual(['s2', 's3', 's3', 's4']);
   });

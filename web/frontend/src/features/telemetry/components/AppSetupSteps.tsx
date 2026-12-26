@@ -49,8 +49,8 @@ export function AppSetupSteps({ app, setup, onAppChanged, onDone, onKeyCopied }:
     return <EnvBlock value={env} valid={address.valid} onCopied={onKeyCopied}>
       <p className="flex items-start gap-1.5 type-label text-text"><TriangleAlert className="icon-lead text-attn-text" />지금 복사하세요. 이 창을 닫으면 API Key를 다시 볼 수 없습니다.</p>
       <p className="type-body text-text-muted">{forOs(item.note, os)} <a className={LINK} href={ENV_GUIDE_URL} target="_blank" rel="noreferrer">서비스나 컨테이너에 넣는 방법</a></p>
-      {item.keepExisting && <p className="type-body text-text-muted">지금 보내는 곳도 유지하려면 앱은 그대로 두고 Collector에 EveryUp으로 보내는 OTLP/HTTP exporter를 더하세요. <a className={LINK} href="https://opentelemetry.io/docs/collector/configuration/" target="_blank" rel="noreferrer">Collector 설정 안내</a></p>}
-      {(!address.saved || !address.valid) && <ConnectionAddressField address={address} hint="앱이 접속할 EveryUp 주소입니다. 앱이 있는 서버에서 열리는 주소를 입력하세요." />}
+      {item.keepExisting && <p className="type-body text-text-muted">기존 대상에도 계속 보내려면 앱은 그대로 두고, OpenTelemetry Collector에 EveryUp으로 보내는 OTLP/HTTP exporter를 추가하세요. <a className={LINK} href="https://opentelemetry.io/docs/collector/configuration/" target="_blank" rel="noreferrer">Collector 설정 안내</a></p>}
+      {(!address.saved || !address.valid) && <ConnectionAddressField address={address} hint="앱이 접속할 EveryUp 주소입니다. 앱이 있는 서버에서 접속할 수 있는 주소를 입력하세요." />}
     </EnvBlock>;
   };
 

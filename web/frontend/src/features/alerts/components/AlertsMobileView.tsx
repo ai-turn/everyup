@@ -14,7 +14,7 @@ import { getChannelName, getChannelStyle } from '../utils/channelMeta';
 import { ChannelHealthMeta, ChannelTestResult, type ChannelTestOutcome } from './ChannelHealthMeta';
 import type { NotificationChannel, NotificationChannelHealth, AlertRule } from '../../../services/api';
 import { matchesAlertTarget, type AlertTarget } from '../alertTarget';
-import { alertTargetName, RULE_CATEGORIES, ruleStatus, ruleStatusOptions, type RuleStatus, categoryLabel, compactTrigger, compareRuleStatus, ruleCategory, tabCountDetail, useTargetNames, type CategoryKey, type TargetNames } from '../ruleDisplay';
+import { alertTargetName, RULE_CATEGORIES, ruleStatus, ruleStatusOptions, type RuleStatus, categoryLabel, compactTrigger, compareRuleStatus, ruleCategory, ruleUsesChannel, tabCountDetail, useTargetNames, type CategoryKey, type TargetNames } from '../ruleDisplay';
 import { RuleTargetLink } from './RuleTargetName';
 import { RuleFiring } from './AlertRulesList';
 import { SystemRuleLock } from './AlertRulesList';
@@ -238,7 +238,7 @@ function MobileRulesPanel({ rules, channels, isLoading, alertTarget, rulesLoadin
   const channel = channels.find((item) => item.id === channelId);
   const [status, setStatus] = useState<RuleStatus | null>(null);
   const scopedRules = targetRules.filter((rule) => (!category || ruleCategory(rule) === category)
-    && (!channelId || (rule.isEnabled && rule.channelIds?.includes(channelId))));
+    && (!channelId || (rule.isEnabled && ruleUsesChannel(rule, channelId))));
   const visibleRules = status ? scopedRules.filter((rule) => ruleStatus(rule) === status) : scopedRules;
   const targetDescription = alertTarget ? alertTargetName(alertTarget, names) : undefined;
   const toggle = (rule: AlertRule) => <ViewerLock><Toggle checked={rule.isEnabled} onChange={() => onToggleRule(rule.id)} busy={togglingIds.has(rule.id)} title={rule.isEnabled ? '끄기' : '켜기'} ariaLabel={rule.name} /></ViewerLock>;
@@ -258,7 +258,7 @@ function MobileRulesPanel({ rules, channels, isLoading, alertTarget, rulesLoadin
     // 대상에 걸린 규칙이 없는 것과 규칙이 아예 없는 것은 다르다(alerts#19): 앞의 것은 대상 해제를 준다.
     : alertTarget && rules.length > 0 ? <TargetRulesEmpty onAddRule={onAddRule} onClearTarget={onClearTarget} />
     : (
-      <EmptyState icon={ListChecks} title="알림 규칙이 없습니다" description="규칙을 추가하면 조건에 맞을 때 알림 채널로 보냅니다." headingLevel="h2">
+      <EmptyState icon={ListChecks} title="알림 규칙이 없습니다" description="규칙을 추가하면 조건에 맞을 때 알림을 보냅니다." headingLevel="h2">
         <AdminOnly><Button variant="secondary" onClick={onAddRule}><Plus />규칙 추가</Button></AdminOnly>
       </EmptyState>
     );
@@ -296,7 +296,7 @@ function MobileRulesPanel({ rules, channels, isLoading, alertTarget, rulesLoadin
       {targetDescription && <TargetFilterLine label={targetDescription} onClear={onClearTarget} />}
       {channelId && <TargetFilterLine axis="채널" label={channel?.name ?? channelId} onClear={() => setParam('channel', null)} />}
       {errors.rules && <LoadErrorBanner title="알림 규칙을 불러오지 못했습니다" message={errors.rules} onRetry={onRetry.rules} />}
-      {errors.channels && <LoadErrorBanner title="알림 채널을 불러오지 못했습니다" message={errors.channels} onRetry={onRetry.channels} retryLabel="채널 다시 시도" />}
+      {errors.channels && <LoadErrorBanner title="알림 채널을 불러오지 못했습니다" message={errors.channels} onRetry={onRetry.channels} retryLabel="채널 다시 불러오기" />}
       {!isLoading && !errors.channels && channels.length === 0 && <NoChannelsNotice onAddChannel={onAddChannel} />}
       {!rulesLoading && targetRules.length > 0 && <div className="space-y-label">
         <Select aria-label="유형" value={category ?? ''} onChange={(event) => setCategory((event.target.value || null) as Exclude<CategoryKey, 'all'> | null)}>

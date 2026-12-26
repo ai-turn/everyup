@@ -22,10 +22,10 @@ test('connection fields sit in the app page header, like a Docker service', asyn
 test('period, search and the open metric survive reload and browser history', async ({ page }) => {
   const state = await metricsFixture(page);
   for (let index = 0; index < 8; index += 1) state.names.push({ metricName: `custom.metric.${index}`, metricType: 'gauge', lastAt: state.service.createdAt });
-  // 지표가 12개 이하라 검색창은 주소에 검색어가 있을 때만 보인다.
+  // 메트릭이 12개 이하라 검색창은 주소에 검색어가 있을 때만 보인다.
   await page.goto(`${detail}?range=24h&metricSearch=JVM&keep=value`);
   await expect(page.getByRole('button', { name: '24시간', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  const search = page.getByRole('textbox', { name: '이름 또는 설명으로 지표 찾기' });
+  const search = page.getByRole('textbox', { name: '메트릭 이름 또는 설명 검색' });
   await expect(search).toHaveValue('JVM');
   await expect(page.getByRole('heading', { name: 'JVM 메모리 사용량', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: '응답 시간', exact: true })).toHaveCount(0);
@@ -48,8 +48,8 @@ test('period, search and the open metric survive reload and browser history', as
   await expect(page.getByRole('button', { name: '24시간', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await search.fill('no-such-metric');
   // 빈 상태는 보드가 한 번만 그린다(대상 묶음마다 겹치지 않는다).
-  await expect(page.getByRole('heading', { name: '일치하는 지표가 없습니다', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: '검색 초기화', exact: true }).click();
+  await expect(page.getByRole('heading', { name: '에 맞는 메트릭이 없습니다', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '검색어 지우기', exact: true }).click();
   await expect(page.getByRole('heading', { name: '응답 시간', exact: true })).toBeVisible();
 });
 
@@ -59,7 +59,7 @@ test('all chart and histogram reads share the same exact window, including retri
   await expect(page.locator('.recharts-wrapper')).toHaveCount(2);
   const open = () => page.getByRole('button', { name: '응답 시간 상세 보기', exact: true }).click();
   await open();
-  await expect(page.getByText('선택한 시리즈의 기간 분포', { exact: true })).toBeVisible();
+  await expect(page.getByText('선택한 시리즈의 값 분포', { exact: true })).toBeVisible();
   const windows = state.reads.filter(read => read.path.endsWith('/query') || read.path.endsWith('/quantiles'));
   expect(windows.length).toBeGreaterThanOrEqual(3);
   expect(new Set(windows.map(read => `${read.from}/${read.to}`)).size).toBe(1);
@@ -69,12 +69,12 @@ test('all chart and histogram reads share the same exact window, including retri
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: '새로고침', exact: true }).click();
   await open();
-  await expect(page.getByText('선택한 시리즈의 기간 분포를 불러오지 못했습니다', { exact: true })).toBeVisible();
+  await expect(page.getByText('선택한 시리즈의 값 분포를 불러오지 못했습니다', { exact: true })).toBeVisible();
   const refreshed = state.reads.filter(read => read.path.endsWith('/quantiles')).at(-1)!;
   expect(refreshed.to).not.toBe(windows[0].to);
   state.failures.clear();
-  await page.getByRole('button', { name: '분포 다시 시도', exact: true }).click();
-  await expect(page.getByText('선택한 시리즈의 기간 분포', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '값 분포 다시 불러오기', exact: true }).click();
+  await expect(page.getByText('선택한 시리즈의 값 분포', { exact: true })).toBeVisible();
   const retried = state.reads.filter(read => read.path.endsWith('/query') || read.path.endsWith('/quantiles')).slice(-2);
   expect(retried.map(read => [read.from, read.to])).toEqual([[refreshed.from, refreshed.to], [refreshed.from, refreshed.to]]);
 });

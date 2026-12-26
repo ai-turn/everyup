@@ -247,7 +247,7 @@ export interface UptimeMonitor extends UptimeHttpOptions {
   activeIncident?: TimelineIncident;
   /** 지금 들어 있는 점검(점검 중). 없으면 점검 중이 아니다. */
   maintenance?: ActiveMaintenance;
-  /** 하트비트만. 신호 주소의 비밀 부분(`/api/v1/push/{pushToken}`). */
+  /** 하트비트만. 하트비트 URL의 비밀 부분(`/api/v1/push/{pushToken}`). */
   pushToken?: string;
   /** 하트비트만. 신호가 늦어도 되는 시간(초). */
   gracePeriod?: number;
@@ -268,7 +268,7 @@ export interface UptimeMonitorInput extends UptimeHttpOptions {
   isActive?: boolean;
   /** 하트비트만(초). */
   gracePeriod?: number;
-  /** 추가할 때만. true면 서버가 이 모니터의 다운 알림 규칙을 함께 만든다. */
+  /** 추가할 때만. true면 서버가 이 모니터의 장애 알림 규칙을 함께 만든다. */
   alertOnDown?: boolean;
 }
 
@@ -356,7 +356,7 @@ export const servicesApi = {
   deleteUptimeMonitor: (id: string) =>
     request<void>(`/services/${id}`, { method: 'DELETE' }),
 
-  /** 하트비트의 신호 주소를 새로 만든다. 이전 주소는 바로 멈춘다. */
+  /** 하트비트의 하트비트 URL을 새로 만든다. 이전 주소는 바로 멈춘다. */
   regeneratePushToken: (id: string) =>
     request<{ pushToken: string }>(`/services/${id}/push-token`, { method: 'POST' }),
 

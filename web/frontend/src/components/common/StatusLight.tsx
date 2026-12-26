@@ -19,7 +19,7 @@ export type { StatusMark, StatusTone };
 
 interface StatusLightProps {
   tone: StatusTone;
-  /** 대기·정상 칸 안의 다른 사정(일시정지·점검·회복). StatusShape가 모양을 바꾼다. */
+  /** 대기·정상 칸 안의 다른 사정(일시정지·점검·복구). StatusShape가 모양을 바꾼다. */
   mark?: StatusMark;
   label: string;
   /**

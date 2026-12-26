@@ -66,13 +66,13 @@ export const DOCKER_CAPABILITY_NAME = {
  * `detail`은 펼치면 보이는 문장이다. 결과가 달라지는 한 문장(`KEY_SHOWN_ONCE` 등)은 여기 넣지 않고 제출 버튼 앞에 둔다(DESIGN.md §9.17).
  */
 export const APPLY_SCOPE = {
-  directAttach: { summary: '이 앱 하나 · 앱 재시작', detail: '이 앱 하나에 적용됩니다. 기존 API Key를 계속 쓰고, 앱 설정에서 이 데이터의 전송을 켠 뒤 앱을 다시 시작해야 합니다.' },
-  infrastructure: { summary: '이 서버 · OpenTelemetry Collector 실행', detail: '이 서버 하나에 적용됩니다. 서버에서 OpenTelemetry Collector를 실행해 CPU, 메모리, 디스크, 네트워크를 수집합니다. 연결하면 API Key와 설정 파일을 받고, 앱은 다시 시작하지 않아도 됩니다.' },
-  docker: { summary: 'Docker 호스트 전체 · 설치 명령 한 번', detail: '이 Docker 호스트 전체에 적용됩니다. 서버에서 설치 명령을 한 번 실행하면 되고, 앱은 수정하지 않습니다.' },
-  dockerCapability: { summary: 'Docker Collector 전체 · 적용 명령 한 번', detail: '이 서버의 Docker Collector 전체에 적용됩니다. ID·키·수집 이력은 그대로이고, 서버에서 적용 명령을 한 번 실행하면 됩니다. 앱은 다시 시작하지 않아도 됩니다.' },
-  uptime: { summary: '이 모니터 하나 · 설치 없음', detail: '이 모니터 하나에 적용됩니다. 서버에 설치할 것이 없고, EveryUp이 주소를 직접 확인합니다.' },
-  instrumentation: { summary: '선택한 컨테이너만 재시작 · 원본 Compose 그대로', detail: 'CLI가 별도 override를 만들고 선택한 컨테이너만 재시작합니다. 주입 옵션, 공유 볼륨, 네트워크와 컨테이너 상태를 확인하고, 실패하면 직전 설정으로 자동 복구합니다.' },
-  uptimePush: { summary: '이 모니터 하나 · 설치 없음', detail: '이 모니터 하나에 적용됩니다. 서버에 설치할 것이 없고, 작업이 끝날 때 EveryUp 주소를 호출하게 합니다.' },
+  directAttach: { summary: '이 앱만 · 앱 재시작 필요', detail: '이 앱에만 적용됩니다. 기존 API Key를 그대로 쓰고, 앱 설정에서 이 데이터의 전송을 켠 뒤 앱을 재시작하세요.' },
+  infrastructure: { summary: '이 서버만 · OpenTelemetry Collector 실행 필요', detail: '이 서버에만 적용됩니다. 서버에서 OpenTelemetry Collector를 실행해 CPU, 메모리, 디스크, 네트워크를 수집합니다. 필요한 API Key와 설정 파일은 연결하면 표시됩니다. 앱은 재시작하지 않아도 됩니다.' },
+  docker: { summary: 'Docker 호스트 전체 · 설치 명령 1회 실행', detail: '이 Docker 호스트 전체에 적용됩니다. 서버에서 설치 명령을 한 번 실행하면 되고, 앱은 수정하지 않아도 됩니다.' },
+  dockerCapability: { summary: '이 서버의 Docker Collector · 적용 명령 1회 실행', detail: '이 서버의 Docker Collector에 적용됩니다. 서버에서 적용 명령을 한 번 실행하세요. ID, API Key, 수집한 데이터는 유지되고 앱은 재시작하지 않아도 됩니다.' },
+  uptime: { summary: '이 모니터만 · 설치 없음', detail: '이 모니터에만 적용됩니다. 서버에 따로 설치하지 않아도 EveryUp이 주소를 직접 확인합니다.' },
+  instrumentation: { summary: '선택한 컨테이너만 재시작 · 원본 Compose 그대로', detail: '원본 Compose 파일은 그대로 두고 별도 override 파일을 만들어, 선택한 컨테이너만 재시작합니다. 적용 뒤 검증에 실패하면 직전 설정으로 자동 복구합니다.' },
+  uptimePush: { summary: '이 모니터만 · 설치 없음', detail: '이 모니터에만 적용됩니다. 서버에 따로 설치하지 않아도 됩니다. 추가한 뒤 표시되는 하트비트 URL을 작업이 끝날 때 호출하도록 설정하세요.' },
 } as const satisfies Record<string, { summary: string; detail: string }>;
 
 /** 키를 발급하는 연결 대화 상자의 제출 버튼 앞에 늘 보이는 한 문장(13/500). 닫으면 다시 볼 수 없다는 결과라 접지 않는다. */

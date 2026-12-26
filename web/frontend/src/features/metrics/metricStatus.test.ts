@@ -8,17 +8,17 @@ const rule = { operator: 'gt' as const, threshold: 120 };
 
 test('judges each state from server health, rules and the samples read', () => {
   const calm = [point(40, 0), point(50, 1)];
-  // 임계값 초과는 장애(빨간 네모)가 아니라 확인 필요(세모)다.
-  expect(metricStatus({ breached: true }, calm, [rule], true)).toMatchObject({ rank: 2, label: '임계값 초과', tone: 'warn' });
+  // 기준 초과는 장애(빨간 네모)가 아니라 확인 필요(세모)다.
+  expect(metricStatus({ breached: true }, calm, [rule], true)).toMatchObject({ rank: 2, label: '기준 초과', tone: 'warn' });
   expect(metricStatus({}, calm, [rule], false)).toMatchObject({ rank: -1, label: '기준 확인 불가' });
   expect(metricStatus({ conflicting: true }, calm, [rule], true)).toMatchObject({ rank: -1, label: '기준 확인 불가' });
   expect(metricStatus({}, calm, [], true)).toMatchObject({ rank: 0, label: '기준 미설정' });
-  expect(metricStatus({}, null, [rule], true)).toMatchObject({ rank: -1, label: '판정 보류' });
+  expect(metricStatus({}, null, [rule], true)).toMatchObject({ rank: -1, label: '확인 대기' });
   expect(metricStatus({}, calm, [rule], true)).toMatchObject({ rank: 0, label: '기준 이내' });
   // 넘었다가 같은 시리즈가 기준 안으로 돌아왔다.
-  expect(metricStatus({}, [point(143, 0), point(40, 1)], [rule], true)).toMatchObject({ rank: 1, label: '회복' });
+  expect(metricStatus({}, [point(143, 0), point(40, 1)], [rule], true)).toMatchObject({ rank: 1, label: '복구' });
   // 다른 시리즈만 낮다 — 넘은 시리즈의 마지막 값이 아직 밖이면 단정하지 않는다.
-  expect(metricStatus({}, [point(143, 0), point(40, 1, 'b')], [rule], true)).toMatchObject({ rank: -1, label: '판정 보류' });
+  expect(metricStatus({}, [point(143, 0), point(40, 1, 'b')], [rule], true)).toMatchObject({ rank: -1, label: '확인 대기' });
 });
 
 test('the breach label points at the last exceeding sample in the range', () => {

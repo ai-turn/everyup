@@ -18,7 +18,7 @@ export function LeaveGuardDialog({ released, allow, copy }: { released: RefObjec
 
   return (
     <ConfirmDialog isOpen={blocker.state === 'blocked'} onClose={() => blocker.reset?.()} onConfirm={() => blocker.proceed?.()}
-      title="입력한 내용을 버릴까요?" message="이 화면을 떠나면 지금 입력한 내용이 사라집니다."
-      confirmLabel="버리고 이동" cancelLabel="계속 입력" {...copy} />
+      title="저장하지 않고 이동할까요?" message="입력한 내용이 사라집니다."
+      confirmLabel="저장하지 않고 이동" cancelLabel="계속 작성" {...copy} />
   );
 }

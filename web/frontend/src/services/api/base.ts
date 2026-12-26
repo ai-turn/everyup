@@ -51,7 +51,7 @@ export async function request<T>(endpoint: string, options?: RequestInit, { redi
 
   if (response.status === 401 && redirectOnUnauthorized) {
     localStorage.removeItem('everyup_user');
-    // 돌아올 주소를 남긴다(세션이 끝난 채 알림의 확인하기 링크를 열어도 로그인 뒤 그 장애로 돌아온다).
+    // 돌아올 주소를 남긴다(세션이 끝난 채 알림의 확인 처리 링크를 열어도 로그인 뒤 그 장애로 돌아온다).
     window.location.href = loginRedirect(window.location.pathname, window.location.search, import.meta.env.BASE_URL);
     throw new ApiError('Unauthorized', 'UNAUTHORIZED', 401);
   }

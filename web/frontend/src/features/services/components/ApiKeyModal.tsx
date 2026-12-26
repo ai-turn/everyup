@@ -50,7 +50,7 @@ export function ApiKeyModal({ agentId, agentName, onClose, onRotated }: Props) {
       setApiKey(res.apiKey);
       setAvailable(true);
       setError('');
-      toast.success('새 API Key가 발급됐습니다');
+      toast.success('새 API Key를 발급했습니다');
       onRotated?.();
     } catch (err) {
       toast.error(getErrorMessage(err));
@@ -92,7 +92,7 @@ export function ApiKeyModal({ agentId, agentName, onClose, onRotated }: Props) {
             <div className="flex items-start gap-3 p-4 surface-sunken">
               <Info className="text-attn-text icon-lead" />
               <p className="type-body text-text-muted">
-                이 Docker Collector는 키 저장 기능 이전에 생성되어 기존 키를 조회할 수 없습니다. 재발급하면 새 키가 발급됩니다.
+                예전 버전에서 추가한 Docker Collector라 기존 API Key를 볼 수 없습니다. 새 API Key가 필요하면 재발급하세요.
               </p>
             </div>
           )}
@@ -115,7 +115,7 @@ export function ApiKeyModal({ agentId, agentName, onClose, onRotated }: Props) {
         onClose={() => setConfirmRotate(false)}
         onConfirm={() => void handleRotate()}
         title="API Key를 재발급할까요?"
-        message={`'${agentName}' Docker Collector의 기존 키는 즉시 무효화되며, Docker Collector 설정을 새 키로 교체해야 합니다.`}
+        message={`기존 API Key는 바로 폐기됩니다. ${agentName}의 Docker Collector에 새 API Key를 넣을 때까지 수집이 중단됩니다.`}
         confirmLabel="API Key 재발급"
         isProcessing={rotating}
       />

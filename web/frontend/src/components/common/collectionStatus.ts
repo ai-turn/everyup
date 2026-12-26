@@ -6,8 +6,8 @@ export type CollectionStatus = 'collecting' | 'partial' | 'delayed' | 'quiet' | 
 export const COLLECTION_STATUS_LABEL: Record<CollectionStatus, string> = {
   collecting: '수집 중',
   partial: '부분 수집',
-  delayed: '수집 지연',
-  // 로그는 사건이 있을 때만 온다. 하루 조용한 앱은 수집 문제가 아니므로 `수집 지연`(확인 필요)이라 하지 않는다(DESIGN §5.4).
+  delayed: '수신 끊김',
+  // 로그는 사건이 있을 때만 온다. 하루 조용한 앱은 수집 문제가 아니므로 `수신 끊김`(확인 필요)이라 하지 않는다(DESIGN §5.4).
   quiet: '24시간 수신 없음',
   waiting: '수신 대기',
   'not-configured': '미설정',

@@ -74,7 +74,7 @@ export function HistoryEmpty({ title, noChannels, onAddChannel }: { title: strin
       icon={Inbox}
       title={title}
       headingLevel="h2"
-      description={noChannels ? '알림 채널이 없어 규칙이 발동해도 보내지 않습니다.' : '규칙이 발동해 채널로 보내면 여기에 쌓입니다.'}
+      description={noChannels ? '알림 채널이 없어 규칙이 발동해도 알림을 보내지 않습니다.' : '알림을 보내면 이력이 여기에 표시됩니다.'}
     >
       {noChannels && onAddChannel && <AdminOnly><Button variant="secondary" onClick={onAddChannel}><Plus />채널 추가</Button></AdminOnly>}
     </EmptyState>

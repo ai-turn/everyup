@@ -23,7 +23,7 @@ export function ErrorFallback({ error, onReset }: ErrorFallbackProps) {
         </h1>
 
         <p className="type-body text-pretty text-text-muted mb-4">
-          다시 시도해도 같으면 페이지를 새로고침하세요.
+          문제가 계속되면 페이지를 새로고침하세요.
         </p>
 
         {import.meta.env.DEV && error && (

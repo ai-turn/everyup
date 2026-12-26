@@ -30,7 +30,7 @@ import { formatClock } from '../../../utils/incidentFormat';
 import { ApplyScope } from '../../connections/ApplyScope';
 import { focusFirstCapability, noCapabilitySelected } from '../setupGuide';
 import { APPLY_SCOPE, DATA_ORDER, DOCKER_CAPABILITY_NAME, DOCKER_INSTALL } from '../../connections/connectCopy';
-import { Check, ChevronDown, CircleCheck, Plus, RefreshCw, Terminal, Timer, X } from 'lucide-react';
+import { Check, ChevronDown, CircleCheck, RefreshCw, Terminal, Timer, X } from 'lucide-react';
 
 interface Props {
   onClose: () => void;
@@ -94,11 +94,11 @@ const PROFILE_OPTIONS: { label: string; value: AgentProfileKind }[] = [
 ];
 
 const CAPABILITY_DESCRIPTION: Record<AgentCollectionCapability, string> = {
-  uptime: '컨테이너 실행 상태와 응답 확인 결과를 수집합니다.',
+  uptime: '컨테이너 실행 상태와 응답 체크 결과를 수집합니다.',
   api: 'eBPF Observer(privileged 컨테이너)로 API 요청을 수집합니다.',
-  logs: 'Docker stdout·stderr 로그를 읽습니다.',
-  metrics: 'OpenTelemetry 메트릭을 받을 수 있게 합니다.',
-  infrastructure: '호스트 CPU·메모리·디스크를 수집합니다.',
+  logs: '컨테이너의 stdout·stderr 로그를 수집합니다.',
+  metrics: '앱이 OpenTelemetry로 보내는 메트릭을 수집합니다.',
+  infrastructure: '호스트 CPU·메모리·디스크·네트워크를 수집합니다.',
 };
 
 /** 수집 범위(전체·기본·사용자 지정). 설치 대화 상자와 서버 추가 패널이 같은 선택을 쓴다. */
@@ -184,7 +184,7 @@ function AgentForm({
   showEmptyError,
 }: {
   showEmptyError: boolean;
-  /** 수집 범위 아래의 추가 선택(호스트 지표 출처). */
+  /** 수집 범위 아래의 추가 선택(인프라 출처). */
   extra?: ReactNode;
   submitting: boolean;
   profileKind: AgentProfileKind;
@@ -208,8 +208,7 @@ function AgentForm({
           취소
         </Button>
         <Button type="submit" loading={submitting}>
-          <Plus />
-          추가
+          설치 명령 받기
         </Button>
       </div>
     </form>
@@ -250,7 +249,7 @@ function AgentInstallCommand({
         <Terminal className="text-text" />
         {applying ? '적용 명령' : 'Docker Collector 설치 명령'}
         <span className="ml-auto type-caption text-text-faint">
-          {env.isDemoMode ? '실행할 수 없는 예시 명령' : connected ? '다시 설치할 때 사용' : 'Linux Docker 서버에서 실행'}
+          {env.isDemoMode ? '실행할 수 없는 예시 명령' : connected ? '다시 설치할 때 사용' : '모니터링할 Linux 서버에서 실행'}
         </span>
         <ChevronDown className="text-text-faint transition-transform group-open:rotate-180" />
       </summary>
@@ -271,7 +270,7 @@ function AgentInstallCommand({
           <div className="flex items-center justify-between gap-3">
             <div>
               <p className="type-label text-text">{applying ? '적용 명령' : '설치 명령'}</p>
-              <p className="mt-intra type-body text-text-muted">검사, 설정 백업, Docker Collector·eBPF 시작을 한 번에 처리합니다.</p>
+              <p className="mt-intra type-body text-text-muted">서버 환경을 검사하고 기존 설정을 백업한 뒤 Docker Collector를 실행합니다.</p>
             </div>
             <CopyButton
               onCopy={() => copyOrWarn(installCommand)}
@@ -285,7 +284,7 @@ function AgentInstallCommand({
           </div>
           {/* 3줄 넘게 접히는 명령이라 행간은 쌓이는 12px 줄(12/18)이다. */}
           {codeUnavailable
-            ? <p className="surface-sunken p-4 type-body text-text-muted">{`새 코드를 받으면 ${applying ? '적용' : '설치'} 명령이 여기에 나옵니다.`}</p>
+            ? <p className="surface-sunken p-4 type-body text-text-muted">{`새 코드를 받으면 ${applying ? '적용' : '설치'} 명령이 여기에 표시됩니다.`}</p>
             : <pre className="whitespace-pre-wrap break-all surface-sunken p-4 font-mono type-caption-stack text-text">{installCommand}</pre>}
         </div>
       </div>
@@ -322,7 +321,7 @@ export function DockerInstallBody({ install, purpose = 'install', onInstrument }
       {env.isDemoMode && (
         <div className="space-y-label surface-sunken p-4">
           <p className="type-body text-text">예시 설치 화면입니다. 이 데모에서는 서버를 연결할 수 없습니다.</p>
-          <p className="type-body text-text-muted">추가한 예시 환경은 새로고침하면 초기화됩니다.</p>
+          <p className="type-body text-text-muted">추가한 예시 서버는 새로고침하면 사라집니다.</p>
           {/* 누르는 자리는 44px로 두되 상자의 위아래 여백은 고르게(-my-3). 문장 밖의 링크도 밑줄로 드러낸다(DESIGN §1.4). */}
           <a href={QUICKSTART_URL} target="_blank" rel="noopener noreferrer" className="-my-3 inline-flex min-h-11 items-center type-body text-text link-underline">
             실제 설치 방법 보기<span className="sr-only"> (새 탭)</span>
@@ -331,14 +330,14 @@ export function DockerInstallBody({ install, purpose = 'install', onInstrument }
       )}
       {/* 연결 상태는 바뀔 때 화면 낭독기에도 알린다(자동 확인). 상태 확인 실패도 급한 일이 아니라 같은 자리에서 알린다(5초 뒤 다시 확인). */}
       <div role="status" className="space-y-label">
-        {setupError && <LoadErrorBanner inline role="status" title="연결 상태를 확인하지 못했습니다" message={`${setupError} 5초마다 다시 확인합니다.`} />}
+        {setupError && <LoadErrorBanner inline role="status" title="연결 상태를 확인하지 못했습니다" message={setupError} />}
         {/* 상태 상자는 한 문법이다: 제목은 type-label, 설명은 4px 아래 muted, 아이콘·점은 첫 줄에 맞춘다. 대기는 중립 바탕이다. */}
         {connected ? (
           <div className="flex items-start gap-3 surface-sunken p-4">
             <CircleCheck className="icon-lead text-ok-text" />
             <div className="min-w-0">
               <p className="type-label text-text">Docker Collector 연결을 확인했습니다</p>
-              <p className="mt-intra type-body text-text-muted">기능 호환성과 발견한 컨테이너를 확인했습니다.</p>
+              <p className="mt-intra type-body text-text-muted">아래에서 기능별 상태를 확인하세요.</p>
             </div>
           </div>
         ) : (
@@ -348,7 +347,7 @@ export function DockerInstallBody({ install, purpose = 'install', onInstrument }
             <div className="min-w-0">
               {/* 이미 있는 Collector는 지금 연결이 끊긴 것이 아니라 새 명령을 기다린다. 두 상태를 같은 말로 쓰지 않는다. */}
               <p className="type-label text-text">{install.existing ? `${purpose === 'apply' ? '적용' : '설치'} 명령 실행을 기다리는 중` : 'Docker Collector 연결을 기다리는 중'}</p>
-              <p className="mt-intra type-body text-text-muted">{install.existing ? '지금 수집은 그대로입니다. ' : ''}5초마다 자동으로 확인합니다.</p>
+              <p className="mt-intra type-body text-text-muted">{install.existing ? '기존 수집은 계속됩니다. ' : ''}5초마다 자동으로 확인합니다.</p>
             </div>
           </div>
         )}
@@ -388,7 +387,7 @@ export function AddServiceModal({
   const name = existingAgent?.name ?? server?.name ?? '';
   const [profileKind, setProfileKind] = useState<AgentProfileKind>('all-in-one');
   const [customCapabilities, setCustomCapabilities] = useState<AgentCollectionCapability[]>(['uptime']);
-  // 서버당 호스트 지표 출처는 하나다(ADR 0012). 이 서버에 OpenTelemetry Collector 인프라가 있고 고른 수집 범위가 호스트 지표를
+  // 서버당 인프라 출처는 하나다(ADR 0012). 이 서버에 OpenTelemetry Collector 인프라가 있고 고른 수집 범위가 호스트 메트릭를
   // 모으면 하나를 고른다.
   const otelInfrastructure = useActiveOtelInfrastructure(server?.id) === true;
   const collectsInfrastructure = profileKind === 'all-in-one' || (profileKind === 'custom' && customCapabilities.includes('infrastructure'));
@@ -463,9 +462,9 @@ export function AddServiceModal({
         <AgentForm
           extra={needsInfraSource && (
             <InfraSourceChoice current="otel" value={infraSource} onChange={(source) => { setInfraSource(source); setInfraSourceMissing(false); }}
-              error={infraSourceMissing && !infraSource ? '호스트 지표를 받을 출처를 선택하세요.' : undefined} descriptions={{
-              docker: 'OpenTelemetry Collector는 연결을 중지합니다. 수집한 기록은 남습니다.',
-              otel: 'Docker Collector는 인프라를 모으지 않습니다.',
+              error={infraSourceMissing && !infraSource ? '인프라를 수집할 Collector를 선택하세요.' : undefined} descriptions={{
+              docker: 'OpenTelemetry Collector 연결을 중지합니다. 수집한 데이터는 그대로 남습니다.',
+              otel: 'Docker Collector의 수집 범위에서 인프라를 제외합니다.',
             }} />
           )}
           submitting={submitting}

@@ -58,8 +58,8 @@ test.describe('live demo', () => {
     await page.goto('./alerts?tab=rules&target=direct&serviceId=another-api');
     await expect(page.getByText('Service Down', { exact: true })).toHaveCount(0);
     // 대상에 걸린 규칙이 없으면 그 대상의 빈 상태다. `필터 해제`는 대상을 풀지 않아 아무 일도 하지 않았다(alerts#19).
-    await expect(page.getByRole('heading', { name: '이 대상에 걸린 알림 규칙이 없습니다' })).toBeVisible();
-    await page.getByRole('button', { name: '대상 해제' }).last().click();
+    await expect(page.getByRole('heading', { name: '이 대상에 적용되는 알림 규칙이 없습니다' })).toBeVisible();
+    await page.getByRole('button', { name: '대상 필터 해제' }).last().click();
     await expect(page.getByText('Service Down', { exact: true })).toBeVisible();
   });
 
@@ -67,7 +67,7 @@ test.describe('live demo', () => {
     await page.goto('./');
     await page.getByRole('combobox', { name: '데모 시나리오' }).click();
     await expect(page.getByRole('listbox')).toBeVisible();
-    await page.getByRole('option', { name: '첫 시작' }).click();
+    await page.getByRole('option', { name: '설치 직후' }).click();
 
     await expect(page.getByText('아직 서버가 없습니다')).toBeVisible();
     // 시작은 서버 추가 하나다. Docker 호스트도 서버 추가에서 연결 방식으로 고른다.
@@ -81,7 +81,7 @@ test.describe('live demo', () => {
     await page.getByRole('combobox', { name: '데모 시나리오' }).click();
     await page.getByRole('option', { name: '정상 운영' }).click();
 
-    await expect(page.getByText('장애·확인 필요 없음', { exact: true })).toBeVisible();
+    await expect(page.getByText('장애·확인 필요 서버 없음', { exact: true })).toBeVisible();
     // 서버 목록도 같은 판정이다. 장애나 확인 필요인 서버가 없다.
     await page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: /^서버/ }).click();
     const rows = page.getByRole('table', { name: '서버 목록' }).locator('tbody tr');

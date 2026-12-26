@@ -24,7 +24,7 @@ export function serviceRemoval(service: ObservedService, signal: TelemetrySignal
       kind: 'detach' as const,
       button: `${label} 연결 해제`,
       title: `${service.name}의 ${label} 연결을 해제할까요?`,
-      message: `이 앱의 ${label} 데이터 수집을 멈추고 ${label} 탭에서 뺍니다. ${signalList(others)} 수집은 그대로 유지되고, 이미 저장된 ${label} 데이터는 보관 기간이 지나면 삭제됩니다.`,
+      message: `이 앱의 ${label} 수집이 바로 중단되고 ${label} 탭에서 제외됩니다. ${signalList(others)} 수집은 계속됩니다. 저장된 ${label} 데이터는 보존 기간이 지나면 삭제됩니다.`,
       signals: others,
       done: `${label} 연결을 해제했습니다`,
     };
@@ -34,7 +34,7 @@ export function serviceRemoval(service: ObservedService, signal: TelemetrySignal
     // 확인 창의 제목은 대상을, 버튼은 동사 + 대상을 말한다(DESIGN §4.1 버튼 라벨).
     button: '앱 삭제',
     title: `${service.name} 앱을 삭제할까요?`,
-    message: `${label} 데이터, 직접 수집 연결, 이 앱의 알림 규칙을 모두 삭제합니다. 되돌릴 수 없습니다.`,
+    message: `이 앱의 ${label} 데이터, 연결 정보, 알림 규칙이 모두 삭제됩니다. 되돌릴 수 없습니다.`,
     signals: [] as TelemetrySignal[],
     done: `${service.name} 앱을 삭제했습니다`,
   };
@@ -44,7 +44,7 @@ export function serviceRemoval(service: ObservedService, signal: TelemetrySignal
 /** 앱의 데이터가 아직 오지 않았을 때 그 줄 옆에 보이는 말. 언어를 알면 로그는 `AppSetup.logHint`로 바꾼다. */
 export const APP_WAIT_HINT: Record<string, string> = {
   traces: '앱에 요청을 보내면 들어옵니다.',
-  logs: '앱의 로거로 남긴 로그가 들어옵니다. console.log나 print는 들어오지 않습니다.',
+  logs: '앱의 로거로 남긴 로그를 수집합니다. console.log나 print로 출력한 내용은 수집하지 않습니다.',
   metrics: '앱을 시작하고 1분 안에 들어옵니다.',
 };
 

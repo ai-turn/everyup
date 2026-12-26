@@ -33,10 +33,10 @@ const CHANNEL_META: Record<ChannelType, {
     Icon: IconComponent;
     namePlaceholder: string;
 }> = {
-    telegram: { label: 'Telegram', Icon: IconTelegram, namePlaceholder: '예: 내 텔레그램 봇' },
+    telegram: { label: 'Telegram', Icon: IconTelegram, namePlaceholder: '예: 내 Telegram 봇' },
     discord: { label: 'Discord', Icon: IconDiscord, namePlaceholder: '예: #alerts 채널' },
     slack: { label: 'Slack', Icon: IconSlack, namePlaceholder: '예: #incidents 채널' },
-    webhook: { label: 'Webhook', Icon: Webhook, namePlaceholder: '예: n8n 장애 흐름' },
+    webhook: { label: 'Webhook', Icon: Webhook, namePlaceholder: '예: n8n 장애 알림' },
     email: { label: '이메일', Icon: Mail, namePlaceholder: '예: 운영팀 메일' },
     ntfy: { label: 'ntfy', Icon: Bell, namePlaceholder: '예: 내 휴대폰' },
 };
@@ -58,7 +58,7 @@ const SECURITY_OPTIONS = [
 const defaultPort = (security?: SmtpSecurity) => (security === 'tls' ? '465' : '587');
 
 // 편집 중 비밀값 칸을 비워 두면 서버가 저장된 값을 유지한다는 안내다. 비밀값 자체가 아니다.
-const STORED_VALUE_HINT = '저장된 값을 유지합니다. 바꿀 때만 입력하세요.';
+const STORED_VALUE_HINT = '바꿀 때만 입력하세요.';
 const MASKED = '***';
 
 const EMPTY_VALUES: ChannelFormValues = {
@@ -287,7 +287,7 @@ function ChannelTypeStep({ register, errors, type: watchedType, heading }: StepP
                 })}
             </div>
 
-            <Field htmlFor="channel-name" label="표시 이름" required error={errors.name?.message}>
+            <Field htmlFor="channel-name" label="채널 이름" required error={errors.name?.message}>
                 <Input
                     id="channel-name"
                     {...register('name')}
@@ -313,7 +313,7 @@ function ChannelCredentialsStep({ register, errors, type: watchedType, heading, 
 
     if (watchedType === 'telegram') {
         return (
-            <FormStep n={2} title="연결 설정" heading={heading}>
+            <FormStep n={2} title="채널 설정" heading={heading}>
                 <Field
                     htmlFor="channel-bot-token"
                     label="Bot Token"
@@ -333,7 +333,7 @@ function ChannelCredentialsStep({ register, errors, type: watchedType, heading, 
                     label="채팅 ID"
                     required
                     error={errors.chatId?.message}
-                    hint="채팅방 또는 채널의 채팅 ID"
+                    hint="알림을 받을 채팅방이나 채널의 ID"
                 >
                     <Input
                         id="channel-chat-id"
@@ -350,7 +350,7 @@ function ChannelCredentialsStep({ register, errors, type: watchedType, heading, 
     if (watchedType === 'webhook') {
         const headerValue = optionalSecret('headerValue');
         return (
-            <FormStep n={2} title="연결 설정" heading={heading}>
+            <FormStep n={2} title="채널 설정" heading={heading}>
                 <Field
                     htmlFor="channel-url"
                     label="URL"
@@ -366,12 +366,12 @@ function ChannelCredentialsStep({ register, errors, type: watchedType, heading, 
                     />
                 </Field>
                 <Advanced
-                    title="비밀 헤더"
+                    title="인증 헤더"
                     summary={values.headerName?.trim() || '없음'}
                     hasError={!!errors.headerName || !!errors.headerValue}
                 >
                     {/* 칸의 규칙은 입력하기 전에 도움말로 보인다. 틀린 뒤에야 오류로 알게 하지 않는다. */}
-                    <Field htmlFor="channel-header-name" label="헤더 이름" error={errors.headerName?.message} hint="공백과 : 없이 씁니다">
+                    <Field htmlFor="channel-header-name" label="헤더 이름" error={errors.headerName?.message} hint="공백과 콜론(:)은 쓸 수 없습니다">
                         <Input id="channel-header-name" {...register('headerName')} placeholder="Authorization" mono invalid={!!errors.headerName} />
                     </Field>
                     <Field htmlFor="channel-header-value" label="헤더 값" error={errors.headerValue?.message} hint={headerValue.hint}>
@@ -386,7 +386,7 @@ function ChannelCredentialsStep({ register, errors, type: watchedType, heading, 
         const security = values.security ?? 'starttls';
         const password = optionalSecret('password');
         return (
-            <FormStep n={2} title="연결 설정" heading={heading}>
+            <FormStep n={2} title="채널 설정" heading={heading}>
                 <Field htmlFor="channel-smtp-host" label="SMTP 서버" required error={errors.host?.message}>
                     <Input id="channel-smtp-host" {...register('host')} placeholder="smtp.example.com" mono invalid={!!errors.host} />
                 </Field>
@@ -395,7 +395,7 @@ function ChannelCredentialsStep({ register, errors, type: watchedType, heading, 
                         <Input id="channel-smtp-username" {...register('username')} mono autoComplete="off" />
                     </Field>
                     <Field htmlFor="channel-smtp-password" label="비밀번호" error={errors.password?.message}
-                        hint={security === 'none' ? '암호화 안 함에서는 비밀번호를 보낼 수 없습니다' : password.hint}>
+                        hint={security === 'none' ? '암호화하지 않으면 비밀번호를 쓸 수 없습니다' : password.hint}>
                         <Input id="channel-smtp-password" type="password" {...register('password')} placeholder={password.placeholder} autoComplete="new-password" invalid={!!errors.password} />
                     </Field>
                 </div>
@@ -424,15 +424,15 @@ function ChannelCredentialsStep({ register, errors, type: watchedType, heading, 
     if (watchedType === 'ntfy') {
         const token = optionalSecret('token');
         return (
-            <FormStep n={2} title="연결 설정" heading={heading}>
+            <FormStep n={2} title="채널 설정" heading={heading}>
                 <Field htmlFor="channel-ntfy-topic" label="토픽" required error={errors.topic?.message} hint="ntfy 앱에서 구독한 토픽 이름">
                     <Input id="channel-ntfy-topic" {...register('topic')} placeholder="everyup-alerts" mono invalid={!!errors.topic} />
                 </Field>
                 {/* 기본값을 placeholder로 두면 이미 채워진 칸처럼 보였다. 비웠을 때의 값은 도움말이 말한다. */}
-                <Field htmlFor="channel-ntfy-server" label="서버" error={errors.serverUrl?.message} hint="비우면 https://ntfy.sh로 보냅니다">
+                <Field htmlFor="channel-ntfy-server" label="ntfy 서버" error={errors.serverUrl?.message} hint="비우면 https://ntfy.sh로 보냅니다">
                     <Input id="channel-ntfy-server" {...register('serverUrl')} mono invalid={!!errors.serverUrl} />
                 </Field>
-                <Field htmlFor="channel-ntfy-token" label="접근 토큰" error={errors.token?.message} hint={token.hint}>
+                <Field htmlFor="channel-ntfy-token" label="Access Token" error={errors.token?.message} hint={token.hint}>
                     <Input id="channel-ntfy-token" {...register('token')} placeholder={token.placeholder || 'tk_…'} mono autoComplete="off" />
                 </Field>
             </FormStep>
@@ -440,7 +440,7 @@ function ChannelCredentialsStep({ register, errors, type: watchedType, heading, 
     }
 
     return (
-        <FormStep n={2} title="연결 설정" heading={heading}>
+        <FormStep n={2} title="채널 설정" heading={heading}>
             <Field
                 htmlFor="channel-webhook-url"
                 label="Webhook URL"
@@ -485,7 +485,7 @@ function summaryRows(v: ChannelFormValues, keepsSecret: boolean): (SummaryRow & 
                 ];
             }
             case 'ntfy':
-                return [{ label: '토픽', value: v.topic ?? '' }, { label: '서버', value: (v.serverUrl?.trim() || 'https://ntfy.sh').replace(/^https?:\/\//, '') }];
+                return [{ label: '토픽', value: v.topic ?? '' }, { label: 'ntfy 서버', value: (v.serverUrl?.trim() || 'https://ntfy.sh').replace(/^https?:\/\//, '') }];
             default:
                 return [{ label: 'Webhook', value: shortUrl(v.webhookUrl ?? ''), secret: true }];
         }
@@ -510,7 +510,7 @@ function ChannelPreviewCard({ type, name, rows }: { type: ChannelType; name: str
         <div className="hidden @4xl:block space-y-heading">
             <div>
                 <p className="type-label text-text">채널 미리보기</p>
-                <p className="mt-intra type-body text-text-muted">알림이 이 모양으로 도착합니다</p>
+                <p className="mt-intra type-body text-text-muted">테스트 메시지는 이렇게 도착합니다</p>
             </div>
             <div className="space-y-heading">
                 {/* Identity */}
@@ -580,9 +580,9 @@ function ChannelTestCard({ state, time, error, onTest }: { state: TestState; tim
 
                 {/* 결과 자리는 늘 있는 role=status다. 결과 줄을 새로 끼우면 화면 낭독기가 읽지 않았다(alerts#31b). */}
                 <div role="status">
-                    {state === 'success' && <TestOutcome ok title="테스트 메시지를 보냈습니다" detail={`${time}에 보냈습니다. 채널에서 메시지를 확인하세요`} />}
-                    {state === 'error' && <TestOutcome ok={false} title="보내지 못했습니다" detail={error} />}
-                    {state === 'invalid' && <TestOutcome ok={false} title="보내지 않았습니다" detail="오류가 표시된 칸을 먼저 고치세요" />}
+                    {state === 'success' && <TestOutcome ok title="테스트 메시지를 보냈습니다" detail={`${time}에 보낸 메시지를 채널에서 확인하세요`} />}
+                    {state === 'error' && <TestOutcome ok={false} title="테스트에 실패했습니다" detail={error} />}
+                    {state === 'invalid' && <TestOutcome ok={false} title="테스트 메시지를 보내지 않았습니다" detail="오류가 표시된 항목을 먼저 수정하세요" />}
                 </div>
             </div>
         </div>

@@ -33,7 +33,7 @@ export function ChannelAvatars({ rule, channels, failed }: { rule: AlertRule; ch
     return (
       <span className="inline-flex max-w-full items-center gap-1.5 type-control text-attn-text">
         <BellOff />
-        <span>보낼 채널 없음</span>
+        <span>켜진 채널 없음</span>
       </span>
     );
   }

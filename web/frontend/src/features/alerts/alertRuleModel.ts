@@ -85,12 +85,12 @@ export const CATEGORY_METRIC_CHOICES: Record<Exclude<RuleCategory, 'metric'>, re
 export const METRIC_LABELS: Record<RuleMetric, string> = {
     cpu: 'CPU', memory: '메모리', disk: '디스크', http_status: 'HTTP 상태', response_time: '응답 시간', cert_days_left: '인증서 남은 기간', log_level: '로그 레벨',
     api_status_code: 'API 상태 코드', otel_metric: '메트릭', error_rate: '오류율', latency_p95: '응답 시간 p95', latency_p99: '응답 시간 p99',
-    no_report: '보고 끊김', container_down: '컨테이너 장애',
+    no_report: '수신 끊김', container_down: '컨테이너 장애',
 };
 
 /** 대상을 고르지 않았을 때 규칙이 보는 범위. 대상이 필수인 API 요청은 없다. */
 const ALL_TARGETS_LABEL: Record<Exclude<RuleCategory, 'request'>, string> = {
-    log: '로그를 보내는 모든 대상', metric: '모든 대상', endpoint: '전체 업타임 대상', resource: '전체 인프라',
+    log: '로그를 보내는 모든 대상', metric: '모든 대상', endpoint: '모든 업타임 대상', resource: '모든 서버',
 };
 export const allTargetsLabel = (category: Exclude<RuleCategory, 'request'>, metric: RuleMetric): string =>
     metric === 'no_report' ? '모든 서버' : metric === 'container_down' ? '모든 컨테이너' : ALL_TARGETS_LABEL[category];
@@ -251,21 +251,21 @@ export function previewSentence(values: RuleFormValues, targetLabel: string, cha
     const { ruleCategory: category, metric, threshold, duration, operator, channelIds } = values;
     const metricLabel = category === 'metric' ? (values.metricName || '메트릭') : METRIC_LABELS[metric];
     // API 요청 규칙과 대상이 비워진 규칙은 대상을 골라야 한다. 대상 없이 이어 붙이면 `대상 선택 필요에서 …`처럼 문장이 깨졌다(alerts#33).
-    if (targetMissing(values)) return '대상을 고르면 조건이 여기에 보입니다.';
+    if (targetMissing(values)) return '대상을 선택하면 조건이 여기에 표시됩니다.';
     const thresholdText = threshold === null ? '임계값'
         : metric === 'log_level' ? (LOG_LEVEL_NAMES[threshold] ?? String(threshold))
         : `${threshold}${thresholdUnit(category, metric)}`;
     const operatorWord = OPERATOR_WORDS[operator];
     const conditionText = `${metricLabel} ${thresholdText}${operatorWord ? ` ${operatorWord}` : ''}`;
-    const evaluationText = metric === 'no_report' ? `${duration ?? 'N'}분 동안 보고가 없으면`
-        : metric === 'container_down' ? `장애가 체크 ${duration ?? 'N'}회 연속이면`
-        : category === 'endpoint' ? `${conditionText}인 체크가 ${duration ?? 'N'}회 연속이면`
+    const evaluationText = metric === 'no_report' ? `${duration ?? 'N'}분 동안 데이터 수신이 없으면`
+        : metric === 'container_down' ? duration === 1 ? '장애가 확인되면' : `장애가 ${duration ?? 'N'}회 연속 확인되면`
+        : category === 'endpoint' ? `${conditionText}인 체크가 ${duration === 1 ? '' : `${duration ?? 'N'}회 연속 `}나오면`
         : category === 'request' ? `최근 ${duration ?? 'N'}분 ${conditionText}이면`
-        : category === 'resource' ? `${conditionText} 상태로 ${duration ?? 'N'}분 지속되면`
+        : category === 'resource' ? `${conditionText} 상태가 ${duration ?? 'N'}분 지속되면`
         : `${conditionText}이면 수신 즉시`;
     const delivered = deliveredChannels(channels, channelIds);
-    const channelText = channels.length === 0 ? '등록된 채널이 없어 보내지 않습니다'
-        : delivered.length === 0 ? '켜진 채널이 없어 보내지 않습니다'
+    const channelText = channels.length === 0 ? '등록된 채널이 없어 알림을 보내지 않습니다'
+        : delivered.length === 0 ? '켜진 채널이 없어 알림을 보내지 않습니다'
         // 사용자가 지은 채널 이름 뒤에는 조사를 바로 붙이지 않는다(`Ops Telegram로`). 괄호 안에 둔다.
         : `${channelIds.length === 0 ? '켜진 채널 전체' : delivered.length === 1 ? `채널 1개(${delivered[0].name})` : `채널 ${delivered.length}개`}로 ${SEVERITY_LABELS[values.severity]} 알림을 보냅니다`;
     return `${targetLabel}에서 ${evaluationText} ${channelText}.`;

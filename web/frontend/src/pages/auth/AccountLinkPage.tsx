@@ -109,7 +109,7 @@ export function AccountLinkPage({ kind }: { kind: 'invite' | 'reset' }) {
     if (saving) return;
     const found = {
       password: passwordError(password),
-      confirm: confirm === password ? undefined : '비밀번호를 한 번 더 똑같이 입력하세요',
+      confirm: confirm === password ? undefined : '비밀번호가 일치하지 않습니다',
     };
     setErrors(found);
     if (found.password || found.confirm) {
@@ -143,7 +143,7 @@ export function AccountLinkPage({ kind }: { kind: 'invite' | 'reset' }) {
       <AuthCard title={title}>
         <LoadErrorBanner inline title="링크를 확인하지 못했습니다" message={linkError.message} retrying={retrying}
           onRetry={() => { setRetrying(true); setAttempt((n) => n + 1); }} />
-        {kind === 'reset' && <Link to="/login" className="self-start type-body text-text link-underline max-sm:min-h-11">로그인 화면으로</Link>}
+        {kind === 'reset' && <Link to="/login" className="self-start type-body text-text link-underline max-sm:min-h-11">로그인 화면으로 가기</Link>}
       </AuthCard>
     );
   }
@@ -154,7 +154,7 @@ export function AccountLinkPage({ kind }: { kind: 'invite' | 'reset' }) {
       {errors.form && <AuthAlert>{errors.form}</AuthAlert>}
       <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-heading">
         {kind === 'invite' && (
-          <Field label="표시 이름" htmlFor={`${id}-name`} hint="다른 사용자에게 보이는 이름입니다.">
+          <Field label="표시 이름" htmlFor={`${id}-name`} hint="다른 사용자에게 보이는 이름입니다">
             <Input id={`${id}-name`} name="name" autoComplete="name" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
         )}
@@ -180,7 +180,7 @@ export function ForcedPasswordPage() {
   const id = useId();
   const form = usePasswordForm({ id, onDone: () => {} });
   return (
-    <AuthCard title="새 비밀번호 정하기" subtitle={<>임시 비밀번호로 로그인했습니다. 계속하려면 비밀번호를 바꾸세요.</>}>
+    <AuthCard title="새 비밀번호 설정" subtitle={<>임시 비밀번호로 로그인했습니다. 계속하려면 비밀번호를 바꾸세요.</>}>
       <form noValidate onSubmit={(event) => { event.preventDefault(); if (!form.busy) form.submit(); }} className="flex flex-col gap-heading">
         <input type="text" name="username" autoComplete="username" value={user?.username ?? ''} readOnly hidden />
         {form.fields}

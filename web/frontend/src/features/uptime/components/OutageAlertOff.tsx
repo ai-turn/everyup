@@ -31,7 +31,7 @@ export function OutageAlertOff({ monitor }: { monitor: UptimeMonitor }) {
         const off = latest.find((rule) => rule.serviceId === monitor.id && coversOutage(rule, monitor.id));
         if (off) await api.toggleAlertRule(off.id);
         else await api.createAlertRule({
-          name: `${monitor.name} 다운`, type: 'service', serviceId: monitor.id, metric: 'http_status', operator: 'gte', threshold: 400,
+          name: `${monitor.name} 장애`, type: 'service', serviceId: monitor.id, metric: 'http_status', operator: 'gte', threshold: 400,
           // 규칙과 장애 기록이 같은 횟수에서 장애로 본다(checker.FailureThreshold).
           duration: monitor.type === 'push' ? 1 : (await api.getSettings()).alerts.consecutiveFailures,
           severity: 'critical', cooldown: 0, channelIds: [],
@@ -51,7 +51,7 @@ export function OutageAlertOff({ monitor }: { monitor: UptimeMonitor }) {
 
   return (
     <span ref={line} className="inline-flex items-center gap-x-1">
-      <span className="inline-flex items-center gap-1.5 text-text-muted"><BellOff />장애 알림 없음</span>
+      <span className="inline-flex items-center gap-1.5 text-text-muted"><BellOff />장애 알림 꺼짐</span>
       <ViewerLock><Button size="sm" variant="ghost" loading={saving} onClick={() => void enable()}>알림 켜기</Button></ViewerLock>
     </span>
   );

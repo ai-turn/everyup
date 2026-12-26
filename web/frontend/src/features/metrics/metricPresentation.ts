@@ -5,11 +5,11 @@ import { appPath } from '../servers/serverPaths';
 import { containerPath } from '../docker/dockerPaths';
 import type { MetricSource } from './useMetricRead';
 
-/** 메트릭 탭에서 고정할 수 있는 지표 수. */
+/** 메트릭 탭에서 고정할 수 있는 메트릭 수. */
 export const MAX_PINS = 4;
 export const metricIdentity = (metric: OtelMetricName) => JSON.stringify([metric.metricName, metric.metricType, metric.unit ?? '']);
 
-// 흔한 OTel 시맨틱 규약 지표와 데모 지표의 표시 이름. 원래 이름은 상세 보기 머리에 mono로 남는다.
+// 흔한 OTel 시맨틱 규약 메트릭과 데모 메트릭의 표시 이름. 원래 이름은 상세 보기 머리에 mono로 남는다.
 const TITLES: Record<string, string> = {
   'http.server.request.duration': '응답 시간',
   'http.server.duration': '응답 시간',
@@ -20,7 +20,7 @@ const TITLES: Record<string, string> = {
   'http.client.request.duration': '외부 호출 응답 시간',
   'http.client.duration': '외부 호출 응답 시간',
   'rpc.server.duration': 'RPC 응답 시간',
-  'rpc.client.duration': 'RPC 외부 호출 시간',
+  'rpc.client.duration': 'RPC 외부 호출 응답 시간',
   'db.client.operation.duration': 'DB 쿼리 시간',
   'db.client.connection.count': 'DB 연결 수',
   'db.client.connections.usage': 'DB 연결 수',
@@ -41,21 +41,21 @@ const TITLES: Record<string, string> = {
   'system.filesystem.usage': '파일 시스템 사용량',
   'system.filesystem.utilization': '파일 시스템 사용률',
   'jvm.memory.used': 'JVM 메모리 사용량',
-  'jvm.memory.committed': 'JVM 확보 메모리',
+  'jvm.memory.committed': 'JVM committed 메모리',
   'jvm.memory.limit': 'JVM 메모리 한도',
   'jvm.gc.duration': 'JVM GC 시간',
   'jvm.thread.count': 'JVM 스레드 수',
   'jvm.cpu.recent_utilization': 'JVM CPU 사용률',
-  'jvm.class.loaded': 'JVM 로드한 클래스',
+  'jvm.class.loaded': 'JVM 로드된 클래스 수',
   'go.memory.used': 'Go 메모리 사용량',
   'go.goroutine.count': '고루틴 수',
   'go.memory.gc.goal': 'Go GC 목표 힙',
   'v8js.memory.heap.used': 'V8 힙 사용량',
   'nodejs.eventloop.delay.p99': '이벤트 루프 지연 p99',
   'dotnet.gc.collections': '.NET GC 횟수',
-  'dotnet.process.memory.working_set': '.NET 작업 메모리',
+  'dotnet.process.memory.working_set': '.NET Working Set',
   'messaging.process.duration': '메시지 처리 시간',
-  'messaging.client.operation.duration': '메시지 전송 시간',
+  'messaging.client.operation.duration': '메시지 작업 시간',
   'messaging.client.sent.messages': '보낸 메시지',
   'messaging.client.consumed.messages': '받은 메시지',
   'queue.messages.pending': '대기 중인 메시지',
@@ -63,8 +63,8 @@ const TITLES: Record<string, string> = {
   'backup.bytes.written': '백업 기록량',
   'backup.duration': '백업 소요 시간',
   'redis.memory.used': 'Redis 메모리 사용량',
-  'redis.clients.connected': 'Redis 연결 클라이언트',
-  'redis.commands.processed': 'Redis 처리 명령',
+  'redis.clients.connected': 'Redis 연결된 클라이언트 수',
+  'redis.commands.processed': 'Redis 처리한 명령 수',
   'pgbouncer.pools.client.active': 'PgBouncer 활성 클라이언트',
   'pgbouncer.pools.client.waiting': 'PgBouncer 대기 클라이언트',
 };
@@ -86,23 +86,23 @@ export function metricGroup(metric: OtelMetricName) {
   if (/^(http|rpc)\./.test(metric.metricName)) return '요청과 응답';
   if (/^(messaging|queue|billing)\./.test(metric.metricName)) return '작업과 메시지';
   if (/^(jvm|process|runtime|go|dotnet|system)\./.test(metric.metricName)) return '런타임과 리소스';
-  return '사용자 정의 지표';
+  return '사용자 정의 메트릭';
 }
 
 export interface MetricStatus { tone: StatusTone; label: string }
 
-/** 마지막 수신이 이보다 오래되면 수집 중단이다. 차트 카드의 `마지막 수신`도 같은 기준이다. */
+/** 마지막 수신이 이보다 오래되면 수신 끊김이다. 차트 카드의 `마지막 수신`도 같은 기준이다. */
 export const STOPPED_MS = 300_000;
-/** 지표 하나가 수집 중단인가. 수신 기록이 없는 지표는 중단이 아니라 대기다. */
+/** 메트릭 하나의 수신이 끊겼는가. 수신 기록이 없는 메트릭은 끊긴 것이 아니라 대기다. */
 export const metricStopped = (metric: Pick<OtelMetricName, 'lastReceivedAt'>, now: number) =>
   !!metric.lastReceivedAt && now - Date.parse(metric.lastReceivedAt) > STOPPED_MS;
 
 function metricCollection(active: boolean, receivedAt?: string, measuredAt?: string, now = Date.now()): MetricStatus {
-  if (!active) return { tone: 'idle', label: '수집 중지' };
-  if (!receivedAt) return { tone: 'idle', label: measuredAt ? '수신 시각 미확인' : '수신 대기' };
-  if (now - Date.parse(receivedAt) > STOPPED_MS) return { tone: 'warn', label: '수집 중단' };
-  if (measuredAt && Date.parse(measuredAt) > now + 60_000) return { tone: 'warn', label: '측정 시각 확인 필요' };
-  if (measuredAt && now - Date.parse(measuredAt) > 300_000) return { tone: 'warn', label: '측정 지연' };
+  if (!active) return { tone: 'idle', label: '연결 중지됨' };
+  if (!receivedAt) return { tone: 'idle', label: measuredAt ? '수신 기록 없음' : '수신 대기' };
+  if (now - Date.parse(receivedAt) > STOPPED_MS) return { tone: 'warn', label: '수신 끊김' };
+  if (measuredAt && Date.parse(measuredAt) > now + 60_000) return { tone: 'warn', label: '측정 시각이 미래' };
+  if (measuredAt && now - Date.parse(measuredAt) > 300_000) return { tone: 'warn', label: '측정 시각이 오래됨' };
   return { tone: 'healthy', label: '수집 중' };
 }
 
@@ -113,15 +113,15 @@ export function metricHealthCollection(health: OtelMetricHealth, active: boolean
   const now = Date.parse(health.checkedAt);
   const receivedAt = latest(health.metrics.map(item => item.lastReceivedAt));
   const collection = metricCollection(active, receivedAt, latest(health.metrics.map(item => item.lastAt)), now);
-  // 가장 최근 수신만 보면 지표 하나가 끊겨도 `수집 중`이다. 카드는 `수집 중단`인데 머리가 수집 중이라 서로 어긋났다.
+  // 가장 최근 수신만 보면 메트릭 하나가 끊겨도 `수집 중`이다. 카드는 `수신 끊김`인데 머리가 수집 중이라 서로 어긋났다.
   const stopped = health.metrics.filter(item => metricStopped(item, now)).length;
-  return { now, receivedAt, collection: collection.tone === 'healthy' && stopped > 0 ? { tone: 'warn' as const, label: `${stopped}개 지표 수집 중단` } : collection };
+  return { now, receivedAt, collection: collection.tone === 'healthy' && stopped > 0 ? { tone: 'warn' as const, label: `메트릭 ${stopped}개 수신 끊김` } : collection };
 }
 
 export function metricFlags(metric: OtelMetricName, now = Date.now()): MetricStatus[] {
   const flags: MetricStatus[] = [];
   if (metric.conflicting) flags.push({ tone: 'warn', label: '타입·단위 충돌' });
-  // 기준 초과는 차트의 상태 표지(metricStatus)가 보인다. 여기서 또 쓰면 상세 보기에 `임계값 초과`와 `기준 초과`가 함께 떴다.
+  // 기준 초과는 차트의 상태 표지(metricStatus)가 보인다. 여기서 또 쓰면 상세 보기에 `기준 초과`와 `기준 초과`가 함께 떴다.
   const collection = metricCollection(true, metric.lastReceivedAt, metric.lastAt, now);
   if (collection.tone !== 'healthy') flags.push(collection);
   return flags;
@@ -142,7 +142,7 @@ export function targetFromParams(params: URLSearchParams): string | null {
   return container ? targetKey('container', container) : null;
 }
 
-/** 대상을 바꾼 주소. 앞 대상의 지표·검색 조건은 버리고 기간만 남긴다(null = 전체). */
+/** 대상을 바꾼 주소. 앞 대상의 메트릭·검색 조건은 버리고 기간만 남긴다(null = 전체). */
 export function targetParams(current: URLSearchParams, key: string | null): URLSearchParams {
   const next = new URLSearchParams();
   const range = current.get('range');
@@ -168,17 +168,17 @@ export function metricCardId(targetId: string, metric: OtelMetricName) {
 /** 대상 하나가 보드에 알리는 판정. */
 export interface MetricReport {
   count: number; breached: MetricBreach[]; recovered: number; incomplete: boolean;
-  /** 알림 기준이 없는 지표 수(`기준 미설정`). */
+  /** 알림 기준이 없는 메트릭 수(`기준 미설정`). */
   unset: number;
-  /** 판정하지 못한 지표 수(판정 보류·기준 확인 불가). */
+  /** 판정하지 못한 메트릭 수(판정 보류·기준 확인 불가). */
   unknown: number;
-  /** 수신이 끊긴 지표 수(`수집 중단`). */
+  /** 수신이 끊긴 메트릭 수(`수신 끊김`). */
   stopped: number;
-  /** 검색에 맞는 지표 수(목록을 아직 못 받았으면 없음). */
+  /** 검색에 맞는 메트릭 수(목록을 아직 못 받았으면 없음). */
   visible?: number;
 }
 
-/** 기준을 넘은(2) → 넘었다 회복한(1) → 그 밖(0). */
+/** 기준을 넘은(2) → 넘었다 복구한(1) → 그 밖(0). */
 export const reportPriority = (report?: MetricReport) => report?.breached.length ? 2 : report?.recovered ? 1 : 0;
 
 /** 넘었거나 넘었던 대상을 먼저. 같으면 받은 순서 그대로다(안정 정렬): 갱신 중에 같은 등급끼리 자리를 바꾸지 않는다. */
@@ -186,7 +186,7 @@ export function orderTargets<T extends { id: string }>(targets: T[], reports: Re
   return [...targets].sort((a, b) => reportPriority(reports[b.id]) - reportPriority(reports[a.id]));
 }
 
-/** 맨 위 상태 한 줄의 값. 대상이 여럿이면 초과 지표 이름 앞에 대상 이름을 붙인다. */
+/** 맨 위 상태 한 줄의 값. 대상이 여럿이면 초과 메트릭 이름 앞에 대상 이름을 붙인다. */
 export function boardSummary(targets: { id: string; name: string }[], reports: Record<string, MetricReport | undefined>) {
   const multi = targets.length > 1;
   const ordered = orderTargets(targets, reports);
@@ -219,23 +219,23 @@ export function targetReport(metrics: OtelMetricName[], judge: (metric: OtelMetr
 }
 
 /**
- * 상태 한 줄의 첫 문장. 기준이 없는 지표를 `0개 기준 초과`로 세면 모두 괜찮다고 읽혀서, 기준이 있는 지표만 센다.
+ * 상태 한 줄의 첫 문장. 기준이 없는 메트릭을 `기준 초과 0개`로 세면 모두 괜찮다고 읽혀서, 기준이 있는 메트릭만 센다.
  * 초과 → 확인 필요(attn 글자, 서버 판정과 같은 말이다. 장애의 붉은 글자가 아니다), 모두 기준 이내 → 초록, 그 밖(기준 없음·판정 중) → 중립.
  * `기준 미설정` 개수는 판정이 아니라 `rest`로 떼어 흐린 글자로 쓴다(붉게 칠하면 문제의 수가 부풀어 보였다).
  */
 export function summaryHeadline({ count, breached, unset, unknown }: { count: number; breached: number; unset: number; unknown: number }): { text: string; tone: 'attn' | 'ok' | 'neutral'; rest?: string } {
   const judged = count - unset;
-  if (judged === 0) return { text: '기준이 설정된 지표 없음', tone: 'neutral' };
-  const rest = unset > 0 ? { rest: `${unset}개 기준 미설정` } : {};
-  if (breached > 0) return { text: `${breached}개 임계값 초과`, tone: 'attn', ...rest };
+  if (judged === 0) return { text: '기준이 설정된 메트릭 없음', tone: 'neutral' };
+  const rest = unset > 0 ? { rest: `기준 미설정 ${unset}개` } : {};
+  if (breached > 0) return { text: `기준 초과 ${breached}개`, tone: 'attn', ...rest };
   if (unknown > 0) return { text: '기준 초과 없음', tone: 'neutral', ...rest };
-  return unset > 0 ? { text: `기준 있는 ${judged}개 모두 기준 이내`, tone: 'ok', ...rest } : { text: '모든 지표 기준 이내', tone: 'ok' };
+  return unset > 0 ? { text: `기준이 있는 메트릭 ${judged}개 모두 기준 이내`, tone: 'ok', ...rest } : { text: '모든 메트릭 기준 이내', tone: 'ok' };
 }
 
-const GROUP_ORDER = ['요청과 응답', '작업과 메시지', '런타임과 리소스', '사용자 정의 지표'];
+const GROUP_ORDER = ['요청과 응답', '작업과 메시지', '런타임과 리소스', '사용자 정의 메트릭'];
 /**
  * 분류 안의 신호 역할 순서: 처리량(sum) → 오류 → 처리 시간(histogram·duration) → 대기열(대기·처리 중) → 그 밖(현재 값).
- * 이름순이면 같은 지표가 worker마다 다른 칸에 놓여 두 대상을 세로로 견주지 못했다.
+ * 이름순이면 같은 메트릭이 worker마다 다른 칸에 놓여 두 대상을 세로로 견주지 못했다.
  */
 export function metricRole(metric: Pick<OtelMetricName, 'metricName' | 'metricType'>) {
   const name = metric.metricName;
@@ -246,7 +246,7 @@ export function metricRole(metric: Pick<OtelMetricName, 'metricName' | 'metricTy
 }
 
 /**
- * 대상 안의 차트 순서: 기준 초과 → 회복 → 고정한 지표 → 분류 → 신호 역할(`metricRole`) → 이름. rank는 보드가 계산한 판정(metricStatus, 2 초과·1 회복·0 이내·-1 보류)이다.
+ * 대상 안의 차트 순서: 기준 초과 → 복구 → 고정한 메트릭 → 분류 → 신호 역할(`metricRole`) → 이름. rank는 보드가 계산한 판정(metricStatus, 2 초과·1 복구·0 이내·-1 보류)이다.
  */
 export function orderMetrics(metrics: OtelMetricName[], rank: (metric: OtelMetricName) => number | undefined, pins: string[]): OtelMetricName[] {
   const priority = (m: OtelMetricName) => m.breached ? 2 : Math.max(0, rank(m) ?? 0);
@@ -260,7 +260,7 @@ export function orderMetrics(metrics: OtelMetricName[], rank: (metric: OtelMetri
 /** 보드가 그리는 대상 하나. to는 대상 이름 링크(앱 상세·컨테이너 상세의 메트릭 탭)다. */
 export interface MetricBoardTarget {
   id: string; kind: MetricTargetKind; name: string; source: MetricSource; to?: string; active?: boolean;
-  /** 지표가 하나도 없으면 묶음을 그리지 않는다(메트릭을 보내지 않는 컨테이너). */
+  /** 메트릭이 하나도 없으면 묶음을 그리지 않는다(메트릭을 보내지 않는 컨테이너). */
   hideEmpty?: boolean;
 }
 

@@ -19,7 +19,7 @@ test('manual refresh keeps filters, a failed refresh is reported and recovery re
   // 새로고침은 서버 머리말에 하나다.
   await page.getByRole('button', { name: '새로고침', exact: true }).click();
   // 이전에 불러온 목록이 있으면 서버 머리말 아래에 이전 정보라는 안내가 하나 나오고 목록은 남는다.
-  await expect(page.getByRole('status').filter({ hasText: '일부 정보를 불러오지 못했습니다' })).toContainText('업타임 정보는 이전에 불러온 것입니다. 최신 상태는 확인할 수 없습니다.');
+  await expect(page.getByRole('status').filter({ hasText: '일부 정보를 불러오지 못했습니다' })).toContainText('업타임 정보는 이전에 불러온 값이라 지금과 다를 수 있습니다.');
   state.failures.clear();
   state.monitors[0].status = 'unhealthy';
   await page.getByRole('status').filter({ hasText: '일부 정보를 불러오지 못했습니다' }).getByRole('button', { name: '다시 시도', exact: true }).click();
@@ -154,13 +154,13 @@ test('automatic refresh updates card history while selection and pause actions r
   await page.clock.fastForward(30_000);
   await expect(card.getByRole('slider', { name: /최근 체크 1회/ })).toContainText(/91\sms/);
   await card.getByRole('checkbox', { name: 'Public API 선택' }).check();
-  await expect(page.getByRole('region', { name: '선택한 대상 작업' })).toContainText('1개 선택');
+  await expect(page.getByRole('region', { name: '선택한 모니터 작업' })).toContainText('1개 선택');
   await card.getByRole('button', { name: 'Public API 일시정지' }).click();
-  await expect(card.getByRole('slider', { name: /최근 체크 1회/ })).toContainText('정지 전 기록');
+  await expect(card.getByRole('slider', { name: /최근 체크 1회/ })).toContainText('일시정지 전');
   await expect(card.getByRole('checkbox')).toBeChecked();
   // 선택은 두 보기가 같아 표로 바꿔도 남는다.
   await page.getByRole('button', { name: '표', exact: true }).click();
-  await expect(page.getByRole('region', { name: '선택한 대상 작업' })).toContainText('1개 선택');
+  await expect(page.getByRole('region', { name: '선택한 모니터 작업' })).toContainText('1개 선택');
   await expect(page.getByRole('table').getByRole('checkbox', { name: 'Public API 선택' })).toBeChecked();
 });
 

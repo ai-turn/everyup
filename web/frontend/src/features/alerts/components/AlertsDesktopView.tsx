@@ -190,7 +190,7 @@ function useChannelFormPanel(onSaved: () => void, channels: NotificationChannel[
       title={shown ? '채널 수정' : '채널 추가'}
       onClose={close}
       footer={
-        <FormActions formId="channel-form" isEdit={!!shown} isSubmitting={submitting} onCancel={close} />
+        <FormActions formId="channel-form" noun="채널" isEdit={!!shown} isSubmitting={submitting} onCancel={close} />
       }
     >
       <ChannelForm
@@ -284,7 +284,7 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
             <th scope="col" className={`@3xl:w-72 ${HEAD_CELL}`}>채널</th>
             <th scope="col" className={`w-20 ${HEAD_CELL}`}>켜짐</th>
             <th scope="col" className={`${HIDE_BELOW['@3xl']} w-32 ${HEAD_CELL}`}>7일 발송 / 실패</th>
-            <th scope="col" className={`${HIDE_BELOW['@3xl']} w-24 ${HEAD_CELL}`}>연결 규칙</th>
+            <th scope="col" className={`${HIDE_BELOW['@3xl']} w-24 ${HEAD_CELL}`}>규칙</th>
             <th scope="col" className={`w-32 @3xl:w-auto ${HEAD_CELL}`}>최근 발송</th>
             {isAdmin && <th scope="col" className={`w-48 ${HEAD_CELL_END}`}>작업</th>}
           </tr>
@@ -318,7 +318,7 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
                       {/* 좁을 때 접힌 값은 말줄임에 묻히지 않게 줄을 바꾸고, 사실마다 간격으로 나눈다(alerts#6, #63). */}
                       <p className={`${CELL_SECONDARY} flex flex-wrap gap-x-3 text-text-muted`}>
                         <span>{getChannelSubtitle(channel.type)}</span>
-                        <span className={`${FOLD_ABOVE['@3xl']} tabular-nums`}>{`7일 ${total > 0 ? `${sent.toLocaleString('ko-KR')}건` : '이력 없음'}`}{failures && <> · {failures}</>}</span>
+                        <span className={`${FOLD_ABOVE['@3xl']} tabular-nums`}>{`7일 ${total > 0 ? `${sent.toLocaleString('ko-KR')}건` : '발송 없음'}`}{failures && <> · {failures}</>}</span>
                         <span className={`${FOLD_ABOVE['@3xl']} tabular-nums`}>{rulesLink}</span>
                       </p>
                     </div>
@@ -340,7 +340,7 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
                       {failures && <> · {failures}</>}
                     </span>
                   ) : (
-                    <span className="text-text-muted">이력 없음</span>
+                    <span className="text-text-muted">발송 없음</span>
                   )}
                 </td>
                 <td className={`${HIDE_BELOW['@3xl']} px-4 cell type-control tabular-nums text-text`}>
@@ -349,7 +349,7 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
                 <td className="px-4 cell type-control tabular-nums text-text-muted">
                   {lastSent
                     ? <p>{formatAgo(lastSent)}</p>
-                    : !testResults[channel.id] && <span className="text-text-muted">{isAdmin ? '테스트로 확인' : '없음'}</span>}
+                    : !testResults[channel.id] && <span className="text-text-muted">없음</span>}
                   <ChannelTestResult result={testResults[channel.id]} />
                 </td>
                 {isAdmin && <td className="px-4 cell">

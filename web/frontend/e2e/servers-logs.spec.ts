@@ -110,7 +110,7 @@ test('moving an app goes to its page under the new server and it leaves the old 
   const dialog = page.getByRole('dialog', { name: '다른 서버로 옮기기' });
   await expect(dialog.getByRole('radio', { name: /^edge-host-01/ })).toHaveCount(0);
   await dialog.getByRole('radio', { name: 'payments-api' }).check();
-  await dialog.getByRole('button', { name: '옮기기' }).click();
+  await dialog.getByRole('button', { name: '다른 서버로 옮기기' }).click();
 
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(/\/servers\/server_mock_payments_api\/apps\/observed_mock_checkout\?tab=logs$/);

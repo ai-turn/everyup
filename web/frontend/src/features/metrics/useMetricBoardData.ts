@@ -24,14 +24,14 @@ async function fetchPoints(source: MetricSource, meta: OtelMetricName, window: M
 }
 
 /**
- * 보드의 데이터 — 대상마다 메트릭 health, 지표마다 격자 차트의 원본 표본. 판정(metricStatus)은 보드가 이 값으로 계산하고,
+ * 보드의 데이터 — 대상마다 메트릭 health, 메트릭마다 격자 차트의 원본 표본. 판정(metricStatus)은 보드가 이 값으로 계산하고,
  * 차트와 상태 한 줄이 같은 판정을 읽는다. 이전에는 차트가 자기 표본으로 판정해 effect로 보드에 올렸다.
  * 새로고침 중에는 같은 기간의 이전 표본을 그대로 보인다(기간이 바뀌면 버린다).
  */
 export function useMetricBoardData(targets: { id: string; source: MetricSource }[], window: MetricWindow, refreshKey = 0) {
   const [healths, setHealths] = useState<Record<string, HealthSnapshot>>({});
   const [points, setPoints] = useState<Record<string, PointsSnapshot>>({});
-  // 대상·지표마다 마지막 요청만 반영한다(다시 시도와 새로고침이 겹쳐도 늦게 온 옛 응답이 덮지 않는다).
+  // 대상·메트릭마다 마지막 요청만 반영한다(다시 시도와 새로고침이 겹쳐도 늦게 온 옛 응답이 덮지 않는다).
   const generation = useRef<Record<string, number>>({});
 
   const loadHealth = useCallback(async (id: string, source: MetricSource) => {
@@ -64,7 +64,7 @@ export function useMetricBoardData(targets: { id: string; source: MetricSource }
     }
   }, []);
 
-  // 지표 목록이 같으면 health 새로고침이 표본을 다시 부르지 않는다. 기간·새로고침이 바뀔 때만 다시 읽는다.
+  // 메트릭 목록이 같으면 health 새로고침이 표본을 다시 부르지 않는다. 기간·새로고침이 바뀔 때만 다시 읽는다.
   const plan = targets.flatMap(t => {
     const snap = healths[t.id];
     return snap?.health && snap.source === sourceKey(t.source)

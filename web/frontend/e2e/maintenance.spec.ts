@@ -30,14 +30,14 @@ test('a maintenance window added in settings shows on the monitor as 점검 중'
   await page.getByRole('button', { name: '점검 추가' }).click();
   const dialog = page.getByRole('dialog', { name: '점검 추가' });
   // 비운 채 추가하면 이름과 대상을 묻는다.
-  await dialog.getByRole('button', { name: '추가' }).click();
+  await dialog.getByRole('button', { name: '점검 추가' }).click();
   await expect(dialog.getByText('이름을 입력하세요', { exact: true })).toBeVisible();
   await expect(dialog.getByText('대상을 하나 이상 선택하세요', { exact: true })).toBeVisible();
   await expect(dialog.getByLabel('이름')).toBeFocused();
 
   await dialog.getByLabel('이름').fill('DB 엔진 업그레이드');
   // 이름을 채우면 다음 오류는 맨 뒤의 대상이다. 포커스가 그 묶음으로 가고 오류 문장이 보인다.
-  await dialog.getByRole('button', { name: '추가' }).click();
+  await dialog.getByRole('button', { name: '점검 추가' }).click();
   await expect(dialog.getByRole('group', { name: '대상', exact: true })).toBeFocused();
   await expect(dialog.getByText('대상을 하나 이상 선택하세요', { exact: true })).toBeInViewport();
   // 대상은 그룹 전환으로 한 그룹씩 보인다. 처음은 서버다.
@@ -62,7 +62,7 @@ test('a maintenance window added in settings shows on the monitor as 점검 중'
   await expect(dialog.getByText(/, 2시간/)).toBeVisible();
   await expect(silence).toBeChecked();
   await expect(silence).toHaveAccessibleName(/선택한 업타임 모니터의 알림만 끕니다/);
-  await dialog.getByRole('button', { name: '추가' }).click();
+  await dialog.getByRole('button', { name: '점검 추가' }).click();
   await expect(dialog).toBeHidden();
 
   // 결과는 창이 닫힌 뒤에도 읽을 만큼 떠 있다(전에는 창과 함께 0.2초 만에 사라졌다).
@@ -133,12 +133,12 @@ test('past windows are read-only and can be made again; weekly windows show the 
   await dialog.getByLabel('시작').fill('03:00');
   await dialog.getByLabel('종료').fill('03:00');
   await expect(dialog.getByText(/, 1일/)).toHaveCount(0);
-  await dialog.getByRole('button', { name: '추가' }).click();
-  await expect(dialog.getByLabel('종료')).toHaveAccessibleDescription('종료를 시작과 다른 시각으로 정하세요');
+  await dialog.getByRole('button', { name: '점검 추가' }).click();
+  await expect(dialog.getByLabel('종료')).toHaveAccessibleDescription('종료 시각을 시작 시각과 다르게 설정하세요');
   await expect(dialog.getByLabel('종료')).toBeFocused();
   await expect(dialog.getByLabel('시작')).not.toHaveAttribute('aria-invalid', 'true');
   await dialog.getByLabel('종료').fill('04:00');
-  await dialog.getByRole('button', { name: '추가' }).click();
+  await dialog.getByRole('button', { name: '점검 추가' }).click();
   await expect(dialog).toBeHidden();
   // 지난 탭에서 만들어도 새 점검이 있는 탭으로 간다.
   await expect(tabs.getByRole('button', { name: /^진행 중·예정/ })).toHaveAttribute('aria-pressed', 'true');
