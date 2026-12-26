@@ -165,6 +165,9 @@ func (h *ServiceHandler) enrichService(service *models.Service, history []int, m
 			service.Status = models.StatusUnhealthy
 		}
 	}
+	if h.scheduler != nil {
+		service.PushDueAt = h.scheduler.PushDueAt(service, service.LastCheckAt)
+	}
 	summary, _ := h.metricRepo.GetSummary(service.ID, 24*time.Hour)
 	if summary != nil && summary.TotalChecks > 0 {
 		service.Uptime = &summary.Uptime

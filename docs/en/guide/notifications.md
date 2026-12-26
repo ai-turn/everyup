@@ -260,7 +260,7 @@ To be alerted on other conditions, open the **알림 규칙** (Alert rules) tab 
 
 | Type | Metrics | Example |
 | --- | --- | --- |
-| **업타임** (Uptime) | HTTP 상태 (HTTP status), 응답 시간 (response time), 인증서 남은 기간 (certificate days left), 컨테이너 장애 (container down) | A container or [uptime monitor](./uptime-monitors) stops responding, or an HTTPS certificate is about to expire. |
+| **업타임** (Uptime) | 체크 실패 (check failure), 응답 시간 (response time), 인증서 남은 기간 (certificate days left), 컨테이너 장애 (container down) | A container or [uptime monitor](./uptime-monitors) stops responding, or an HTTPS certificate is about to expire. |
 | **API 요청** (API requests) | 오류율 (error rate), 응답 시간 p95, 응답 시간 p99 (p95/p99 response time) | An app's error rate crosses a threshold. |
 | **로그** (Logs) | 로그 레벨 (log level), API 상태 코드 (API status code) | An `error` log arrives. |
 | **메트릭** (Metrics) | The name of an OpenTelemetry metric your app sends | `jvm.memory.used` crosses a threshold. |
@@ -310,15 +310,16 @@ These do not alert:
 
 - Containers that have never been healthy since they were first connected or started, or that stopped before the rule was created
 - Containers that ended with exit code 0 (`Exited (0)`), such as a migration that finished its job. A server program you
-  stop by hand can also exit with 0; to be alerted on that too, create an **HTTP 상태** (HTTP status) rule for that container.
+  stop by hand can also exit with 0; to be alerted on that too, create a **체크 실패** (Check failure) rule for that container.
 - Containers that are gone from the list (removed)
-- Containers that an enabled **HTTP 상태** rule (≥ or >) already judges. A container rule with an empty **대상** skips them so
+- Containers that an enabled **체크 실패** rule already judges. A container rule with an empty **대상** skips them so
   that one outage does not alert twice.
 
 ### Uptime rule targets
 
-For HTTP status and response time rules, leaving **대상** (Target) empty applies the rule to every uptime monitor and container; picking one monitor or container
-applies it to that target only. For containers without an HTTP check, HTTP status rules follow whether the container is
+For check failure and response time rules, leaving **대상** (Target) empty applies the rule to every uptime monitor and container; picking one monitor or container
+applies it to that target only. A check failure rule looks only at whether the check passed or failed; set how many failures in
+a row alert in **연속 체크 횟수** (Consecutive checks). For containers without an HTTP check, it follows whether the container is
 healthy. Containers that have not been checked yet are not evaluated.
 
 ### Duration of CPU, memory, and disk rules {#resource-duration}
@@ -381,7 +382,7 @@ once acknowledged they **stay quiet until it recovers**. Log and metric rules ha
 
 When someone acknowledges, each channel that got the alert receives `박지호 님이 장애를 확인 처리했습니다` (“Park Jiho acknowledged the outage”)
 once, even when the rule does not repeat, its repeats are over, a maintenance window is on, or EveryUp restarted after the
-alert. It is on by default; turn it off for all rules with **누가 장애를 확인했는지 채널에 알리기** (Tell the channels who acknowledged an outage) under **환경 설정 › 모니터링** (Settings › Monitoring).
+alert. It is on by default; turn it off for all rules with **확인 처리한 사람을 채널에 알리기** (Tell the channels who acknowledged) under **환경 설정 › 모니터링** (Settings › Monitoring).
 Repeats stop either way.
 
 ## Repeat alerts {#repeat}

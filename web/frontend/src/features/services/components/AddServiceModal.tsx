@@ -387,7 +387,7 @@ export function AddServiceModal({
   const name = existingAgent?.name ?? server?.name ?? '';
   const [profileKind, setProfileKind] = useState<AgentProfileKind>('all-in-one');
   const [customCapabilities, setCustomCapabilities] = useState<AgentCollectionCapability[]>(['uptime']);
-  // 서버당 인프라 출처는 하나다(ADR 0012). 이 서버에 OpenTelemetry Collector 인프라가 있고 고른 수집 범위가 호스트 메트릭를
+  // 서버당 인프라 출처는 하나다(ADR 0012). 이 서버에 OpenTelemetry Collector 인프라가 있고 고른 수집 범위가 호스트 메트릭을
   // 모으면 하나를 고른다.
   const otelInfrastructure = useActiveOtelInfrastructure(server?.id) === true;
   const collectsInfrastructure = profileKind === 'all-in-one' || (profileKind === 'custom' && customCapabilities.includes('infrastructure'));

@@ -26,7 +26,7 @@ import { describeDeliveryError } from '../deliveryError';
 import { Funnel, Inbox, Pencil, Plus, Repeat, X } from 'lucide-react';
 import { AdminOnly } from '../../../contexts/AuthContext';
 
-// 유형 이름은 규칙 탭의 카테고리와 같은 말을 쓴다(A-11). 업타임은 저장값 두 개(endpoint·uptime)를 묶는다.
+// 유형 이름은 규칙 탭의 유형과 같은 말을 쓴다(A-11). 업타임은 저장값 두 개(endpoint·uptime)를 묶는다.
 const HISTORY_TYPE_LABELS: Record<string, string> = {
   endpoint: '업타임',
   uptime: '업타임',

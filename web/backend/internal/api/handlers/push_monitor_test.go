@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/aiturn/everyup/internal/api/middleware"
 )
@@ -22,6 +23,7 @@ func TestPushMonitorSignals(t *testing.T) {
 		ID          string `json:"id"`
 		PushToken   string `json:"pushToken"`
 		GracePeriod int    `json:"gracePeriod"`
+		Interval    int    `json:"interval"`
 		URL         string `json:"url"`
 	}
 	if err := json.Unmarshal(created.Data, &m); err != nil {
@@ -71,6 +73,14 @@ func TestPushMonitorSignals(t *testing.T) {
 	}
 	if got := checks(); len(got) != 1 || got[0].Status != "success" {
 		t.Fatalf("after a signal: %+v", got)
+	}
+	_, res := ts.doRequest(t, "GET", "/api/v1/services/"+m.ID, nil, auth...)
+	var due struct{ LastPushAt, PushDueAt time.Time }
+	if err := json.Unmarshal(res.Data, &due); err != nil {
+		t.Fatal(err)
+	}
+	if want := due.LastPushAt.Add(time.Duration(m.Interval+m.GracePeriod) * time.Second); due.PushDueAt.Sub(want).Abs() > time.Second {
+		t.Fatalf("pushDueAt = %v, want %v", due.PushDueAt, want)
 	}
 	// An explicit failure opens an incident at once: the job itself said it failed.
 	if code := push(m.PushToken + "/fail?msg=disk%20full"); code != http.StatusOK {

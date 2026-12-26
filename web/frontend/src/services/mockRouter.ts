@@ -258,7 +258,7 @@ function scenarioHistory(scenario: MockScenario): NotificationHistory[] {
 
 // ?? API Requests ??????????????????????????????????????????????????????????????
 
-// 채널별 7일 발송·실패·최근 발송과 연결 규칙 수 — 서버의 /notifications/health와 같은 모양.
+// 채널별 7일 발송·실패·최근 발송과 규칙 수 — 서버의 /notifications/health와 같은 모양.
 function mockChannelHealth(scenario: MockScenario) {
   const history = scenarioHistory(scenario);
   return mockChannels.map(channel => {
@@ -848,7 +848,7 @@ const mockUptimeMonitors: UptimeMonitor[] = [
   {
     id: 'uptime_mock_backup', name: 'Nightly backup', serverId: 'server_mock_batch_host_01', type: 'push', isActive: true,
     url: '', method: 'GET', expectedStatus: 200, timeout: 5000, interval: 86_400, gracePeriod: 1800,
-    pushToken: 'dEmO-nIgHtLy-bAcKuP-0001', lastPushAt: new Date(nowAgent - 5 * 3_600_000).toISOString(), status: 'healthy',
+    pushToken: 'dEmO-nIgHtLy-bAcKuP-0001', lastPushAt: new Date(nowAgent - 5 * 3_600_000).toISOString(), pushDueAt: new Date(nowAgent - 5 * 3_600_000 + (86_400 + 1800) * 1000).toISOString(), status: 'healthy',
   },
   ...additionalMonitors,
 ];

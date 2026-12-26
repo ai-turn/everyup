@@ -115,7 +115,7 @@ function attrBool(attrs: Record<string, unknown> | undefined, key: string): bool
 
 const isBodyEvent = (name: string) => name === 'request_body_masked' || name === 'response_body_masked';
 
-// 바디 이벤트의 `body`는 패널 아래 `캡처된 바디`가 보여 준다. Event 목록에서는 크기·잘림 같은 나머지만 남긴다.
+// 바디 이벤트의 `body`는 패널 아래 `요청·응답 바디`가 보여 준다. Event 목록에서는 크기·잘림 같은 나머지만 남긴다.
 function shownEventAttrs(event: TraceSpanEvent): Record<string, unknown> {
   const attrs = event.attributes ?? {};
   if (!isBodyEvent(event.name)) return attrs;

@@ -119,9 +119,11 @@ describe('coversOutage', () => {
   it('takes the rule of this monitor and the rule for every target', () => {
     expect(coversOutage(rule({ serviceId: 'm1' }), 'm1')).toBe(true);
     expect(coversOutage(rule(), 'm1')).toBe(true);
+    // 체크 실패는 저장된 연산자를 보지 않는다.
+    expect(coversOutage(rule({ operator: 'lt' }), 'm1')).toBe(true);
   });
   it('leaves out rules that never see this outage', () => {
-    for (const fields of [{ serviceId: 'm2' }, { agentId: 'a', serviceKey: 'web' }, { metric: 'cert_days_left' }, { metric: 'response_time' }, { operator: 'lt' }] as Partial<AlertRule>[]) {
+    for (const fields of [{ serviceId: 'm2' }, { agentId: 'a', serviceKey: 'web' }, { metric: 'cert_days_left' }, { metric: 'response_time' }] as Partial<AlertRule>[]) {
       expect(coversOutage(rule(fields), 'm1')).toBe(false);
     }
   });

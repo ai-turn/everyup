@@ -4,9 +4,11 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/aiturn/everyup/internal/alerter"
 	"github.com/aiturn/everyup/internal/database"
 	"github.com/aiturn/everyup/internal/models"
 )
@@ -39,10 +41,10 @@ func TestIncidentTimeline(t *testing.T) {
 	if err := repo.Create(incident); err != nil {
 		t.Fatal(err)
 	}
-	send := func(ch, status, severity, note string, at time.Time) {
+	send := func(ch, status, severity, note string, at time.Time, kind ...string) {
 		rule, svc := "r-down", "mon-1"
 		if err := database.NewNotificationHistoryRepository().Create(&models.NotificationHistory{RuleID: &rule, ServiceID: &svc, ChannelID: ch, ChannelName: ch + " 운영방",
-			ChannelType: ch, AlertType: "endpoint", Severity: severity, Message: "m", Status: status, Note: note, CreatedAt: at}); err != nil {
+			ChannelType: ch, AlertType: "endpoint", Severity: severity, Message: "m", Status: status, Note: note, Kind: strings.Join(kind, ""), CreatedAt: at}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -86,10 +88,11 @@ func TestIncidentTimeline(t *testing.T) {
 	if err := repo.Resolve("mon-1"); err != nil {
 		t.Fatal(err)
 	}
-	send("slack", "sent", "info", "", time.Now().Add(time.Second))
+	send("slack", "sent", "info", "", time.Now().Add(time.Second), alerter.KindAlert) // an info rule's first alert, not a recovery
+	send("slack", "sent", "info", "", time.Now().Add(2*time.Second), alerter.KindRecovery)
 	_, res = ts.doRequest(t, "GET", "/api/v1/incidents/"+strconv.FormatInt(incident.ID, 10)+"/timeline", nil, authHeader(viewer)...)
 	_ = json.Unmarshal(res.Data, &events)
-	if n := len(events); n != 7 || events[n-2].Kind != "recovered" || events[n-1].Kind != "recovery" {
+	if n := len(events); n != 8 || events[n-3].Kind != "recovered" || events[n-2].Kind != "alert" || events[n-1].Kind != "recovery" {
 		t.Fatalf("after recovery = %s", res.Data)
 	}
 }

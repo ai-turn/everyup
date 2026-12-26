@@ -33,6 +33,16 @@ func pushDue(svc *models.Service, lastResult *time.Time, started time.Time) time
 	return due
 }
 
+// PushDueAt is when the monitor's next failure is recorded if no signal arrives, for the screens. nil
+// when nothing is due: another type, paused, or no signal yet.
+func (s *Scheduler) PushDueAt(svc *models.Service, lastResult *time.Time) *time.Time {
+	if svc.Type != models.ServiceTypePush || !svc.IsActive || svc.LastPushAt == nil {
+		return nil
+	}
+	due := pushDue(svc, lastResult, s.startedAt)
+	return &due
+}
+
 // missedPush returns the failure to record when a push monitor's signal is overdue, else nil.
 // A monitor that has never received a signal stays pending: the job may not be wired up yet,
 // so misses only count after the first signal.

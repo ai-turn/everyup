@@ -68,7 +68,7 @@ export function alertTargetPath(rule: AlertRule, names: TargetNames): string | n
   return null;
 }
 
-/** 대상 필터가 걸린 목록에서 `추가`할 때 폼에 넘길 대상(A-09). 직접 연결 서비스의 카테고리는 폼이 서비스 신호를 보고 고른다. */
+/** 대상 필터가 걸린 목록에서 `추가`할 때 폼에 넘길 대상(A-09). 직접 연결 서비스의 유형은 폼이 서비스 신호를 보고 고른다. */
 export function alertTargetInitial(target: AlertTarget | null): AlertRuleFormInitial {
   if (!target) return {};
   if (target.kind === 'infrastructure') return { ruleCategory: 'resource', agentId: target.resourceId };
@@ -90,10 +90,9 @@ export function matchesAlertTarget(rule: AlertRule, target: AlertTarget): boolea
   return rule.agentId === target.agentId && rule.serviceKey === target.serviceKey;
 }
 
-/** 이 업타임 모니터의 장애(실패한 체크)를 알리는 규칙인가. 켜졌는지는 보지 않는다. 실패는 상태 코드 999로 판정한다(service_evaluator.go). */
+/** 이 업타임 모니터의 장애(실패한 체크)를 알리는 규칙인가. 켜졌는지는 보지 않는다. */
 export const coversOutage = (rule: AlertRule, monitorId: string): boolean =>
-  rule.type === 'service' && rule.metric === 'http_status' && (rule.operator === 'gte' || rule.operator === 'gt')
-  && !rule.agentId && (!rule.serviceId || rule.serviceId === monitorId);
+  rule.type === 'service' && rule.metric === 'http_status' && !rule.agentId && (!rule.serviceId || rule.serviceId === monitorId);
 
 /**
  * 대상의 차트에 기준선으로 그릴 켜진 규칙. 이 대상과 이 지표(메트릭 이름까지)를 겨눈 규칙만 고른다.

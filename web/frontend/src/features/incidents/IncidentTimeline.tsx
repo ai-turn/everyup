@@ -4,16 +4,17 @@ import { StatusShape } from '../../components/common/StatusShape';
 import type { StatusTone } from '../../components/common';
 import type { IncidentEvent } from '../../services/api';
 import { formatClock, formatFullDateTime } from '../../utils/incidentFormat';
-import { timelineText } from './ackText';
+import { hasRepeats, timelineText } from './ackText';
 import { useIncidentEvents } from './useIncidentEvents';
 import { Skeleton } from '../../components/skeleton';
 
 /** 장애 기록의 줄들. 모니터의 장애 카드(`기록 N건 보기`)와 알림 링크의 장애 화면이 같이 쓴다. 원인은 두 화면 모두 위에서 말하므로 시작 줄에 다시 쓰지 않는다. */
 export function IncidentEventList({ events, startTone }: { events: IncidentEvent[]; startTone?: StatusTone }) {
+  const repeats = hasRepeats(events);
   return (
     <ol className="space-y-item">
       {events.map((event, index) => {
-        const { title, detail, tone } = timelineText(event, startTone);
+        const { title, detail, tone } = timelineText(event, startTone, repeats);
         return (
           <li key={`${event.kind}-${event.at}-${index}`} className="grid grid-cols-[4.5rem_1rem_minmax(0,1fr)] items-start gap-x-2">
             <Tooltip content={formatFullDateTime(event.at)} focusable>

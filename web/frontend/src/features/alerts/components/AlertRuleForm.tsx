@@ -159,7 +159,7 @@ function FullRuleForm({ onSuccess, onCancel, rule, initial, channels, onSubmitti
     const values = watch();
     const leave = useLeaveGuard(hasChanges(values, defaultValues) || customMessage !== (rule?.message ?? ''));
 
-    // 대상만 넘어온 새 규칙은 그 서비스가 받는 신호로 카테고리를 고른다. 직접 연결 서비스가 아니면(업타임 모니터) 업타임 그대로다.
+    // 대상만 넘어온 새 규칙은 그 서비스가 받는 신호로 유형을 고른다. 직접 연결 서비스가 아니면(업타임 모니터) 업타임 그대로다.
     // ponytail: 대상 이름 목록과 따로 한 번 더 받는다. 이 경우(대상만 넘어온 새 규칙)에만 요청한다.
     useEffect(() => {
         const serviceId = initial?.serviceId;
@@ -206,7 +206,7 @@ function FullRuleForm({ onSuccess, onCancel, rule, initial, channels, onSubmitti
             setValue('serviceId', '');
             setValue('serviceKey', '');
         }
-        // 카테고리가 바뀌면 대상이 필수인지도 바뀐다. 제출한 뒤라면 대상 오류를 다시 맞춘다.
+        // 유형이 바뀌면 대상이 필수인지도 바뀐다. 제출한 뒤라면 대상 오류를 다시 맞춘다.
         if (isSubmitted) void trigger('serviceKey');
     };
 

@@ -163,7 +163,7 @@ export function ServersPage() {
               </div>
               {hasDocker && (
                 <Select size="sm" aria-label="연결 방식 필터" wrapperClassName="min-w-36 flex-1 @md:w-44 @md:flex-none" value={connection ?? ''} onChange={(event) => setParam('connection', event.target.value || null)}>
-                  <option value="">모든 연결 방식</option>
+                  <option value="">전체 연결 방식</option>
                   <option value="docker">Docker Collector</option>
                   <option value="direct">직접 연결</option>
                 </Select>

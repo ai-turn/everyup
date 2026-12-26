@@ -274,7 +274,7 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
   </article>)}</div>;
 
   return (
-    // 열 역할(DESIGN.md §4.5): 채널은 글자 열, 나머지는 고정 열. 좁아지면 7일 발송·연결 규칙(@3xl)이 숨고 채널 아래 줄로 접힌다.
+    // 열 역할(DESIGN.md §4.5): 채널은 글자 열, 나머지는 고정 열. 좁아지면 7일 발송·규칙(@3xl)이 숨고 채널 아래 줄로 접힌다.
     // 넓으면 채널을 288px로 묶고 남는 폭은 최근 발송이 받는다: 채널 이름이 짧은데 1920에서 이름과 켜짐 사이가 400px 넘게 벌어졌다.
     // 표 폭을 960px로 묶었을 때는 표 오른쪽 끝이 탭 줄·보기 전환보다 136px 짧았다.
     <div className="@container table-bleed">

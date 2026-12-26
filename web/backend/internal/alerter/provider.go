@@ -254,6 +254,28 @@ type Notification struct {
 	AckID string
 	// Acknowledged marks the one-time "<name>이 확인했습니다" notice (webhook status "acknowledged").
 	Acknowledged bool
+	// Repeat marks a repeat of an alert that was sent before (repeat.go).
+	Repeat bool
 	// Note is stored in notification_history.note ("반복 2/6", "확인 알림"); empty for a first alert.
 	Note string
+}
+
+// Kinds of a send, stored in notification_history.kind. The outage timeline reads them.
+const (
+	KindAlert    = "alert"
+	KindRepeat   = "repeat"
+	KindRecovery = "recovery"
+	KindNotice   = "notice" // someone acknowledged the outage
+)
+
+func (n Notification) kind() string {
+	switch {
+	case n.Acknowledged:
+		return KindNotice
+	case n.Recovered:
+		return KindRecovery
+	case n.Repeat:
+		return KindRepeat
+	}
+	return KindAlert
 }

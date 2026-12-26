@@ -42,7 +42,7 @@ export function worstLatest(points: OtelMetricPoint[], rules: Threshold[]) {
 }
 
 export interface MetricJudgement {
-  /** 2 기준 초과 · 1 복구 · 0 기준 이내/기준 미설정 · -1 판정 보류/기준 확인 불가. 보드는 이 값으로 정렬하고 요약한다. */
+  /** 2 기준 초과 · 1 복구 · 0 기준 이내/기준 미설정 · -1 확인 대기/기준 확인 불가. 보드는 이 값으로 정렬하고 요약한다. */
   rank: 2 | 1 | 0 | -1;
   label: '기준 초과' | '복구' | '기준 이내' | '기준 미설정' | '확인 대기' | '기준 확인 불가';
   tone: StatusTone;

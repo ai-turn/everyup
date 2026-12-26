@@ -107,7 +107,7 @@ export interface SlackConfig {
   webhookUrl: string;
 }
 
-/** 범용 Webhook. 비밀 헤더(headerName/headerValue)는 선택이다. url·headerValue는 서버가 `***`로 가린다. */
+/** 범용 Webhook. 인증 헤더(headerName/headerValue)는 선택이다. url·headerValue는 서버가 `***`로 가린다. */
 export interface WebhookConfig {
   url: string;
   headerName?: string;

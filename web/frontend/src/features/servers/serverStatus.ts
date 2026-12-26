@@ -141,6 +141,8 @@ export interface ServerRow {
   breachedApps: string[];
   /** 최근 10분의 API 오류율이 기준을 넘은 앱의 ID(연결이 켜진 것). API 요청 기능에서 확인 필요다. */
   apiErrorApps: string[];
+  /** 최근 10분에 요청을 받은 컨테이너의 키, 나쁜 것부터(기준 초과, 그다음 오류율). 개요의 API 카드가 앱과 견준다. */
+  apiContainers: string[];
   /** 앱이나 컨테이너가 기준을 넘은 기능. 그 탭의 확인 필요가 `수신 대기`가 아니라 넘은 까닭을 말한다. */
   breachedCapabilities: ('api' | 'metrics')[];
 }
@@ -359,9 +361,12 @@ export function buildServerRows(input: {
     };
     const apiApps = apps.filter((app) => app.isActive && app.signals.includes('traces'))
       .flatMap((app) => apiIssue('app', app.id, app.name, requestCounts.get(app.id), appPath(server.id, app.id, 'requests'), app.lastSeenAt));
-    const apiContainers = !docker || dockerState === 'install' || !dockerCollectsHere('api') ? []
-      : containers.flatMap((service) => apiIssue('container', service.key, service.name, requestCounts.get(`${docker.id}/${service.key}`), `${containerPath(server.id, service.key)}?tab=requests`, service.observedAt));
-    // 카드는 Docker Collector의 전체 합계를 보인다. 기준을 넘은 컨테이너가 없어도 합계가 넘으면 확인 필요다(이름은 서버와 같아 붙지 않는다).
+    const requestContainers = !docker || dockerState === 'install' || !dockerCollectsHere('api') ? []
+      : containers.flatMap((service) => { const requests = requestCounts.get(`${docker.id}/${service.key}`); return requests?.count ? [{ service, over: Number(Boolean(errorRateDetail(requests))), rate: requests.errorCount / requests.count }] : []; })
+        .sort((a, b) => b.over - a.over || b.rate - a.rate).map(({ service }) => service);
+    const apiContainers = !docker ? []
+      : requestContainers.flatMap((service) => apiIssue('container', service.key, service.name, requestCounts.get(`${docker.id}/${service.key}`), `${containerPath(server.id, service.key)}?tab=requests`, service.observedAt));
+    // 앱이 없으면 카드는 Docker Collector의 전체 합계를 보인다. 기준을 넘은 컨테이너가 없어도 합계가 넘으면 확인 필요다(이름은 서버와 같아 붙지 않는다).
     const apiDocker = apiContainers.length > 0 || !docker || dockerState === 'install' || !dockerCollectsHere('api') ? apiContainers
       : apiIssue('docker', docker.id, server.name, requestCounts.get(`${docker.id}/`), serverPath(server.id, 'api'), docker.lastSeenAt);
 
@@ -482,6 +487,7 @@ export function buildServerRows(input: {
       ],
       breachedApps: current.apps.filter((app) => breachedOf(app).length > 0).map((app) => app.id),
       apiErrorApps: apiApps.map(({ issue }) => issue.id),
+      apiContainers: requestContainers.map((service) => service.key),
       breachedCapabilities: [
         ...(apiApps.length + apiDocker.length > 0 ? ['api'] as const : []),
         ...(current.apps.some((app) => breachedOf(app).length > 0) || (dockerTone === 'healthy' && dockerCollectsHere('metrics') && metricsDocker) ? ['metrics'] as const : []),

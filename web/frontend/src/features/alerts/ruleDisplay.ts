@@ -189,7 +189,7 @@ const METRIC_LABELS: Record<string, string> = {
   memory: '메모리',
   disk: '디스크',
   status_change: '상태 변경',
-  http_status: 'HTTP 상태',
+  http_status: '체크 실패',
   response_time: '응답 시간',
   cert_days_left: '인증서 남은 기간',
   log_level: '로그 레벨',
@@ -271,8 +271,8 @@ function conditionExpr(rule: AlertRule): string {
     return rule.operator === 'eq' ? `${level} 로그` : `${level} ${OPERATOR_WORDS[rule.operator] ?? rule.operator}`;
   }
   const metric = metricLabel(rule.metric);
-  // 끊겼는지, 멈췄는지만 보는 지표라 견주는 값이 없다.
-  if (rule.metric === 'no_report' || rule.metric === 'container_down') return metric;
+  // 끊겼는지, 멈췄는지, 실패했는지만 보는 지표라 견주는 값이 없다.
+  if (rule.metric === 'no_report' || rule.metric === 'container_down' || rule.metric === 'http_status') return metric;
   const value = thresholdValue(rule);
   const word = OPERATOR_WORDS[rule.operator];
   if (rule.operator === 'eq') return `${metric} ${value}`;

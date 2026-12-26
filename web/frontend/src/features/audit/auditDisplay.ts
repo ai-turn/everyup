@@ -1,6 +1,6 @@
 import type { AlertRule, AuditActorOption, AuditChange, AuditEvent, AuditKind, AuditQuery, AuditTerm } from '../../services/api';
 import { metricDisplayUnit } from '../../components/charts/chartTheme';
-import { METRIC_LABELS, thresholdUnit, type RuleMetric } from '../alerts/alertRuleModel';
+import { isOutageMetric, METRIC_LABELS, thresholdUnit, type RuleMetric } from '../alerts/alertRuleModel';
 import { categoryLabel, LOG_LEVEL_NAMES, OPERATOR_WORDS, ruleCategory } from '../alerts/ruleDisplay';
 import { CHANNEL_TYPES } from '../alerts/channelSchema';
 import { getChannelName } from '../alerts/utils/channelMeta';
@@ -40,7 +40,7 @@ export function auditPeriods(retained: number | null, current: AuditQuery['perio
   return AUDIT_PERIODS.filter((p) => p.value === '24h' || p.value === current || retained === null || retentionDays(p.value) <= retained);
 }
 
-/** 행의 `누가`. 로그인 실패의 주체는 입력한 아이디일 뿐이라 흐리게 보인다(faint). */
+/** 행의 `사용자`. 로그인 실패의 주체는 입력한 아이디일 뿐이라 흐리게 보인다(faint). */
 export function auditActor(e: AuditEvent): { name: string; faint: boolean; sub?: string } {
   switch (e.actorKind) {
     case 'token': return { name: `토큰 ${e.username}`, faint: false, sub: e.ownerName ? `만든 사람 ${e.ownerName}` : undefined };
@@ -50,7 +50,7 @@ export function auditActor(e: AuditEvent): { name: string; faint: boolean; sub?:
   }
 }
 
-/** 행의 `무엇을`: `{대상 종류} <b>{대상}</b> {동사}` + 괄호 안 보충. tone `crit`은 실패·잠금처럼 눈에 띄어야 하는 줄. */
+/** 행의 `동작`: `{대상 종류} <b>{대상}</b> {동사}` + 괄호 안 보충. tone `crit`은 실패·잠금처럼 눈에 띄어야 하는 줄. */
 export interface AuditSentence {
   subject?: string;
   target?: string;
@@ -221,7 +221,7 @@ const FIELD_LABEL: Record<string, string> = {
   'retention.metrics': '업타임 체크 기록 보존 기간', 'retention.logs': '로그 보존 기간', 'retention.apiRequestsDays': 'API 요청 보존 기간',
   'retention.spansDays': '트레이스 보존 기간', 'retention.otelMetricsDays': '메트릭 보존 기간', 'retention.systemMetrics': '인프라 기록 보존 기간', 'retention.auditDays': '감사 로그 보존 기간',
   'system.collectInterval': 'EveryUp이 설치된 서버의 CPU·메모리 수집 주기', 'alerts.consecutiveFailures': '업타임 장애로 기록할 연속 실패',
-  'alerts.changedRules': '함께 바뀐 알림 규칙', 'alerts.ackNotify': '누가 장애를 확인했는지 채널에 알리기',
+  'alerts.changedRules': '함께 바뀐 알림 규칙', 'alerts.ackNotify': '확인 처리한 사람을 채널에 알리기',
   period: '기간', kind: '종류', actor: '사용자', q: '검색', scope: '권한', expiresAt: '만료', reason: '사유',
 };
 
@@ -330,7 +330,7 @@ const hasOwn = (o: object, key: string) => Object.prototype.hasOwnProperty.call(
 
 /**
  * 이전·이후 칸의 값. 없으면 `-`(DESIGN.md §2.8), 비밀값은 서버가 이미 `(바뀜)`으로 바꿔 보낸다.
- * `actors`(목록 응답의 누가 선택지)가 있으면 CSV 내보내기 거르기의 `user:2` 같은 내부 값을, `names`가 있으면 대상의 내부 ID를
+ * `actors`(목록 응답의 사용자 선택지)가 있으면 CSV 내보내기 거르기의 `user:2` 같은 내부 값을, `names`가 있으면 대상의 내부 ID를
  * 이름으로 읽는다. 찾지 못한 값(지운 대상, 모르는 코드)은 저장된 그대로다.
  */
 export function formatAuditValue(field: string, value: unknown, { actors, names }: { actors?: AuditActorOption[]; names?: AuditNames } = {}): string {
@@ -373,8 +373,12 @@ export function formatAuditValue(field: string, value: unknown, { actors, names 
  * `800 → 500`만 보여 무엇을 바꾼 것인지 읽히지 않았다(2026-12 디자인 점검). 지속 시간은 규칙 폼과 같이 업타임이면 연속 체크 횟수,
  * 그 밖에는 분이고, 로그 레벨의 임계값은 레벨 이름이다. 규칙을 모르거나 다른 칸이면 undefined.
  */
-export function formatRuleValue(field: string, value: unknown, rule: AlertRule | undefined): string | undefined {
-  if (!rule || typeof value !== 'number') return undefined;
+export function formatRuleValue(field: string, value: unknown, rule: AlertRule | undefined, metricChanged = false): string | undefined {
+  if (!rule || typeof value !== 'number' && field !== 'operator') return undefined;
+  // 견줄 값이 없는 지표(체크 실패, 컨테이너 장애, 수신 끊김)의 연산자·임계값은 저장만 하고 판정에 쓰지 않는다. 지표를 바꾼 기록에서는 그쪽 값이 없는 것이고,
+  // 값만 바꾼 옛 기록(HTTP 상태 400 → 500)은 저장된 그대로 보인다.
+  if (metricChanged && (field === 'threshold' || field === 'operator') && isOutageMetric(rule.metric)) return '-';
+  if (typeof value !== 'number') return undefined;
   const category = ruleCategory(rule);
   if (field === 'duration') return category === 'endpoint' ? `${value}회` : seconds(value * 60);
   if (field !== 'threshold' || category === 'system') return undefined;

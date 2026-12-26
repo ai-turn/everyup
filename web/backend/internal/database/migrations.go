@@ -390,6 +390,12 @@ func migrate() error {
 		return fmt.Errorf("v89 migration failed: %w", err)
 	}
 
+	// V90: what a send was (alert, repeat, recovery, notice). The outage timeline guessed it from the
+	// severity, so the first alert of an info rule read as a recovery. Older rows stay NULL and are guessed.
+	if _, err := DB.Exec(`ALTER TABLE notification_history ADD COLUMN kind TEXT`); err != nil && !isDuplicateColumnError(err) {
+		return fmt.Errorf("v90 migration failed: %w", err)
+	}
+
 	if err := migrateInfrastructureSignals(); err != nil {
 		return fmt.Errorf("infrastructure signals migration failed: %w", err)
 	}

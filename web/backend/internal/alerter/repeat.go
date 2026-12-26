@@ -169,6 +169,7 @@ func (e *ServiceRuleEvaluator) repeatDue(now time.Time) {
 		}
 		n.Message += "\n" + line
 		n.Note = note
+		n.Repeat = true
 		n.Time = now
 		log.Printf("[ServiceEvaluator] repeat %s for %s (rule %s)", note, n.ServiceName, rule.Name)
 		e.dispatch(n, rule.ChannelIDs)

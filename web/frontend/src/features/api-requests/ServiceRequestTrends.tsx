@@ -371,7 +371,7 @@ function ServiceRequestTrends({
                   <CartesianGrid {...gridProps(theme)} />
                   <XAxis {...timeXAxisProps(theme, timeWindow)} />
                   {/* 낮은 단이라 눈금은 셋(0·중간·최대)이다. 넷이면 글자가 겹쳤다.
-                      눈금은 차트 머리의 `p95 최고 1,032ms`와 같은 쉼표 숫자이고 단위는 단 이름(`응답 시간 · ms`)에 한 번만 쓴다. `2.0k ms`는 단위를 바꿔 읽게 했다. */}
+                      눈금은 차트 머리의 `p95 최대 1,032ms`와 같은 쉼표 숫자이고 단위는 단 이름(`응답 시간(ms)`)에 한 번만 쓴다. `2.0k ms`는 단위를 바꿔 읽게 했다. */}
                   <YAxis {...yAxisProps(theme, Y_WIDTH)} {...latencyAxis(maxLatency)} tickFormatter={(v: number) => v.toLocaleString()} />
                   {tooltip('latency')}
                   {marks}

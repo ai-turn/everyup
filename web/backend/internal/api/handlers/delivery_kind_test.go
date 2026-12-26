@@ -24,4 +24,8 @@ func TestDeliveryKind(t *testing.T) {
 			t.Errorf("%s %q = %s, want %s", c.severity, c.note, got, c.want)
 		}
 	}
+	// Since v90 the kind is stored: the first alert of an info rule that does not repeat has no note to tell it by.
+	if got := deliveryKind(database.Delivery{Severity: "info", Kind: "alert"}); got != "alert" {
+		t.Errorf("stored kind read as %s", got)
+	}
 }

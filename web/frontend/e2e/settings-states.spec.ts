@@ -137,7 +137,7 @@ test('a failed save keeps the old value and can be retried in the row; the switc
   await expect(row(page, /^EveryUp이 설치된 서버의 CPU·메모리 수집 주기/)).toContainText('지금은 45초 간격입니다. EveryUp을 다시 시작하면 새 주기가 적용됩니다.');
 
   fail.put = true;
-  const ack = page.getByRole('switch', { name: '누가 장애를 확인했는지 채널에 알리기' });
+  const ack = page.getByRole('switch', { name: '확인 처리한 사람을 채널에 알리기' });
   await ack.click();
   const failed = page.getByRole('alert').filter({ hasText: '저장하지 못했습니다' });
   await expect(failed).toBeVisible();
@@ -153,7 +153,7 @@ test('a read-only account sees values without controls, and who to ask', async (
   await open(page, { role: 'viewer', admins: ['이서연'] });
   const main = page.locator('#main-content');
   await expect(main.getByRole('listitem').filter({ hasText: '업타임 체크 기록' })).toContainText('30일');
-  await expect(main.getByRole('listitem').filter({ hasText: '누가 장애를 확인했는지 채널에 알리기' })).toContainText('켜짐');
+  await expect(main.getByRole('listitem').filter({ hasText: '확인 처리한 사람을 채널에 알리기' })).toContainText('켜짐');
   await expect(main.getByText('설정을 바꾸려면 관리자(이서연)에게 요청하세요.')).toBeVisible();
   await expect(main.getByRole('switch')).toHaveCount(0);
   // 남는 조작은 내 것 셋뿐이다.
@@ -202,9 +202,9 @@ test('a year of retention can be viewed and exported, and a broken download says
   });
   await page.goto('./settings/audit');
   await page.getByRole('combobox', { name: '기간' }).click();
-  await page.getByRole('option', { name: '지난 1년' }).click();
+  await page.getByRole('option', { name: '최근 1년' }).click();
   await expect(page).toHaveURL(/period=365d/);
-  await expect(page.getByText(/지난 1년 12,345건 중/)).toBeVisible();
+  await expect(page.getByText(/최근 1년 12,345건 중/)).toBeVisible();
 
   await page.getByRole('button', { name: 'CSV 내보내기' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'EveryUp 서버에 연결하지 못했습니다' })).toHaveCount(1);
@@ -258,7 +258,7 @@ test('a late audit log response for the previous period does not replace the cur
   });
   await page.goto('./settings/audit');
   await page.getByRole('combobox', { name: '기간' }).click();
-  await page.getByRole('option', { name: '지난 30일' }).click();
+  await page.getByRole('option', { name: '최근 30일' }).click();
   await expect(page.getByText('current-host')).toBeVisible();
   const late = page.waitForResponse(/period=7d/);
   release();

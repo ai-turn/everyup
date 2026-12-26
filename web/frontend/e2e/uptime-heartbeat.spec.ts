@@ -54,12 +54,15 @@ test('heartbeat: add with interval and grace, then copy the signal URL and examp
 test('heartbeat: detail shows the last and next signal and folds the examples once signals arrive', async ({ page }) => {
   const state = await uptimeFixture(page);
   const lastPushAt = new Date(Date.now() - 3_600_000).toISOString();
-  state.monitors = [{ ...state.monitors[0], id: 'push-1', name: 'Hourly sync', type: 'push', url: '', interval: 7200, gracePeriod: 600, pushToken: 'tok', lastPushAt }];
+  state.monitors = [{ ...state.monitors[0], id: 'push-1', name: 'Hourly sync', type: 'push', url: '', interval: 7200, gracePeriod: 600, pushToken: 'tok', lastPushAt, pushDueAt: '2031-05-06T07:08:00' }];
   state.metrics = [{ id: 9, serviceId: 'push-1', status: 'success', responseTime: 0, errorMessage: 'synced 12 rows', checkedAt: lastPushAt }];
   await page.goto('./servers/server-1/monitors/push-1');
   await expect(page.getByRole('group', { name: '최근 신호' })).toContainText('정상 · synced 12 rows');
   // 다음 신호(1시간 뒤)가 내일이면 날짜가 앞에 붙는다: 브라우저 시간대로 23시 이후에 돌리면 그렇다.
   await expect(page.getByText(/^다음 신호 (\d+월 \d+일 )?\d{2}:\d{2}$/)).toBeVisible();
+  // 마감은 서버가 준 시각이다. 재개나 재시작 뒤에는 마지막 신호 + 주기 + 유예와 다르다.
+  await page.getByText(/^다음 신호 /).hover();
+  await expect(page.getByRole('tooltip')).toContainText('2031. 5. 6. 07:08:00까지');
   const section = page.getByRole('region', { name: '하트비트 URL' });
   await expect(section.getByText('명령 예시')).toBeVisible();
   await expect(section.locator('pre')).toBeHidden();
