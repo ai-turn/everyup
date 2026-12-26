@@ -68,11 +68,11 @@ sudo docker inspect -f '{{.Config.Image}}' everyup-agent
 
 **모니터링할 서버에서** 다음 순서로 실행합니다.
 
-1. [헤더·바디 상세 수집](./otel-instrumentation)을 적용한 앱이 있다면 먼저 원래 설정으로 되돌립니다.
+1. [헤더·바디 상세 수집](./otel-instrumentation)을 적용한 앱이 있다면 먼저 해제합니다.
    앱의 Compose 파일마다 실행하세요.
 
    ```bash
-   sudo everyup-otel rollback ./docker-compose.yml
+   sudo everyup-otel remove ./docker-compose.yml
    ```
 
 2. 컨테이너, 네트워크, Collector의 로컬 상태 볼륨을 삭제합니다.

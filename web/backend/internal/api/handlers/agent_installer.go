@@ -176,7 +176,7 @@ func buildAgentCompose(baseURL, agentName, apiKey string, profile models.AgentPr
   everyup-ebpf:
     image: otel/ebpf-instrument:v0.7.1
     container_name: everyup-ebpf
-    restart: "on-failure:5"
+    restart: unless-stopped
     privileged: true
     pid: "host"
     networks:
@@ -307,15 +307,34 @@ chmod 600 "$env_file"
 if ! docker compose --env-file "$env_file" -f "$compose_file" pull; then
   echo "Image pull did not fully complete; cached images will be tried." >&2
 fi
-if ! docker compose --env-file "$env_file" -f "$compose_file" up -d; then
+# Replacing the eBPF container can fail with "PID ... is zombie and can not be
+# killed" until the kernel has released its probes. A moment later it works, but
+# the half-replaced container is left created, or runs under a temporary name the
+# Docker collector does not accept eBPF data from.
+start_containers() {
+  docker compose --env-file "$env_file" -f "$compose_file" up -d || return 1
+  ! docker ps -a --filter label=com.docker.compose.service=everyup-ebpf --format '{{.Names}} {{.State}}' | grep -Eq '_everyup-ebpf |created$'
+}
+attempt=1
+until start_containers; do
+  if [ "$attempt" -lt 4 ]; then
+    attempt=$((attempt + 1))
+    echo "Docker could not start every container. Trying again in 5 seconds..." >&2
+    sleep 5
+    for container in $(docker ps -aq --filter label=com.docker.compose.service=everyup-ebpf); do
+      docker rm -f "$container" >/dev/null 2>&1 || true
+    done
+    continue
+  fi
   echo "Configuration was saved. Retry with:" >&2
   echo "  docker compose --env-file $env_file -f $compose_file up -d" >&2
   exit 1
-fi
+done
 
 otel_tmp=$(mktemp "${TMPDIR:-/tmp}/everyup-otel.XXXXXX")
 if curl -fsS "$base_url/api/v1/agents/otel.sh" -o "$otel_tmp" && install -m 0755 "$otel_tmp" /usr/local/bin/everyup-otel; then
   echo "Installed advanced instrumentation CLI: /usr/local/bin/everyup-otel"
+  /usr/local/bin/everyup-otel reconnect || echo "Instrumented apps cannot reach the Docker collector yet. Run: sudo everyup-otel reconnect" >&2
 else
   echo "Could not install the optional everyup-otel CLI; it can be downloaded later from Web." >&2
 fi

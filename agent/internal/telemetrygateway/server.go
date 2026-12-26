@@ -25,6 +25,8 @@ type Forwarder interface {
 // a service token to authenticate and name the sender.
 type ServiceResolver interface {
 	ServiceNameByIP(ip string) (string, bool)
+	// Refresh reads the running containers again unless that happened after since.
+	Refresh(since time.Time) error
 	IsObserverIP(ip string) bool
 }
 
@@ -142,7 +144,18 @@ func (s *Server) handleOTLP(signal string) http.HandlerFunc {
 		connName, connOK := "", false
 		if s.resolver != nil {
 			sourceIP := clientIP(r.RemoteAddr)
+			received := time.Now()
+			// Docker gives a removed container's address to the next one, so a name read
+			// a while ago may belong to another app by now.
+			refreshErr := s.resolver.Refresh(received.Add(-2 * time.Second))
 			connName, connOK = s.resolver.ServiceNameByIP(sourceIP)
+			if !connOK && refreshErr == nil { // a container that started since then
+				refreshErr = s.resolver.Refresh(received)
+				connName, connOK = s.resolver.ServiceNameByIP(sourceIP)
+			}
+			if refreshErr != nil {
+				log.Printf("telemetry gateway could not read containers: %v", refreshErr)
+			}
 			if !connOK {
 				http.Error(w, "telemetry source is not a discovered container", http.StatusForbidden)
 				return

@@ -39,13 +39,15 @@ Web은 **설정 적용 검증 완료**와 **실행 시작 이후 새 트레이�
 헤더·바디 수집까지 성공한 것은 아닙니다. 트레이스에서 헤더를 확인하고, 바디 수집을 켰다면 캡처된 바디도
 확인하세요. 트래픽이 없어 트레이스가 들어오지 않더라도 자동 복구는 하지 않습니다.
 
-애플리케이션 Compose가 있는 서버에서 아래 명령으로 상태를 확인하거나 직전 설정으로 되돌립니다.
+애플리케이션 Compose가 있는 서버에서 아래 명령으로 상태를 확인하거나 설정을 되돌립니다.
+`rollback`은 마지막 적용만 되돌리고, `remove`는 이 Compose 파일에 적용한 상세 수집을 모두 해제합니다.
 `status`와 `verify`는 이 서버의 상태만 확인하고 결과를 Web으로 보내지 않습니다.
 
 ```bash
 sudo everyup-otel status ./docker-compose.yml
 sudo everyup-otel verify ./docker-compose.yml
 sudo everyup-otel rollback ./docker-compose.yml
+sudo everyup-otel remove ./docker-compose.yml
 ```
 
 ::: details `everyup-otel`의 동작과 실행 기록
@@ -56,7 +58,7 @@ sudo everyup-otel rollback ./docker-compose.yml
 여러 CLI가 같은 Compose를 동시에 변경하지 못하도록 잠금을 겁니다.
 
 - 바꾸기 전에 Linux, Docker, 기본 Compose 파일, 대상 런타임, 실행 중인 컨테이너를 검증합니다.
-- 공유 네트워크 `everyup-monitoring`을 만들고, Docker Collector 이미지에서
+- 이 프로젝트 전용 네트워크 `everyup-app-<프로젝트>`를 만들어 Docker Collector를 연결하고, Docker Collector 이미지에서
   `everyup-instrumentation` 볼륨을 채웁니다.
 - 기존 `JAVA_TOOL_OPTIONS`·`NODE_OPTIONS` 값 뒤에 EveryUp 옵션을 한 번만 덧붙이고, 원본 Compose 옆에 관리용
   `docker-compose.everyup.yml`을 씁니다.
@@ -64,9 +66,14 @@ sudo everyup-otel rollback ./docker-compose.yml
   네트워크 연결을 확인합니다. 선택하지 않은 컨테이너의 기존 설정은 유지됩니다.
 - 재시작이나 검증이 실패하면 이전 설정으로 자동 복구하고 다시 만듭니다.
 
-롤백 정보는 앱 Compose 디렉터리의 `.everyup` 폴더에 보관합니다. 헬퍼가 앱과 Docker
-Collector를 `everyup-monitoring` 네트워크에 연결하므로 OTLP 포트를 외부에 열지 않아도
-`everyup-agent:4318`로 접근할 수 있습니다.
+롤백 정보는 앱 Compose 디렉터리의 `.everyup` 폴더에 보관합니다. 앱과 Docker Collector는
+`everyup-app-<프로젝트>` 네트워크에서 통신하므로 OTLP 포트를 외부에 열지 않아도 `everyup-agent:4318`로 접근할 수 있습니다.
+이 네트워크는 외부로 나가는 경로가 없는 내부 네트워크이고, 다른 프로젝트의 앱은 연결하지 않습니다. 앱이 쓰던 네트워크도
+그대로 두므로 `http://api`처럼 서비스 이름으로 부르는 주소는 적용한 뒤에도 같은 컨테이너로 연결됩니다.
+상세 수집을 해제하면 이 네트워크도 삭제합니다.
+
+`everyup-agent` 컨테이너를 다시 만들면 이 네트워크와의 연결이 끊깁니다. Web에서 만든 설치 명령은 자동으로 다시
+연결합니다. 다른 방법으로 컨테이너를 다시 만들었다면 `sudo everyup-otel reconnect`를 실행하세요.
 
 Web에서 만든 적용 명령에는 `--report=<Docker Collector ID>/<실행 ID>`가 들어 있어 실행 결과가
 Web으로 전송됩니다. 실행 계획은 발급 후 1시간 안에 시작해야 하며, 이미 완료된 계획으로는
@@ -362,7 +369,7 @@ Starlette에서 스트리밍 응답의 바디를 캡처하는 것은 더 복잡�
 
 중복 집계는 자동으로 막습니다. 어떤 서비스가 Docker Collector 게이트웨이로 실제 span을 보내는
 동안에는, Collector가 그 서비스의 access log로 만든 합성 span을 보내지 않습니다. 실제 span이
-끊기고 약 10분이 지나면 다시 보냅니다.
+끊기고 약 10분이 지나면 다시 보냅니다. 같은 요청이 두 경로로 들어오면 Web이 더 자세한 기록 하나만 남깁니다.
 
 다만 게이트웨이를 거치지 않고 **Web으로 직접** OTLP를 보내는 앱은 중복으로 집계될 수 있으므로,
 게이트웨이로 보내도록 설정하세요.

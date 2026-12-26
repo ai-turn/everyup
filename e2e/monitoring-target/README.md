@@ -104,7 +104,7 @@ docker compose down
 ```
 
 This cleanup only removes fixture containers and its default network. It does
-not remove the shared `everyup-monitoring` network, the Docker collector, or its telemetry
+not remove the project's `everyup-app-*` network, the Docker collector, or its telemetry
 bundle volume.
 
 ## ARM64 cloud server
@@ -136,6 +136,6 @@ docker inspect everyup-agent --format '{{json .State.Health}}'
 ```
 
 If the services work but no telemetry appears, first check that the Docker collector is on
-the `everyup-monitoring` network and that its OTLP gateway is listening. If
+the project's `everyup-app-*` network and that its OTLP gateway is listening. If
 eBPF is unavailable on the host, the capability status should explain the
 reason while Node/Java OpenTelemetry continues to provide application traces.

@@ -43,12 +43,12 @@ services:
   # Discovers processes in Docker/OCI containers automatically. No app port
   # list, app image change, or app restart is required. The Docker collector stays
   # unprivileged; only this isolated observer receives the eBPF permissions.
-  # Requires Linux kernel 5.8+ with BTF. On an unsupported host this service may
-  # stop, while container health, logs, events, and host metrics keep working.
+  # Requires Linux kernel 5.8+ with BTF. On an unsupported host this service
+  # keeps restarting, while container health, logs, events, and host metrics keep working.
   everyup-ebpf:
     image: otel/ebpf-instrument:v0.7.1
     container_name: everyup-ebpf
-    restart: "on-failure:5"
+    restart: unless-stopped
     privileged: true   # load eBPF probes; kept separate from everyup-agent
     pid: "host"        # observe application processes in the host PID namespace
     networks:
