@@ -374,11 +374,12 @@ allow_reading() {
 $blocked"
 }
 
-# Validates as the service runs: same user, same environment file.
+# Validates as the service runs: same user, same environment file. The output comes through a pipe:
+# SELinux does not let systemd-run hand a file in /tmp to the service.
 validate() {
   # shellcheck disable=SC2016 # expanded by the inner shell from the environment file
-  systemd-run --quiet --collect --wait --pipe -p "User=$service" -p "EnvironmentFile=$options_file" \
-    /bin/sh -c 'exec /usr/bin/otelcol-contrib validate $OTELCOL_OPTIONS' >"$work/validate" 2>&1
+  rejection=$(systemd-run --quiet --collect --wait --pipe -p "User=$service" -p "EnvironmentFile=$options_file" \
+    /bin/sh -c 'exec /usr/bin/otelcol-contrib validate $OTELCOL_OPTIONS' 2>&1)
 }
 
 # The unit restarts itself after a crash, so "active" once proves little: the same process must stay up.
@@ -491,7 +492,7 @@ main() {
 
   if ! validate; then
     # Once, and without the lists of every known component.
-    sed '/^[0-9]\{4\}\/.* run finished with error/,$d; s/ (valid values: \[[^]]*\])//' "$work/validate" >&2
+    printf '%s\n' "$rejection" | sed '/^[0-9]\{4\}\/.* run finished with error/,$d; s/ (valid values: \[[^]]*\])//' >&2
     die "The Collector ($(package_version)) rejected the configuration, so it was not applied. EveryUp uses version $version."
   fi
   if ! start_service; then
