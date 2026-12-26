@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { ReceiptPanel } from './TelemetryReceiptStatus';
 import { DATA_ORDER, DOCKER_CAPABILITY_NAME } from '../../connections/connectCopy';
 import { environmentState } from '../environmentState';
-import { setupGuide, type SetupState } from '../setupGuide';
+import { receivesTelemetry, setupGuide, type SetupState } from '../setupGuide';
 import type {
   AgentCollectionCapability,
   AgentCapabilityStatus,
@@ -35,7 +35,7 @@ const capabilityReasons: Record<string, string> = {
   unsupported_kernel: 'Linux 5.8 이상(RHEL 계열은 4.18 이상)이 필요합니다. 나머지 수집은 계속됩니다',
   btf_missing: '커널 BTF 정보가 없어 쓸 수 없습니다. BTF를 켠 커널이 필요하고, 나머지 수집은 계속됩니다',
   docker_required: '컨테이너 상태 수집을 함께 켜야 합니다',
-  observer_not_running: 'eBPF Observer가 실행 중이 아닙니다. 설치 명령을 다시 실행하세요',
+  observer_not_running: 'eBPF Observer가 실행 중이 아닙니다. 서버에서 docker logs everyup-ebpf로 원인을 확인하세요',
   automatic_tracing_unavailable: 'API 요청 자동 수집을 먼저 쓸 수 있어야 합니다',
   not_enabled: '선택 기능이 꺼져 있습니다. API 요청 수집은 그대로입니다',
   kernel_too_old: 'Linux 5.17 이상이 필요합니다. API 요청 수집은 그대로입니다',
@@ -74,6 +74,9 @@ interface Props {
   /** 서버가 이미 직접 연결(앱, OpenTelemetry Collector)로 수집하는 기능. 더하라는 버튼에서 뺀다. */
   collectedElsewhere?: AgentCollectionCapability[];
 }
+
+// 직접 빌드한 이미지는 버전 대신 `dev`를 보고한다(agent/Dockerfile).
+const collectorVersion = (version?: string) => `Docker Collector${version === 'dev' ? ' 개발 빌드' : version ? ` v${version}` : ''}`;
 
 function capabilityLabel(status?: AgentCapabilityStatus): string {
   if (!status) return '확인 중';
@@ -263,7 +266,7 @@ export function MonitoringSetupPanel({ overviewActions, agent, services, setupSt
           // 끊긴 상태는 머리말 원인(`Docker Collector 보고 없음`)과 같은 말이다.
           stateLabel={connected ? '완료' : installed ? '보고 없음' : '설치 대기'}
           detail={connected
-            ? (agent.version ? `Docker Collector v${agent.version} 연결됨` : 'Docker Collector 연결됨')
+            ? `${collectorVersion(agent.version)} 연결됨`
             : installed ? '최근 2분 동안 Docker Collector 보고가 없습니다. 서버에서 Docker Collector가 실행 중인지 확인하세요.' : '설치 명령을 서버에서 실행하세요.'}
           // 설치 전의 `설치 명령 보기`는 서버 머리말의 주 조작 하나다(같은 버튼이 두 번 있었다). 설치 뒤에는 여기서 다시 설치한다.
           actionLabel={onInstall && (connected || installed) ? '다시 설치' : undefined}
@@ -295,10 +298,12 @@ export function MonitoringSetupPanel({ overviewActions, agent, services, setupSt
           description="Java·Node.js 앱에 OpenTelemetry를 붙여 요청 진단 정보를 늘립니다."
           state="optional"
           stateLabel="선택 기능"
-          detail={injectable.length > 0
+          detail={!receivesTelemetry(agent)
+            ? '수집 범위에 API 요청을 추가하면 적용할 수 있습니다.'
+            : injectable.length > 0
             ? `컨테이너 ${injectable.length}개에 적용할 수 있습니다.`
             : services.length > 0 ? '자동으로 적용할 수 있는 Java·Node.js 컨테이너가 없습니다.' : '컨테이너가 발견되면 적용 대상을 확인합니다.'}
-          actionLabel={injectable.length > 0 && onInstrument ? '상세 수집 설정' : undefined}
+          actionLabel={injectable.length > 0 && onInstrument && receivesTelemetry(agent) ? '상세 수집 설정' : undefined}
           onAction={onInstrument}
         />
       </div>

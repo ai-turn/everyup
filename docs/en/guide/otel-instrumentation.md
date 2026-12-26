@@ -20,6 +20,11 @@ containers. See the header and body examples below for Java body capture and man
 
 ### Apply the settings
 
+The Docker Collector receives app data only when the collection scope includes **API 요청** (API requests) or
+**메트릭** (Metrics). If it includes neither (the **기본** (Basic) scope, for example), click **API 요청 연결**
+(Connect API requests) in **상세 수집 설정** (detailed collection settings) and run the command it shows on the
+server first.
+
 1. In Web, open the server with the Docker Collector and choose **상세 수집 설정** (detailed collection
    settings) in the header's **Docker Collector 관리** (Manage Docker Collector, ⋮) menu.
 2. Tick the Compose project and the Java or Node.js containers to change. Nothing is selected at first.

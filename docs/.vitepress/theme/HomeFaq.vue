@@ -39,8 +39,8 @@ const items = computed<Item[]>(() =>
         {
           q: 'docker.sock을 마운트해도 안전한가요?',
           a: [
-            'Docker Collector 설치 명령은 Docker 소켓을 읽기 전용(<code>:ro</code>)으로 마운트합니다. Docker Collector는 이 소켓으로 컨테이너 목록과 상세 정보, 로그, 자원 사용량을 읽기만 합니다. 컨테이너를 만들거나 멈추거나 지우는 요청은 보내지 않습니다.',
-            '다만 <code>:ro</code>는 소켓 파일을 고치지 못하게 할 뿐이고, Docker API 권한까지 줄이지는 않습니다. 권한을 더 좁히려면 Docker Collector 앞에 Docker socket proxy를 두세요. API 요청 자동 수집을 켜면 eBPF Observer가 <code>privileged</code> 권한과 호스트 PID 네임스페이스(<code>pid: host</code>)로 따로 실행되니, 허용할 수 없는 호스트에서는 이 기능을 끄세요.',
+            'Docker Collector는 Docker 소켓으로 컨테이너 목록과 상세 정보, 로그, 자원 사용량을 읽기만 합니다. 컨테이너를 만들거나 멈추거나 지우는 요청은 보내지 않습니다.',
+            '다만 소켓에 접근하는 권한은 서버 관리자 권한과 같고, 설치 명령이 쓰는 <code>:ro</code> 마운트로는 이 권한이 줄지 않습니다. 접근을 제한하려면 Docker Collector 앞에 Docker socket proxy를 두세요. API 요청 자동 수집을 켜면 eBPF Observer가 <code>privileged</code> 권한과 호스트 PID 네임스페이스(<code>pid: host</code>)로 따로 실행되니, 허용할 수 없는 호스트에서는 이 기능을 끄세요.',
           ],
           links: [
             { text: 'Docker Collector가 모으는 데이터 보기', href: '/guide/introduction#docker-collector' },
@@ -81,8 +81,8 @@ const items = computed<Item[]>(() =>
         {
           q: 'Is it safe to mount docker.sock?',
           a: [
-            'The Docker Collector install command mounts the Docker socket read-only (<code>:ro</code>). The Docker Collector only reads the container list and details, logs, and resource usage through it. It never sends requests that create, stop, or remove containers.',
-            'Note that <code>:ro</code> only stops changes to the socket file; it does not narrow Docker API access. To narrow it, put a Docker socket proxy in front of the Docker Collector. Turning on automatic API collection runs the eBPF Observer separately with <code>privileged</code> access in the host PID namespace (<code>pid: host</code>), so leave it off on hosts that cannot allow that.',
+            'The Docker Collector only reads the container list and details, logs, and resource usage through the Docker socket. It never sends requests that create, stop, or remove containers.',
+            'Access to the socket is still equivalent to administrator access on the server, and the <code>:ro</code> mount in the install command does not reduce it. To restrict access, put a Docker socket proxy in front of the Docker Collector. Turning on automatic API collection runs the eBPF Observer separately with <code>privileged</code> access in the host PID namespace (<code>pid: host</code>), so leave it off on hosts that cannot allow that.',
           ],
           links: [
             { text: 'What the Docker Collector reads', href: '/guide/introduction#docker-collector' },

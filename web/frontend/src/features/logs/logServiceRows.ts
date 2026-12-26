@@ -11,6 +11,8 @@ export const logScopeKey = (scope: { serviceId?: string; agentId?: string; servi
 export interface LogServiceRow {
   key: string;
   name: string;
+  /** 컨테이너의 행이면 이름의 프로젝트를 흐리게 그린다. 없으면 앱이다. */
+  container?: boolean;
   subtitle?: string;
   /** 여러 서버를 가로지르는 목록(앱 로그)에서만: 패턴 행에 앱 이름과 함께 보인다. */
   serverName?: string;

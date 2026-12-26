@@ -566,8 +566,14 @@ func stableServiceKey(containerID, fallbackName string, labels map[string]string
 	return containerID
 }
 
+// serviceNameFromDocker is the name people see and every signal is stored under.
+// Always project/service for Compose, not only when two projects collide: adding
+// the project on the day a second one starts would split the first one's history.
 func serviceNameFromDocker(containerID, fallbackName string, labels map[string]string) string {
 	if service := strings.TrimSpace(labels[ComposeServiceLabel]); service != "" {
+		if project := strings.TrimSpace(labels[ComposeProjectLabel]); project != "" {
+			return project + "/" + service
+		}
 		return service
 	}
 	if fallbackName != "" {

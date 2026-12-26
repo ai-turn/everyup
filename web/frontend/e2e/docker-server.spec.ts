@@ -22,7 +22,7 @@ test.describe('docker server', () => {
 
     await tabs.getByRole('tab', { name: /^컨테이너/ }).click();
     await expect(page).toHaveURL(/\/servers\/agent_demo_01\/containers$/);
-    await expect(page.getByRole('table', { name: '컨테이너 표' }).getByRole('link', { name: 'payment-worker' })).toBeVisible();
+    await expect(page.getByRole('table', { name: '컨테이너 표' }).getByRole('link', { name: 'shop/payment-worker' })).toBeVisible();
 
     await tabs.getByRole('tab', { name: /^인프라/ }).click();
     await expect(page).toHaveURL(/\/servers\/agent_demo_01\/infrastructure$/);
@@ -37,7 +37,7 @@ test.describe('docker server', () => {
 
     await tabs.getByRole('tab', { name: /^로그/ }).click();
     const logs = page.locator('section', { has: page.getByRole('heading', { name: '컨테이너 로그', exact: true }) });
-    await expect(logs.getByRole('link', { name: 'payment-worker', exact: true })).toBeVisible();
+    await expect(logs.getByRole('link', { name: 'shop/payment-worker', exact: true })).toBeVisible();
     const pattern = page.getByRole('table', { name: '자주 발생한 오류·경고' }).getByRole('row').filter({ hasText: 'Payment gateway timeout after 5000ms' });
     await expect(pattern.getByRole('cell', { name: '24회' })).toBeVisible();
     await pattern.getByRole('link', { name: /Payment gateway timeout after 5000ms/ }).click();
@@ -49,7 +49,7 @@ test.describe('docker server', () => {
   test('the metrics tab draws the charts of each container without a table step', async ({ page }) => {
     await page.goto('./servers/agent_demo_03/metrics?range=24h');
     const panel = page.getByRole('tabpanel');
-    await expect(panel.getByRole('heading', { level: 2, name: 'notification-worker', exact: true })).toBeVisible();
+    await expect(panel.getByRole('heading', { level: 2, name: 'jobs/notification-worker', exact: true })).toBeVisible();
     await expect(panel.getByRole('heading', { level: 2, name: 'redis', exact: true })).toBeVisible();
     await expect(panel.getByRole('button', { name: '대기 중인 메시지 상세 보기' }).first()).toBeVisible();
     await expect(panel.getByRole('table')).toHaveCount(0);
@@ -62,9 +62,9 @@ test.describe('docker server', () => {
   test('a container opens under its server and returns to the containers tab', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('./servers/agent_demo_01/containers');
-    await page.getByRole('table', { name: '컨테이너 표' }).getByRole('link', { name: 'payment-worker', exact: true }).click();
+    await page.getByRole('table', { name: '컨테이너 표' }).getByRole('link', { name: 'shop/payment-worker', exact: true }).click();
     await expect(page).toHaveURL(/\/servers\/agent_demo_01\/containers\/shop%3Apayment-worker$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'payment-worker' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'shop/payment-worker' })).toBeVisible();
     // 좁은 화면의 복귀 링크는 연 목록이다.
     await page.getByRole('link', { name: '컨테이너 목록', exact: true }).click();
     await expect(page).toHaveURL(/\/servers\/agent_demo_01\/containers$/);

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useEffect, useState } from 'react';
-import { Section } from '../../../components/common';
+import { ContainerName, Section } from '../../../components/common';
 import { api, type AgentEvent, type AgentIncident } from '../../../services/api';
 import { formatClock, formatIncidentTime } from '../../../utils/incidentFormat';
 import { containerEvent, withoutOngoingStart } from '../../docker/containerValues';
@@ -64,7 +64,7 @@ export function AgentEventRows({ events, target }: {
             <span className="tabular-nums type-caption text-text-faint">{isToday(event.time) ? formatClock(event.time, true) : formatIncidentTime(event.time)}</span>
             <span className="min-w-0">
               <span className={`block wrap-anywhere type-label ${event.type === 'alert_sent' ? 'text-crit-text' : 'text-text'}`}>
-                {container && <>{container.to ? <Link className="link-underline" to={container.to}>{container.name}</Link> : container.name} · </>}
+                {container && <>{container.to ? <Link className="link-underline" to={container.to}><ContainerName name={container.name} wrap /></Link> : <ContainerName name={container.name} wrap />} · </>}
                 {label}
               </span>
               {detail && <span className="block wrap-anywhere type-caption-stack text-text-faint">{detail}</span>}

@@ -34,7 +34,7 @@ export function ServerMetrics({ serverId, apps, agentId, containers, refreshKey,
   const picker = <Select aria-label="메트릭 대상" value={selected?.id ?? ''} onChange={event => setParams(current => targetParams(current, event.target.value || null))}
     wrapperClassName="min-w-0 w-full sm:w-64">
     <option value="">전체</option>
-    {targets.map(t => <option key={t.id} value={t.id}>{t.name} · {TARGET_NOUN[t.kind]}</option>)}
+    {targets.map(t => <option key={t.id} value={t.id} data-container={t.kind === 'container' ? t.name : undefined}>{t.name} · {TARGET_NOUN[t.kind]}</option>)}
   </Select>;
   return <div className="space-y-heading">
     {bar(picker)}

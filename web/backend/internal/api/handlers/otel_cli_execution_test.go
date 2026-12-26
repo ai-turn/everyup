@@ -33,7 +33,8 @@ case "$*" in
  *'Config.Env'*)
    echo EVERYUP_WEB_BASE_URL=https://monitor.example.com
    echo EVERYUP_AGENT_API_KEY=test-local-only
-   echo "OTEL_SERVICE_NAME=$last"
+   echo "OTEL_SERVICE_NAME=demo/$last"
+   echo "EVERYUP_TELEMETRY_GATEWAY_ENABLED=${GATEWAY:-true}"
    echo OTEL_EXPORTER_OTLP_ENDPOINT=http://everyup-agent:4318
    echo OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
    echo EVERYUP_CAPTURE_BODIES=false
@@ -55,11 +56,19 @@ test ! -e "$work/app/docker-compose.everyup.yml"
 test ! -e "$work/app/.everyup"
 if grep -E 'up -d|network create|volume create|^run ' "$CALLS"; then exit 1; fi
 
+# A Collector that does not listen on 4318: nothing is restarted.
+if GATEWAY=false sh "$work/helper" plan "$work/app/compose.yml" --project=demo app=node; then exit 1; fi
+if GATEWAY=false sh "$work/helper" apply "$work/app/compose.yml" --project=demo --report=agent_test/run0 app=node; then exit 1; fi
+grep -F '"status":"failed","reason":"preflight_failed"' "$CALLS"
+if grep -F 'up -d' "$CALLS"; then exit 1; fi
+test ! -e "$work/app/docker-compose.everyup.yml"
+
 sh "$work/helper" apply "$work/app/compose.yml" --project=demo other=node
 : > "$CALLS"
 sh "$work/helper" apply "$work/app/compose.yml" --project=demo --report=agent_test/run app=node
 grep -F "  'other':" "$work/app/docker-compose.everyup.yml"
 grep -F "  'app':" "$work/app/docker-compose.everyup.yml"
+grep -F "OTEL_SERVICE_NAME: 'demo/app'" "$work/app/docker-compose.everyup.yml"
 grep 'up -d.* app$' "$CALLS"
 if grep 'up -d.* other' "$CALLS"; then exit 1; fi
 grep -F '"status":"verified"' "$CALLS"

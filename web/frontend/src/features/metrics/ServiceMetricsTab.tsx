@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, ButtonLink, EmptyState, IconButton, LoadErrorBanner, SearchInput, StatusLight, TimeRangePicker, type GlobalTimeRange } from '../../components/common';
+import { Button, ButtonLink, ContainerName, EmptyState, IconButton, LoadErrorBanner, SearchInput, StatusLight, TimeRangePicker, type GlobalTimeRange } from '../../components/common';
 import { Skeleton } from '../../components/skeleton';
 import { SharedTimeCursor } from '../../components/charts/SharedTimeCursor';
 import { metricDisplayUnit, metricValueFormatter } from '../../components/charts';
@@ -160,7 +160,7 @@ function ServiceMetricsPanel({ target, multi, detail, window, refreshKey, state,
   // (컨테이너 상세에만 `수집 중` 줄이 남아 머리말의 `장애`와 엇갈렸다).
   const { receivedAt, collection } = health ? metricHealthCollection(health, active) : { receivedAt: undefined, collection: undefined };
   const header = target.to ? <div className="flex flex-wrap items-center gap-x-3 gap-y-1 type-caption text-text-muted" aria-label={`${target.name || noun} 메트릭 수집 현황`}>
-    <h2 className="type-section-title text-text wrap-anywhere"><Link className="link-underline" to={target.to}>{target.name}</Link></h2><span>{noun}</span>
+    <h2 className="type-section-title text-text wrap-anywhere"><Link className="link-underline" to={target.to}>{source.kind === 'agent' ? <ContainerName name={target.name} wrap /> : target.name}</Link></h2><span>{noun}</span>
     {collection && collection.tone !== 'healthy' && <StatusLight {...collection} />}
     {receivedAt && <span>마지막 수신 <time dateTime={receivedAt}>{formatClock(receivedAt, true)}</time></span>}
     {loading && health && <span role="status">상태 갱신 중…</span>}

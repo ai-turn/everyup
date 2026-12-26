@@ -111,6 +111,17 @@ func TestInstrumentationRunSelectionAuthorizationAndReceipt(t *testing.T) {
 	if resp.StatusCode != 400 {
 		t.Fatal("completed plan was replayed")
 	}
+	// A scope without API requests and metrics turns port 4318 off, so nothing the app sends would arrive.
+	if resp, _ = ts.doRequest(t, "PUT", path+"/profile", map[string]any{"kind": "basic"}, authHeader(token)...); resp.StatusCode != 200 {
+		t.Fatalf("basic profile status=%d", resp.StatusCode)
+	}
+	resp, response = ts.doRequest(t, "POST", path+"/instrumentation-runs", map[string]any{"project": "shop", "keys": []string{"shop:api"}}, authHeader(token)...)
+	if resp.StatusCode != 400 || response.Error == nil || response.Error.Code != "TELEMETRY_NOT_RECEIVED" {
+		t.Fatalf("plan accepted without a telemetry port: %d %+v", resp.StatusCode, response.Error)
+	}
+	if resp, _ = ts.doRequest(t, "PUT", path+"/profile", map[string]any{"kind": "all-in-one"}, authHeader(token)...); resp.StatusCode != 200 {
+		t.Fatalf("all-in-one profile status=%d", resp.StatusCode)
+	}
 	expired := create()
 	if _, err := database.DB.Exec(`UPDATE instrumentation_runs SET created_ms=? WHERE id=?`, time.Now().Add(-2*time.Hour).UnixMilli(), expired.ID); err != nil {
 		t.Fatal(err)

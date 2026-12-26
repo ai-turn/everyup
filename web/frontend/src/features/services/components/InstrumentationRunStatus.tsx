@@ -22,7 +22,7 @@ export function InstrumentationRunStatus({ agentId, runId }: { agentId: string; 
   return <section aria-label="상세 수집 적용 결과" className="space-y-label surface-sunken p-4">
     <h4 className="type-label text-text">{runId ? '상세 수집 적용 결과' : '최근 상세 수집 적용 기록'}</h4>
     {error ? <p role="alert" className="type-body text-attn-text">{error}</p> : run && <>
-      <p className="type-body text-text">{run.project} · {run.targets.map(target => target.name).join(', ')}</p>
+      <p className="type-body text-text">{run.targets.map(target => target.name).join(', ')}</p>
       <Tooltip content={formatFullDateTime(run.updatedAt)} focusable><p className={`type-body ${failed ? 'text-crit-text' : 'text-text'}`}>
         {statuses[run.status]} · {formatAgo(run.updatedAt)}
       </p></Tooltip>

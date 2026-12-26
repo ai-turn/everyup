@@ -18,7 +18,7 @@ Every direct target (uptime monitor, app, `otel-collector` infrastructure resour
 | ID | Name | Targets | attention, partial-failure | normal |
 |---|---|---|---|---|
 | `server_mock_edge_host_01` | edge-host-01 | infra `infra_mock_edge_01`; monitors `uptime_mock_store`, `uptime_mock_checkout`; apps `observed_mock_checkout` (logs), `observed_mock_orders` (logs, traces, metrics) | 장애 (Checkout API 응답 없음), also orders-api API 오류율 41.1% and 메모리 72.8% | 정상 (CPU 47.6%, 메모리 58.4%) |
-| `server_mock_db_primary_01` | db-primary-01 | infra `infra_mock_db_01`; app `observed_mock_catalog` (metrics); merged Docker Collector `agent_demo_05` (metrics only, containers pgbouncer, backup-runner) | 확인 필요 (메모리 84.6%) | 정상 (메모리 61.2%) |
+| `server_mock_db_primary_01` | db-primary-01 | infra `infra_mock_db_01`; app `observed_mock_catalog` (metrics); merged Docker Collector `agent_demo_05` (metrics only, containers `db/pgbouncer`, `db/backup-runner`) | 확인 필요 (메모리 84.6%) | 정상 (메모리 61.2%) |
 | `server_mock_payments_api` | payments-api | monitor `uptime_mock_payments`; app `observed_mock_payments` (traces, logs) | 정상 | 정상 |
 | `server_mock_inventory_api` | inventory-api | app `observed_mock_inventory` (logs, traces, metrics) | 정상 | 정상 |
 | `server_mock_public_status` | Public status | monitor `uptime_mock_status` | 정상 | 정상 |
@@ -31,10 +31,10 @@ Docker servers (ADR 0012): every Docker environment (`mockAgents`) is also a ser
 
 | ID | Name | Docker Collector | attention, partial-failure | normal |
 |---|---|---|---|---|
-| `agent_demo_01` | prod-server | all-in-one, 3 containers | 장애 (payment-worker), also 메모리 72.8% | 정상 (CPU 47.6%, 메모리 58.4%) |
+| `agent_demo_01` | prod-server | all-in-one, 3 containers | 장애 (shop/payment-worker), also 메모리 72.8% | 정상 (CPU 47.6%, 메모리 58.4%) |
 | `agent_demo_02` | staging-api | basic, never reported | 대기 (Docker Collector 설치 대기) | 대기 |
 | `agent_demo_03` | worker-cluster | 3 containers | 확인 필요 (CPU 76.1%) | 정상 (CPU 46.3%) |
-| `agent_demo_04` | edge-node | 3 containers | 정상 | 정상 |
+| `agent_demo_04` | edge-node | 3 containers of two Compose projects: `search/nginx`, `search/api`, `inventory/api` (two services named `api`) | 정상 | 정상 |
 
 In `normal`, no server is 장애 or 확인 필요 on the server list or the overview: the hosts above the 70% usage warning (three direct, two Docker) get the lower values in the normal column (`NORMAL_USAGE` in `mockRouter.ts`), and the host charts follow them (the chart's swing, CPU ±12 and memory ±4 around the current value, stays below 70%). The other scenarios keep the high values.
 
@@ -49,8 +49,8 @@ App and container metrics are 24 hours of samples (`demoMetrics.ts`): 1-minute p
 | Server | Targets | 기준 초과 (attention, partial-failure) | 회복 (all scenarios) | 기준 이내 | Other |
 |---|---|---|---|---|---|
 | `server_mock_batch_host_01` (direct, 2 apps) | `observed_mock_notifications` (4 metrics), `observed_mock_billing` (5) | billing-worker `process.memory.usage` > 512 MiB | billing-worker `queue.messages.pending` > 100 (about 4 hours ago) | notification-worker `messaging.process.duration` < 0.2 s, billing-worker `process.cpu.utilization` < 0.9 | billing-worker CPU has no samples from 5 to 3 hours ago (수집 기록 없음); the rest have no rule |
-| `agent_demo_03` (Docker, 3 containers) | catalog-worker, notification-worker, redis | notification-worker `queue.messages.pending` > 200 | redis `redis.memory.used` > 256 MiB (about 13 hours ago, 24h range) | catalog-worker `jvm.memory.used` < 1 GiB | |
-| `server_mock_db_primary_01` (mixed) | app `observed_mock_catalog`; containers pgbouncer and backup-runner of `agent_demo_05` (db-sidecars) | catalog-worker `http.server.request.duration` > 0.5 s | pgbouncer `pgbouncer.pools.client.waiting` > 20 (about 3 hours ago) | catalog-worker `http.server.active_requests` < 50 | catalog-worker `jvm.memory.used` stopped 7 minutes ago (attention only); backup-runner has no rule |
+| `agent_demo_03` (Docker, 3 containers) | jobs/catalog-worker, jobs/notification-worker, redis | jobs/notification-worker `queue.messages.pending` > 200 | redis `redis.memory.used` > 256 MiB (about 13 hours ago, 24h range) | jobs/catalog-worker `jvm.memory.used` < 1 GiB | |
+| `server_mock_db_primary_01` (mixed) | app `observed_mock_catalog`; containers db/pgbouncer and db/backup-runner of `agent_demo_05` (db-sidecars) | catalog-worker `http.server.request.duration` > 0.5 s | db/pgbouncer `pgbouncer.pools.client.waiting` > 20 (about 3 hours ago) | catalog-worker `http.server.active_requests` < 50 | catalog-worker `jvm.memory.used` stopped 7 minutes ago (attention only); db/backup-runner has no rule |
 
 `agent_demo_05` (db-sidecars) is a Docker Collector merged into db-primary-01 from the start, so it is not a Docker server row. It collects metrics only; the server keeps its log and infrastructure sources.
 

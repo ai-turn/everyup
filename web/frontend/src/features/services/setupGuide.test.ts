@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import type { AgentCollectionCapability, ConnectedAgent } from '../../services/api';
 import type { CollectorSetupStatus } from '../../services/api/agents';
-import { setupGuide } from './setupGuide';
+import { receivesTelemetry, setupGuide } from './setupGuide';
 
 const at = '2026-12-07T00:00:00Z';
 const available = { state: 'available' as const };
@@ -43,4 +43,8 @@ test('arriving data settles the steps even before the collector reports its capa
   expect(setupGuide(unreported, fresh)).toMatchObject({ basicState: 'ready', tracingState: 'ready', requiredComplete: true, settled: true });
   // 데이터가 아직 없으면 보고를 기다린다(`확인 중`).
   expect(setupGuide(unreported, status([]))).toMatchObject({ basicState: 'waiting', tracingState: 'waiting', basicAwaitingData: false });
+});
+
+test('detailed collection needs a scope that receives app data', () => {
+  expect([[], ['uptime', 'logs'], ['uptime', 'api'], ['metrics']].map((scope) => receivesTelemetry(agent(scope as AgentCollectionCapability[])))).toEqual([true, false, true, true]);
 });

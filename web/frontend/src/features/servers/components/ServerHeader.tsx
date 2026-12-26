@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { connectionText } from '../serverText';
-import { DetailMeta, HeaderSlot, IconButton, OverflowMenu, PageHeader, RefreshStatus, StatusLight, Tooltip, type OverflowMenuItem } from '../../../components/common';
+import { ContainerName, DetailMeta, HeaderSlot, IconButton, OverflowMenu, PageHeader, RefreshStatus, StatusLight, Tooltip, type OverflowMenuItem } from '../../../components/common';
 import { SERVERS_PATH, serverPath } from '../serverPaths';
 import { STATE_LABEL, type ServerRow } from '../serverStatus';
 import { ArrowLeft, ChevronRight, Settings } from 'lucide-react';
@@ -76,8 +76,8 @@ export function ServerHeader({ row, onRefresh, refreshing, onSettings, updatedAt
               <StatusLight tone={row.state} label={STATE_LABEL[row.state]} pulse={row.state === 'error' || Boolean(causeAt)} />
               {/* 원인은 좁은 화면에서 줄을 바꾸고, 넓은 화면의 한 줄에서는 먼저 줄어든다. 잘리면 힌트(hover·포커스·탭)로 전체를 읽는다. */}
               {cause && <Tooltip content={cause.text} overflow>{causeLink
-                ? <Link to={causeLink} className={`${CAUSE} text-text link-underline`}>{cause.text}</Link>
-                : <span className={`${CAUSE} text-text-muted`}>{cause.text}</span>}</Tooltip>}
+                ? <Link to={causeLink} className={`${CAUSE} text-text link-underline`}><ContainerName wrap name={cause.container} text={cause.text} /></Link>
+                : <span className={`${CAUSE} text-text-muted`}><ContainerName wrap name={cause.container} text={cause.text} /></span>}</Tooltip>}
               {/* 연결 방식과 대상 수. 수집 중인 기능은 바로 아래 탭이 말한다. */}
               <span className={META_ITEM}>{connectionText(row)}</span>
               {causeAt && <Link to={causeAt} className="relative inline-flex shrink-0 items-center type-caption text-text link-underline before:absolute before:inset-x-0 before:-inset-y-3.5 before:content-[''] sm:before:-inset-y-1">

@@ -70,6 +70,9 @@ type targetState struct {
 	lastLatency     string
 }
 
+// Version is the release version, set by the image build via -ldflags -X. Any other build is "dev".
+var Version = "dev"
+
 // serviceStatus is a point-in-time view of one monitored target, synced to
 // EveryUp Web where alerting and notification dispatch happen.
 type serviceStatus struct {
@@ -149,7 +152,7 @@ func New(cfg config.Config) (*Agent, error) {
 }
 
 func (a *Agent) Run(ctx context.Context) error {
-	log.Printf("EveryUp Docker collector starting: name=%s service=%s", a.cfg.AgentName, a.cfg.ServiceName)
+	log.Printf("EveryUp Docker collector starting: version=%s name=%s service=%s", Version, a.cfg.AgentName, a.cfg.ServiceName)
 	if err := a.loadState(); err != nil {
 		log.Printf("failed to load local state: %v", err)
 	}
@@ -249,7 +252,7 @@ func (a *Agent) enrollWeb(ctx context.Context) {
 	}
 	enrolled, err := a.web.Enroll(ctx, webclient.EnrollmentRequest{
 		AgentName: a.cfg.AgentName,
-		Version:   "dev",
+		Version:   Version,
 	})
 	if err != nil {
 		log.Printf("EveryUp Web enrollment failed: %v", err)

@@ -37,6 +37,7 @@ export { SELECTED_CELL } from './selectedCell';
 export { Tabs, type TabItem } from './Tabs';
 export { tabId, tabPanelId } from './tabIds';
 export { Pagination } from './Pagination';
+export { ContainerName } from './ContainerName';
 export { Tooltip, TooltipProvider, Truncate } from './Tooltip';
 export { RefreshStatus } from './RefreshStatus';
 export { OverflowMenu, type OverflowMenuItem } from './OverflowMenu';

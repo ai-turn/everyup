@@ -128,7 +128,7 @@ func buildAgentCompose(baseURL, agentName, apiKey string, profile models.AgentPr
 	quote := strconv.Quote
 	docker := profile.Has(models.AgentCapabilityUptime)
 	hostfs := profile.Has(models.AgentCapabilityInfrastructure) || profile.Has(models.AgentCapabilityAPI)
-	gateway := profile.Has(models.AgentCapabilityAPI) || profile.Has(models.AgentCapabilityMetrics)
+	gateway := profile.ReceivesTelemetry()
 	automaticTracing := profile.Has(models.AgentCapabilityAPI)
 
 	var compose strings.Builder

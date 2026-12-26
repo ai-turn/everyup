@@ -114,7 +114,7 @@ export interface ServerRow {
   /** 지금 불러온 대상 가운데 장애·확인 필요인 것(같은 상태 안에서 원인 우선순위 순). 개요의 "현재 확인 필요"가 쓴다. */
   issues: TargetIssue[];
   /** 서버 상태의 원인과 그 대상의 주소. 정상이면 없고, 대상이 없으면 주소가 없다. */
-  cause?: { text: string; to?: string };
+  cause?: { text: string; to?: string; /** 원인이 컨테이너면 그 이름. 문장 안의 이름을 그리는 데 쓴다. */ container?: string };
   /** 기능별 상태. 연결된 대상이 없으면 null. Docker Collector가 수집하는 로그·API 요청·인프라도 그 기능에 연결된 것이다. */
   capabilities: Record<ServerCapability, StatusTone | null>;
   /** 컨테이너 탭의 상태. Docker Collector가 없으면 null(탭이 없다). */
@@ -450,7 +450,7 @@ export function buildServerRows(input: {
       server,
       targets: { monitors, apps, infrastructure, docker, containers },
       state,
-      cause: culprit && { text: culprit.text, to: culprit.to },
+      cause: culprit && { text: culprit.text, to: culprit.to, container: 'kind' in culprit && culprit.kind === 'container' ? culprit.name : undefined },
       // 장애 → 확인 필요 순, 같은 상태 안에서는 대상 종류 순(sort는 안정 정렬): 개요 원인 칸이 장애 까닭부터 읽힌다.
       issues: candidates.filter((candidate): candidate is TargetIssue => candidate.state === 'error' || candidate.state === 'warn')
         .sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state]),

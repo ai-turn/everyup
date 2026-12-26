@@ -87,6 +87,8 @@ function infrastructureName(id: string, names: TargetNames): string | undefined 
 /** 규칙 대상의 표시. 이름을 찾지 못하면 `missingId`에 내부 ID를 둔다 — 화면은 설명 뒤에 흐린 글자로 붙인다. */
 export interface TargetParts {
   label: string;
+  /** 컨테이너면 라벨 안의 그 이름. */
+  container?: string;
   missingId?: string;
 }
 
@@ -115,7 +117,7 @@ export function targetParts(rule: AlertRule, names: TargetNames): TargetParts {
     if (rule.serviceId) return found(directName(rule.serviceId, names)) ?? missingTarget(rule.serviceId, names);
     if (rule.agentId && rule.serviceKey) {
       const svc = agentServices.find(s => s.agentId === rule.agentId && s.key === rule.serviceKey);
-      return svc ? { label: containerLabel(svc, agents, names.servers) } : missingTarget(rule.serviceKey, names);
+      return svc ? { label: containerLabel(svc, agents, names.servers), container: svc.name } : missingTarget(rule.serviceKey, names);
     }
     // Request rules can also watch a whole Docker environment (API-created).
     if (rule.type === 'request' && rule.agentId) return found(agents.find(a => a.id === rule.agentId)?.name) ?? missingTarget(rule.agentId, names);

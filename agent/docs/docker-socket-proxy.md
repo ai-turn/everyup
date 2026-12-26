@@ -1,6 +1,7 @@
 # Docker Socket Proxy
 
-For stricter production deployments, put a Docker socket proxy between the Docker
+Access to the Docker socket is equivalent to administrator access on the host,
+even with a `:ro` mount. For stricter production deployments, put a Docker socket proxy between the Docker
 collector and the Docker Engine. The Docker collector only needs read access for
 container discovery, container logs, events, and stats.
 

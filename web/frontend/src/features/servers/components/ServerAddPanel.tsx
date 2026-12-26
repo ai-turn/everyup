@@ -20,9 +20,10 @@ export type Connection = 'later' | 'docker';
 // 그 밖의 기능(업타임 모니터, 직접 OpenTelemetry, OpenTelemetry Collector 인프라)은 서버 화면의 각 탭에서 연결한다.
 const CONNECTIONS: { value: Connection; title: string; description: string }[] = [
   // 목록의 연결 방식 필터와 같은 이름(`직접 연결`)을 쓴다. 지금은 서버만 만들고 연결은 각 탭에서 한다.
+  // 설명은 어떤 서버에 맞는지부터 말한다. Docker Collector는 Linux에서만 실행된다.
   // 업타임 모니터는 `추가`, 나머지는 `연결`이다(connectCopy.ts 머리 규칙).
-  { value: 'later', title: '직접 연결', description: '서버만 추가하고, 기능은 서버의 탭에서 하나씩 연결합니다.' },
-  { value: 'docker', title: DOCKER_INSTALL, description: '설치 한 번으로 컨테이너 상태·API 요청·로그·인프라를 수집합니다.' },
+  { value: 'later', title: '직접 연결', description: 'Docker 없이 운영하는 Linux·Windows 서버나 OpenTelemetry로 데이터를 직접 보내는 앱에 사용하세요. 기능은 서버를 추가한 뒤 하나씩 연결합니다.' },
+  { value: 'docker', title: DOCKER_INSTALL, description: '앱을 Docker로 실행하는 Linux 서버에 사용하세요. 앱을 수정하지 않고 컨테이너 상태·API 요청·로그·인프라를 수집합니다.' },
 ];
 
 /**

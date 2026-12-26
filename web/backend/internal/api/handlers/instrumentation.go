@@ -25,6 +25,13 @@ func (h *AgentHandler) CreateInstrumentationRun(c *fiber.Ctx) error {
 	if err := c.BodyParser(&input); err != nil || !composeIdentifier.MatchString(input.Project) || len(input.Keys) == 0 || len(input.Keys) > 100 {
 		return agentBadRequest(c, ErrCodeInvalidRequest, "invalid selection")
 	}
+	profile, err := (&database.ConnectionSetupRepository{}).AgentProfile(c.Params("agentId"))
+	if err != nil {
+		return setupError(c, err)
+	}
+	if !profile.ReceivesTelemetry() {
+		return agentBadRequest(c, ErrCodeTelemetryNotReceived, "add API requests to the collection scope first")
+	}
 	services, err := h.repo.GetServices(c.Params("agentId"))
 	if err != nil {
 		return setupError(c, err)

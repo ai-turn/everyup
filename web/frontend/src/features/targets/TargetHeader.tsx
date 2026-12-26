@@ -82,6 +82,7 @@ export function TargetHeader({ title, crumbs, back: backLink, status, connection
       </div>
       <PageHeader
         title={title}
+        container={connection?.kind === 'docker'}
         meta={
           <DetailMeta
             collapsed

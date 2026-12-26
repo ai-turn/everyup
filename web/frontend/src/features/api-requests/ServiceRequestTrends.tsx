@@ -15,7 +15,7 @@ import {
 } from '../../components/charts';
 import { api, type AgentEvent, type ApiRequestStatBucket, type ApiRequestStats } from '../../services/api';
 import { TimeRangePicker } from '../../components/common/TimeRangePicker';
-import { LoadErrorBanner, type GlobalTimeRange } from '../../components/common';
+import { ContainerName, LoadErrorBanner, type GlobalTimeRange } from '../../components/common';
 import { getErrorMessage } from '../../utils/errors';
 import { formatClock, withUnit } from '../../utils/incidentFormat';
 import { deployEvent } from '../docker/containerValues';
@@ -414,7 +414,7 @@ function deployFooter(row: ChartPoint | undefined, deploys: AgentEvent[], bucket
   return hits.map((d) => {
     const at = formatClock(d.time);
     const { label, detail } = deployEvent(d);
-    return <span key={d.id} className="block">{at} {withService && d.serviceName ? `${d.serviceName} · ` : ''}{label} {detail}</span>;
+    return <span key={d.id} className="block">{at} {withService && d.serviceName && <><ContainerName name={d.serviceName} wrap /> · </>}{label} {detail}</span>;
   });
 }
 

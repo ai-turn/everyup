@@ -11,13 +11,13 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
 
-func TestTargetFromContainerUsesComposeServiceName(t *testing.T) {
+func TestTargetFromContainerNamesComposeProjectAndService(t *testing.T) {
 	target := TargetFromContainer("abcdef1234567890", "shop-api-1", map[string]string{
 		ComposeProjectLabel: "shop",
 		ComposeServiceLabel: "api",
 	})
-	if target.ServiceName != "api" {
-		t.Fatalf("ServiceName = %q, want api", target.ServiceName)
+	if target.ServiceName != "shop/api" {
+		t.Fatalf("ServiceName = %q, want shop/api", target.ServiceName)
 	}
 	if target.Key != "shop:api" {
 		t.Fatalf("Key = %q, want shop:api", target.Key)
@@ -154,6 +154,39 @@ func TestServiceIPMapIdentifiesObserverByContainerName(t *testing.T) {
 	}
 	if services["172.19.0.2"] != "everyup-ebpf" || services["fd00::2"] != "everyup-ebpf" || !observers["172.19.0.2"] || !observers["fd00::2"] || observers["172.19.0.3"] {
 		t.Fatalf("services=%v observers=%v", services, observers)
+	}
+}
+
+// Two projects with the same service name must stay apart in every index the gateway uses.
+func TestSameServiceNameInTwoProjects(t *testing.T) {
+	client := NewDockerClient("tcp://unused", 0)
+	client.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		body := `[{"Id":"s","Names":["/shop-api-1"],"Image":"node:24","State":"running","Labels":{"com.docker.compose.project":"shop","com.docker.compose.service":"api"},"NetworkSettings":{"Networks":{"shop":{"IPAddress":"172.20.0.2"}}}},` +
+			`{"Id":"b","Names":["/blog-api-1"],"Image":"python:3","State":"running","Labels":{"com.docker.compose.project":"blog","com.docker.compose.service":"api"},"NetworkSettings":{"Networks":{"blog":{"IPAddress":"172.21.0.2"}}}}]`
+		switch {
+		case strings.Contains(req.URL.Path, "/s/top"):
+			body = `{"Titles":["PID","CMD"],"Processes":[["11","node server.js"]]}`
+		case strings.Contains(req.URL.Path, "/b/top"):
+			body = `{"Titles":["PID","CMD"],"Processes":[["22","python app.py"]]}`
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
+	})
+	names, _, err := client.ServiceIPMap(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if names["172.20.0.2"] != "shop/api" || names["172.21.0.2"] != "blog/api" || names["shop-api-1"] != "shop/api" {
+		t.Fatalf("names = %v", names)
+	}
+	if name, ok := names["api"]; ok {
+		t.Fatalf("shared alias resolved to %q", name)
+	}
+	pids, runtimes, err := client.ServiceProcessMaps(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pids[11] != "shop/api" || pids[22] != "blog/api" || runtimes["shop/api"] != "node" || runtimes["blog/api"] != "python" {
+		t.Fatalf("pids = %v runtimes = %v", pids, runtimes)
 	}
 }
 

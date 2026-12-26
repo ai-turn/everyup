@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ButtonLink, EmptyState, LoadErrorBanner, NoValue, PageHeader, RefreshStatus, Section, StatCard } from '../../components/common';
+import { ButtonLink, ContainerName, EmptyState, LoadErrorBanner, NoValue, PageHeader, RefreshStatus, Section, StatCard } from '../../components/common';
 import { Skeleton } from '../../components/skeleton';
 import { ResolvedMark, StatusShape } from '../../components/common/StatusShape';
 import { STATUS_TEXT, type StatusTone } from '../../components/common/statusTone';
@@ -276,7 +276,7 @@ export function OverviewPage() {
                             <li key={`${episode.source}-${episode.targetPath}-${episode.startedAt}`}>
                               <Link to={episode.targetPath} className={`${ROW} grid-cols-[auto_minmax(0,1fr)_auto]`}>
                                 <span className="flex h-5 min-w-5 items-center justify-center">{episode.active ? <StatusShape tone={tone} /> : <ResolvedMark />}</span>
-                                <span className={`min-w-0 wrap-anywhere ${episode.active ? 'type-label text-text' : 'type-body text-text-muted'}`}>{target}</span>
+                                <span className={`min-w-0 wrap-anywhere ${episode.active ? 'type-label text-text' : 'type-body text-text-muted'}`}><ContainerName wrap name={episode.source === 'docker' ? episode.targetName : undefined} text={target} /></span>
                                 {/* 오른쪽 12/16 글자를 2px 내려 이름(13/20)과 기준선을 맞춘다(행은 위 정렬). */}
                                 {episode.active
                                   ? <span className={`whitespace-nowrap pt-0.5 type-label-sm tabular-nums ${STATUS_TEXT[tone]}`}>{episode.source === 'rule' ? '발동 중' : '진행 중'} {formatDuration(episode.durationSec)}</span>
@@ -411,8 +411,8 @@ function AttentionList({ rows, timeline }: { rows: ServerRow[]; timeline: Timeli
       <ul aria-label="살펴볼 서버">
         {rows.map((row) => {
           // 원인은 이상 항목을 `, `로 잇고 사용률은 기준을 괄호에 둔다(`메모리 72.8%(기준 70%)`, §5.4). ` · `는 담당 앞에 하나만 쓴다.
-          const causeOf = (withElapsed: boolean) => row.issues.length > 0
-            ? row.issues.map((issue) => `${issue.name === row.server.name ? '' : `${issue.name} `}${withThreshold(issue.detail, issue.threshold)}${withElapsed && issue.elapsed ? `(${issue.elapsed}째)` : ''}`).join(', ')
+          const causeOf = (withElapsed: boolean): ReactNode => row.issues.length > 0
+            ? row.issues.map((issue, index) => <Fragment key={`${issue.kind}-${issue.id}`}>{index > 0 && ', '}<ContainerName wrap name={issue.kind === 'container' ? issue.name : undefined} text={`${issue.name === row.server.name ? '' : `${issue.name} `}${withThreshold(issue.detail, issue.threshold)}${withElapsed && issue.elapsed ? `(${issue.elapsed}째)` : ''}`} /></Fragment>)
             : row.cause?.text ?? '';
           const episodes = timeline.filter((episode) => episode.targetPath.startsWith(serverPrefix(row.server.id)));
           const longest = episodes.reduce((max, episode) => Math.max(max, episode.durationSec), 0);

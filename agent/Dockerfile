@@ -11,8 +11,11 @@ RUN go mod download
 COPY cmd ./cmd
 COPY internal ./internal
 
+# Release version the Collector reports to Web, passed by docker-publish.yml
+ARG EVERYUP_VERSION=dev
+
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
-    go build -ldflags="-w -s" -o /out/everyup-agent ./cmd/everyup-agent
+    go build -ldflags="-w -s -X github.com/aiturn/everyup/agent/internal/agent.Version=${EVERYUP_VERSION}" -o /out/everyup-agent ./cmd/everyup-agent
 
 # App-instrumentation bundle: Node auto-instrumentation + EveryUp register.js.
 # Copied into a shared volume at agent startup so app containers can load it

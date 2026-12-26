@@ -69,7 +69,9 @@ Docker Collector는 서버의 Linux Docker 호스트에 모니터링 번들로 �
 #### 수집 항목 {#docker-collector}
 
 아래는 전체 프로필 기준으로 앱 수정 없이 수집되는 데이터입니다. 설치기는 선택한 수집
-범위에 필요한 경우에만 Docker 소켓과 `/hostfs`를 읽기 전용으로 마운트합니다.
+범위에 필요한 경우에만 Docker 소켓과 `/hostfs`를 마운트합니다. Docker Collector는 두 곳에서 데이터를 읽기만 합니다.
+다만 Docker 소켓에 접근하는 권한은 서버 관리자 권한과 같습니다. 접근을 제한하려면
+[Docker socket proxy](https://github.com/ai-turn/everyup/blob/main/agent/docs/docker-socket-proxy.md)를 사용하세요.
 
 | 데이터 | 소스 |
 | --- | --- |

@@ -63,6 +63,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   PRIVATE_TARGET_BLOCKED: `내부 주소는 기본으로 막혀 있습니다. ${ALLOW_PRIVATE_HOWTO}.`,
   TARGET_NOT_FOUND: '주소를 찾지 못했습니다. EveryUp 컨테이너에서 찾을 수 있는 이름인지 확인하거나 IP 주소를 입력하세요.',
   METADATA_TARGET_BLOCKED: '링크 로컬·클라우드 메타데이터 주소는 쓸 수 없습니다. 다른 주소를 입력하세요.',
+  // 상세 수집(handlers/instrumentation.go): Docker Collector가 앱 데이터를 받지 않는 수집 범위다.
+  TELEMETRY_NOT_RECEIVED: '이 서버의 수집 범위에 API 요청을 먼저 추가하세요.',
   NO_COLLECTOR: '이 서버에서 수집 중인 정보가 없습니다.',
   // 지난 점검은 바꿀 수 없고 목록의 `다시 만들기`로 같은 설정의 새 점검을 만든다(handlers/maintenance.go).
   MAINTENANCE_ENDED: '이미 끝난 점검이라 바꿀 수 없습니다. 목록에서 그 점검의 메뉴를 열어 다시 만들기를 고르세요.',

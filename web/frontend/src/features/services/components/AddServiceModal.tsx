@@ -138,10 +138,10 @@ export function DockerProfileFields({
         ariaLabel="수집 범위"
       />
       {profileKind === 'all-in-one' && (
-        <p className="type-body text-text-muted">앱 메트릭은 앱에서 따로 보내야 합니다.</p>
+        <p className="type-body text-text-muted">API 요청을 수집하기 위해 서버의 모든 권한(privileged)으로 실행되는 eBPF Observer 컨테이너도 설치합니다. 앱 메트릭은 앱에서 따로 보내야 합니다.</p>
       )}
       {profileKind === 'basic' && (
-        <p className="type-body text-text-muted">컨테이너 상태와 로그만 수집합니다. Docker 소켓은 읽기 전용으로 씁니다.</p>
+        <p className="type-body text-text-muted">컨테이너 상태와 로그만 수집합니다.</p>
       )}
       {emptyError && <p id={errorId} role="alert" className="type-body text-crit-text">수집할 기능을 하나 이상 켜세요</p>}
       {profileKind === 'custom' && (
@@ -164,6 +164,9 @@ export function DockerProfileFields({
             );
           })}
         </div>
+      )}
+      {(profileKind !== 'custom' || customCapabilities.includes('uptime')) && (
+        <p className="type-body text-text-muted">Docker Collector는 Docker 소켓에서 정보를 읽기만 하지만, 소켓 접근 권한은 서버 관리자 권한과 같습니다.</p>
       )}
     </div>
   );

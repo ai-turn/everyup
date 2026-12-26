@@ -56,9 +56,9 @@ test('the three demo servers show every metric state on the server metrics tab',
   });
   // Docker 서버: 컨테이너 셋.
   expect(statuses('agent_demo_03')).toMatchObject({
-    'catalog-worker/jvm.memory.used': '이내',
-    'catalog-worker/http.server.request.duration': '미설정',
-    'notification-worker/queue.messages.pending': '초과',
+    'jobs/catalog-worker/jvm.memory.used': '이내',
+    'jobs/catalog-worker/http.server.request.duration': '미설정',
+    'jobs/notification-worker/queue.messages.pending': '초과',
     'redis/redis.memory.used': '회복',
     'redis/redis.clients.connected': '미설정',
   });
@@ -67,12 +67,12 @@ test('the three demo servers show every metric state on the server metrics tab',
     'catalog-worker/http.server.request.duration': '초과',
     'catalog-worker/jvm.memory.used': '미설정',
     'catalog-worker/http.server.active_requests': '이내',
-    'pgbouncer/pgbouncer.pools.client.active': '미설정',
-    'pgbouncer/pgbouncer.pools.client.waiting': '회복',
-    'pgbouncer/process.memory.usage': '미설정',
-    'backup-runner/backup.duration': '미설정',
-    'backup-runner/backup.bytes.written': '미설정',
-    'backup-runner/process.cpu.utilization': '미설정',
+    'db/pgbouncer/pgbouncer.pools.client.active': '미설정',
+    'db/pgbouncer/pgbouncer.pools.client.waiting': '회복',
+    'db/pgbouncer/process.memory.usage': '미설정',
+    'db/backup-runner/backup.duration': '미설정',
+    'db/backup-runner/backup.bytes.written': '미설정',
+    'db/backup-runner/process.cpu.utilization': '미설정',
   });
   // normal 시나리오: 지금 넘은 지표가 없고, 지난 회복은 남는다.
   const calm = inScenario('normal', () => ({ ...statuses('server_mock_batch_host_01'), ...statuses('agent_demo_03'), ...statuses('server_mock_db_primary_01') }));

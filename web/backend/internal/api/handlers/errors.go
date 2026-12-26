@@ -20,6 +20,7 @@ const (
 	ErrCodeInvalidCooldown         = "INVALID_COOLDOWN"
 	ErrCodeNotFound                = "NOT_FOUND"
 	ErrCodeForbidden               = "FORBIDDEN"
+	ErrCodeTelemetryNotReceived    = "TELEMETRY_NOT_RECEIVED"
 	ErrCodeObservedServiceNotFound = "OBSERVED_SERVICE_NOT_FOUND"
 	// netguard refused an outbound target (uptime monitor, webhook/email/ntfy channel).
 	ErrCodePrivateTargetBlocked  = "PRIVATE_TARGET_BLOCKED"

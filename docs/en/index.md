@@ -34,7 +34,7 @@ carousel:
     alt: The infrastructure tab of the edge-host-01 server. Usage trend charts for CPU 67.4%, memory 72.8% (needs a check, threshold 70%) and disk 41.2%, plus network received and sent. Each usage chart marks the 70% check threshold, and the CPU chart also shows the 80% alert rule line.
   - title: API requests
     image: api
-    alt: The API requests tab of the api container on the prod-server server. Tiles compare requests, errors, and p95 response time in the last 10 minutes with last week. The trend below draws requests by status code, error rate, and response time on one time axis and marks a deploy.
+    alt: The API requests tab of the shop/api container on the prod-server server. Tiles compare requests, errors, and p95 response time in the last 10 minutes with last week. The trend below draws requests by status code, error rate, and response time on one time axis and marks a deploy.
   - title: Traces
     image: trace
     alt: The trace panel for a payment request. SERVER and CLIENT spans in error (payment gateway timeout, certificate validation failed) with their attributes and masked request and response events, and links to the related logs and API request at the top.

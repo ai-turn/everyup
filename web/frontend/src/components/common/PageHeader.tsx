@@ -2,10 +2,13 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { useBreakpoint } from '../../hooks/useMediaQuery';
 import { useHeaderActionSlot } from '../../contexts/BreadcrumbContext';
+import { ContainerName } from './ContainerName';
 import { ControlDefaultsContext } from './controlSize';
 
 interface PageHeaderProps {
     title: string;
+    /** 컨테이너의 제목: 프로젝트를 흐리게 그린다(ContainerName). */
+    container?: boolean;
     subtitle?: string;
     /** 제목이 가리키는 대상의 메타데이터. 헤더 띠 안, 설명 아래. 상세 화면은 `DetailMeta`를 쓴다. */
     meta?: React.ReactNode;
@@ -39,7 +42,7 @@ interface PageHeaderProps {
 const DESKTOP_HEADER = { size: 'sm' } as const;
 const MOBILE_MENU = {} as const;
 
-export function PageHeader({ title, subtitle, meta, aside, actions, children, compactActions = false, menu = false, count, countUnit = '개', titleNote }: PageHeaderProps) {
+export function PageHeader({ title, container = false, subtitle, meta, aside, actions, children, compactActions = false, menu = false, count, countUnit = '개', titleNote }: PageHeaderProps) {
     const desktop = useBreakpoint('lg');
     const slot = useHeaderActionSlot();
     const headerSlot = menu && desktop ? slot : null;
@@ -54,7 +57,7 @@ export function PageHeader({ title, subtitle, meta, aside, actions, children, co
     // 제목은 말줄임하지 않는다: 긴 서버 이름이 320px에서 `staging-…`로 잘려 키보드·터치로는 되찾을 길이 없었다(2026-12-05 점검).
     const titleClass = 'min-w-0 wrap-anywhere type-page-title text-text';
     // 개수는 제목 옆의 흐린 `4명`이다. 단위가 없던 `사용자 4`는 무엇의 수인지 읽히지 않았다(2026-12-18). 접근성 이름은 `사용자 4명`.
-    const heading = count === undefined || count === null ? title
+    const heading = count === undefined || count === null ? (container ? <ContainerName name={title} wrap /> : title)
         : <>{title} <span className="type-body tracking-normal tabular-nums text-text-faint">{count.toLocaleString()}{countUnit}</span></>;
 
     return (

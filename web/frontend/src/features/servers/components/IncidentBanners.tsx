@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ListMore } from '../../../components/common';
+import { ContainerName, ListMore } from '../../../components/common';
 import { Link } from 'react-router-dom';
 import { StatusShape } from '../../../components/common/StatusShape';
 import type { TargetIssue } from '../serverStatus';
@@ -22,7 +22,7 @@ export function IncidentBanners({ issues, limit = 3 }: { issues: TargetIssue[]; 
         <Link key={`${issue.kind}-${issue.id}`} to={issue.to}
           className="surface-card group flex min-h-11.5 items-center gap-lead px-5 py-4">
           <StatusShape tone="error" />
-          <span className="min-w-0 wrap-anywhere type-label text-crit-text">{issue.text}</span>
+          <span className="min-w-0 wrap-anywhere type-label text-crit-text"><ContainerName wrap name={issue.kind === 'container' ? issue.name : undefined} text={issue.text} /></span>
           {/* 셰브런 글리프의 오른쪽 여백만큼 당겨 배너의 좌우 안쪽 여백이 같아 보이게 한다. */}
           <span className="-mr-1 ml-auto inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap type-label-sm text-crit-text underline-offset-3 group-hover:underline">{ISSUE_LINK[issue.kind]}<ChevronRight /></span>
         </Link>

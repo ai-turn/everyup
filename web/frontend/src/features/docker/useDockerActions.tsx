@@ -80,7 +80,8 @@ export function useDockerActions(agent: ConnectedAgent | undefined, { onChanged,
         onApply={() => { setAddingCapability(null); setShowInstall('apply'); onChanged(); }}
       />
     )}
-    {showInstrumentation && <InstrumentationOverrideModal agentId={agent.id} onClose={() => setShowInstrumentation(false)} />}
+    {showInstrumentation && <InstrumentationOverrideModal agent={agent} onClose={() => setShowInstrumentation(false)}
+      onAddApi={() => { setShowInstrumentation(false); setAddingCapability('api'); }} />}
   </>;
 
   return {

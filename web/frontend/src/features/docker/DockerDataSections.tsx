@@ -2,7 +2,7 @@ import type { ChartIncident } from '../../components/charts/incidentSpans';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
-import { ButtonLink, DetailMeta, EmptyState, ListViewToggle, LoadErrorBanner, NoValue, ResourceTable, ResourceTableSkeleton, Section, StatusLight, TimeRangePicker, parseTimeRange, type GlobalTimeRange } from '../../components/common';
+import { ButtonLink, ContainerName, DetailMeta, EmptyState, ListViewToggle, LoadErrorBanner, NoValue, ResourceTable, ResourceTableSkeleton, Section, StatusLight, TimeRangePicker, Tooltip, parseTimeRange, type GlobalTimeRange } from '../../components/common';
 import { useInfraMetrics } from '../../hooks/useInfra';
 import { useListView } from '../../hooks/useListView';
 import { api, type AgentServiceFlat, type ApiRequestStatusSummary, type InfrastructureResource, type LogPattern, type LogServiceSummary } from '../../services/api';
@@ -73,6 +73,7 @@ export function DockerLogsSection({ serverId, agentId, containers, refreshKey }:
     containers.map((service) => ({
       key: logScopeKey({ agentId, serviceName: service.name }),
       name: service.name,
+      container: true,
       subtitle: service.runtime ?? service.checkType,
       to: `${containerPath(serverId, service.key)}?tab=logs&range=24h`,
     })),
@@ -140,7 +141,7 @@ function ContainerRequestTable({ agentId, serverId, containers, refreshKey, rang
     if (error && !rows) return <LoadErrorBanner inline title="컨테이너별 요청을 불러오지 못했습니다" message={error} onRetry={() => { setError(null); setAttempt((n) => n + 1); }} />;
     if (!rows) return <ResourceTableSkeleton label="컨테이너별 요청" />;
     return <ResourceTable rows={rows} rowKey={(row) => row.service.key} ariaLabel="컨테이너별 요청 표" columns={[
-      { key: 'name', label: '컨테이너', render: (row) => <Link to={`${containerPath(serverId, row.service.key)}?tab=requests&range=${range}`} data-row-link className="block wrap-anywhere font-medium text-text">{row.service.name}</Link> },
+      { key: 'name', label: '컨테이너', render: (row) => <Tooltip content={row.service.name} overflow><Link to={`${containerPath(serverId, row.service.key)}?tab=requests&range=${range}`} data-row-link className="block wrap-anywhere font-medium text-text"><ContainerName name={row.service.name} /></Link></Tooltip> },
       { key: 'count', label: '요청', className: 'w-20', align: 'right', render: (row) => <span className="text-text">{row.count.toLocaleString()}</span> },
       // 요청이 적으면 오류율 대신 건수다(`1건 중 1건 실패`, 상태 줄과 같은 기준).
       { key: 'errors', label: '오류율', className: 'w-36', align: 'right', render: (row) => {

@@ -67,7 +67,7 @@ for (const mode of ['modifier', 'middle'] as const) {
 test('dragging row text selects it without opening the detail', async ({ page }) => {
   await page.goto('./servers/agent_demo_01/logs');
   const listUrl = page.url();
-  const row = page.getByRole('table', { name: '로그 표' }).getByRole('row').filter({ has: page.getByRole('link', { name: 'payment-worker', exact: true }) });
+  const row = page.getByRole('table', { name: '로그 표' }).getByRole('row').filter({ has: page.getByRole('link', { name: 'shop/payment-worker', exact: true }) });
   const subtitle = row.locator('td').first().locator('p').first();
   const box = await subtitle.boundingBox();
   if (!box) throw new Error('Subtitle is not visible');

@@ -22,8 +22,8 @@ test.describe('live demo', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'prod-server' })).toBeVisible();
     await page.getByRole('tab', { name: /^컨테이너/ }).click();
 
-    await page.getByRole('table', { name: '컨테이너 표' }).getByRole('link', { name: 'api', exact: true }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'api' })).toBeVisible();
+    await page.getByRole('table', { name: '컨테이너 표' }).getByRole('link', { name: 'shop/api', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'shop/api' })).toBeVisible();
     // 상세 경로도 담긴 섹션에 속한다(navSections.ts) — 사이드바 활성 항목과 첫 크럼이 같은 섹션이다.
     await expect(page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: /^서버/ })).toHaveAttribute('aria-current', 'page');
     await expect(page.getByRole('navigation', { name: '현재 위치' }).getByRole('link', { name: '서버', exact: true })).toBeVisible();
@@ -51,7 +51,7 @@ test.describe('live demo', () => {
   test('alert rules use exact target identifiers from the URL', async ({ page }) => {
     await page.goto('./alerts?tab=rules&target=agent&agentId=agent_demo_01&serviceKey=shop%3Aapi');
 
-    await expect(page.getByRole('status').filter({ hasText: '대상:' })).toContainText('api');
+    await expect(page.getByRole('status').filter({ hasText: '대상:' })).toContainText('shop/api');
     await expect(page.getByText('Service Down', { exact: true })).toBeVisible();
     await expect(page.getByText('CPU 사용률 높음', { exact: true })).toHaveCount(0);
 

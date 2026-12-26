@@ -2,7 +2,7 @@ import { AgentEventRows } from '../uptime/components/AgentFailureHistory';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
-import { CELL_SECONDARY, EmptyState, FilterChips, List, ListMore, ListRow, ListViewToggle, LoadErrorBanner, NoValue, ResourceCardHeader, ResourceTable, Section, Tooltip, Truncate } from '../../components/common';
+import { CELL_SECONDARY, ContainerName, EmptyState, FilterChips, List, ListMore, ListRow, ListViewToggle, LoadErrorBanner, NoValue, ResourceCardHeader, ResourceTable, Section, Tooltip, Truncate } from '../../components/common';
 import { ResolvedMark, StatusShape } from '../../components/common/StatusShape';
 import { useListView } from '../../hooks/useListView';
 import { api, type AgentEvent, type AgentIncident, type AgentServiceFlat, type OtelServiceMetric } from '../../services/api';
@@ -45,11 +45,11 @@ function ContainerCard({ serverId, service, metric, metricsFailed, returnTo }: {
   // 카드는 링크 하나라 안쪽에 Tab 지점(툴팁)을 두지 않는다. `-`의 뜻은 화면 낭독기에만 글로 준다.
   const empty = (reason: string) => <NoValue focusable={false} className="text-text-faint" reason={reason} />;
   return (
-    <Link to={containerPath(serverId, service.key)} state={{ returnTo }} aria-labelledby={`${nameId} ${statusId}`}
+    <Tooltip content={service.name} overflow><Link to={containerPath(serverId, service.key)} state={{ returnTo }} aria-labelledby={`${nameId} ${statusId}`}
       data-layout-card
       className="card-interactive surface-card p-5 flex flex-col gap-heading">
       <ResourceCardHeader
-        title={<h3 id={nameId} className="wrap-anywhere type-card-title text-text">{service.name}</h3>}
+        title={<h3 id={nameId} className="wrap-anywhere type-card-title text-text"><ContainerName name={service.name} /></h3>}
         subtitle={kindLabel(service)}
         status={<span id={statusId} className="flex"><DockerUptimeStatus service={service} /></span>}
       />
@@ -74,7 +74,7 @@ function ContainerCard({ serverId, service, metric, metricsFailed, returnTo }: {
         )}
       </dl>
       {/* 응답 없는 까닭(lastError)은 탭 위 장애 배너 한 곳에만 쓴다. 카드에도 쓰면 머리말·배너·카드에서 같은 문장을 세 번 읽었다. */}
-    </Link>
+    </Link></Tooltip>
   );
 }
 
@@ -176,7 +176,7 @@ export function DockerContainersPanel({ serverId, agentId, containers, issues, f
         ) : sorted.length === 0 ? <p className="py-3 type-body text-text-muted">이 상태의 컨테이너 없음</p> : view === 'grid' ? (
           <ResourceTable rows={sorted} rowKey={(row) => row.key} ariaLabel="컨테이너 표" columns={[
             { key: 'name', label: '컨테이너', className: '@4xl:w-76', render: (row) => <div className="min-w-0">
-              <Link to={to(row.key)} state={{ returnTo }} data-row-link className="block wrap-anywhere font-medium text-text">{row.name}</Link>
+              <Tooltip content={row.name} overflow><Link to={to(row.key)} state={{ returnTo }} data-row-link className="block wrap-anywhere font-medium text-text"><ContainerName name={row.name} /></Link></Tooltip>
               {row.image && <Truncate as="p" text={row.image} className={`${CELL_SECONDARY} font-mono text-text-muted`} />}
               {row.endpoint && <Truncate as="p" text={row.endpoint} className={`${CELL_SECONDARY} font-mono text-text-muted @4xl:hidden`} />}
               <p className={`${CELL_SECONDARY} tabular-nums text-text-muted @2xl:hidden`}>
@@ -212,7 +212,7 @@ export function DockerContainersPanel({ serverId, agentId, containers, issues, f
                       key={`${incident.key}-${incident.startedAt}`}
                       to={to(incident.key)}
                       marker={incident.active ? <StatusShape tone="error" size={8} /> : <ResolvedMark size={8} />}
-                      title={incident.serviceName}
+                      title={<ContainerName name={incident.serviceName} wrap />}
                       detail={`${formatIncidentTime(incident.startedAt)} 시작 · ${formatDuration(incident.durationSec)}`}
                       detailSize="caption"
                       trailing={<span className={incident.active ? 'text-crit-text' : 'text-text-muted'}>{incident.active ? '진행 중' : '복구'}</span>}
