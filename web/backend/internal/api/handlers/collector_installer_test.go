@@ -69,6 +69,8 @@ case "$1" in
 esac
 S
 stub systemd-run <<'S'
+# With SELinux the service cannot be given a file as its output, only a pipe.
+if [ -f /dev/stdout ] || [ -f /dev/stderr ]; then echo "Remote peer disconnected" >&2; exit 1; fi
 [ -z "${INVALID:-}" ] || { echo "invalid keys: nonsense"; exit 1; }
 S
 stub systemctl <<'S'

@@ -148,7 +148,10 @@ func buildAgentCompose(baseURL, agentName, apiKey string, profile models.AgentPr
       - "${EVERYUP_DOCKER_GID:-0}"
 `)
 	}
-	compose.WriteString(`
+	// Where Docker runs with selinux-enabled, a confined container cannot open the Docker socket or read
+	// /hostfs. This lifts that for the Docker collector only; SELinux stays on for the server.
+	compose.WriteString(`    security_opt:
+      - label=disable
     networks:
       everyup-monitoring: {}
     environment:

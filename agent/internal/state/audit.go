@@ -72,6 +72,11 @@ func (l *AuditLogger) Append(event AuditEvent) error {
 	if _, err := file.Write(append(encoded, '\n')); err != nil {
 		return fmt.Errorf("write audit event: %w", err)
 	}
+	// The saved offset into this file is synced too. If a power cut left the file shorter than that
+	// offset, ReadBatch would send every old event again.
+	if err := file.Sync(); err != nil {
+		return fmt.Errorf("sync audit file: %w", err)
+	}
 	return nil
 }
 
