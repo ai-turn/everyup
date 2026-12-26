@@ -153,9 +153,8 @@ export function MonitoringSetupPanel({ overviewActions, agent, services, setupSt
   const profile = agent.profile;
   const guide = setupGuide(agent, status, Boolean(statusError));
   const { enabled: enabledCapabilities, connected, basicState, tracingState, requiredReady, requiredTotal, requiredComplete, expectedSignals, receiving } = guide;
-  const enabledSet = new Set(enabledCapabilities);
   const enabledCapabilityLabels = PROFILE_CAPABILITIES
-    .filter((item) => enabledSet.has(item.capability))
+    .filter((item) => guide.collected.includes(item.capability))
     .map((item) => item.label);
   // 서버가 이미 직접 연결로 수집하는 기능은 더하라고 하지 않는다. 같은 화면에서 인프라가 연결됨(탭, 차트)과 미연결(버튼)로 함께 보였다.
   const offered = new Set<AgentCollectionCapability>([...enabledCapabilities, ...collectedElsewhere]);
@@ -219,7 +218,7 @@ export function MonitoringSetupPanel({ overviewActions, agent, services, setupSt
             </span>
           </div>
           {(!summarized || expanded) && <p className="mt-intra flex flex-wrap gap-x-4 type-body text-text-muted">
-            <span>수집 범위: {profileLabels[profile?.kind ?? 'all-in-one']}</span><span>사용: {enabledCapabilityLabels.join(', ')}</span>
+            <span>수집 범위: {profileLabels[profile?.kind ?? 'all-in-one']}</span><span>사용: {enabledCapabilityLabels.join(', ') || '없음'}</span>
             {/* 연결 버튼이 있으면 그 줄이 미선택 기능을 말한다. */}
             {!onAddCapability && unavailableCapabilities.length > 0 && <span>미선택: {unavailableCapabilities.map((item) => item.label).join(', ')}</span>}
           </p>}
@@ -246,7 +245,6 @@ export function MonitoringSetupPanel({ overviewActions, agent, services, setupSt
         {summarized && toggle}
       </div>
 
-      {summarized && overviewActions}
       {settled && !summarized && (
         <div className="flex flex-wrap items-center gap-3">
           <span className="type-body tabular-nums text-text-muted">{`데이터 수신 ${receiving}/${expectedSignals.length}`}</span>
@@ -315,6 +313,7 @@ export function MonitoringSetupPanel({ overviewActions, agent, services, setupSt
           note={!installed ? undefined : !connected ? '최근 Docker Collector 통신을 확인하는 중입니다.' : status?.configApplied ? '요청한 수집 설정의 적용을 확인했습니다.' : '설정 적용 확인이 필요합니다. 최신 설치 명령을 실행하세요.'}
         />
       </div>}
+      {summarized && overviewActions}
     </section>
   );
 }
