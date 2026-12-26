@@ -189,7 +189,8 @@ receivers:
         # One second instead of 0.2: an app cannot rename a file in the moment the Collector reads it.
         $text += @"
   file_log/everyup-${App}:
-    include: [$(($LogFile | ForEach-Object { ConvertTo-YamlString $_ }) -join ', ')]
+    # The second path is the rotated file, app.log.1 or app.log-20270101, whose last lines may be unread.
+    include: [$(($LogFile | ForEach-Object { ConvertTo-YamlString $_; ConvertTo-YamlString "$_{.,-}[0-9]*" }) -join ', ')]
     exclude: ['**\*.gz', '**\*.zip', '**\*.7z']
     encoding: $Encoding
     poll_interval: 1s

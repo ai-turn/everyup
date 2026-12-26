@@ -339,8 +339,9 @@ before and the [infrastructure connection](#linux-server) as they are.
 - **Level**: taken from a word such as `ERROR`, `WARN`, or `DEBUG` in the first 80 bytes of the line, or INFO without one. Container
   logs follow the same rule. Windows events, and lines sent to systemd with a level, keep their own level.
 - **Multi-line logs**: each line of a file is one log, so a stack trace arrives as separate lines.
-- **Restarts and rotation**: the Collector remembers how far it has read, so it continues after a restart or a log rotation. While
-  EveryUp is unreachable, logs wait on the server and are sent later.
+- **Restarts and rotation**: the Collector remembers how far it has read, so it continues after a restart or a log rotation. It
+  also reads the rest of a rotated file whose name ends in a number or a date, such as `app.log.1` or `app.log-20270101`. While EveryUp is
+  unreachable, logs wait on the server and are sent later. If the Collector is killed, about the last second of logs can be missing.
 
 ### Read access on Linux {#server-logs-permission}
 

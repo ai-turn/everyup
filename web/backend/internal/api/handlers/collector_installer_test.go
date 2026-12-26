@@ -168,6 +168,7 @@ case="logs on a new server"; reset deb
 install https://monitor.example.com logs app-1 "$work/my logs/*.log" nginx
 equal "$(options)" "\"$logs\""
 grep -qF -- "- '$work/my logs/*.log'" "$yaml"
+grep -qF -- "- '$work/my logs/*.log{.,-}[0-9]*'" "$yaml"
 grep -qF -- "- 'nginx'" "$yaml"
 grep -qF 'receivers: [file_log/everyup-app-1, journald/everyup-app-1]' "$yaml"
 grep -q 'level: none' "$yaml"

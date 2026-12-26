@@ -143,7 +143,7 @@ if ($env:OS -eq 'Windows_NT') {
     Test-Installer 'logs on a new server' {} {
         "$($state.Calls)" -eq 'install restart'
         $text = Get-Setting 'everyup-logs-app-1.yaml'
-        $text.Contains("include: ['$folder\utf8.log', '$folder\it''s `$`$1.log']")
+        $text.Contains("include: ['$folder\utf8.log', '$folder\utf8.log{.,-}[0-9]*', '$folder\it''s `$`$1.log', '$folder\it''s `$`$1.log{.,-}[0-9]*']")
         $text.Contains("channel: 'Application'")
         $text.Contains('receivers: [file_log/everyup-app-1, windows_event_log/everyup-app-1-Application]')
         $text.Contains('level: none')

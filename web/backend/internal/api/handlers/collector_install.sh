@@ -236,7 +236,8 @@ write_logs() {
   files="" units="" receivers=""
   for source; do
     if is_file "$source"; then files="$files
-      - $(yaml_string "$source")"; else units="$units
+      - $(yaml_string "$source")
+      - $(yaml_string "$source{.,-}[0-9]*")"; else units="$units
       - $(yaml_string "$source")"; fi
   done
   {
@@ -251,6 +252,8 @@ YAML
       receivers=file_log/everyup-$app
       cat <<YAML
   file_log/everyup-$app:
+    # The second path is the rotated file, app.log.1 or app.log-20270101. An app writes its last
+    # lines there after the rename. Lines read under the first name are not sent again.
     include:$files
     exclude: ['**/*.gz', '**/*.xz', '**/*.bz2', '**/*.zst', '**/*.zip']
     # A log that is emptied in place (logrotate's copytruncate) starts over.
