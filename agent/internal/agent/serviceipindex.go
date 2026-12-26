@@ -6,7 +6,7 @@ import (
 )
 
 // serviceIPIndex is a concurrency-safe IP -> service-name lookup, refreshed from
-// Docker discovery each check cycle, and when an unknown address connects. The telemetry gateway reads it to attribute
+// Docker discovery each check cycle, and when telemetry arrives. The telemetry gateway reads it to attribute
 // an inbound OTLP connection to a service without the app setting
 // OTEL_SERVICE_NAME. It implements telemetrygateway.ServiceResolver.
 type serviceIPIndex struct {

@@ -145,12 +145,16 @@ func (s *Server) handleOTLP(signal string) http.HandlerFunc {
 		if s.resolver != nil {
 			sourceIP := clientIP(r.RemoteAddr)
 			received := time.Now()
+			// Docker gives a removed container's address to the next one, so a name read
+			// a while ago may belong to another app by now.
+			refreshErr := s.resolver.Refresh(received.Add(-2 * time.Second))
 			connName, connOK = s.resolver.ServiceNameByIP(sourceIP)
-			if !connOK { // a container that started after the last check cycle
-				if err := s.resolver.Refresh(received); err != nil {
-					log.Printf("telemetry gateway could not read containers: %v", err)
-				}
+			if !connOK && refreshErr == nil { // a container that started since then
+				refreshErr = s.resolver.Refresh(received)
 				connName, connOK = s.resolver.ServiceNameByIP(sourceIP)
+			}
+			if refreshErr != nil {
+				log.Printf("telemetry gateway could not read containers: %v", refreshErr)
 			}
 			if !connOK {
 				http.Error(w, "telemetry source is not a discovered container", http.StatusForbidden)
