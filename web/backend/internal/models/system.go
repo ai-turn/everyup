@@ -16,10 +16,10 @@ type SystemInfo struct {
 	Network  NetInfo  `json:"network"`
 }
 
-// NetInfo represents current network throughput in MB/s.
+// NetInfo represents current network throughput in MB/s, or null where it could not be measured.
 type NetInfo struct {
-	In  float64 `json:"in"`  // MB/s
-	Out float64 `json:"out"` // MB/s
+	In  *float64 `json:"in"`  // MB/s
+	Out *float64 `json:"out"` // MB/s
 }
 
 // CPUInfo represents CPU metrics
@@ -66,20 +66,20 @@ type SystemMetric struct {
 	DiskUsage float64   `json:"diskUsage"`
 	DiskRead  float64   `json:"diskRead"`
 	DiskWrite float64   `json:"diskWrite"`
-	NetIn     float64   `json:"netIn"`
-	NetOut    float64   `json:"netOut"`
+	NetIn     *float64  `json:"netIn"` // nil: could not be measured
+	NetOut    *float64  `json:"netOut"`
 	CreatedAt time.Time `json:"createdAt"`
 }
 
 // SystemMetricPoint represents a time-series point for chart rendering
 type SystemMetricPoint struct {
 	InfrastructureSignals
-	Timestamp string  `json:"timestamp"`
-	CPU       float64 `json:"cpu"`
-	MemUsage  float64 `json:"memUsage"`
-	DiskUsage float64 `json:"diskUsage"`
-	NetIn     float64 `json:"netIn"`
-	NetOut    float64 `json:"netOut"`
+	Timestamp string   `json:"timestamp"`
+	CPU       float64  `json:"cpu"`
+	MemUsage  float64  `json:"memUsage"`
+	DiskUsage float64  `json:"diskUsage"`
+	NetIn     *float64 `json:"netIn"`
+	NetOut    *float64 `json:"netOut"`
 }
 
 // SystemMetricsHistory represents the history response

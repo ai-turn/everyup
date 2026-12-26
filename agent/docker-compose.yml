@@ -30,7 +30,7 @@ services:
       EVERYUP_EBPF_CONTEXT_PROPAGATION_ENABLED: "false"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro  # Docker auto-discovery/logs
-      - /:/hostfs:ro                                   # host CPU/memory/disk metrics
+      - /:/hostfs:ro                                   # host CPU/memory/disk/network metrics
       - everyup-agent-data:/data
       # Optional: header capture via app OTel injection — uncomment this line
       # AND the everyup-instrumentation volume at the bottom. The Docker collector fills

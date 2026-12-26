@@ -158,7 +158,8 @@ Only the three variables marked **required** must be set; everything else has a 
 - **`EVERYUP_HOST_METRICS_ENABLED`** · default `true`\
   Collect host CPU/memory/disk/network from the `/hostfs` mount
 - **`EVERYUP_HOST_METRICS_ROOT`** · default `/hostfs`\
-  Mount point of the host filesystem (reads `/proc` under it)
+  Mount point of the host filesystem. CPU and memory come from `/proc` under it, network from `/sys/class/net`.
+  Traffic that passes a bond, bridge, or VLAN is counted once. If the network cannot be read, the value is left empty, not 0.
 - **`EVERYUP_HOST_DISK_PATH`** · default `/hostfs`\
   Path used for disk usage stats
 - **`EVERYUP_HOST_CPU_PERCENT`** · default `0`\

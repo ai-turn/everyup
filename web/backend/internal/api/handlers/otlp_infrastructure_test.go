@@ -53,7 +53,7 @@ func TestInfrastructureProjectionLeavesOutLoopbackByEitherName(t *testing.T) {
 				projectedPoint("system.network.io", float64(i)*mib, at, attribute, "eth0", "direction", "receive"),
 				projectedPoint("system.network.io", float64(i)*10*mib, at, attribute, "lo", "direction", "receive"))
 		}
-		if metric.NetIn != 1 {
+		if metric.NetIn == nil || *metric.NetIn != 1 {
 			t.Fatalf("%s: NetIn = %v MB/s, want 1", attribute, metric.NetIn)
 		}
 	}
@@ -100,7 +100,7 @@ func TestInfrastructureProjectionCountsTrafficOnce(t *testing.T) {
 				t.Fatalf("%s: the links were stored as a measurement", tc.name)
 			}
 		}
-		if metric.NetIn != 1 {
+		if metric.NetIn == nil || *metric.NetIn != 1 {
 			t.Errorf("%s: NetIn = %v MB/s, want 1", tc.name, metric.NetIn)
 		}
 	}

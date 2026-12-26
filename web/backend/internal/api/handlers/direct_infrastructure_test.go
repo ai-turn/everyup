@@ -226,7 +226,7 @@ func TestDirectInfrastructureNetworkRateRoundingAndUsageHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if latest.NetIn != 2 || latest.NetOut != 1 {
+	if latest.NetIn == nil || latest.NetOut == nil || *latest.NetIn != 2 || *latest.NetOut != 1 {
 		t.Fatalf("network rate in=%v out=%v MB/s, want 2 and 1", latest.NetIn, latest.NetOut)
 	}
 	// The row keeps the data point's time, not the time the request arrived.
@@ -290,7 +290,7 @@ func TestSystemMetricLatestPrefersLastStoredOnEqualTimes(t *testing.T) {
 	repo := database.NewSystemMetricRepository()
 	at := time.Now().Add(-time.Minute)
 	for _, netIn := range []float64{1, 2} {
-		if err := repo.Create(&models.SystemMetric{HostID: "tie-host", NetIn: netIn, CreatedAt: at}); err != nil {
+		if err := repo.Create(&models.SystemMetric{HostID: "tie-host", NetIn: &netIn, CreatedAt: at}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -298,14 +298,14 @@ func TestSystemMetricLatestPrefersLastStoredOnEqualTimes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if latest.NetIn != 2 {
+	if latest.NetIn == nil || *latest.NetIn != 2 {
 		t.Fatalf("GetLatestByHost net_in=%v, want the last stored row (2)", latest.NetIn)
 	}
 	byHost, err := repo.GetLatestByHosts([]string{"tie-host"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if byHost["tie-host"].NetIn != 2 {
+	if netIn := byHost["tie-host"].NetIn; netIn == nil || *netIn != 2 {
 		t.Fatalf("GetLatestByHosts net_in=%v, want the last stored row (2)", byHost["tie-host"].NetIn)
 	}
 }
