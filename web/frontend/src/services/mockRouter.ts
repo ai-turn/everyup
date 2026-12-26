@@ -12,7 +12,6 @@ import { mockLogEntries as allMockLogs, mockTraceIds } from '../mocks/logs/logs.
 import { mockSystemInfo, mockSystemMetrics } from '../mocks/infra/resources.mock';
 import { ApiError } from '../utils/errors';
 import { mockChannels } from '../mocks/alerts/channels.mock';
-import { ruleUsesChannel } from '../features/alerts/ruleDisplay';
 import { getDemoScenario, type MockScenario } from '../mocks/demoScenario';
 import { mockActiveMaintenance, mockMaintenanceRoute } from '../mocks/maintenance';
 import { additionalAgents, additionalDockerServices, additionalObservedServices, additionalInfrastructure, additionalMonitors } from '../mocks/demoTargets';
@@ -269,7 +268,7 @@ function mockChannelHealth(scenario: MockScenario) {
       lastSentAt: rows.find(row => row.status === 'sent')?.createdAt,
       successCount: rows.filter(row => row.status === 'sent').length,
       failedCount: rows.filter(row => row.status === 'failed').length,
-      ruleCount: mockAlertRules.filter(rule => rule.isEnabled && ruleUsesChannel(rule, channel.id)).length,
+      ruleCount: mockAlertRules.filter(rule => rule.isEnabled && (!rule.channelIds?.length || rule.channelIds.includes(channel.id))).length,
     };
   });
 }
