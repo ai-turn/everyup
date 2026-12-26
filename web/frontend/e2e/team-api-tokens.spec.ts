@@ -61,7 +61,7 @@ test('an admin creates a token, sees it exactly once, renames and revokes it', a
   await renamed.getByRole('button', { name: 'ci-release 더보기' }).click();
   await page.getByRole('menuitem', { name: '폐기' }).click();
   const confirm = page.getByRole('dialog', { name: 'ci-release 토큰을 폐기할까요?' });
-  await expect(confirm).toContainText(`${secret.slice(0, 7)}…${secret.slice(-4)} · 마지막 사용: 사용 전`);
+  await expect(confirm).toContainText(`${secret.slice(0, 7)}…${secret.slice(-4)} · 마지막 사용: 없음`);
   await confirm.getByRole('button', { name: '토큰 폐기' }).click();
   await expect(table.getByRole('row', { name: /ci-release/ })).toHaveCount(0);
 

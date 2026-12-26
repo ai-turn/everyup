@@ -24,7 +24,7 @@ test('[09] initial loading, 404 and server failure have distinct recovery paths'
     await page.goto('./servers/server-1/monitors/missing');
     await expect(page.getByRole('heading', { level: 1, name: '이 서버의 모니터가 아닙니다' })).toBeVisible();
     await expect(page.getByText('업타임 모니터를 불러오지 못했습니다', { exact: true })).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'web-01 서버로' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'web-01 서버 보기' })).toBeVisible();
   } finally { gate.resolve(); }
 });
 
@@ -37,7 +37,7 @@ test('[09] a monitor listed by the server but missing on its own request shows t
   await expect(panel(page).getByText('업타임 모니터를 불러오지 못했습니다', { exact: true })).toHaveCount(0);
   await expect(panel(page).getByText('이 서버의 모니터가 아닙니다', { exact: true })).toHaveCount(0);
   // 그 서버로 돌아가는 길이 있다.
-  await panel(page).getByRole('link', { name: 'web-01 서버로', exact: true }).click();
+  await panel(page).getByRole('link', { name: 'web-01 서버 보기', exact: true }).click();
   await expect(page).toHaveURL(/\/servers\/server-1$/);
 });
 

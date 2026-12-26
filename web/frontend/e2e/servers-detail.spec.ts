@@ -23,7 +23,7 @@ test('tabs come in order and name the failing capability', async ({ page }) => {
   await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
   // 대상 수는 화면에 숫자로 두지 않고 접근 가능한 이름에만 담는다.
   await expect(tablist(page).getByRole('tab', { name: /업타임.*모니터 2개.*장애/ })).toBeVisible();
-  await expect(tablist(page).getByRole('tab', { name: /인프라.*리소스 1개/ })).toBeVisible();
+  await expect(tablist(page).getByRole('tab', { name: /인프라.*인프라 1개/ })).toBeVisible();
   await expect(tablist(page).getByRole('tab', { name: /로그.*앱 2개/ })).toBeVisible();
   await expect(tablist(page).getByRole('tab', { name: '개요', exact: true })).toBeVisible();
   await expect(tablist(page).getByRole('img', { name: '장애' })).toHaveCount(1);

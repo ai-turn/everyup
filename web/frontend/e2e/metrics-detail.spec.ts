@@ -48,8 +48,8 @@ test('period, search and the open metric survive reload and browser history', as
   await expect(page.getByRole('button', { name: '24시간', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await search.fill('no-such-metric');
   // 빈 상태는 보드가 한 번만 그린다(대상 묶음마다 겹치지 않는다).
-  await expect(page.getByRole('heading', { name: '에 맞는 메트릭이 없습니다', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: '검색어 지우기', exact: true }).click();
+  await expect(page.getByRole('heading', { name: "'no-such-metric'에 맞는 메트릭이 없습니다", exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '검색어 지우기', exact: true }).last().click();
   await expect(page.getByRole('heading', { name: '응답 시간', exact: true })).toBeVisible();
 });
 

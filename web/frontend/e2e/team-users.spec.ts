@@ -40,7 +40,7 @@ test('an admin invites a viewer, the invitee accepts, and the app turns read-onl
   const path = `/invite/${(await link.textContent())!.split('/invite/')[1]}`;
   // 복사하기 전에 닫으면 한 번 묻는다(× 닫기도 같은 길이다).
   await panel(page).getByRole('button', { name: '닫기' }).first().click();
-  const uncopied = page.getByRole('dialog', { name: '초대 링크를 복사하지 않았습니다' });
+  const uncopied = page.getByRole('dialog', { name: '복사하지 않고 닫을까요?' });
   await uncopied.getByRole('button', { name: '취소' }).click();
   await copySecret(panel(page).getByRole('button', { name: '링크 복사' }));
   await panel(page).getByRole('button', { name: '닫기' }).last().click();

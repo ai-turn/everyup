@@ -13,13 +13,13 @@ test('existing collector gains metrics from its Docker server', async ({ page })
   await chooser.getByRole('button', { name: '적용 명령 받기' }).click();
   const installer = page.getByRole('dialog', { name: '적용 명령' });
   await expect(installer.getByText('적용 명령 실행을 기다리는 중', { exact: true })).toBeVisible();
-  await expect(installer.getByText(/사용: 컨테이너 상태, 로그, 메트릭/)).toBeVisible();
+  await expect(installer.getByText(/선택: 컨테이너 상태, 로그, 메트릭/)).toBeVisible();
   await expect(installer.getByLabel('EveryUp 연결 주소')).toHaveValue('https://monitor.example.com');
   await expect(installer.getByRole('button', { name: '적용 명령 복사' })).toBeEnabled();
   await expect(installer.getByText('Docker Collector 연결을 확인했습니다', { exact: true })).toHaveCount(0);
   await installer.getByRole('button', { name: '나중에 확인' }).click();
   await expect(guide.getByRole('button', { name: 'Docker로 메트릭 수집', exact: true })).toHaveCount(0);
-  await expect(page.getByText(/사용: 컨테이너 상태, 로그, 메트릭/)).toBeVisible();
+  await expect(page.getByText(/선택: 컨테이너 상태, 로그, 메트릭/)).toBeVisible();
 });
 
 // 앱 연결은 서버의 개요와 API 요청·로그·메트릭 탭에서 한다. 모두 같은 창이다. db-primary-01에는 메트릭만 보내는 catalog-worker가 있다.
@@ -47,7 +47,7 @@ test('connecting an app turns on all three data types at once and waits for actu
   await expect(dialog.getByRole('group', { name: '실행 명령' })).not.toContainText('.env');
   // The key is shown once; a click on the backdrop asks first, like × and Escape.
   await page.mouse.click(5, 5);
-  await page.getByRole('dialog', { name: 'API Key를 복사하지 않았습니다' }).getByRole('button', { name: '취소' }).click();
+  await page.getByRole('dialog', { name: '복사하지 않고 닫을까요?' }).getByRole('button', { name: '취소' }).click();
   await expect(dialog.getByText('이 창을 닫으면 API Key를 다시 볼 수 없습니다.', { exact: false })).toBeVisible();
 });
 
@@ -132,7 +132,7 @@ test('an app connected through server logs gets the same steps when its key is r
   await connect.getByRole('button', { name: '앱 보기', exact: true }).click();
   // 창 뒤의 서버 화면도 같은 안내를 보인다. 앱 화면으로 옮긴 뒤에 읽는다.
   await expect(connect).toHaveCount(0);
-  await expect(page.getByText('설치 명령을 잃어버렸으면 API Key를 재발급해 다시 받으세요.')).toBeVisible();
+  await expect(page.getByText('설치 명령을 다시 보려면 API Key를 재발급하세요.')).toBeVisible();
   await expect(page.getByText('명령을 실행한 뒤에 기록된 로그부터 수집합니다.')).toBeVisible();
   await expect(page.getByText('환경 변수')).toHaveCount(0);
   await page.getByRole('tabpanel').getByRole('button', { name: 'API Key 재발급', exact: true }).click();
@@ -152,7 +152,7 @@ test('the connection dialogs of a Docker server point at its own Docker Collecto
   // staging-api의 Docker Collector는 기본 수집(컨테이너 상태, 로그)이라 인프라와 API 요청을 모으지 않는다.
   await page.goto('./servers/agent_demo_02/infrastructure');
   await page.getByRole('tabpanel').getByRole('button', { name: '인프라 연결', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: '인프라 연결' })).toContainText('설정 가이드에서 인프라를 더하면 따로 설치하지 않아도 됩니다.');
+  await expect(page.getByRole('dialog', { name: '인프라 연결' })).toContainText('이 서버에 설치된 Docker Collector로 인프라를 수집할 수 있습니다.');
   await page.goto('./servers/agent_demo_02/api');
   await page.getByRole('tabpanel').getByRole('button', { name: '앱 연결', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: '앱 연결' });

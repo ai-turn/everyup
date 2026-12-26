@@ -85,13 +85,13 @@ test('a value set by an environment variable is shown but cannot be changed', as
   await open(page, { settings: { ...SETTINGS, system: { collectInterval: 60, runningCollectInterval: 45 }, fromEnv: ['system.collectInterval', 'retention.logs'] } });
   const item = (name: string) => page.locator('#main-content').getByRole('listitem').filter({ hasText: name });
   await expect(item('EveryUp이 설치된 서버의 CPU·메모리 수집 주기')).toHaveText('EveryUp이 설치된 서버의 CPU·메모리 수집 주기환경 변수로 설정됨45초');
-  await expect(item('로그환경변수로')).toHaveText('로그환경 변수로 설정됨14일');
+  await expect(item('로그환경 변수로')).toHaveText('로그환경 변수로 설정됨14일');
   await expect(item('환경 변수로 설정됨').getByRole('button')).toHaveCount(0);
   await expect(page.getByText('다시 시작하면')).toHaveCount(0);
   // 나머지는 그대로 바꾼다. 값의 오른쪽 끝은 한 줄에 선다.
   await expect(row(page, /^업타임 체크 기록 30일$/)).toBeVisible();
   const right = async (name: string, value: string) => { const box = await item(name).getByText(value, { exact: true }).boundingBox(); return box!.x + box!.width; };
-  expect(await right('로그환경변수로', '14일')).toBeCloseTo(await right('업타임 체크 기록', '30일'), 0);
+  expect(await right('로그환경 변수로', '14일')).toBeCloseTo(await right('업타임 체크 기록', '30일'), 0);
 });
 
 test('only one row is open, and an unsaved choice is not dropped without asking', async ({ page }) => {

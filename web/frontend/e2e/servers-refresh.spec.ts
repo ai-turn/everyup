@@ -584,7 +584,7 @@ test('a rotated key stays on screen through a reload of the server data until cl
     await expect(shown.getByText(key)).toBeVisible();
     // 복사하지 않고 닫으면 한 번 묻는다.
     await shown.getByRole('button', { name: '닫기' }).first().click();
-    await page.getByRole('dialog', { name: 'API Key를 복사하지 않았습니다' }).getByRole('button', { name: '복사하지 않고 닫기' }).click();
+    await page.getByRole('dialog', { name: '복사하지 않고 닫을까요?' }).getByRole('button', { name: '복사하지 않고 닫기' }).click();
     await expect(shown).toHaveCount(0);
   }
 });

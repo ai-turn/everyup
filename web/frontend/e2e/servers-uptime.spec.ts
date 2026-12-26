@@ -111,7 +111,7 @@ test('a monitor of another server is not shown in this server', async ({ page })
     await expect(page.getByRole('heading', { level: 1, name: '이 서버의 모니터가 아닙니다' })).toBeVisible();
     await expect(page.getByText('Payment endpoint')).toHaveCount(0);
   }
-  await page.getByRole('link', { name: 'edge-host-01 서버로' }).click();
+  await page.getByRole('link', { name: 'edge-host-01 서버 보기' }).click();
   await expect(page).toHaveURL(new RegExp(`/servers/${EDGE}$`));
 });
 

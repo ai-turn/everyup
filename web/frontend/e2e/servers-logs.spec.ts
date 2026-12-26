@@ -129,7 +129,7 @@ test('another server\'s app id says it is not this server\'s app', async ({ page
   for (const path of [`./servers/${EDGE}/apps/observed_mock_payments`, `./servers/${EDGE}/logs/observed_mock_payments`]) {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1, name: '이 서버의 앱이 아닙니다' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'edge-host-01 서버로' })).toHaveAttribute('href', new RegExp(`/servers/${EDGE}$`));
+    await expect(page.getByRole('link', { name: 'edge-host-01 서버 보기' })).toHaveAttribute('href', new RegExp(`/servers/${EDGE}$`));
   }
 });
 

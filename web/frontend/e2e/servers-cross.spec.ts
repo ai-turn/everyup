@@ -135,7 +135,7 @@ test.describe('against the API', () => {
     // 서버 목록의 판정과 같은 행 하나다(Docker Collector는 정상이라 따로 나오지 않는다). 행은 그 서버로 간다.
     const item = attention(page).getByRole('link', { name: /Production Docker/ });
     await expect(item).toHaveCount(1);
-    await expect(item).toContainText('확인 필요');
+    await expect(item).toContainText('인프라 수신 끊김');
     // 이 fixture에는 서버 화면의 데이터가 없어 이동한 뒤의 화면은 보지 않는다.
     await expect(item).toHaveAttribute('href', /\/servers\/docker-host$/);
   });

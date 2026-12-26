@@ -257,7 +257,7 @@ test('connecting an app distinguishes registration from data receipt', async ({ 
   const { dialog, receipt } = await connectNewApp(page);
   await expect(receipt.getByText('수신 대기', { exact: true })).toHaveCount(3);
   await page.mouse.click(5, 5);
-  await expect(page.getByRole('dialog', { name: 'API Key를 복사하지 않았습니다' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: '복사하지 않고 닫을까요?' })).toBeVisible();
   state.received = true;
   await page.clock.fastForward(5000);
   await expect(receipt.getByText('수집 중', { exact: true })).toHaveCount(1);
@@ -296,7 +296,7 @@ test('a wrong key is reported by its source, and two silent minutes bring the ch
   await expect(receipt.getByRole('group', { name: '확인 명령' })).toContainText('https://monitor.example.com/api/v1/otlp/v1/traces');
   state.unidentified = [{ source: '203.0.113.7', reason: 'invalid_key', at: new Date().toISOString() }];
   await page.clock.fastForward(5000);
-  await expect(receipt).toContainText('203.0.113.7에서 온 데이터를 받지 않았습니다');
+  await expect(receipt).toContainText('203.0.113.7에서 보낸 데이터를 거부했습니다');
   await expect(receipt).toContainText('API Key가 맞지 않습니다.');
   // 데이터가 하나라도 오면 두 안내 모두 사라진다.
   state.received = true;
@@ -390,7 +390,7 @@ test('the last-ten-minutes strip judges the last ten minutes and the chart bucke
   }
   await expect(page.getByRole('link', { name: /^업타임 장애/ })).toHaveCount(0);
   // 주소는 transition으로 반영되어, 버튼을 누른 직후에는 아직 24시간 차트(30분 구간)다. 6시간 차트가 그려진 다음에 누른다.
-  await expect(page.getByText('6시간 합계', { exact: true })).toBeVisible();
+  await expect(page.getByText('최근 6시간', { exact: true })).toBeVisible();
   // 키보드: 오른쪽 화살표로 마지막 구간, Enter로 그 구간만 본다.
   const chart = page.getByRole('group', { name: /^요청 추이/ });
   await chart.focus();

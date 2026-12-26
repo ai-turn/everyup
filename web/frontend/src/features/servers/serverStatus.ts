@@ -521,7 +521,7 @@ export function matchServerTargets(row: ServerRow, query: string, catalog: Obser
 const INFRA_TAKEN = '이미 인프라가 연결되어 있습니다';
 const DOCKER_TAKEN = 'Docker Collector가 이미 있습니다';
 
-// OpenTelemetry Collector로 직접 연결한 인프라. Docker Collector의 호스트 메트릭(`everyup-agent`)는 Docker Collector를 따른다.
+// OpenTelemetry Collector로 직접 연결한 인프라. Docker Collector의 호스트 메트릭(`everyup-agent`)은 Docker Collector를 따른다.
 export const otelInfrastructure = (row: ServerRow) => row.targets.infrastructure?.adapter === 'otel-collector' ? row.targets.infrastructure : undefined;
 
 /**

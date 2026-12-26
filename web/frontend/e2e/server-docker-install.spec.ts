@@ -84,7 +84,7 @@ test.describe('against the API', () => {
     await page.goto('./servers/docker-host/infrastructure');
     await (await menuItem(page.getByRole('tabpanel'), 'Docker Collector 수집으로 변경')).click();
     const dialog = page.getByRole('dialog', { name: '인프라 연결' });
-    await expect(dialog).toContainText('OpenTelemetry Collector 연결을 중지합니다');
+    await expect(dialog).toContainText('OpenTelemetry Collector 연결은 중지됩니다');
     await dialog.getByRole('button', { name: 'Docker Collector로 바꾸고 적용 명령 받기' }).click();
     await expect.poll(() => state.requests.find((request) => request.method === 'PUT' && request.path === '/agents/docker-host/profile')?.query).toBe('?infrastructure=docker');
   });
