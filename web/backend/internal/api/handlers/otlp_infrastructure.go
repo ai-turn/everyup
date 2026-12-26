@@ -265,23 +265,31 @@ func networkTopology(req *collectormetricspb.ExportMetricsServiceRequest, host s
 }
 
 // networkRate turns two consecutive byte totals of each interface into MB/s. A first batch or a counter
-// reset (a server restart) has nothing to subtract from and adds 0.
-func networkRate(resourceID string, current map[string]networkCounter, links collector.InterfaceLinks) (in, out float64) {
+// reset (a server restart) has nothing to subtract from; with no interface to compare, the rate is
+// unknown and not 0.
+func networkRate(resourceID string, current map[string]networkCounter, links collector.InterfaceLinks) (*float64, *float64) {
 	networkCountersMu.Lock()
 	previous := networkCounters[resourceID]
 	networkCounters[resourceID] = current
 	networkCountersMu.Unlock()
 
+	var in, out float64
+	known := false
 	for name, now := range current {
 		before, ok := previous[name]
 		seconds := now.at.Sub(before.at).Seconds()
 		if !ok || !links.Counts(name) || seconds <= 0 || now.received < before.received || now.transmitted < before.transmitted {
 			continue
 		}
+		known = true
 		in += (now.received - before.received) / seconds
 		out += (now.transmitted - before.transmitted) / seconds
 	}
-	return toMiB(in), toMiB(out)
+	if !known {
+		return nil, nil
+	}
+	in, out = toMiB(in), toMiB(out)
+	return &in, &out
 }
 
 func toMiB(bytes float64) float64 {

@@ -2,6 +2,7 @@ package handlers_test
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -133,5 +134,36 @@ func TestAgentSyncAcceptsAnotherTimeZone(t *testing.T) {
 	points := decodeData[struct{ Points []struct{ Timestamp time.Time } }](t, get("/hosts/"+agentID+"/system/metrics?range=1h")).Points
 	if len(points) != 1 || still.Sub(points[0].Timestamp).Abs() > 2*time.Minute {
 		t.Errorf("host metrics of the last hour: %v, want one point at %v", points, still)
+	}
+}
+
+// A Collector that cannot read the server's network sends null. It stays unknown and does not become 0,
+// and it does not pull the average of the samples around it down.
+func TestAgentNetworkThatCannotBeMeasuredStaysEmpty(t *testing.T) {
+	ts := setupTestServer(t)
+	auth := authHeader(ts.setupAdmin(t, "admin", "agent-sync-net-1"))
+	_, created := ts.doRequest(t, "POST", "/api/v1/agents", map[string]any{"name": "srv"}, auth...)
+	agentID := decodeData[struct{ ID string }](t, created.Data).ID
+	_, rotated := ts.doRequest(t, "POST", "/api/v1/agents/"+agentID+"/rotate-key", nil, auth...)
+	key := authHeader(decodeData[struct{ ApiKey string }](t, rotated.Data).ApiKey)
+	at := time.Now().Truncate(10 * time.Minute).Add(-20 * time.Minute)
+	send := func(at time.Time, network any) {
+		t.Helper()
+		if resp, res := ts.doRequest(t, "POST", "/api/v1/agents/"+agentID+"/metrics", map[string]any{"cpuUsage": 1, "netIn": network, "netOut": network, "recordedAt": at}, key...); resp.StatusCode != 204 {
+			t.Fatalf("metrics: %d %+v", resp.StatusCode, res.Error)
+		}
+	}
+	send(at, 4)
+	send(at.Add(time.Minute), nil)
+	send(at.Add(10*time.Minute), nil)
+
+	_, info := ts.doRequest(t, "GET", "/api/v1/hosts/"+agentID+"/system/info", nil, auth...)
+	_, history := ts.doRequest(t, "GET", "/api/v1/hosts/"+agentID+"/system/metrics?range=6h", nil, auth...)
+	if !strings.Contains(string(info.Data), `"network":{"in":null,"out":null}`) {
+		t.Errorf("info = %s", info.Data)
+	}
+	points := decodeData[struct{ Points []struct{ NetIn *float64 } }](t, history.Data).Points
+	if len(points) != 2 || points[0].NetIn == nil || *points[0].NetIn != 4 || points[1].NetIn != nil {
+		t.Errorf("history = %s", history.Data)
 	}
 }

@@ -17,6 +17,6 @@ export function usageTrend(chart: ChartData, current: number, limit: number): Sp
 
 /** 네트워크 카드의 선: 수신 실선, 송신 파선. */
 export function networkTrend(chart: ChartData): SparkTrend {
-  const rows = chart.data.map((row) => ({ t: row.t, v: Number(row.netIn), v2: Number(row.netOut) }));
-  return { points: splitGaps(rows).rows, window: chart.window ?? [rows[0]?.t ?? 0, rows[rows.length - 1]?.t ?? 1], yMax: Math.max(...rows.flatMap(({ v, v2 }) => [v, v2]), 0) || 1 };
+  const rows = chart.data.map((row) => ({ t: row.t, v: row.netIn, v2: row.netOut }));
+  return { points: splitGaps(rows).rows, window: chart.window ?? [rows[0]?.t ?? 0, rows[rows.length - 1]?.t ?? 1], yMax: Math.max(...rows.flatMap(({ v, v2 }) => [v ?? 0, v2 ?? 0]), 0) || 1 };
 }

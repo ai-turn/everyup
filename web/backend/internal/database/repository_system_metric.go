@@ -64,8 +64,9 @@ func (r *SystemMetricRepository) GetHistory(hostID string, since time.Time, buck
 
 	type acc struct {
 		models.InfrastructureSignals
-		cpu, memUsage, diskUsage, netIn, netOut float64
-		n                                       int
+		cpu, memUsage, diskUsage float64
+		netIn, netOut            *float64
+		n, netN                  int
 	}
 	bucketDur := time.Duration(bucketMinutes) * time.Minute
 	order := make([]time.Time, 0)
@@ -73,8 +74,9 @@ func (r *SystemMetricRepository) GetHistory(hostID string, since time.Time, buck
 
 	for rows.Next() {
 		var (
-			createdAt                               time.Time
-			cpu, memUsage, diskUsage, netIn, netOut float64
+			createdAt                time.Time
+			cpu, memUsage, diskUsage float64
+			netIn, netOut            *float64
 		)
 		var signals models.InfrastructureSignals
 		if err := rows.Scan(&createdAt, &cpu, &memUsage, &diskUsage, &netIn, &netOut, &signals.LoadAverage, &signals.SwapUsed, &signals.DiskMount, &signals.NetErrors, &signals.NetDrops); err != nil {
@@ -90,8 +92,11 @@ func (r *SystemMetricRepository) GetHistory(hostID string, since time.Time, buck
 		a.cpu += cpu
 		a.memUsage += memUsage
 		a.diskUsage += diskUsage
-		a.netIn += netIn
-		a.netOut += netOut
+		if netIn != nil && netOut != nil {
+			a.netN++
+			a.netIn = addSignal(a.netIn, netIn)
+			a.netOut = addSignal(a.netOut, netOut)
+		}
 		if signals.LoadAverage != nil {
 			a.LoadAverage = signals.LoadAverage
 		}
@@ -117,11 +122,20 @@ func (r *SystemMetricRepository) GetHistory(hostID string, since time.Time, buck
 			CPU:                   roundTo(a.cpu/n, 1),
 			MemUsage:              roundTo(a.memUsage/n, 1),
 			DiskUsage:             roundTo(a.diskUsage/n, 1),
-			NetIn:                 roundTo(a.netIn/n, 3),
-			NetOut:                roundTo(a.netOut/n, 3),
+			NetIn:                 meanOf(a.netIn, a.netN),
+			NetOut:                meanOf(a.netOut, a.netN),
 		})
 	}
 	return points, nil
+}
+
+// meanOf is nil when no sample had a value.
+func meanOf(total *float64, n int) *float64 {
+	if total == nil {
+		return nil
+	}
+	mean := roundTo(*total/float64(n), 3)
+	return &mean
 }
 
 func addSignal(total, sample *float64) *float64 {
@@ -210,7 +224,7 @@ func (r *SystemMetricRepository) GetNetTrendByHosts(hostIDs []string, since time
 	rows, err := DB.Query(`
 		SELECT host_id, net_in, net_out
 		FROM system_metrics
-		WHERE host_id IN (`+placeholders+`) AND created_at >= ?
+		WHERE host_id IN (`+placeholders+`) AND created_at >= ? AND net_in IS NOT NULL AND net_out IS NOT NULL
 		ORDER BY created_at ASC, id ASC
 	`, args...)
 	if err != nil {

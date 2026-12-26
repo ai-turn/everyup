@@ -1,14 +1,18 @@
 package hostmetrics
 
 import (
+	"math"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
+	"time"
 )
 
 func TestReadCPUSample(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "stat")
-	if err := os.WriteFile(path, []byte("cpu  10 0 30 60 5 0 0 0 0 0\n"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("cpu  10 0 30 60 5 0 0 0 7 0\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	sample, err := readCPUSample(path)
@@ -20,23 +24,55 @@ func TestReadCPUSample(t *testing.T) {
 	}
 }
 
-func TestReadNetSample(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "dev")
-	content := "Inter-|   Receive                                                |  Transmit\n" +
-		" face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed\n" +
-		"    lo: 1000 1 0 0 0 0 0 0 2000 1 0 0 0 0 0 0\n" +
-		"  eth0: 500 5 0 0 0 0 0 0 700 7 0 0 0 0 0 0\n" +
-		"  eth1: 100 1 0 0 0 0 0 0 300 3 0 0 0 0 0 0\n"
-	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
-		t.Fatal(err)
+// Every server receives 1 MiB and sends 2 MiB; the interfaces on top of the hardware repeat it.
+func TestNetThroughputCountsHostTrafficOnce(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		paths []string
+	}{
+		{"one adapter and Docker", []string{"eth0/device", "docker0/bridge", "veth1/master", "lo/x"}},
+		{"bond, bridge and VLAN", []string{"nic0/device", "nic0/master", "bond0/lower_nic0", "bond0/master", "br0/bridge", "br0/lower_bond0", "br0.10/lower_br0"}},
+		{"Azure accelerated networking", []string{"eth0/device", "eth0/lower_vf", "vf/device", "vf/master/device"}},
+		{"no hardware", []string{"eth0/x", "docker0/bridge", "veth1/master", "tun0/tun_flags", "lo/x"}},
+	} {
+		root := t.TempDir()
+		dir := filepath.Join(root, "sys", "class", "net")
+		names := map[string]bool{}
+		for _, path := range tc.paths {
+			if err := os.MkdirAll(filepath.Join(dir, filepath.FromSlash(path)), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			names[strings.Split(path, "/")[0]] = true
+		}
+		write := func(rx, tx int) {
+			for name := range names {
+				stats := filepath.Join(dir, name, "statistics")
+				if err := os.MkdirAll(stats, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				_ = os.WriteFile(filepath.Join(stats, "rx_bytes"), []byte(strconv.Itoa(rx)+"\n"), 0o644)
+				_ = os.WriteFile(filepath.Join(stats, "tx_bytes"), []byte(strconv.Itoa(tx)+"\n"), 0o644)
+			}
+		}
+		reader := New(root, "")
+		write(5000, 5000)
+		if in, out := reader.netThroughput(); in != nil || out != nil {
+			t.Fatalf("%s: a rate without a baseline: %v %v", tc.name, *in, *out)
+		}
+		write(5000+(1<<20), 5000+(2<<20))
+		reader.lastNetAt = time.Now().Add(-time.Second)
+		in, out := reader.netThroughput()
+		if in == nil || out == nil || math.Abs(*in-1) > 0.1 || math.Abs(*out-2) > 0.2 {
+			t.Fatalf("%s: in=%v out=%v, want about 1 and 2", tc.name, in, out)
+		}
 	}
-	sample, err := readNetSample(path)
-	if err != nil {
-		t.Fatalf("readNetSample returned error: %v", err)
-	}
-	// lo excluded; eth0+eth1: rx=600, tx=1000.
-	if sample.rxBytes != 600 || sample.txBytes != 1000 {
-		t.Fatalf("sample = %+v", sample)
+}
+
+func TestNetThroughputIsUnknownWithoutHostInterfaces(t *testing.T) {
+	reader := New(t.TempDir(), "")
+	reader.netThroughput()
+	if in, out := reader.netThroughput(); in != nil || out != nil {
+		t.Fatalf("in=%v out=%v, want nil", *in, *out)
 	}
 }
 

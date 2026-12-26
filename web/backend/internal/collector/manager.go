@@ -190,6 +190,7 @@ func (m *CollectorManager) store() {
 		HostID:    m.collector.HostID(),
 		CreatedAt: time.Now(),
 	}
+	var netIn, netOut, netN float64
 	for _, s := range m.snapshots {
 		avg.CPUUsage += s.CPUUsage
 		avg.MemTotal += s.MemTotal
@@ -200,8 +201,11 @@ func (m *CollectorManager) store() {
 		avg.DiskUsage += s.DiskUsage
 		avg.DiskRead += s.DiskRead
 		avg.DiskWrite += s.DiskWrite
-		avg.NetIn += s.NetIn
-		avg.NetOut += s.NetOut
+		if s.NetIn != nil && s.NetOut != nil {
+			netIn += *s.NetIn
+			netOut += *s.NetOut
+			netN++
+		}
 	}
 	avg.CPUUsage = math.Round(avg.CPUUsage/n*10) / 10
 	avg.MemTotal = math.Round(avg.MemTotal/n*10) / 10
@@ -214,8 +218,10 @@ func (m *CollectorManager) store() {
 	// 0.1 MB/s here would collapse normal sub-100KB/s traffic to 0.
 	avg.DiskRead = math.Round(avg.DiskRead/n*1000) / 1000
 	avg.DiskWrite = math.Round(avg.DiskWrite/n*1000) / 1000
-	avg.NetIn = math.Round(avg.NetIn/n*1000) / 1000
-	avg.NetOut = math.Round(avg.NetOut/n*1000) / 1000
+	if netN > 0 {
+		netIn, netOut = math.Round(netIn/netN*1000)/1000, math.Round(netOut/netN*1000)/1000
+		avg.NetIn, avg.NetOut = &netIn, &netOut
+	}
 
 	m.snapshots = m.snapshots[:0]
 	m.mu.Unlock()

@@ -23,8 +23,9 @@ type Snapshot struct {
 	DiskPercent   float64
 	DiskTotalGB   float64
 	DiskUsedGB    float64
-	NetInMBps     float64
-	NetOutMBps    float64
+	// nil where the host's interfaces cannot be read.
+	NetInMBps  *float64
+	NetOutMBps *float64
 }
 
 type Reader struct {
@@ -33,9 +34,8 @@ type Reader struct {
 	mu        sync.Mutex
 	lastCPU   cpuSample
 	seenCPU   bool
-	lastNet   netSample
+	lastNet   map[string]netSample
 	lastNetAt time.Time
-	seenNet   bool
 	diskPath  string
 }
 
@@ -63,6 +63,14 @@ func (r *Reader) Snapshot(ctx context.Context) (Snapshot, error) {
 	if err := ctx.Err(); err != nil {
 		return Snapshot{}, err
 	}
+	if first := r.takeBaseline(); first {
+		// CPU and network are rates: without two readings they would be sent as 0.
+		select {
+		case <-ctx.Done():
+			return Snapshot{}, ctx.Err()
+		case <-time.After(baselineWait):
+		}
+	}
 	cpu, err := r.cpuPercent()
 	if err != nil {
 		return Snapshot{}, err
@@ -75,8 +83,7 @@ func (r *Reader) Snapshot(ctx context.Context) (Snapshot, error) {
 	if err != nil {
 		return Snapshot{}, err
 	}
-	// ponytail: net is non-fatal — a /proc/net/dev read failure shouldn't drop cpu/mem/disk.
-	netIn, netOut, _ := r.netThroughput()
+	netIn, netOut := r.netThroughput()
 	return Snapshot{
 		CPUPercent:    cpu,
 		MemoryPercent: memPct,
@@ -90,35 +97,48 @@ func (r *Reader) Snapshot(ctx context.Context) (Snapshot, error) {
 	}, nil
 }
 
-// netThroughput returns receive/transmit rates in MB/s, measured as the byte
-// delta over wall-clock elapsed since the previous call. First call returns 0
-// (no baseline yet), mirroring cpuPercent.
-func (r *Reader) netThroughput() (inMBps, outMBps float64, err error) {
-	current, err := readNetSample(filepath.Join(r.root, "proc", "net", "dev"))
-	if err != nil {
-		return 0, 0, err
-	}
+// netThroughput returns receive/transmit rates in MB/s since the previous call. The first call only
+// takes the baseline. Without an interface to compare, the rate is unknown and not 0.
+func (r *Reader) netThroughput() (inMBps, outMBps *float64) {
+	current := readNetSamples(filepath.Join(r.root, "sys", "class", "net"))
 	now := time.Now()
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if !r.seenNet {
-		r.lastNet = current
-		r.lastNetAt = now
-		r.seenNet = true
-		return 0, 0, nil
+	previous, elapsed := r.lastNet, now.Sub(r.lastNetAt).Seconds()
+	r.lastNet, r.lastNetAt = current, now
+
+	var received, sent float64
+	known := false
+	for name, sample := range current {
+		before, ok := previous[name]
+		// An interface that is new, or whose counters started over, has nothing to compare with.
+		if !ok || elapsed <= 0 || sample.rxBytes < before.rxBytes || sample.txBytes < before.txBytes {
+			continue
+		}
+		known = true
+		received += float64(sample.rxBytes - before.rxBytes)
+		sent += float64(sample.txBytes - before.txBytes)
 	}
-	elapsed := now.Sub(r.lastNetAt).Seconds()
-	prev := r.lastNet
-	r.lastNet = current
-	r.lastNetAt = now
-	// Skip on no elapsed time or a counter reset (reboot / iface flap).
-	if elapsed <= 0 || current.rxBytes < prev.rxBytes || current.txBytes < prev.txBytes {
-		return 0, 0, nil
+	if !known {
+		return nil, nil
 	}
 	const bytesPerMB = 1024 * 1024
-	inMBps = float64(current.rxBytes-prev.rxBytes) / elapsed / bytesPerMB
-	outMBps = float64(current.txBytes-prev.txBytes) / elapsed / bytesPerMB
-	return inMBps, outMBps, nil
+	received, sent = received/elapsed/bytesPerMB, sent/elapsed/bytesPerMB
+	return &received, &sent
+}
+
+const baselineWait = time.Second
+
+// takeBaseline reads the counters once before the first snapshot and reports whether it did.
+func (r *Reader) takeBaseline() bool {
+	r.mu.Lock()
+	first := !r.seenCPU
+	r.mu.Unlock()
+	if first {
+		_, _ = r.cpuPercent()
+		r.netThroughput()
+	}
+	return first
 }
 
 func (r *Reader) cpuPercent() (float64, error) {
@@ -196,8 +216,11 @@ func readCPUSample(path string) (cpuSample, error) {
 		values = append(values, value)
 	}
 	total := uint64(0)
-	for _, value := range values {
-		total += value
+	for i, value := range values {
+		// guest and guest_nice (fields 9 and 10) are already in user and nice.
+		if i < 8 {
+			total += value
+		}
 	}
 	idle := values[3]
 	if len(values) > 4 {
@@ -206,43 +229,52 @@ func readCPUSample(path string) (cpuSample, error) {
 	return cpuSample{idle: idle, total: total}, nil
 }
 
-// readNetSample sums receive/transmit bytes across all interfaces except
-// loopback from /proc/net/dev. Each data line is "iface: rxBytes ... txBytes ...",
-// with rx in field 0 and tx in field 8 after the colon.
-func readNetSample(path string) (netSample, error) {
-	file, err := os.Open(path)
+// readNetSamples reads the byte counters of the interfaces that count toward the server's traffic.
+// It reads the host's /sys and not /proc/net/dev: that file shows the network of whoever reads it,
+// which is this container's, and another process's copy is hidden where /proc is mounted with hidepid.
+func readNetSamples(dir string) map[string]netSample {
+	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return netSample{}, fmt.Errorf("read net dev: %w", err)
+		return nil
 	}
-	defer file.Close()
+	exists := func(name, link string) bool {
+		paths, _ := filepath.Glob(filepath.Join(dir, name, link))
+		return len(paths) > 0
+	}
+	hardware := false
+	for _, entry := range entries {
+		hardware = hardware || exists(entry.Name(), "device")
+	}
+	samples := map[string]netSample{}
+	for _, entry := range entries {
+		name := entry.Name()
+		// The rule of InterfaceLinks.Counts in web/backend/internal/collector/interfaces.go; change both.
+		// A bond, bridge, VLAN or tunnel shows the traffic of the hardware below it a second time.
+		counts := exists(name, "device") && !exists(name, "master/device")
+		if !hardware {
+			counts = name != "lo"
+			for _, link := range []string{"master", "bridge", "tun_flags", "lower_*"} {
+				counts = counts && !exists(name, link)
+			}
+		}
+		if !counts {
+			continue
+		}
+		rx, errRx := readCounter(filepath.Join(dir, name, "statistics", "rx_bytes"))
+		tx, errTx := readCounter(filepath.Join(dir, name, "statistics", "tx_bytes"))
+		if errRx == nil && errTx == nil {
+			samples[name] = netSample{rxBytes: rx, txBytes: tx}
+		}
+	}
+	return samples
+}
 
-	var sum netSample
-	scanner := bufio.NewScanner(file)
-	for scanner.Scan() {
-		line := scanner.Text()
-		colon := strings.IndexByte(line, ':')
-		if colon < 0 {
-			continue // header rows have no "iface:" prefix
-		}
-		if strings.TrimSpace(line[:colon]) == "lo" {
-			continue
-		}
-		fields := strings.Fields(line[colon+1:])
-		if len(fields) < 16 {
-			continue
-		}
-		rx, err1 := strconv.ParseUint(fields[0], 10, 64)
-		tx, err2 := strconv.ParseUint(fields[8], 10, 64)
-		if err1 != nil || err2 != nil {
-			continue
-		}
-		sum.rxBytes += rx
-		sum.txBytes += tx
+func readCounter(path string) (uint64, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return 0, err
 	}
-	if err := scanner.Err(); err != nil {
-		return netSample{}, err
-	}
-	return sum, nil
+	return strconv.ParseUint(strings.TrimSpace(string(data)), 10, 64)
 }
 
 func readMemInfo(path string) (uint64, uint64, error) {

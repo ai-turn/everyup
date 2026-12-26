@@ -1,21 +1,25 @@
 import type { DirectSetupStatus, RejectionReason } from '../../services/api';
 
+const COLLECTOR_ENCODING = 'Collector 설정의 EveryUp exporter에서 encoding을 proto로 바꾸세요.';
 // 한 번에 보내는 개수를 줄이는 변수. 메트릭에는 없다.
 const BATCH_SIZE: Record<string, string> = { traces: 'OTEL_BSP_MAX_EXPORT_BATCH_SIZE', logs: 'OTEL_BLRP_MAX_EXPORT_BATCH_SIZE' };
 
-/** 거절한 이유(제목)와 할 일. 이유의 뜻은 백엔드 `internal/rejection`에 있다. */
-export const REJECTION_COPY: Record<RejectionReason, { title: string; action: (signal: string) => string }> = {
+/**
+ * 거절한 이유(제목)와 할 일. 이유의 뜻은 백엔드 `internal/rejection`에 있다.
+ * collector는 앱이 아니라 서버의 OpenTelemetry Collector가 보내는 연결(서버 로그, 인프라)이다. 환경 변수가 없으므로 Collector 설정을 말한다.
+ */
+export const REJECTION_COPY: Record<RejectionReason, { title: string; action: (signal: string, collector?: boolean) => string }> = {
   json: {
     title: 'JSON 형식으로 보내고 있습니다',
-    action: () => 'OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf로 바꾸세요. 코드에서 exporter를 만든 Node.js 앱은 -http 대신 -proto 패키지를 쓰세요.',
+    action: (_, collector) => collector ? COLLECTOR_ENCODING : 'OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf로 바꾸세요. 코드에서 exporter를 만든 Node.js 앱은 -http 대신 -proto 패키지를 쓰세요.',
   },
   unreadable: {
     title: 'OTLP 형식이 아닌 데이터를 보내고 있습니다',
-    action: () => 'OTEL_EXPORTER_OTLP_PROTOCOL이 http/protobuf인지 확인하세요.',
+    action: (_, collector) => collector ? COLLECTOR_ENCODING : 'OTEL_EXPORTER_OTLP_PROTOCOL이 http/protobuf인지 확인하세요.',
   },
   too_large: {
     title: '한 번에 보내는 데이터가 4MB를 넘습니다',
-    action: (signal) => signal in BATCH_SIZE
+    action: (signal, collector) => !collector && signal in BATCH_SIZE
       ? `${BATCH_SIZE[signal]}를 512보다 작게 정하세요. Collector로 보내면 batch의 send_batch_max_size를 줄이세요.`
       : 'Collector로 보내면 batch의 send_batch_max_size를 줄이세요.',
   },
@@ -41,3 +45,6 @@ export const UNIDENTIFIED_COPY: Record<NonNullable<DirectSetupStatus['unidentifi
   invalid_key: 'API Key가 맞지 않습니다. 지금 연결하는 곳에서 보냈다면 API Key를 다시 복사해 넣으세요.',
   missing_key: 'API Key가 없습니다. 지금 연결하는 곳에서 보냈다면 OTEL_EXPORTER_OTLP_HEADERS를 넣었는지 확인하세요.',
 };
+
+/** Collector가 보내는 연결에서 키가 없는 데이터에 보일 할 일. */
+export const COLLECTOR_MISSING_KEY = 'API Key가 없습니다. 지금 연결하는 곳에서 보냈다면 Collector 설정의 EveryUp exporter에 API Key가 있는지 확인하세요.';
