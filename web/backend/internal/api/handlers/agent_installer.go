@@ -328,12 +328,15 @@ kernel=$(uname -r)
 kernel_major=${kernel%%.*}
 kernel_minor=${kernel#*.}
 kernel_minor=${kernel_minor%%[!0-9]*}
+case "$kernel" in
+  4.18.*.el8*) kernel_major= kernel_minor= ;; # RHEL 8 has the eBPF features it needs backported.
+esac
 case "$kernel_major$kernel_minor" in
   ''|*[!0-9]*) ;;
   *)
     if [ "$kernel_major" -lt 5 ] || { [ "$kernel_major" -eq 5 ] && [ "${kernel_minor:-0}" -lt 8 ]; }; then
       ebpf=unsupported
-      ebpf_reason="It needs Linux kernel 5.8 or newer (RHEL 9 or newer on RHEL-family servers). This server runs $kernel."
+      ebpf_reason="It needs Linux kernel 5.8 or newer (RHEL 8 or newer on RHEL-family servers). This server runs $kernel."
     fi
     ;;
 esac

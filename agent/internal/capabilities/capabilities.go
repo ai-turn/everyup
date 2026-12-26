@@ -115,7 +115,9 @@ func automaticTracingStatus(in Inputs, host Host) Status {
 	if !ok {
 		return Status{State: StateUnavailable, Reason: "kernel_unknown"}
 	}
-	if !kernelAtLeast(major, minor, 5, 8) {
+	// RHEL 8 stays on 4.18 with the eBPF features the observer needs backported.
+	rhel8 := major == 4 && minor == 18 && strings.Contains(host.KernelVersion, ".el8")
+	if !rhel8 && !kernelAtLeast(major, minor, 5, 8) {
 		return Status{State: StateUnavailable, Reason: "unsupported_kernel", Detail: host.KernelVersion}
 	}
 	if !host.BTF {
