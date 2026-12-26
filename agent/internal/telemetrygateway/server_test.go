@@ -5,7 +5,9 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
 )
 
 type recordingForwarder struct {
@@ -151,5 +153,29 @@ func TestServerRejectsForgedEBPFSource(t *testing.T) {
 	server.handleOTLP("traces")(resp, req)
 	if resp.Code != http.StatusForbidden || forwarder.signal != "" {
 		t.Fatalf("status=%d forwarded=%q, want rejection", resp.Code, forwarder.signal)
+	}
+}
+
+type lateResolver struct {
+	fakeIPResolver
+	started fakeIPResolver
+}
+
+func (l *lateResolver) Refresh(time.Time) error {
+	l.fakeIPResolver = l.started
+	return nil
+}
+
+func TestGatewayLooksAgainForAContainerThatJustStarted(t *testing.T) {
+	for source, want := range map[string]int{"192.0.2.1:1234": http.StatusOK, "192.0.2.3:1234": http.StatusForbidden} {
+		server := New(":0", &recordingForwarder{}, &lateResolver{started: fakeIPResolver{"192.0.2.1": "checkout"}}, nil, nil)
+		request := httptest.NewRequest(http.MethodPost, "/v1/logs", strings.NewReader("\x0a\x00"))
+		request.RemoteAddr = source
+		request.Header.Set("Content-Type", "application/x-protobuf")
+		response := httptest.NewRecorder()
+		server.handleOTLP("logs")(response, request)
+		if response.Code != want {
+			t.Fatalf("%s: status = %d, want %d: %s", source, response.Code, want, response.Body)
+		}
 	}
 }

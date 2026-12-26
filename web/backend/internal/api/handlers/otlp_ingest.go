@@ -215,6 +215,12 @@ func (h *OTLPIngestHandler) IngestTraces(c *fiber.Ctx) error {
 		}
 	}
 
+	spans, requests, fresh, err := h.reqRepo.KeepOneSource(principal.AgentID, spans, requests)
+	if err != nil {
+		log.Printf("[OTLP] failed to compare request sources for %s: %v", principal.Name, err)
+		return storeError(c, err)
+	}
+
 	insertedSpans, err := h.spanRepo.CreateBatch(spans)
 	if err != nil {
 		log.Printf("[OTLP] failed to store spans for %s: %v", principal.Name, err)
@@ -227,7 +233,7 @@ func (h *OTLPIngestHandler) IngestTraces(c *fiber.Ctx) error {
 		return storeError(c, err)
 	}
 	if insertedRequests > 0 {
-		h.apiRequestHandler.evaluateApiRequestAlerts(principal.ServiceID, principal.AgentID, requests)
+		h.apiRequestHandler.evaluateApiRequestAlerts(principal.ServiceID, principal.AgentID, fresh)
 	}
 
 	if len(spans) > 0 {

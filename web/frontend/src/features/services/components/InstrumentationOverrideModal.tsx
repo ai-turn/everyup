@@ -160,6 +160,7 @@ export function InstrumentationOverrideModal({ agent, onClose, onAddApi }: Props
   const verifyCommand = `sudo everyup-otel verify ${shellQuote(composePath.trim() || './docker-compose.yml')}`;
   const statusCommand = `sudo everyup-otel status ${shellQuote(composePath.trim() || './docker-compose.yml')}`;
   const rollbackCommand = `sudo everyup-otel rollback ${shellQuote(composePath.trim() || './docker-compose.yml')}`;
+  const removeCommand = `sudo everyup-otel remove ${shellQuote(composePath.trim() || './docker-compose.yml')}`;
 
   return (
     // 다른 모달과 같은 네이티브 <dialog> 틀이다(DESIGN.md §7): 위 고정, 머리(제목 + 닫기), 본문(modal-body)만 스크롤, 바닥 줄에 [닫기][변경 사항 확인].
@@ -264,7 +265,7 @@ export function InstrumentationOverrideModal({ agent, onClose, onAddApi }: Props
 
               {plan && <div className="space-y-label" aria-label="상세 수집 변경 미리보기">
                 <p className="type-label text-text">재시작 대상: {targets.map(target => target.name).join(', ')}</p>
-                <p className="type-body text-text-muted">선택한 컨테이너에 Java agent 또는 Node preload, OTLP 전송 설정, 주입 파일 볼륨과 모니터링 네트워크를 추가합니다. 다른 컨테이너의 기존 설정은 유지합니다.</p>
+                <p className="type-body text-text-muted">선택한 컨테이너에 Java agent 또는 Node preload, OTLP 전송 설정, 주입 파일 볼륨을 추가하고, 이 프로젝트와 Docker Collector만 쓰는 네트워크에 연결합니다. 지금 쓰는 네트워크와 다른 컨테이너의 설정은 그대로 유지합니다.</p>
                 <p className="type-body text-text-muted">먼저 서버 미리보기 명령으로 실제 Compose를 검증한 뒤 적용하세요. 실행 기록은 1시간 내 시작할 수 있으며, 적용·실패·복구 결과가 아래에 표시됩니다.</p>
                 <CommandRow label="서버 변경 미리보기" command={planCommand} onCopy={copy} />
               </div>}
@@ -300,6 +301,7 @@ export function InstrumentationOverrideModal({ agent, onClose, onAddApi }: Props
                   <CommandRow label="상태 확인" command={statusCommand} onCopy={copy} />
                   <CommandRow label="다시 검증" command={verifyCommand} onCopy={copy} />
                   <CommandRow label="직전 설정으로 되돌리기" command={rollbackCommand} onCopy={copy} />
+                  <CommandRow label="상세 수집 해제" command={removeCommand} onCopy={copy} />
                 </div>
               </details>
 

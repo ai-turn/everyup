@@ -26,6 +26,9 @@ printf '%s\n' "$*" >> "$CALLS"
 for last do :; done
 case "$*" in
  *'config --services'*) printf 'app\nother\n' ;;
+ *' config') printf 'name: demo\nservices:\n  app:\n    networks:\n      default: null\n  other:\n    networks:\n      back: null\nnetworks:\n  default:\n    name: demo_default\n' ;;
+ *'network ls'*) echo everyup-app-demo ;;
+ *'network inspect --format'*) echo everyup-agent ;;
  *'ps -q'*) echo "$last" ;;
  *'State.Running'*) echo true ;;
  *'State.Health'*) echo none ;;
@@ -40,7 +43,7 @@ case "$*" in
    echo EVERYUP_CAPTURE_BODIES=false
    if [ "${FAIL_VERIFY:-}" != true ]; then echo 'NODE_OPTIONS=--require /everyup/node/register.js'; fi ;;
  *'.Mounts'*) echo /everyup ;;
- *'NetworkSettings.Networks'*) echo everyup-monitoring ;;
+ *'NetworkSettings.Networks'*) if [ "$last" != everyup-agent ]; then echo everyup-app-demo; fi ;;
  *'up -d'*) if [ "${FAIL_UP:-}" = true ]; then exit 1; fi ;;
 esac
 DOCKER
@@ -52,6 +55,7 @@ chmod +x "$work/bin/"*
 printf 'services:\n  app:\n    image: test\n' > "$work/app/compose.yml"
 sh "$work/helper" plan "$work/app/compose.yml" --project=demo app=node > "$work/plan"
 grep -F 'Restart: app=node' "$work/plan"
+grep -F 'join everyup-app-demo' "$work/plan"
 test ! -e "$work/app/docker-compose.everyup.yml"
 test ! -e "$work/app/.everyup"
 if grep -E 'up -d|network create|volume create|^run ' "$CALLS"; then exit 1; fi
@@ -64,11 +68,21 @@ if grep -F 'up -d' "$CALLS"; then exit 1; fi
 test ! -e "$work/app/docker-compose.everyup.yml"
 
 sh "$work/helper" apply "$work/app/compose.yml" --project=demo other=node
+if grep -F 'default: {}' "$work/app/docker-compose.everyup.yml"; then exit 1; fi
+# Written before each project had its own network: re-applying another service moves it.
+sed -i "s/everyup-collector:/everyup-monitoring:/" "$work/app/docker-compose.everyup.yml"
 : > "$CALLS"
 sh "$work/helper" apply "$work/app/compose.yml" --project=demo --report=agent_test/run app=node
 grep -F "  'other':" "$work/app/docker-compose.everyup.yml"
 grep -F "  'app':" "$work/app/docker-compose.everyup.yml"
 grep -F "OTEL_SERVICE_NAME: 'demo/app'" "$work/app/docker-compose.everyup.yml"
+if grep -F everyup-monitoring "$work/app/docker-compose.everyup.yml"; then exit 1; fi
+test "$(grep -c -F '      everyup-collector: {}' "$work/app/docker-compose.everyup.yml")" = 2
+# app only has the implicit default network, which the override must not take away.
+test "$(grep -c -F '      default: {}' "$work/app/docker-compose.everyup.yml")" = 1
+grep -A1 -F '      default: {}' "$work/app/docker-compose.everyup.yml" | grep -F everyup-collector
+grep -F "name: 'everyup-app-demo'" "$work/app/docker-compose.everyup.yml"
+grep -F 'network connect --alias everyup-agent everyup-app-demo everyup-agent' "$CALLS"
 grep 'up -d.* app$' "$CALLS"
 if grep 'up -d.* other' "$CALLS"; then exit 1; fi
 grep -F '"status":"verified"' "$CALLS"
@@ -88,6 +102,20 @@ test ! -d "$work/app/.everyup-otel.lock"
 : > "$CALLS"
 if FAIL_UP=true sh "$work/helper" apply "$work/app/compose.yml" --project=demo --report=agent_test/run3 app=node; then exit 1; fi
 grep -F '"status":"rollback_failed","reason":"restart_failed"' "$CALLS"
+
+: > "$CALLS"
+sh "$work/helper" reconnect
+grep -F 'network connect --alias everyup-agent everyup-app-demo everyup-agent' "$CALLS"
+
+sh "$work/helper" apply "$work/app/compose.yml" --project=demo --report=agent_test/run4 app=node
+: > "$CALLS"
+sh "$work/helper" remove "$work/app/compose.yml"
+grep 'compose.yml up -d.* other app' "$CALLS" || grep 'compose.yml up -d.* app other' "$CALLS"
+if grep -F 'docker-compose.everyup.yml up' "$CALLS"; then exit 1; fi
+test ! -e "$work/app/docker-compose.everyup.yml"
+test ! -e "$work/app/.everyup"
+grep -F 'network rm everyup-app-demo' "$CALLS"
+grep -F '"status":"rolled_back"' "$CALLS"
 `
 	var shell []string
 	if sh, err := exec.LookPath("sh"); err == nil {

@@ -2,6 +2,7 @@ package telemetrygateway
 
 import (
 	"testing"
+	"time"
 
 	collectorlogspb "go.opentelemetry.io/proto/otlp/collector/logs/v1"
 	collectormetricspb "go.opentelemetry.io/proto/otlp/collector/metrics/v1"
@@ -27,6 +28,8 @@ func (f fakeIPResolver) ServiceNameByIP(ip string) (string, bool) {
 	name, ok := f[ip]
 	return name, ok
 }
+
+func (f fakeIPResolver) Refresh(time.Time) error { return nil }
 
 func (f fakeIPResolver) IsObserverIP(ip string) bool {
 	return f[ip] == "everyup-ebpf"

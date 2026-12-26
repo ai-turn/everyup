@@ -119,6 +119,11 @@ func New(cfg config.Config) (*Agent, error) {
 	if cfg.TelemetryGatewayEnabled && web != nil && web.Enabled() {
 		var resolver telemetrygateway.ServiceResolver
 		if docker != nil {
+			ipIndex.load = func() (map[string]string, map[string]bool, error) {
+				ctx, cancel := context.WithTimeout(context.Background(), cfg.HTTPTimeout)
+				defer cancel()
+				return docker.ServiceIPMap(ctx)
+			}
 			resolver = ipIndex
 		}
 		gateway = telemetrygateway.New(cfg.TelemetryGatewayListenAddr, web, resolver, pidIndex, traced)
@@ -526,12 +531,10 @@ func (a *Agent) refreshServiceIPIndex(ctx context.Context) {
 	if a.gateway == nil || a.docker == nil || a.ipIndex == nil {
 		return
 	}
-	m, observerIPs, err := a.docker.ServiceIPMap(ctx)
-	if err != nil {
+	if err := a.ipIndex.Refresh(time.Now()); err != nil {
 		log.Printf("service IP index refresh failed: %v", err)
 		return
 	}
-	a.ipIndex.replace(m, observerIPs)
 
 	if a.pidIndex == nil {
 		return
