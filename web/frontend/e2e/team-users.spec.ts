@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { copySecret } from './fixtures/copy';
 
 // 사용자·역할(팀 기능 1). 데모의 사용자 목록은 메모리에만 있어(src/mocks/users.ts) 새로 불러오면 초대가 사라진다.
 // 그래서 초대 링크는 페이지를 다시 불러오지 않고 앱 안에서 연다(history + popstate, 라우터가 그대로 받는다).
@@ -41,7 +42,7 @@ test('an admin invites a viewer, the invitee accepts, and the app turns read-onl
   await panel(page).getByRole('button', { name: '닫기' }).first().click();
   const uncopied = page.getByRole('dialog', { name: '초대 링크를 복사하지 않았습니다' });
   await uncopied.getByRole('button', { name: '돌아가기' }).click();
-  await panel(page).getByRole('button', { name: '링크 복사' }).click();
+  await copySecret(panel(page).getByRole('button', { name: '링크 복사' }));
   await panel(page).getByRole('button', { name: '닫기' }).last().click();
   await expect(panel(page)).toHaveCount(0);
 
@@ -153,7 +154,7 @@ test('row menus follow the account state, and the admin cannot lock themself out
   await page.getByRole('menuitem', { name: '비밀번호 재설정 링크 만들기' }).click();
   await expect(page.getByLabel('재설정 링크', { exact: true })).toHaveText(/^http.*\/everyup\/demo\/reset\//);
   const reset = page.getByRole('dialog', { name: '비밀번호 재설정 링크' });
-  await reset.getByRole('button', { name: '링크 복사' }).click();
+  await copySecret(reset.getByRole('button', { name: '링크 복사' }));
   await reset.getByRole('button', { name: '닫기' }).last().click();
   await expect(reset).toHaveCount(0);
 
@@ -163,7 +164,7 @@ test('row menus follow the account state, and the admin cannot lock themself out
   const relink = page.getByRole('dialog', { name: '새 링크를 만들까요?' });
   await expect(relink).toContainText('이미 보낸 링크는 바로 쓸 수 없게 됩니다');
   await relink.getByRole('button', { name: '새 링크 만들기' }).click();
-  await reset.getByRole('button', { name: '링크 복사' }).click();
+  await copySecret(reset.getByRole('button', { name: '링크 복사' }));
   await reset.getByRole('button', { name: '닫기' }).last().click();
 
   // 비활성 행은 다시 활성화와 삭제만 있다.
@@ -185,7 +186,7 @@ test('a temporary password needs a name and a real email, and is handed over wit
   await panel(page).getByLabel('이메일').fill('sua@example.com');
   await panel(page).getByRole('button', { name: '초대' }).click();
   await expect(panel(page).getByText('이 컴퓨터에서만 열리는 주소입니다.', { exact: false })).toBeVisible();
-  await panel(page).getByRole('button', { name: '로그인 정보 복사' }).click();
+  await copySecret(panel(page).getByRole('button', { name: '로그인 정보 복사' }));
   expect((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n'))
     .toMatch(/^접속 주소: http:\/\/127\.0\.0\.1:\d+\/everyup\/demo\/\n이메일: sua@example\.com\n임시 비밀번호: demo-temporary-pw$/);
   await panel(page).getByRole('button', { name: '닫기' }).last().click();
@@ -195,7 +196,7 @@ test('a temporary password needs a name and a real email, and is handed over wit
   await page.getByRole('button', { name: '사용자 초대' }).click();
   await panel(page).getByLabel('이메일').fill('doyun@example.com');
   await panel(page).getByRole('button', { name: '초대' }).click();
-  await panel(page).getByRole('button', { name: '링크 복사' }).click();
+  await copySecret(panel(page).getByRole('button', { name: '링크 복사' }));
   await panel(page).getByRole('button', { name: '닫기' }).last().click();
   await page.getByRole('button', { name: 'doyun@example.com 더보기' }).click();
   await expect(page.getByRole('menuitem')).toHaveText(['역할 바꾸기', '초대 링크 다시 만들기', '초대 취소']);
