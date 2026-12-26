@@ -569,9 +569,10 @@ test('a rotated key stays on screen through a reload of the server data until cl
     else await appHeader(page).locator('summary').click();
     await page.locator('#main-content').getByRole('button', { name: 'API Key 재발급' }).click();
     // 앱과 인프라 모두 확인 창 버튼이 `API Key 재발급`으로 끝난다.
-    // 앱은 키를, 인프라는 키가 든 설치 명령을 보인다.
     await page.getByRole('dialog', { name: /API Key를 재발급할까요\?$/ }).getByRole('button', { name: /재발급$/ }).click();
     const shown = page.getByRole('dialog', { name: 'API Key 재발급' });
+    // 앱은 키를, 인프라는 키가 든 설치 명령을 보인다. 이 시험의 주소는 루프백이라 명령에 넣을 주소를 적는다.
+    if (folded) await shown.getByRole('textbox', { name: 'EveryUp 외부 연결 주소' }).fill('https://monitor.example.com');
     await expect(shown.getByText(key)).toBeVisible();
     // 화면이 다시 보이면 서버 데이터를 다시 불러온다. 한 번만 보이는 키는 그대로 남는다.
     const reads = state.serverReads();
