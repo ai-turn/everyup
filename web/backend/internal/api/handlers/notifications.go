@@ -198,10 +198,14 @@ func (h *NotificationHandler) Test(c *fiber.Ctx) error {
 
 	provider, err := alerter.NewProvider(channel.Type, channel.Config)
 	if err != nil {
+		code := validationErrorCode(err)
+		if code == ErrCodeValidation {
+			code = "INVALID_CONFIG"
+		}
 		return c.Status(400).JSON(fiber.Map{
 			"success": false,
 			"error": fiber.Map{
-				"code":    "INVALID_CONFIG",
+				"code":    code,
 				"message": err.Error(),
 			},
 		})

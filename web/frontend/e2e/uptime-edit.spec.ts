@@ -13,9 +13,9 @@ for (const type of ['http', 'tcp'] as const) {
     const dialog = page.getByRole('dialog', { name: '업타임 모니터 수정' });
     const name = dialog.getByRole('textbox', { name: '이름', exact: true });
     await expect(name).toHaveValue('Custom');
-    await expect(dialog.getByRole('combobox')).toBeDisabled();
+    await expect(dialog.getByRole('combobox', { name: '방식' })).toBeDisabled();
     await expect(dialog.getByRole('textbox', { name: type === 'http' ? 'URL' : '호스트', exact: true })).toHaveValue(state.monitors[0].url);
-    if (type === 'tcp') await expect(dialog.getByRole('spinbutton', { name: '포트 (1~65535)', exact: true })).toHaveValue('6443');
+    if (type === 'tcp') await expect(dialog.getByRole('spinbutton', { name: '포트', exact: true })).toHaveValue('6443');
     await expect(dialog.getByRole('spinbutton', { name: '확인 주기 (초, 5 이상)' })).toHaveValue('45');
     await expect(dialog.getByRole('spinbutton', { name: '타임아웃 (초, 0.1 이상)' })).toHaveValue('3.2');
     await name.fill('Discard');

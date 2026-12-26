@@ -29,7 +29,7 @@ const items = computed<Item[]>(() =>
           q: 'Docker 없이도 쓸 수 있나요?',
           a: [
             'Web을 컨테이너로 실행하므로 대시보드 서버에는 Docker가 필요합니다. 모니터링할 서버에는 Docker가 없어도 됩니다.',
-            '웹사이트와 포트는 Web만 있어도 HTTP·TCP·Ping 체크로 지켜보고, 정기 작업은 하트비트로 확인합니다. Docker 밖에서 도는 앱은 로그·트레이스·메트릭을 OpenTelemetry로 Web에 바로 보내고, 서버의 CPU·메모리·디스크는 OpenTelemetry Collector가 보냅니다.',
+            '웹 주소와 포트는 Web만 있어도 확인할 수 있고, 정기 작업은 하트비트로 확인합니다. Docker 밖에서 도는 앱은 로그·트레이스·메트릭을 OpenTelemetry로 Web에 바로 보내고, 서버의 CPU·메모리·디스크는 OpenTelemetry Collector가 보냅니다.',
           ],
           links: [
             { text: '업타임 모니터 추가하기', href: '/guide/uptime-monitors' },
@@ -71,7 +71,7 @@ const items = computed<Item[]>(() =>
           q: 'Can I use it without Docker?',
           a: [
             'The dashboard server needs Docker, because Web runs as a container. The servers you monitor do not need Docker.',
-            'Web alone checks sites and ports over HTTP, TCP, or Ping, and watches scheduled jobs with heartbeats. Apps outside Docker send logs, traces, and metrics to Web directly with OpenTelemetry, and an OpenTelemetry Collector sends a server’s CPU, memory, and disk.',
+            'Web alone checks web addresses, ports, and hosts (by ping), and watches scheduled jobs with heartbeats. Apps outside Docker send logs, traces, and metrics to Web directly with OpenTelemetry, and an OpenTelemetry Collector sends a server’s CPU, memory, and disk.',
           ],
           links: [
             { text: 'Add an uptime monitor', href: '/guide/uptime-monitors' },

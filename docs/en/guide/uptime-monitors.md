@@ -1,6 +1,6 @@
 # Uptime monitors
 
-Uptime monitors check public URLs, TCP ports, and hosts (by ping) on a schedule. Web performs
+Uptime monitors check web addresses, server ports, and hosts (by ping) on a schedule. Web performs
 the checks, so the target does not need a Collector. Container status comes from the
 [Docker Collector](./quickstart#docker) and appears in the server's **컨테이너** (Containers) tab; you do not need to add
 containers again as uptime monitors. When a container goes down, the [Container down](./notifications#container-down) rule,
@@ -16,14 +16,15 @@ It is on by default. If no alert channel is enabled yet, alerts start once you a
 | Field | Description |
 | --- | --- |
 | **이름** (Name) | Shown on screen and in alerts |
-| **방식** (Type) | **HTTP**, **TCP**, **Ping (ICMP)**, or [**하트비트** (Heartbeat)](#heartbeat). It cannot be changed later. |
-| **URL** | For HTTP, the full address to check (e.g. `https://api.example.com/health`) |
-| **호스트** (Host), **포트** (Port) | For TCP, the host and port to connect to (default 443). Ping takes only a host. |
+| **방식** (Type) | **웹 주소 (HTTP)** (Web address), [**포트** (Port)](#port), **Ping**, or [**하트비트** (Heartbeat)](#heartbeat). It cannot be changed later. |
+| **URL** | For a web address, the full address to check (e.g. `https://api.example.com/health`) |
+| **호스트** (Host) | For a port or ping, the name or IP address of the server (e.g. `10.0.0.5`) |
+| **확인할 서비스** (Service to check), **포트** (Port) | For a port, pick SMB, Remote Desktop, SSH, or a database and the port is filled in. If yours is not listed, type the number. |
 | **확인 주기** (Check interval) | In seconds. Default 30, minimum 5. |
-| **기대 상태 코드** (Expected status code) | An HTTP response passes when its code matches this value. Default 200. |
+| **기대 상태 코드** (Expected status code) | A web address passes when its code matches this value. Default 200. |
 | **타임아웃** (Timeout) | A check fails if there is no response in this time. Default 5 seconds. |
 
-A TCP check passes when the connection succeeds.
+A port check passes when the connection succeeds. It does not log in, so it needs no account.
 A ping check passes when one echo request gets a reply within the timeout.
 
 ::: tip If Ping fails, check socket permissions
@@ -35,9 +36,27 @@ binary run directly on Windows fails with **이 환경에서는 Ping을 보낼 �
 run ping monitors from the Docker image.
 :::
 
+### Servers without an HTTP health check {#port}
+
+For a server that runs no web service, set **방식** (Type) to **포트** (Port) and check a port the server always keeps open.
+
+| Server | Service to check |
+| --- | --- |
+| Windows server | **원격 데스크톱** (Remote Desktop, 3389), or **SMB** (445) if it shares files |
+| Linux server | **SSH** (22) |
+| Database | **PostgreSQL** (5432), **MySQL** (3306), **SQL Server** (1433), **Redis** (6379) |
+
+The Windows firewall often blocks ping, so a port check is more reliable there. If the server is on a private
+network, set up [Checking internal addresses](#private-addresses) first.
+
+::: warning Do not open SMB to the internet
+Keep SMB (445) and Remote Desktop (3389) reachable from the internal network only. Never open the firewall to the
+internet so that EveryUp can check them.
+:::
+
 ### HTTP advanced settings {#http-advanced}
 
-Expand **고급** (Advanced) on an HTTP monitor to change the fields below. While it is folded, any
+Expand **고급** (Advanced) on a web address monitor to change the fields below. While it is folded, any
 setting that differs from the default is summarized next to **고급**.
 
 | Field | Description |
@@ -66,14 +85,19 @@ network, add this to `.env` next to `docker-compose.yml` and run `docker compose
 EVERYUP_ALLOW_PRIVATE_NETWORKS=true
 ```
 
-The setting applies to uptime monitors (HTTP, TCP, and ping) and to the webhook, email (SMTP), and
+The setting applies to uptime monitors (web address, port, and ping) and to the webhook, email (SMTP), and
 ntfy addresses of [notification channels](./notifications), so an office SMTP relay or a LAN ntfy
 server works too.
 
 Link-local addresses
 (`169.254.0.0/16`, `fe80::/10`) and cloud metadata addresses (`169.254.169.254`, `fd00:ec2::254`,
 `100.100.100.200`) are always rejected. Without the setting, entering an internal address makes the
-add form explain how to enable it. Monitor internal services that the Web container cannot reach
+add form explain how to enable it.
+
+If you enter a name such as `db01`, the EveryUp container must be able to resolve it. If you see **주소를 찾지 못했습니다**
+(Address not found), enter the IP address instead.
+
+Monitor internal services that the Web container cannot reach
 with the [Docker Collector](./quickstart#docker).
 
 ## Status and management

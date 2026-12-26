@@ -1019,6 +1019,8 @@ function guardMockUptimeTarget(input: Partial<UptimeMonitorInput>) {
   try { if (input.url) host = new URL(input.url).hostname; } catch { /* 형식 오류는 폼이 먼저 잡는다 */ }
   if (/^(169\.254\.|\[?fe80:|\[?fd00:ec2::254)/i.test(host)) throw new ApiError(`${host} is a link-local or cloud metadata address and is always blocked`, 'METADATA_TARGET_BLOCKED', 400);
   if (/^(localhost$|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1\]?$)/i.test(host)) throw new ApiError(`${host} is a private address (set EVERYUP_ALLOW_PRIVATE_NETWORKS=true to allow)`, 'PRIVATE_TARGET_BLOCKED', 400);
+  // 점이 없는 이름(db01)은 데모 서버가 찾지 못한다.
+  if (/^[a-z][\w-]*$/i.test(host)) throw new ApiError(`failed to resolve hostname '${host}': no such host`, 'TARGET_NOT_FOUND', 400);
 }
 
 const infrastructureSourceRequired = (): never => { throw new ApiError('choose the infrastructure source: docker or otel', 'INFRASTRUCTURE_SOURCE_REQUIRED', 409); };

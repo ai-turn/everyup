@@ -25,7 +25,7 @@ const link = (path: string) => withBase((ko.value ? '' : '/en') + path)
     <VPButton tag="a" size="medium" theme="brand" :text="ko ? '시작하기' : 'Get started'" :href="(ko ? '' : '/en') + '/guide/quickstart'" />
     <nav class="home-closing-links" :aria-label="ko ? '모니터링할 서버에 Docker가 없을 때' : 'No Docker on the monitored server'">
       <span>{{ ko ? '모니터링할 서버에 Docker가 없다면:' : 'No Docker on the monitored server:' }}</span>
-      <a :href="link('/guide/uptime-monitors')">{{ ko ? '공개 URL·TCP 포트 체크' : 'Public URLs and TCP ports' }}</a>
+      <a :href="link('/guide/uptime-monitors')">{{ ko ? '웹 주소·포트 체크' : 'Web addresses and ports' }}</a>
       <a :href="link('/guide/monitoring-setup') + '#direct-otel'">{{ ko ? 'Docker 밖의 앱 연결' : 'Apps outside Docker' }}</a>
     </nav>
   </section>

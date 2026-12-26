@@ -29,7 +29,7 @@ export type MonitorDraft = {
 };
 
 export const EMPTY_DRAFT: MonitorDraft = {
-  name: '', type: 'http', target: '', port: '443', expectedStatus: '200', interval: '30', timeout: '5',
+  name: '', type: 'http', target: '', port: '', expectedStatus: '200', interval: '30', timeout: '5',
   method: 'GET', headers: '', body: '', keyword: '', keywordMode: 'contains', keywordCaseSensitive: false,
   every: '1', everyUnit: 'day', grace: '30', graceUnit: 'min',
 };
@@ -83,7 +83,8 @@ export function validate(draft: MonitorDraft): DraftErrors {
     if (!parseHeaders(draft.headers)) errors.headers = '한 줄에 하나씩 "이름: 값" 형식으로 입력하세요';
   } else {
     if (!draft.target.trim()) errors.target = '호스트를 입력하세요';
-    if (draft.type === 'tcp' && !isInteger(draft.port, 1, 65535)) errors.port = '1~65535 사이의 포트를 입력하세요';
+    if (draft.type === 'tcp' && !draft.port.trim()) errors.port = '확인할 서비스를 고르거나 포트를 입력하세요';
+    else if (draft.type === 'tcp' && !isInteger(draft.port, 1, 65535)) errors.port = '1~65535 사이의 포트를 입력하세요';
   }
   if (!isInteger(draft.interval, 5)) errors.interval = '5초 이상의 정수를 입력하세요';
   if (!(Number(draft.timeout) >= 0.1)) errors.timeout = '0.1초 이상으로 입력하세요';
@@ -99,7 +100,7 @@ export function draftOf(monitor: UptimeMonitor): MonitorDraft {
     name: monitor.name,
     type: monitor.type,
     target: monitor.url,
-    port: String(monitor.port ?? 443),
+    port: String(monitor.port ?? ''),
     expectedStatus: String(monitor.expectedStatus || 200),
     interval: String(monitor.interval),
     timeout: String(monitor.timeout / 1000),

@@ -30,7 +30,7 @@ own page. Overview and alerts cover both paths per server.
 | Feature | What you can inspect | Required setup |
 | --- | --- | --- |
 | Overview | Active outages, check response times, uptime monitors, servers to look at, recent incidents | Connect monitoring targets |
-| Uptime | HTTP, TCP, and Ping checks and heartbeats from the uptime monitors you add | [Add uptime monitors](./uptime-monitors) |
+| Uptime | Web address, port, and ping checks and heartbeats from the uptime monitors you add | [Add uptime monitors](./uptime-monitors) |
 | API response times and traces | Request count, error rate, response time trends, spans | [Connect the app directly through OpenTelemetry](./monitoring-setup#direct-otel) or the [eBPF Observer](./ebpf-observer) installed with the Docker Collector |
 | API status | Request method, path, and status code parsed from access logs | App or proxy access-log output on a server with a Docker Collector |
 | Header and body capture | Request details and captured bodies | [Language-specific instrumentation](./otel-instrumentation). Automatic body capture is opt-in for Node.js. |
@@ -55,7 +55,7 @@ Pick a theme by expanding **테마** (Theme) in **환경 설정** (Settings) ›
 
 | Data | Source |
 | --- | --- |
-| HTTP, TCP, and Ping check results and response times | Uptime monitor checks run by Web |
+| Web address, port, and ping check results and response times | Uptime monitor checks run by Web |
 | App logs, traces, metrics | App OpenTelemetry SDK → Web OTLP Endpoint |
 | Host CPU, memory, disk, network | Standard OpenTelemetry Collector |
 

@@ -2,6 +2,7 @@ package handlers_test
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/aiturn/everyup/internal/database"
@@ -55,6 +56,7 @@ func TestUptimeMonitorHTTPOptions(t *testing.T) {
 	for url, code := range map[string]string{
 		"http://127.0.0.1:8080/":         "PRIVATE_TARGET_BLOCKED",
 		"http://169.254.169.254/latest/": "METADATA_TARGET_BLOCKED",
+		"http://db01.invalid/":           "TARGET_NOT_FOUND",
 	} {
 		_, res := ts.doRequest(t, "POST", "/api/v1/services", map[string]interface{}{"name": "internal", "type": "http", "url": url}, auth...)
 		if res.Success || res.Error == nil || res.Error.Code != code {
@@ -79,6 +81,10 @@ func TestNotificationChannelsFollowPrivateSwitch(t *testing.T) {
 
 	if _, res := ts.doRequest(t, "POST", "/api/v1/notifications", webhook, auth...); res.Success || res.Error.Code != "PRIVATE_TARGET_BLOCKED" {
 		t.Fatalf("private webhook without the switch: %+v", res.Error)
+	}
+	unknown := map[string]interface{}{"name": "typo", "type": "webhook", "config": map[string]string{"url": "http://db01.invalid/hook"}}
+	if _, res := ts.doRequest(t, "POST", "/api/v1/notifications", unknown, auth...); res.Success || res.Error.Code != "TARGET_NOT_FOUND" || !strings.Contains(res.Error.Message, "'db01.invalid'") {
+		t.Fatalf("webhook to a name that does not resolve: %+v", res.Error)
 	}
 	netguard.AllowPrivate = true
 	t.Cleanup(func() { netguard.AllowPrivate = false })

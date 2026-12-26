@@ -64,11 +64,11 @@ test('certificate expiry and expected status show in the header, and the status 
   expect(put?.body).toMatchObject({ expectedStatus: 204 });
 });
 
-test('TCP monitors have no expected status field or header entry', async ({ page }) => {
+test('port monitors have no expected status field or header entry', async ({ page }) => {
   await uptimeFixture(page);
   await page.goto('./servers/server-1/monitors/tcp-monitor');
   const header = page.locator('#main-content header').first();
-  await expect(header).toContainText('TCP · 확인 주기');
+  await expect(header).toContainText('포트 · 확인 주기');
   await expect(header).not.toContainText('기대 상태 코드');
   await page.getByRole('button', { name: '수정', exact: true }).click();
   await expect(page.getByRole('dialog', { name: '업타임 모니터 수정' }).getByRole('spinbutton', { name: '기대 상태 코드' })).toHaveCount(0);

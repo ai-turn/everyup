@@ -1,16 +1,18 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { Button, Input, OptionText, Select, IconButton, Textarea } from '../../../components/common';
+import { Button, COPY_ACTION_SUBTLE, CopyButton, Input, OptionText, Select, IconButton, Textarea } from '../../../components/common';
 import { SCRIM_MODAL_DIALOG, backdropDismiss } from '../../../hooks/useOverlay';
 import { useModalDialog } from '../../../hooks/useModalDialog';
 import { useLeaveGuard } from '../../../hooks/useLeaveGuard';
 import { hasChanges } from '../../../utils/hasChanges';
 import { api, type UptimeKeywordMode, type UptimeMonitor, type UptimeMonitorInput, type UptimeMonitorType } from '../../../services/api';
 import { ApiError, getErrorMessage } from '../../../utils/errors';
+import { ALLOW_PRIVATE_SETTING } from '../../../utils/addressErrors';
+import { copyOrWarn } from '../../../hooks/useClipboardCopy';
 import { Field } from '../../alerts/components/FormLayout';
 import { ApplyScope } from '../../connections/ApplyScope';
 import { APPLY_SCOPE, connectAction } from '../../connections/connectCopy';
-import { UNIT_LABEL, type TimeUnit } from '../monitorKind';
+import { KNOWN_PORTS, MONITOR_TYPE_OPTIONS, portName, UNIT_LABEL, type TimeUnit } from '../monitorKind';
 import { advancedSummary, BODY_METHODS, draftOf, EMPTY_DRAFT, FIELD_ORDER, inputOf, validate, type DraftErrors, type MonitorDraft } from '../monitorDraft';
 import { ChevronDown, Plus, X } from 'lucide-react';
 
@@ -23,7 +25,7 @@ const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'];
 /** 서버가 인증류 헤더 값을 가리는 표시. 그대로 저장하면 원래 값이 유지된다. */
 const MASKED = '***';
 /** 서버가 주소를 거부한 오류. 문구(내부 주소는 켜는 방법까지)는 공용 오류 매핑에 있고, 여기서는 주소 칸 아래에 둔다. */
-const TARGET_ERROR_CODES = new Set(['PRIVATE_TARGET_BLOCKED', 'METADATA_TARGET_BLOCKED']);
+const TARGET_ERROR_CODES = new Set(['PRIVATE_TARGET_BLOCKED', 'METADATA_TARGET_BLOCKED', 'TARGET_NOT_FOUND']);
 
 type FieldsProps = {
   draft: MonitorDraft; errors: DraftErrors; fieldId: (key: keyof MonitorDraft) => string;
@@ -65,17 +67,51 @@ function PushFields({ draft, errors, fieldId, update }: FieldsProps) {
   );
 }
 
-/** HTTP·TCP·Ping의 대상·주기·타임아웃. */
+/** 포트 방식의 `무엇을`과 `몇 번`. 이름을 고르면 포트가 채워지고, 포트를 직접 적으면 이름이 따라온다. */
+function PortFields({ draft, errors, fieldId, update }: FieldsProps) {
+  const serviceId = useId();
+  const [custom, setCustom] = useState(false);
+  const known = portName(draft.port);
+  const service = known ? draft.port.trim() : custom || draft.port ? 'custom' : '';
+  const choose = (value: string) => {
+    setCustom(value === 'custom');
+    update('port', value === 'custom' ? '' : value);
+    if (value === 'custom') requestAnimationFrame(() => document.getElementById(fieldId('port'))?.focus());
+  };
+  return (
+    <div>
+      <div className="grid grid-cols-[minmax(0,1fr)_8rem] gap-3">
+        <Field label="확인할 서비스" htmlFor={serviceId}>
+          <Select id={serviceId} value={service} onChange={(event) => choose(event.target.value)}>
+            {!service && <option value="">선택하세요</option>}
+            {KNOWN_PORTS.map(([port, name]) => <option key={port} value={port}>{name}</option>)}
+            <option value="custom">직접 입력</option>
+          </Select>
+        </Field>
+        <Field label="포트" htmlFor={fieldId('port')} required>
+          <Input id={fieldId('port')} type="number" inputMode="numeric" placeholder="1~65535" invalid={Boolean(errors.port)} aria-describedby={`${fieldId('port')}-note`} value={draft.port} onChange={(event) => update('port', event.target.value)} />
+        </Field>
+      </div>
+      {/* 두 칸에 걸친 한 줄이라 포트 칸(8rem) 아래가 아니라 묶음 아래에 둔다. */}
+      <p id={`${fieldId('port')}-note`} className={`mt-intra type-body ${errors.port ? 'text-crit-text' : 'text-text-muted'}`}>
+        {errors.port ?? '로그인하지 않고 포트가 열려 있는지만 확인합니다.'}
+      </p>
+    </div>
+  );
+}
+
+/** 웹 주소·포트·Ping의 대상·주기·타임아웃. */
 function CheckFields({ draft, errors, fieldId, update }: FieldsProps) {
   return <>
-    <Field label={draft.type === 'http' ? 'URL' : '호스트'} htmlFor={fieldId('target')} required error={errors.target}>
-      <Input id={fieldId('target')} mono type={draft.type === 'http' ? 'url' : 'text'} invalid={Boolean(errors.target)} value={draft.target} onChange={(event) => update('target', event.target.value)} placeholder={draft.type === 'http' ? 'https://api.example.com/health' : 'db.example.com'} />
-    </Field>
-    {draft.type === 'tcp' && (
-      <Field label="포트 (1~65535)" htmlFor={fieldId('port')} required error={errors.port}>
-        <Input id={fieldId('port')} type="number" inputMode="numeric" invalid={Boolean(errors.port)} value={draft.port} onChange={(event) => update('port', event.target.value)} />
+    <div>
+      <Field label={draft.type === 'http' ? 'URL' : '호스트'} htmlFor={fieldId('target')} required error={errors.target}>
+        <Input id={fieldId('target')} mono type={draft.type === 'http' ? 'url' : 'text'} invalid={Boolean(errors.target)} value={draft.target} onChange={(event) => update('target', event.target.value)} placeholder={draft.type === 'http' ? 'https://api.example.com/health' : '10.0.0.5'} />
       </Field>
-    )}
+      {errors.target?.includes(ALLOW_PRIVATE_SETTING) && (
+        <CopyButton onCopy={() => copyOrWarn(ALLOW_PRIVATE_SETTING)} title=".env 설정 복사" className={COPY_ACTION_SUBTLE}>.env 설정 복사</CopyButton>
+      )}
+    </div>
+    {draft.type === 'tcp' && <PortFields draft={draft} errors={errors} fieldId={fieldId} update={update} />}
     {draft.type === 'http' && (
       <Field label="기대 상태 코드" htmlFor={fieldId('expectedStatus')} required error={errors.expectedStatus} hint="응답 코드가 이 값과 다르면 실패로 기록합니다.">
         <Input id={fieldId('expectedStatus')} type="number" inputMode="numeric" invalid={Boolean(errors.expectedStatus)} value={draft.expectedStatus} onChange={(event) => update('expectedStatus', event.target.value)} />
@@ -193,10 +229,7 @@ export function UptimeMonitorDialog({
           {/* 방식은 만든 뒤 바꿀 수 없다(저장된 기록의 뜻이 달라진다). 꺼진 이유를 칸 아래에 말한다. */}
           <Field label="방식" htmlFor={fieldId('type')} hint={monitor ? '만든 뒤에는 바꿀 수 없습니다.' : push ? '백업 같은 정기 작업이 끝날 때마다 EveryUp 주소를 호출합니다. 신호가 끊기면 장애로 기록합니다.' : undefined}>
             <Select id={fieldId('type')} aria-label="방식" value={draft.type} onChange={(event) => update('type', event.target.value as UptimeMonitorType)} disabled={Boolean(monitor)}>
-              <option value="http">HTTP</option>
-              <option value="tcp">TCP</option>
-              <option value="icmp">Ping (ICMP)</option>
-              <option value="push">하트비트 (작업이 신호를 보냄)</option>
+              {MONITOR_TYPE_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </Select>
           </Field>
           {push

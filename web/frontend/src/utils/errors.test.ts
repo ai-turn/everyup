@@ -18,3 +18,10 @@ test('a failed send says the channel reason when it is known, the generic advice
   expect(getErrorMessage(new ApiError('something odd', 'SEND_ERROR', 502)))
     .toBe('알림을 보내지 못했습니다. 채널 설정을 확인한 뒤 다시 시도하세요.');
 });
+
+test('an address the server refused names the host or the file to change', () => {
+  expect(getErrorMessage(new ApiError("failed to resolve hostname 'db01': lookup db01: no such host", 'TARGET_NOT_FOUND', 400)))
+    .toBe('db01의 주소를 찾지 못했습니다. EveryUp 컨테이너에서 찾을 수 있는 이름인지 확인하거나 IP 주소를 입력하세요.');
+  expect(getErrorMessage(new ApiError('10.0.0.5 is a private address', 'PRIVATE_TARGET_BLOCKED', 400)))
+    .toMatch(/docker-compose\.yml.*\.env.*EVERYUP_ALLOW_PRIVATE_NETWORKS=true.*docker compose up -d/);
+});

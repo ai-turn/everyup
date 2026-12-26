@@ -34,7 +34,7 @@ trends. Run **Web** on a dashboard server and install a Docker Collector on the 
 Choose which container state, logs, and host resources to collect, and use the eBPF Observer for API
 response times and traces. Application metrics require a separate export configuration.
 
-[Uptime monitors](https://ai-turn.github.io/everyup/en/guide/uptime-monitors) check sites and ports over HTTP, TCP, or Ping, and use
+[Uptime monitors](https://ai-turn.github.io/everyup/en/guide/uptime-monitors) check web addresses, ports, and hosts (by ping), and use
 heartbeats to check that scheduled jobs ran on time.
 Apps and servers outside Docker can [connect directly through OpenTelemetry](https://ai-turn.github.io/everyup/en/guide/monitoring-setup#direct-otel).
 Add one [notification channel](https://ai-turn.github.io/everyup/en/guide/notifications) and you are alerted when a server stops reporting or a container
@@ -73,7 +73,7 @@ method. For the full steps, see the
 | [Quick Start](https://ai-turn.github.io/everyup/en/guide/quickstart) | Start Web, add an uptime monitor, install the Docker Collector |
 | [Decide before you connect servers](https://ai-turn.github.io/everyup/en/guide/before-connecting) | Settings that are hard to change later: encryption key, public address and HTTPS, retention, backups |
 | [Monitoring setup](https://ai-turn.github.io/everyup/en/guide/monitoring-setup) | Diagnose collection, add capabilities, host metrics source, same-host merge, connect OpenTelemetry directly |
-| [Uptime monitors](https://ai-turn.github.io/everyup/en/guide/uptime-monitors) | HTTP, TCP, and Ping checks, and heartbeats for scheduled jobs |
+| [Uptime monitors](https://ai-turn.github.io/everyup/en/guide/uptime-monitors) | Web address, port, and ping checks, and heartbeats for scheduled jobs |
 | [Automatic eBPF Observer](https://ai-turn.github.io/everyup/en/guide/ebpf-observer) | API response times and traces without app changes, with host requirements |
 | [Header & body capture](https://ai-turn.github.io/everyup/en/guide/otel-instrumentation) | Request/response headers and bodies via OpenTelemetry |
 | [Notifications](https://ai-turn.github.io/everyup/en/guide/notifications) | Telegram / Discord / Slack / webhook / email / ntfy channels and alert rules |
