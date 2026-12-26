@@ -105,6 +105,7 @@ Docker 밖에서 실행되는 앱은 API 요청·로그·메트릭을 OpenTeleme
 | 데이터 | 대시보드에서 여는 경로 |
 | --- | --- |
 | 앱의 API 요청·트레이스, 로그, 메트릭 | **서버** › 서버 › **API 요청**·**로그**·**메트릭** 탭 › **앱 연결** |
+| 앱을 고치지 않고 읽는 [서버 로그](#server-logs) | **서버** › 서버 › **로그** 탭 › **앱 연결** |
 | 서버 자원 | **서버** › 서버 › **인프라** 탭 › **인프라 연결** |
 
 서버의 **개요** 탭에 있는 같은 이름의 버튼을 눌러도 같은 대화 상자가 열립니다. 트레이스는 따로 연결하지 않습니다.
@@ -112,13 +113,13 @@ Docker 밖에서 실행되는 앱은 API 요청·로그·메트릭을 OpenTeleme
 
 ### 앱 연결하기 {#connect-app}
 
-1. **앱 연결**을 누르고 앱 이름, 언어, 받을 데이터를 고릅니다. 데이터는 세 가지 모두 켜져 있습니다.
+1. **앱 연결**을 누르고 앱 이름, 연결 방법, 받을 데이터를 고릅니다. 데이터는 세 가지 모두 켜져 있습니다.
 2. 앱을 실행하는 운영체제를 고르고 화면의 순서대로 설치, 환경 변수, 실행을 진행합니다. **환경 변수 복사**로 전송 주소와
    API Key를 한 번에 복사할 수 있습니다. API Key는 이 창을 닫으면 다시 볼 수 없습니다.
 3. 앱에 요청을 한 번 보내고 **수신 확인**을 봅니다. 로그와 API 요청은 몇 초, 메트릭은 1분쯤 뒤에 **수집 중**이 됩니다.
 
-![앱 연결 대화 상자. 앱 이름 입력란, 언어 선택(Node.js, Python, Java, Go, 이미 OpenTelemetry 사용 중), 모두 켜진 API 요청·로그·메트릭 선택, API Key는 한 번만 표시된다는 안내와 연결 버튼이 있다.](/images/monitoring-setup-connect-light.webp){.only-light width=672 height=462}
-![앱 연결 대화 상자. 앱 이름 입력란, 언어 선택(Node.js, Python, Java, Go, 이미 OpenTelemetry 사용 중), 모두 켜진 API 요청·로그·메트릭 선택, API Key는 한 번만 표시된다는 안내와 연결 버튼이 있다.](/images/monitoring-setup-connect-dark.webp){.only-dark width=672 height=462}
+![앱 연결 대화 상자. 앱 이름 입력란, 연결 방법 선택(Node.js, Python, Java, Go, 이미 OpenTelemetry 사용 중, 로그 파일 · 시스템 로그), 모두 켜진 API 요청·로그·메트릭 선택, API Key는 한 번만 표시된다는 안내와 연결 버튼이 있다.](/images/monitoring-setup-connect-light.webp){.only-light width=672 height=462}
+![앱 연결 대화 상자. 앱 이름 입력란, 연결 방법 선택(Node.js, Python, Java, Go, 이미 OpenTelemetry 사용 중, 로그 파일 · 시스템 로그), 모두 켜진 API 요청·로그·메트릭 선택, API Key는 한 번만 표시된다는 안내와 연결 버튼이 있다.](/images/monitoring-setup-connect-dark.webp){.only-dark width=672 height=462}
 
 같은 서버에는 이름이 같은 앱을 둘 수 없습니다(대소문자와 앞뒤 공백은 구분하지 않습니다). 이미 있는 이름을 입력하면 그 앱으로
 가는 링크와, 아직 받지 않는 데이터를 켜는 버튼이 나옵니다. 다른 서버에 있는 앱이라면 그 앱 페이지에서 **다른 서버로 옮기기**로
@@ -253,7 +254,7 @@ EveryUp만 쓰던 Collector는 패키지를 지우면 됩니다.
 ```bash
 sudo dpkg -P otelcol-contrib    # Ubuntu, Debian
 sudo rpm -e otelcol-contrib     # RHEL, Rocky, AlmaLinux
-sudo rm -rf /etc/otelcol-contrib
+sudo rm -rf /etc/otelcol-contrib /var/lib/otelcol-contrib
 ```
 
 다른 설정과 함께 쓴다면 `/etc/otelcol-contrib/otelcol-contrib.conf`에서 `--config=/etc/otelcol-contrib/everyup.yaml`을 지우고
@@ -297,6 +298,63 @@ Get-WinEvent -MaxEvents 20 -FilterHashtable @{ LogName = 'Application'; Provider
 Get-Package 'OpenTelemetry Collector*' | Uninstall-Package
 Remove-Item -Recurse 'C:\Program Files\OpenTelemetry Collector'
 ```
+
+## 서버 로그 연결 {#server-logs}
+
+앱을 고치지 않고도 서버에 이미 쌓이는 로그를 볼 수 있습니다. Linux의 로그 파일과 systemd 서비스, Windows의 로그 파일과 이벤트 로그를
+앱마다 나누어 보냅니다. 서버에 OpenTelemetry Collector가 없어도 됩니다.
+
+1. 서버의 **로그** 탭에서 **앱 연결**을 누르고 앱 이름을 입력한 뒤, 연결 방법에서 **로그 파일 · 시스템 로그**를 고릅니다.
+2. 운영체제와 로그 종류를 고르고 읽을 로그를 입력합니다.
+3. 화면의 설치 명령을 로그가 있는 서버에서 한 번 실행합니다. 그 뒤에 새로 기록되는 로그부터 들어옵니다.
+
+| 로그 종류 | 입력하는 값 | 예 |
+| --- | --- | --- |
+| 로그 파일 | 전체 경로. 이름이 바뀌는 자리에는 `*`를 씁니다 | `/var/log/nginx/*.log`, `C:\inetpub\logs\LogFiles\W3SVC1\*.log` |
+| systemd 서비스 | 서비스 이름 | `nginx` |
+| Windows 이벤트 로그 | 이벤트 로그 이름 | `Application`, `System` |
+
+앱이 여러 개면 앱마다 연결하세요. 명령을 실행할 때마다 `everyup-logs-<앱 ID>.yaml` 파일이 하나씩 늘고, 이미 연결한 로그와
+[인프라 연결](#linux-server)은 그대로입니다.
+
+- **레벨**: 줄의 앞부분(80바이트)에 있는 `ERROR`, `WARN`, `DEBUG` 같은 단어로 정하고, 없으면 INFO입니다. 컨테이너 로그와 같은 규칙입니다. systemd에
+  레벨을 정해서 남긴 로그와 Windows 이벤트는 그 레벨을 씁니다.
+- **여러 줄 로그**: 파일에서는 한 줄이 로그 하나입니다. 스택 트레이스도 줄마다 나뉩니다.
+- **재시작과 로그 교체**: 어디까지 읽었는지 저장하므로 Collector를 다시 시작하거나 로그 파일이 교체되어도 이어서 읽습니다. `app.log.1`,
+  `app.log-20270101`처럼 이름 뒤에 번호나 날짜가 붙은 파일도 끝까지 읽습니다. EveryUp에 접속할 수 없는 동안의 로그는 서버에 보관했다가 다시 보냅니다.
+  Collector가 강제로 종료되면 직전 1초 정도의 로그는 빠질 수 있습니다.
+
+### Linux의 읽기 권한 {#server-logs-permission}
+
+Collector는 root가 아니라 `otelcol-contrib` 사용자로 실행됩니다. 명령은 이 사용자가 고른 로그를 읽을 수 있게 하고, 바꾼 내용을 화면에 표시합니다.
+
+- systemd 로그는 `systemd-journal` 그룹에, Ubuntu와 Debian의 `/var/log`처럼 `adm` 그룹이 읽는 로그는 `adm` 그룹에 이 사용자를 추가합니다.
+- 그 밖의 파일은 로그 폴더에만 읽기 권한(ACL)을 추가합니다. 로그가 교체되어 새로 생기는 파일에도 적용됩니다.
+- 그래도 읽을 수 없으면 읽지 못한 파일을 알려 주고 아무것도 바꾸지 않습니다. 상위 폴더가 막혀 있는 경우가 많습니다.
+
+### Windows의 로그 파일 {#server-logs-windows}
+
+- **문자 인코딩**: UTF-8, CP949(EUC-KR), UTF-16 중에서 고릅니다. 파일 내용과 다르면 명령이 멈추고 알맞은 인코딩을 알려 줍니다.
+- **이름을 바꾸거나 지우는 앱**: Collector는 1초마다 파일을 잠깐 열어 읽습니다. 그 순간에는 앱이 파일 이름을 바꾸거나 지우지 못할 수 있으므로, 날짜별로 새 파일을
+  만드는 방식을 권합니다.
+- **IIS**: 로그를 모아서 기록하므로 요청 뒤 1분쯤 지나 들어올 수 있습니다.
+
+### 로그 연결 끊기 {#server-logs-remove}
+
+그 앱의 설정 파일을 빈 설정으로 바꾸고 서비스를 다시 시작하세요. 앱 ID는 앱 페이지 주소의 마지막 부분입니다. 이 Collector가 하는 일이 그것뿐이라면
+[패키지를 지우세요](#linux-upgrade).
+
+```bash
+echo '{}' | sudo tee /etc/otelcol-contrib/everyup-logs-<앱 ID>.yaml
+sudo systemctl restart otelcol-contrib
+```
+
+```powershell
+Set-Content 'C:\Program Files\OpenTelemetry Collector\everyup-logs-<앱 ID>.yaml' '{}'
+Restart-Service otelcol-contrib
+```
+
+API Key를 다시 발급받았다면 같은 파일의 `Authorization` 값을 새 키로 바꾸고 서비스를 다시 시작하세요.
 
 ## 메트릭 탐색하기
 

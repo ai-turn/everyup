@@ -116,6 +116,7 @@ resources through a standard OpenTelemetry Collector ([Linux](#linux-server), [W
 | Data | Dashboard path |
 | --- | --- |
 | An app's API requests and traces, logs, and metrics | **서버** (Servers) › a server › **API 요청** (API requests), **로그** (Logs), or **메트릭** (Metrics) tab › **앱 연결** (Connect app) |
+| [Server logs](#server-logs), without changing the app | **서버** (Servers) › a server › **로그** (Logs) tab › **앱 연결** (Connect app) |
 | Server resources | **서버** (Servers) › a server › **인프라** (Infrastructure) tab › **인프라 연결** (Connect infrastructure) |
 
 The same buttons on the server's **개요** (Overview) tab open the same dialogs. Traces are not connected
@@ -123,15 +124,15 @@ separately: receiving **API 요청** (API requests) also fills the app page's **
 
 ### Connect an app {#connect-app}
 
-1. Click **앱 연결** (Connect app) and choose the app name, its language, and the data to receive. All three kinds are on.
+1. Click **앱 연결** (Connect app) and choose the app name, the **연결 방법** (Connect through), and the data to receive. All three kinds are on.
 2. Choose the operating system the app runs on, then follow the steps on the screen: install, environment
    variables, run. **환경 변수 복사** (Copy environment variables) copies the export address and the API Key
    together. You cannot see the API Key again after closing the dialog.
 3. Send the app one request and watch **수신 확인** (Receipt). Logs and API requests turn to **수집 중**
    (Collecting) within seconds, metrics after about a minute.
 
-![The 앱 연결 (Connect app) dialog. It has the app name field, the language choice (Node.js, Python, Java, Go, already using OpenTelemetry), API requests, logs, and metrics all turned on, a note that the API Key is shown only once, and the 연결 (Connect) button.](/images/monitoring-setup-connect-light.webp){.only-light width=672 height=462}
-![The 앱 연결 (Connect app) dialog. It has the app name field, the language choice (Node.js, Python, Java, Go, already using OpenTelemetry), API requests, logs, and metrics all turned on, a note that the API Key is shown only once, and the 연결 (Connect) button.](/images/monitoring-setup-connect-dark.webp){.only-dark width=672 height=462}
+![The 앱 연결 (Connect app) dialog. It has the app name field, the 연결 방법 (Connect through) choice (Node.js, Python, Java, Go, already using OpenTelemetry, log files and system logs), API requests, logs, and metrics all turned on, a note that the API Key is shown only once, and the 연결 (Connect) button.](/images/monitoring-setup-connect-light.webp){.only-light width=672 height=462}
+![The 앱 연결 (Connect app) dialog. It has the app name field, the 연결 방법 (Connect through) choice (Node.js, Python, Java, Go, already using OpenTelemetry, log files and system logs), API requests, logs, and metrics all turned on, a note that the API Key is shown only once, and the 연결 (Connect) button.](/images/monitoring-setup-connect-dark.webp){.only-dark width=672 height=462}
 
 A server cannot have two apps with the same name (case and surrounding spaces are ignored). Entering an existing
 name shows a link to that app and a button that turns on the data it does not send yet. For an app on another
@@ -272,7 +273,7 @@ If only EveryUp used the Collector, remove the package:
 ```bash
 sudo dpkg -P otelcol-contrib    # Ubuntu, Debian
 sudo rpm -e otelcol-contrib     # RHEL, Rocky, AlmaLinux
-sudo rm -rf /etc/otelcol-contrib
+sudo rm -rf /etc/otelcol-contrib /var/lib/otelcol-contrib
 ```
 
 If you share it, delete `--config=/etc/otelcol-contrib/everyup.yaml` from `/etc/otelcol-contrib/otelcol-contrib.conf`, restart
@@ -316,6 +317,66 @@ Upgrade the [same way as on Linux](#linux-upgrade). To remove a Collector that o
 Get-Package 'OpenTelemetry Collector*' | Uninstall-Package
 Remove-Item -Recurse 'C:\Program Files\OpenTelemetry Collector'
 ```
+
+## Connect server logs {#server-logs}
+
+You can follow the logs a server already writes without changing any app: log files and systemd services on Linux, log
+files and event logs on Windows. Each app gets its own logs. The server does not need an OpenTelemetry Collector yet.
+
+1. On the server's **로그** (Logs) tab, select **앱 연결** (Connect app), enter an app name, and pick **로그 파일 · 시스템 로그** (Log files · system logs) under **연결 방법** (Connect through).
+2. Pick the operating system and the kind of log, then enter the log to read.
+3. Run the install command from the screen once on the server that has the log. Lines written after that arrive.
+
+| Kind of log | What to enter | Example |
+| --- | --- | --- |
+| **로그 파일** (Log file) | The full path, with `*` where the name changes | `/var/log/nginx/*.log`, `C:\inetpub\logs\LogFiles\W3SVC1\*.log` |
+| **systemd 서비스** (systemd service) | The service name | `nginx` |
+| **Windows 이벤트 로그** (Windows event log) | The event log name | `Application`, `System` |
+
+Connect each app separately. Every command adds one `everyup-logs-<app ID>.yaml` file and leaves the logs you connected
+before and the [infrastructure connection](#linux-server) as they are.
+
+- **Level**: taken from a word such as `ERROR`, `WARN`, or `DEBUG` in the first 80 bytes of the line, or INFO without one. Container
+  logs follow the same rule. Windows events, and lines sent to systemd with a level, keep their own level.
+- **Multi-line logs**: each line of a file is one log, so a stack trace arrives as separate lines.
+- **Restarts and rotation**: the Collector remembers how far it has read, so it continues after a restart or a log rotation. It
+  also reads the rest of a rotated file whose name ends in a number or a date, such as `app.log.1` or `app.log-20270101`. While EveryUp is
+  unreachable, logs wait on the server and are sent later. If the Collector is killed, about the last second of logs can be missing.
+
+### Read access on Linux {#server-logs-permission}
+
+The Collector runs as the `otelcol-contrib` user, not as root. The command lets that user read the logs you picked and prints what
+it changed.
+
+- For systemd logs it adds the user to the `systemd-journal` group. For logs the `adm` group can read, such as those under `/var/log` on
+  Ubuntu and Debian, it adds the user to `adm`.
+- For other files it adds read access (an ACL) to that log folder only. Files created by a rotation get it too.
+- If the user still cannot read a file, the command names the file and changes nothing. Often a parent folder is closed.
+
+### Log files on Windows {#server-logs-windows}
+
+- **문자 인코딩** (Character encoding): pick UTF-8, CP949 (EUC-KR), or UTF-16. If the file is written in another one, the command stops and
+  tells you which to pick.
+- **Apps that rename or delete their logs**: the Collector opens each file briefly once a second. An app may fail to rename or delete the
+  file at that moment, so prefer logs that start a new file each day.
+- **IIS** writes its log in batches, so requests can take about a minute to appear.
+
+### Disconnect a log {#server-logs-remove}
+
+Replace that app's file with an empty configuration and restart the service. The app ID is the last part of the app page's address. If this
+is all the Collector does, [remove the package](#linux-upgrade) instead.
+
+```bash
+echo '{}' | sudo tee /etc/otelcol-contrib/everyup-logs-<app ID>.yaml
+sudo systemctl restart otelcol-contrib
+```
+
+```powershell
+Set-Content 'C:\Program Files\OpenTelemetry Collector\everyup-logs-<app ID>.yaml' '{}'
+Restart-Service otelcol-contrib
+```
+
+After reissuing the API key, put the new key in the `Authorization` value of the same file and restart the service.
 
 ## Explore metrics
 

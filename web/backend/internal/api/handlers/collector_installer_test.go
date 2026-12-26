@@ -17,16 +17,25 @@ export PATH="$work/bin:$PATH"
 cat > "$work/install.sh" <<'EVERYUP_SCRIPT'
 __SCRIPT__
 EVERYUP_SCRIPT
-sed -i "s|/etc/otelcol-contrib|$work/etc|g; s|/run/systemd/system|$work/systemd|g; s|/etc/debian_version|$work/debian|g" "$work/install.sh"
+sed -i "s|/etc/otelcol-contrib|$work/etc|g; s|/run/systemd/system|$work/systemd|g; s|/etc/debian_version|$work/debian|g; s|/var/lib/otelcol-contrib|$work/state|g; s|-o \"\$service\" -g \"\$service\"||" "$work/install.sh"
 
 stub() { { echo '#!/bin/sh'; echo 'printf "%s\n" "${0##*/} $*" >> "$CALLS"'; cat; } > "$work/bin/$1"; chmod +x "$work/bin/$1"; }
 stub id <<'S'
-echo 0
+case "$1" in -nG) echo otelcol-contrib ;; *) echo 0 ;; esac
+S
+# The service's user reads nothing under a folder named closed, until an access rule lets it.
+stub runuser <<'S'
+shift 6
+for f; do case "$f" in */closed/*) [ -f "$WORK/acl-set" ] || echo "$f" ;; esac; done
+S
+stub getfacl </dev/null
+stub setfacl <<'S'
+case "$1" in --restore=*) rm -f "$WORK/acl-set" ;; *) [ -n "${NO_ACL:-}" ] || touch "$WORK/acl-set" ;; esac
 S
 stub uname <<'S'
 case "$1" in -m) echo "${MACHINE:-x86_64}" ;; *) echo Linux ;; esac
 S
-for name in sleep chown journalctl; do stub "$name" </dev/null; done
+for name in sleep chown journalctl usermod gpasswd; do stub "$name" </dev/null; done
 stub sha256sum <<'S'
 cat > /dev/null
 [ -z "${BAD_CHECKSUM:-}" ]
@@ -64,7 +73,7 @@ stub systemd-run <<'S'
 S
 stub systemctl <<'S'
 case "$1" in
-  cat) [ -f "$WORK/package" ] ;;
+  cat) case "$2" in otelcol-contrib) [ -f "$WORK/package" ] ;; *) [ "$2" = nginx ] ;; esac ;;
   is-active) [ -f "$WORK/active" ] ;;
   restart) if [ -n "${CRASH:-}" ]; then rm -f "$WORK/active"; else touch "$WORK/active"; fi ;;
   disable) rm -f "$WORK/active" ;;
@@ -74,7 +83,7 @@ S
 
 reset() { rm -rf "$work/etc" "$work/package" "$work/active" "$work/debian" "$work/calls"; : > "$work/calls"; [ "$1" = rpm ] || touch "$work/debian"; }
 install() { { echo "EVERYUP_API_KEY='everyup_test'"; cat "$work/install.sh"; } | sh -s -- "$@" > "$work/out" 2>&1; }
-refused() { if install https://monitor.example.com/; then echo "should have failed"; cat "$work/out"; exit 1; fi; }
+refused() { if install https://monitor.example.com/ "$@"; then echo "should have failed"; cat "$work/out"; exit 1; fi; }
 options() { sed -n 's/^OTELCOL_OPTIONS=//p' "$work/etc/otelcol-contrib.conf"; }
 equal() { [ "$1" = "$2" ] || { echo "case $case: got [$1], want [$2]"; cat "$work/out"; exit 1; }; }
 trap 'code=$?; [ $code = 0 ] || { echo "failed in case: $case"; cat "$work/out"; }; rm -rf "$work"' EXIT
@@ -150,6 +159,56 @@ case="unsafe address"; reset deb
 if install 'https://x.example.com/"$(id)'; then exit 1; fi
 if sh "$work/install.sh" https://monitor.example.com > "$work/out" 2>&1; then echo "ran without a key"; exit 1; fi
 grep -q 'API key is missing' "$work/out"
+
+mkdir -p "$work/my logs" "$work/closed"; : > "$work/my logs/it's \$1.log"; : > "$work/closed/app.log"
+logs="--config=$work/etc/everyup-logs-app-1.yaml"; yaml="$work/etc/everyup-logs-app-1.yaml"
+gate=--feature-gates=confmap.enableMergeAppendOption
+
+case="logs on a new server"; reset deb
+install https://monitor.example.com logs app-1 "$work/my logs/*.log" nginx
+equal "$(options)" "\"$logs\""
+grep -qF -- "- '$work/my logs/*.log'" "$yaml"
+grep -qF -- "- '$work/my logs/*.log{.,-}[0-9]*'" "$yaml"
+grep -qF -- "- 'nginx'" "$yaml"
+grep -qF 'receivers: [file_log/everyup-app-1, journald/everyup-app-1]' "$yaml"
+grep -q 'level: none' "$yaml"
+grep -q '^usermod -aG systemd-journal otelcol-contrib$' "$CALLS"
+equal "$(stat -c %a "$yaml")" 640
+if grep -q everyup_test "$CALLS" "$work/out"; then echo "the key leaked"; exit 1; fi
+
+case="a path that YAML and the Collector would change"
+install https://monitor.example.com logs app-1 "$work/my logs/it's \$1.log"
+grep -qF -- "- '$work/my logs/it''s \$\$1.log'" "$yaml"
+if grep -q journald "$yaml"; then echo "kept a source that was not asked for"; exit 1; fi
+
+case="infrastructure and logs side by side"
+install https://monitor.example.com
+equal "$(options)" "\"$logs $ours\""
+
+case="logs next to another configuration"; reset deb
+install-package; echo mine > "$work/etc/config.yaml"
+install https://monitor.example.com logs app-1 nginx
+equal "$(options)" "\"--config=$work/etc/config.yaml $gate $logs\""
+install https://monitor.example.com logs app-1 nginx
+equal "$(options)" "\"--config=$work/etc/config.yaml $gate $logs\""
+
+case="a file the Collector cannot read"; reset deb
+install https://monitor.example.com logs app-1 "$work/closed/*.log"
+grep -q '^setfacl -d' "$CALLS"
+rm "$work/acl-set"; export NO_ACL=1; refused logs app-2 "$work/closed/app.log"; unset NO_ACL
+grep -qF "$work/closed/app.log" "$work/out"; grep -q 'cannot read' "$work/out"
+test ! -e "$work/etc/everyup-logs-app-2.yaml"
+
+case="access is taken back when the change fails"
+export INVALID=1; refused logs app-2 "$work/closed/app.log" nginx; unset INVALID
+grep -q '^gpasswd -d otelcol-contrib systemd-journal$' "$CALLS"
+
+case="logs that do not exist"; reset deb
+refused logs app-1 "$work/none/*.log"; grep -q 'No file matches' "$work/out"
+refused logs app-1 nope; grep -q 'no systemd service named nope' "$work/out"
+refused logs app-1 logs/app.log; grep -q 'full file path' "$work/out"
+refused logs app-1; grep -q 'Usage' "$work/out"
+if grep -q '^curl' "$CALLS"; then echo "installed before checking"; exit 1; fi
 `
 
 func TestCollectorInstaller(t *testing.T) {

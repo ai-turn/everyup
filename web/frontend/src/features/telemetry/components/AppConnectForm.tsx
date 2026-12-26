@@ -15,7 +15,7 @@ import { addSignals } from '../addSignals';
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /**
- * 앱 연결의 첫 단계: 앱 이름, 언어, 받을 데이터. 이 서버에 같은 이름의 앱이 있으면 새로 만들지 않고 그 앱을 알려 준다
+ * 앱 연결의 첫 단계: 앱 이름, 연결 방법, 받을 데이터. 이 서버에 같은 이름의 앱이 있으면 새로 만들지 않고 그 앱을 알려 준다
  * (백엔드도 409 APP_NAME_TAKEN으로 막는다).
  */
 export function AppConnectForm({ serverId, serverName, apps, onOpenInstrumentation, submitting, onSubmittingChange, onCreated, onAttached, onStale, onCancel }: {
@@ -42,6 +42,9 @@ export function AppConnectForm({ serverId, serverName, apps, onOpenInstrumentati
   const nameRef = useRef<HTMLInputElement>(null);
   const signalsRef = useRef<HTMLDivElement>(null);
 
+  const setup = APP_SETUPS.find(item => item.key === setupKey) ?? APP_SETUPS[0];
+  const wanted = setup.only ?? signals;
+
   const existing = name.trim() ? apps.find(app => sameName(app.name, name)) : undefined;
   const missing = existing?.isActive ? APP_SIGNALS.filter(signal => !existing.signals.includes(signal)) : [];
 
@@ -67,13 +70,12 @@ export function AppConnectForm({ serverId, serverName, apps, onOpenInstrumentati
       nameRef.current?.focus();
       return;
     }
-    if (signals.length === 0) {
+    if (wanted.length === 0) {
       setSignalError('받을 데이터를 하나 이상 고르세요');
       signalsRef.current?.querySelector('input')?.focus();
       return;
     }
-    const setup = APP_SETUPS.find(item => item.key === setupKey) ?? APP_SETUPS[0];
-    void send(async () => onCreated(await api.createObservedService({ name: name.trim(), serverId, signals: [...signals] }), setup));
+    void send(async () => onCreated(await api.createObservedService({ name: name.trim(), serverId, signals: [...wanted] }), setup));
   };
 
   return (
@@ -100,11 +102,11 @@ export function AppConnectForm({ serverId, serverName, apps, onOpenInstrumentati
           </div>
         </div>
 
-        <Field label="언어">
-          <SegmentedControl options={APP_SETUPS.map(({ key, label }) => ({ value: key, label }))} value={setupKey} onChange={setSetupKey} size="md" ariaLabel="언어" />
+        <Field label="연결 방법">
+          <SegmentedControl options={APP_SETUPS.map(({ key, label }) => ({ value: key, label }))} value={setupKey} onChange={setSetupKey} size="md" ariaLabel="연결 방법" />
         </Field>
 
-        <Field label="받을 데이터" error={signalError}>
+        {!setup.only && <Field label="받을 데이터" error={signalError}>
           <div ref={signalsRef} role="group" aria-label="받을 데이터" className="flex flex-wrap gap-x-6">
             {APP_SIGNALS.map(signal => <label key={signal} className="flex min-h-11 cursor-pointer items-center gap-2 type-body text-text sm:min-h-8">
               <input type="checkbox" className="h-4 w-4 shrink-0 cursor-pointer accent-accent" checked={signals.includes(signal)}
@@ -112,7 +114,7 @@ export function AppConnectForm({ serverId, serverName, apps, onOpenInstrumentati
               {signalLabel(signal)}
             </label>)}
           </div>
-        </Field>
+        </Field>}
         <p className="type-label text-text">{KEY_SHOWN_ONCE}</p>
       </div>
       <div className="flex justify-end gap-2 border-t border-border px-6 py-4">

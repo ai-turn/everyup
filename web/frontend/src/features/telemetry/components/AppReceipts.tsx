@@ -10,10 +10,11 @@ import { addSignals } from '../addSignals';
 import { APP_SIGNALS, APP_WAIT_HINT } from '../signals';
 
 /** 앱의 수신 확인. 받지 않도록 설정한 데이터가 오고 있으면 그 자리에서 켠다(관리자만). */
-export function AppReceipts({ app, signals = app.signals, logHint, heading, since, check, onReceived, onEnabled }: {
+export function AppReceipts({ app, signals = app.signals, logHint, questions, heading, since, check, onReceived, onEnabled }: {
   app: ObservedService;
   signals?: string[];
   logHint?: string;
+  questions?: string[];
   heading?: 'h3' | 'h4' | null;
   since?: string;
   check?: CheckContext;
@@ -34,7 +35,7 @@ export function AppReceipts({ app, signals = app.signals, logHint, heading, sinc
       setEnabling(false);
     }
   };
-  return <div ref={box} tabIndex={-1} className="outline-none"><TelemetryReceiptStatus path={`/observed-services/${app.id}/setup-status`} expected={APP_SIGNALS.filter(signal => signals.includes(signal))} heading={heading} since={since} check={check} onReceived={onReceived}
+  return <div ref={box} tabIndex={-1} className="outline-none"><TelemetryReceiptStatus path={`/observed-services/${app.id}/setup-status`} expected={APP_SIGNALS.filter(signal => signals.includes(signal))} heading={heading} since={since} questions={questions} check={check} onReceived={onReceived}
     hints={logHint ? { ...APP_WAIT_HINT, logs: logHint } : APP_WAIT_HINT}
     enableAction={(signal) => <AdminOnly><Button size="sm" variant="secondary" loading={enabling} onClick={() => void enable(signal as TelemetrySignal)}>
       {connectAction(SIGNAL_TARGET[signal as TelemetrySignal])}

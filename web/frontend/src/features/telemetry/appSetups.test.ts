@@ -36,6 +36,6 @@ it('checks the address with the real curl on Windows', () => {
   expect(checkCommand({ endpoint: value.endpoint, signal: 'logs', os: 'unix' })).toMatch(/^curl -i .*<API Key>/);
 });
 
-it('asks for the environment in every setup', () => {
-  for (const { key, steps } of APP_SETUPS) expect(steps.filter(step => step.kind === 'env'), key).toHaveLength(1);
+it('asks for the environment in every setup of an app', () => {
+  for (const { key, steps, only } of APP_SETUPS) if (!only) expect(steps.filter(step => step.kind === 'env'), key).toHaveLength(1);
 });

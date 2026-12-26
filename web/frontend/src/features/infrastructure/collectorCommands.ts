@@ -5,22 +5,38 @@ export const COLLECTOR_VERSION = '0.167.0';
 
 const quotable = (baseUrl: string) => baseUrl.trim().replace(/\/+$/, '').replace(/'/g, '%27');
 
+/** 앱 하나로 보낼 서버의 로그. 없으면 명령은 서버 자원을 보낸다. */
+export interface LogSources {
+  appId: string;
+  kind: 'file' | 'unit' | 'event';
+  /** 전체 경로, systemd 서비스 이름, 이벤트 로그 이름. */
+  names: string[];
+  /** Windows 로그 파일의 인코딩. */
+  encoding?: string;
+}
+
+const shellQuote = (value: string) => `'${value.replace(/'/g, `'\\''`)}'`;
+// PowerShell은 둥근 작은따옴표도 문자열을 끝내는 따옴표로 읽는다.
+const powershellQuote = (value: string) => `'${value.replace(/['‘’‚‛]/g, '$&$&')}'`;
+
 /**
  * Linux 서버에 붙여 넣는 명령 하나. 키는 스크립트 앞에 붙여 표준 입력으로 넘긴다: 인자로 넘기면 sudo 기록과 프로세스 목록에 남는다.
  * 주소는 화면이 검사한 http(s) URL이고, 따옴표가 든 주소는 스크립트가 거절한다.
  */
-export function linuxInstallCommand(baseUrl: string, apiKey: string): string {
+export function linuxInstallCommand(baseUrl: string, apiKey: string, logs?: LogSources): string {
   const url = quotable(baseUrl);
-  return `{ echo "EVERYUP_API_KEY='${apiKey}'"; curl -fsSL '${url}/api/v1/collector/install.sh'; } | sudo sh -s -- '${url}'`;
+  return `{ echo "EVERYUP_API_KEY='${apiKey}'"; curl -fsSL '${url}/api/v1/collector/install.sh'; } | sudo sh -s -- '${url}'${logs ? ` logs ${logs.appId} ${logs.names.map(shellQuote).join(' ')}` : ''}`;
 }
 
 /**
  * 관리자 PowerShell에 붙여 넣는 명령 하나. 파일이 아니라 스크립트 블록으로 실행해 실행 정책에 막히지 않는다.
  * TLS 1.2를 먼저 켠다: 옛 Windows Server의 PowerShell 5.1은 기본이 아니다. `-ApiKey`라는 이름은 PSReadLine이 명령 기록에서 빼는 낱말이다.
  */
-export function windowsInstallCommand(baseUrl: string, apiKey: string): string {
+export function windowsInstallCommand(baseUrl: string, apiKey: string, logs?: LogSources): string {
   const url = quotable(baseUrl);
-  return `[Net.ServicePointManager]::SecurityProtocol = 'Tls12'; & ([scriptblock]::Create((irm '${url}/api/v1/collector/install.ps1'))) -Url '${url}' -ApiKey '${apiKey}'`;
+  const names = logs?.names.map(powershellQuote).join(',');
+  const source = !logs ? '' : ` -App '${logs.appId}' ${logs.kind === 'event' ? `-EventLog ${names}` : `-LogFile ${names} -Encoding ${logs.encoding ?? 'utf-8'}`}`;
+  return `[Net.ServicePointManager]::SecurityProtocol = 'Tls12'; & ([scriptblock]::Create((irm '${url}/api/v1/collector/install.ps1'))) -Url '${url}' -ApiKey '${apiKey}'${source}`;
 }
 
 /** Docker로 실행할 때의 설정 파일. 호스트의 /를 /hostfs로 읽어야 컨테이너가 아니라 호스트를 잰다. */

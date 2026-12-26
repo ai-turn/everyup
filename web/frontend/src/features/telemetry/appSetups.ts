@@ -18,6 +18,8 @@ export interface AppSetup {
   key: string;
   label: string;
   steps: SetupStep[];
+  /** 이 방법으로 받을 수 있는 데이터가 정해져 있으면 고르지 않는다. */
+  only?: readonly TelemetrySignal[];
   /** 로그가 아직 오지 않았을 때 `로그` 줄 옆에 보인다: 어떤 로거의 로그가 오는지. */
   logHint?: string;
 }
@@ -98,8 +100,10 @@ func main() {
 	log.Print(http.ListenAndServe(":8080", otelhttp.NewHandler(mux, "http")))
 }`;
 
+export const SERVER_LOGS = 'server-logs';
+
 /**
- * 앱 연결의 언어 선택지. 선택지마다 자기 단계를 가지므로 하나를 더할 때 다른 선택지나 화면을 고치지 않는다.
+ * 앱 연결의 연결 방법. 선택지마다 자기 단계를 가지므로 하나를 더할 때 다른 선택지나 화면을 고치지 않는다.
  * 명령과 코드는 빈 폴더에서 그대로 실행해 세 데이터가 모두 들어온 것만 넣는다. 버전은 고정하지 않는다.
  */
 export const APP_SETUPS: readonly AppSetup[] = [
@@ -148,6 +152,8 @@ export const APP_SETUPS: readonly AppSetup[] = [
     key: 'otel', label: '이미 OpenTelemetry 사용 중',
     steps: [{ kind: 'env', note: '앱의 환경 변수에 넣고 앱을 다시 시작하세요.', keepExisting: true }],
   },
+  // 앱을 고치지 않고 서버에 이미 있는 로그를 읽는다. 단계는 ServerLogSteps가 그린다.
+  { key: SERVER_LOGS, label: '로그 파일 · 시스템 로그', steps: [], only: ['logs'] },
 ];
 
 export const forOs = (text: string | PerOs, os: SetupOs) => typeof text === 'string' ? text : text[os];
