@@ -49,6 +49,27 @@ func TestServiceRuleEvaluator_TCPUsesCheckResult(t *testing.T) {
 	}
 }
 
+// {value} in a check failure rule's own message is the status code, or why the check failed when there
+// was none. The notification keeps the number either way.
+func TestCheckFailureMessageValue(t *testing.T) {
+	rule := models.AlertRule{Metric: models.AlertMetricHTTPStatus, Message: "{service_name}: {value}"}
+	for _, tc := range []struct {
+		value  float64
+		status int
+		reason string
+		want   string
+	}{
+		{503, 503, "HTTP 503", "web: 503"},
+		{200, 200, `응답 바디에 "ok" 키워드가 없습니다`, "web: 200"},
+		{999, 0, "시간 초과: 5000ms 안에 응답이 없습니다", "web: 시간 초과: 5000ms 안에 응답이 없습니다"},
+		{999, 0, "", "web: 체크에 실패했습니다"},
+	} {
+		if got := buildEndpointAlertMessage(rule, "web", tc.value, tc.status, tc.reason); got != tc.want {
+			t.Errorf("status %d, reason %q: got %q, want %q", tc.status, tc.reason, got, tc.want)
+		}
+	}
+}
+
 func newDownRuleEvaluator(t *testing.T, serviceID string, consecutive int) (*ServiceRuleEvaluator, *[]Notification) {
 	t.Helper()
 	if err := database.Connect(":memory:"); err != nil {

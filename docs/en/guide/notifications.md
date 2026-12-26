@@ -224,7 +224,7 @@ EveryUp에서 보기: https://monitor.example.com/api/orders-api
 This one reads: “[Critical] docker-host / orders-api. The error rate over the last 5 minutes is 12.0%. Criterion: over 5%.”
 
 - The title starts with `심각` (critical), `경고` (warning), `정보` (info), `복구` (recovered), `error 로그` or `warn 로그` (error or warn log), followed by `server / target` as on the screens.
-- A rule's own **알림 메시지** (Alert message) replaces the sentence only.
+- A rule's own **알림 메시지** (Alert message) replaces the sentence only. You can use the variables listed under the field. In a **체크 실패** (Check failure) rule, `{value}` is the status code, or the failure reason when there was no response.
 - The links **EveryUp에서 보기** (Open in EveryUp) and **확인 처리** (Acknowledge) need [`EVERYUP_PUBLIC_URL`](./quickstart#public-url). The second one appears only when there is an [outage to acknowledge](#acknowledge).
 - A long log is cut to the length the channel accepts and ends with `…`. Email and the [webhook](#webhook-payload) carry all of it.
 - A log's metadata goes to the webhook only.
