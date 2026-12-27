@@ -8,6 +8,7 @@
 #   mkdir everyup-agent && cd everyup-agent
 #   curl -fO https://raw.githubusercontent.com/ai-turn/everyup/main/agent/docker-compose.yml
 #   # edit this compose file: set EVERYUP_WEB_BASE_URL and EVERYUP_AGENT_API_KEY
+#   echo "EVERYUP_DOCKER_GID=$(stat -c '%g' /var/run/docker.sock)" > .env
 #   docker compose up -d
 # =============================================================================
 
@@ -19,6 +20,9 @@ services:
     #   context: .
     #   dockerfile: Dockerfile
     container_name: everyup-agent
+    # The group that may open the Docker socket. The Docker collector does not run as root.
+    group_add:
+      - "${EVERYUP_DOCKER_GID:-0}"
     # Lets this container open the Docker socket and /hostfs where Docker runs with
     # selinux-enabled. SELinux stays on for the server and every other container.
     security_opt:
