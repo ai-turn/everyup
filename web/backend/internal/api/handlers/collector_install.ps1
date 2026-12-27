@@ -736,15 +736,31 @@ function Find-App($Target) {
     $Target.Other = $other
 }
 
+# Sentry's packages 8 to 10 for Node.js are built on OpenTelemetry. When another one starts first, requests at the
+# same time share one user and one history in Sentry's reports. 7 and 11 do not.
+function Test-Sentry($Name, $Folder) {
+    for ($directory = $Folder; $directory; $directory = Split-Path $directory) {
+        foreach ($package in -split 'node node-core nextjs nestjs remix react-router sveltekit nuxt astro solidstart tanstackstart-react aws-serverless google-cloud-serverless') {
+            $file = Join-Path $directory "node_modules\@sentry\$package\package.json"
+            if (-not (Test-Path -LiteralPath $file)) { continue }
+            $release = ([IO.File]::ReadAllText($file) | ConvertFrom-Json).version
+            if ($release -match '^(8|9|10)\.') { throw "$Name uses @sentry/$package $release. With OpenTelemetry added, its error reports would name the wrong user when requests overlap. Update Sentry to version 11 and run this command again. Nothing was changed." }
+        }
+    }
+}
+
+# Agents that follow requests, by what their files are called. Others, such as jmx_exporter, are no problem.
+$tracingAgents = 'opentelemetry|scouter|pinpoint|whatap|jennifer|elastic-?apm|dd-java-agent|dd-trace|ddtrace|newrelic|skywalking|appdynamics|oneagent|applicationinsights|instana|glowroot'
+
 function Test-NotInstrumented($Target, $App) {
-    $advice = "$($Target.Name) already uses OpenTelemetry or another tracing agent ({0}). Nothing was changed. In EveryUp, connect this app with the choice for apps that already use OpenTelemetry."
+    $advice = "$($Target.Name) already uses OpenTelemetry or another tracing agent ({0}). Nothing was changed. If it is OpenTelemetry, connect this app in EveryUp with the choice for apps that already use OpenTelemetry. If it is another agent, remove that one first: two of them in one app break each other."
     foreach ($process in @(Get-TargetProcess $Target)) {
         $variables = @(Get-ProcessEnvironment $process.ProcessId)
         if (-not ($variables -like 'EVERYUP_APP_ID=*')) {
-            $found = $variables -match '^OTEL_|^COR(ECLR)?_ENABLE_PROFILING=1|^(NODE_OPTIONS|JAVA_TOOL_OPTIONS|JDK_JAVA_OPTIONS|PYTHONPATH|DOTNET_STARTUP_HOOKS)=.*opentelemetry' | Select-Object -First 1
+            $found = $variables -match ('^OTEL_|^COR(ECLR)?_ENABLE_PROFILING=1|^(NODE_OPTIONS|PYTHONPATH|DOTNET_STARTUP_HOOKS)=.*(' + $tracingAgents + ')|^(JAVA_TOOL_OPTIONS|JDK_JAVA_OPTIONS|_JAVA_OPTIONS)=.*-javaagent:[^=]*(' + $tracingAgents + ')') | Select-Object -First 1
             if ($found) { throw ($advice -f "$(($found -split '=')[0]) is set") }
         }
-        if ($process.CommandLine -match '-javaagent:\S*opentelemetry|@opentelemetry[/\\]') { throw ($advice -f 'it is in the start command') }
+        if ($process.CommandLine -match "-javaagent:[^=]*($tracingAgents)|@opentelemetry[/\\]|( |`"|--(require|import)=)(dd-trace|newrelic|elastic-apm-node)([/ `"]|$)") { throw ($advice -f 'it is in the start command') }
     }
 
     # An app that starts OpenTelemetry in its own code.
@@ -754,6 +770,11 @@ function Test-NotInstrumented($Target, $App) {
                 foreach ($library in "$folder\OpenTelemetry.dll", "$folder\bin\OpenTelemetry.dll") { if (Test-Path -LiteralPath $library) { throw ($advice -f "$library is among its libraries") } }
             }
             'java' {
+                # Tomcat's service program starts Java inside itself, with the options that its settings window shows.
+                $options = Get-ItemProperty "HKLM:\SOFTWARE\WOW6432Node\Apache Software Foundation\Procrun 2.0\$($Target.Name)\Parameters\Java" -ErrorAction SilentlyContinue | ForEach-Object { $_.Options; $_.Options9 }
+                if ($options -match "^-javaagent:[^=]*($tracingAgents)") { throw ($advice -f 'it is in the Java options of the service') }
+                $library = Get-ChildItem -Path "$folder\webapps\*\WEB-INF\lib\opentelemetry-sdk-trace*.jar" -ErrorAction SilentlyContinue | Select-Object -First 1
+                if ($library) { throw ($advice -f "$($library.FullName) is among its libraries") }
                 Add-Type -AssemblyName System.IO.Compression.FileSystem
                 foreach ($token in [regex]::Matches($App.CommandLine, '"([^"]+)"|\S+')) {
                     foreach ($path in ($token.Value.Trim('"') -split ';' -like '*.jar')) {
@@ -766,7 +787,8 @@ function Test-NotInstrumented($Target, $App) {
                 }
             }
             { $_ -in 'node', 'python' } {
-                $pattern = if ($_ -eq 'node') { '@opentelemetry/(sdk-|auto-instrumentations-node)' } else { 'opentelemetry\.sdk' }
+                if ($_ -eq 'node') { Test-Sentry $Target.Name $folder }
+                $pattern = if ($_ -eq 'node') { '@opentelemetry/(sdk-|auto-instrumentations-node)|[''"](dd-trace|newrelic|elastic-apm-node|skywalking-backend-js|pinpoint-node-agent|whatap)[''"/]' } else { 'opentelemetry\.sdk|(import|from) +(ddtrace|newrelic|elasticapm|scout_apm|whatap)|[''"]elasticapm\.' }
                 $code = Get-ChildItem -LiteralPath $folder -Directory -Force -ErrorAction SilentlyContinue |
                     Where-Object { $_.Name -notin 'node_modules', '.git', 'Lib', 'site-packages' -and -not (Test-Path -LiteralPath "$($_.FullName)\pyvenv.cfg") } |
                     Get-ChildItem -Recurse -File -Include *.js, *.cjs, *.mjs, *.ts, *.py -ErrorAction SilentlyContinue |
@@ -790,6 +812,7 @@ function Get-AppFolder($Target, $App) {
             if ([IO.File]::Exists($file)) { return [IO.Path]::GetDirectoryName($file) }
         }
     }
+    if ($App.Name -match '^tomcat\d*\.exe$') { return Split-Path (Split-Path $App.ExecutablePath) }
     if ($Target.Language -eq 'dotnet' -and $App.Name -ne 'dotnet.exe') { return Split-Path $App.ExecutablePath }
     # A service without a folder of its own starts in System32.
     if ($current -and $current -notlike "$env:windir*" -and $current.Length -gt 3) { $current }
@@ -1032,14 +1055,22 @@ function Restart-Target($Target) {
 # must open the ports it had and stay up for ten seconds. In IIS every site must answer as it did.
 function Test-AppStart($Target, $Before) {
     try { Restart-Target $Target } catch { return $false }
-    $steady = 0
-    $first = 0
-    $end = (Get-Date).AddSeconds(120)
+    # Large apps take minutes to answer. One that ends, starts over and over or answers with errors is not starting.
+    $steady = $first = $last = $changes = $missing = 0
+    $errors = $null
+    $begin = Get-Date
+    $end = $begin.AddSeconds(300)
+    $told = $false
     while ((Get-Date) -lt $end) {
         Start-Sleep 2
         if ($Target.Pool) {
             $now = @(Get-Health $Target)
             $failed = @(for ($i = 0; $i -lt $now.Count; $i++) { if ($now[$i] -ne $Before[$i] -and ($now[$i] -eq 0 -or $now[$i] -ge 500)) { $i } })
+            if (@($failed | Where-Object { $now[$_] -ge 500 }).Count) {
+                if (-not $errors) { $errors = Get-Date }
+                if ((Get-Date) -gt $errors.AddSeconds(120)) { return $false }
+            }
+            else { $errors = $null }
             $app = Find-App $Target
             $well = $failed.Count -eq 0 -and $app -and ((Get-ProcessEnvironment $app.ProcessId) -contains "EVERYUP_RUN=$($Target.Run)" -or -not $Target.Run)
         }
@@ -1052,6 +1083,18 @@ function Test-AppStart($Target, $Before) {
         if ($well -and $app.ProcessId -eq $first) { $steady++ } else { $steady = 0 }
         $first = if ($app) { $app.ProcessId } else { 0 }
         if ($steady -ge 5) { return $true }
+        if ($app) {
+            if ($last -and $last -ne $first) { $changes++ }
+            $last = $first
+            $missing = 0
+        }
+        elseif ($last) { $missing++ }
+        if (-not $Target.Pool -and ($changes -ge 3 -or $missing -ge 15)) { return $false }
+        if (-not $told -and -not $steady -and (Get-Date) -gt $begin.AddSeconds(15)) {
+            $told = $true
+            $closed = @($Before | Where-Object { $_ -notin $now }) -join ', '
+            Write-Host "Waiting for $($Target.Name) to $(if ($Target.Pool) { 'answer' } elseif ($closed) { "open port $closed" } else { 'start' }), for up to 5 minutes..."
+        }
     }
     $false
 }
@@ -1097,6 +1140,7 @@ function Resolve-Target($Target) {
         $Target.Before = Get-Health $Target
     }
     if ($Target.Undo) { return }
+    if (-not $Target.Pool -and @(Get-TargetProcess $Target | Where-Object CommandLine -match '[\\/]pm2[\\/]lib[\\/]Daemon\.js')) { throw "$($Target.Name) runs PM2, which can run many apps. Choose 'PM2' in EveryUp and enter the name that 'pm2 list' shows for this app. Nothing was changed." }
     $app = Find-App $Target
     if ($app) { return $app }
     if ($Target.Other) { throw "$($Target.Name) runs $($languageNames[$Target.Other]), not $($languageNames[$Target.Language]). Choose $($languageNames[$Target.Other]) in EveryUp. Nothing was changed." }

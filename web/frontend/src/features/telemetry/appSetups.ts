@@ -24,14 +24,12 @@ export interface AppSetup {
   code?: SetupStep[];
   /** 터미널에서 직접 시작하는 앱의 단계. */
   steps: SetupStep[];
-  /** 서비스로 실행하는 앱은 명령 하나로 연결한다. IIS는 .NET만 실행한다. */
+  /** 서비스나 PM2로 실행하는 앱은 명령 하나로 연결한다. IIS는 .NET만, PM2는 Node.js만 연결한다. */
   services?: Record<SetupOs, readonly ServiceKind[]>;
   /** 이 방법으로 받을 수 있는 데이터가 정해져 있으면 고르지 않는다. */
   only?: readonly TelemetrySignal[];
   /** 로그가 아직 오지 않았을 때 `로그` 줄 옆에 보인다: 어떤 로거의 로그가 오는지. */
   logHint?: string;
-  /** 서비스를 명령으로 연결하면 달라지는 logHint. 명령이 필요한 패키지까지 설치한다. */
-  serviceLogHint?: string;
 }
 
 const SERVICES: AppSetup['services'] = { unix: ['systemd'], windows: ['windows'] };
@@ -118,15 +116,15 @@ func main() {
 /** 이 방법으로 연결한 앱은 백엔드가 기억한다(`ObservedService.setup`): 환경 변수 대신 설치 명령을 안내한다. */
 export const SERVER_LOGS = 'server-logs';
 
-/** 앱을 실행하는 방법. 서비스는 명령 하나로 연결하고, 터미널에서 직접 시작하는 앱은 환경 변수를 넣는다. */
+/** 앱을 실행하는 방법. 서비스와 PM2는 명령 하나로 연결하고, 터미널에서 직접 시작하는 앱은 환경 변수를 넣는다. */
 export type RunMethod = ServiceKind | 'terminal';
-const RUN_LABEL: Record<RunMethod, string> = { systemd: 'systemd 서비스', windows: 'Windows 서비스', iis: 'IIS', terminal: '터미널' };
+const RUN_LABEL: Record<RunMethod, string> = { systemd: 'systemd 서비스', windows: 'Windows 서비스', iis: 'IIS', pm2: 'PM2', terminal: '터미널' };
 
 /** 이 언어와 운영체제에서 되는 실행 방법. 첫 값이 처음 고른 값이다. */
 export const runMethods = (setup: AppSetup, os: SetupOs) => ([...setup.services?.[os] ?? [], 'terminal'] as RunMethod[]).map(value => ({ value, label: RUN_LABEL[value] }));
 
 /** 실행 방법마다 적는 이름과 명령이 하는 일. */
-export const SERVICE_TARGET: Record<ServiceKind, { label: string; placeholder: string; hint: string; how: string; restart: string }> = {
+export const SERVICE_TARGET: Record<ServiceKind, { label: string; placeholder: string; hint: string; how: string | PerOs; restart: string }> = {
   systemd: {
     label: '서비스 이름', placeholder: '예: orders-api', hint: 'systemctl로 시작하고 중지할 때 쓰는 이름입니다.',
     how: '앱이 있는 서버에서 한 번 실행하세요.', restart: '앱을 한 번 재시작합니다.',
@@ -138,6 +136,10 @@ export const SERVICE_TARGET: Record<ServiceKind, { label: string; placeholder: s
   iis: {
     label: '응용 프로그램 풀 이름', placeholder: '예: OrdersApi', hint: 'IIS 관리자의 응용 프로그램 풀 목록에 있는 이름입니다. 풀의 사이트가 모두 이 앱으로 수집됩니다.',
     how: '앱이 있는 서버에서 Windows PowerShell을 관리자 권한으로 열고 한 번 실행하세요.', restart: '이 응용 프로그램 풀만 한 번 재시작합니다.',
+  },
+  pm2: {
+    label: 'PM2 앱 이름', placeholder: '예: orders-api', hint: 'pm2 list를 실행하면 name 열에 표시되는 이름입니다.',
+    how: { unix: '앱이 있는 서버에서 PM2를 실행하는 계정으로 한 번 실행하세요.', windows: '앱이 있는 서버에서 PM2를 실행하는 계정으로 Windows PowerShell을 열고 한 번 실행하세요.' }, restart: '앱을 한 번 재시작합니다.',
   },
 };
 
@@ -153,18 +155,19 @@ export const SERVICE_QUESTIONS = ['설치 명령이 끝나고 Done.이 표시됐
 
 /**
  * 앱 연결의 연결 방법. 선택지마다 자기 단계를 가지므로 하나를 더할 때 다른 선택지나 화면을 고치지 않는다.
- * 명령과 코드는 빈 폴더에서 그대로 실행해 세 데이터가 모두 들어온 것만 넣는다. 버전은 고정하지 않는다.
+ * 명령과 코드는 빈 폴더에서 그대로 실행해 세 데이터가 모두 들어온 것만 넣는다. 버전은 최신 판이 지원하지 않는 앱이 있을 때만 고정한다.
  */
 export const APP_SETUPS: readonly AppSetup[] = [
   {
-    key: 'node', label: 'Node.js', services: SERVICES,
+    key: 'node', label: 'Node.js', services: { unix: ['systemd', 'pm2'], windows: ['windows', 'pm2'] },
     steps: [
-      install('npm install @opentelemetry/api @opentelemetry/auto-instrumentations-node'),
+      // 이 판은 Node.js 18.19와 20.6 이상을 모두 지원한다. 다음 판부터는 더 새로운 Node.js가 필요한데, npm은 그것을 확인하지 않고 설치한다.
+      install('npm install @opentelemetry/api @opentelemetry/auto-instrumentations-node@0.81.2 @opentelemetry/winston-transport@0.34.0'),
       NEW_ENV,
-      run('node --require @opentelemetry/auto-instrumentations-node/register server.js', 'server.js는 앱의 시작 파일로 바꾸세요.'),
+      // loader가 없으면 import로 불러온 모듈(ES 모듈)의 요청과 로그가 빠진다.
+      run('node --experimental-loader=@opentelemetry/instrumentation/hook.mjs --require @opentelemetry/auto-instrumentations-node/register server.js', 'server.js는 앱의 시작 파일로 바꾸세요. 시작할 때 나오는 ExperimentalWarning은 무시해도 됩니다.'),
     ],
-    serviceLogHint: 'pino, winston, bunyan으로 남긴 로그를 수집합니다. console.log로 출력한 내용은 수집하지 않습니다.',
-    logHint: 'pino와 bunyan으로 남긴 로그를 수집합니다. winston은 @opentelemetry/winston-transport도 설치하세요. console.log로 출력한 내용은 수집하지 않습니다.',
+    logHint: 'pino, winston, bunyan으로 남긴 로그를 수집합니다. console.log로 출력한 내용은 수집하지 않습니다.',
   },
   {
     key: 'python', label: 'Python', services: SERVICES,

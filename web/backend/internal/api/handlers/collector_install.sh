@@ -537,8 +537,27 @@ find_app() {
 
 environment_of() { tr '\0' '\n' <"$proc_dir/$1/environ" 2>/dev/null; }
 
-uses_opentelemetry() {
-  die "$name already uses OpenTelemetry or another tracing agent ($1). Nothing was changed. In EveryUp, connect this app with '이미 OpenTelemetry 사용 중' (already using OpenTelemetry)."
+uses_tracing() {
+  die "$name already uses OpenTelemetry or another tracing agent ($1). Nothing was changed. If it is OpenTelemetry, connect this app in EveryUp with '이미 OpenTelemetry 사용 중' (already using OpenTelemetry). If it is another agent, remove that one first: two of them in one app break each other."
+}
+
+# Agents that follow requests, by what their files are called. Others, such as jmx_exporter, are no problem.
+tracing_agents='opentelemetry|scouter|pinpoint|whatap|jennifer|elastic-?apm|dd-java-agent|dd-trace|ddtrace|newrelic|skywalking|appdynamics|oneagent|applicationinsights|instana|glowroot'
+
+# Sentry's packages 8 to 10 for Node.js are built on OpenTelemetry. When another one starts first, requests at the
+# same time share one user and one history in Sentry's reports. 7 and 11 do not.
+check_sentry() {
+  directory=$1
+  while :; do
+    for package in node node-core nextjs nestjs remix react-router sveltekit nuxt astro solidstart tanstackstart-react aws-serverless google-cloud-serverless; do
+      release=$(sed -n 's/^ *"version": *"\([0-9]*\)\..*/\1/p' "$directory/node_modules/@sentry/$package/package.json" 2>/dev/null | head -n 1)
+      case "$release" in
+        8 | 9 | 10) die "$name uses @sentry/$package $release. With OpenTelemetry added, its error reports would name the wrong user when requests overlap. Update Sentry to version 11 and run this command again. Nothing was changed." ;;
+      esac
+    done
+    [ "$directory" != / ] || return 0
+    directory=$(dirname "$directory")
+  done
 }
 
 # Two agents in one process break each other, and a second destination would replace the first.
@@ -546,11 +565,11 @@ check_not_instrumented() {
   for pid in $(service_processes); do
     variables=$(environment_of "$pid")
     if ! printf '%s\n' "$variables" | grep -q '^EVERYUP_APP_ID='; then
-      set_already=$(printf '%s\n' "$variables" | grep -iE '^OTEL_|^CORECLR_ENABLE_PROFILING=1|^(NODE_OPTIONS|JAVA_TOOL_OPTIONS|JDK_JAVA_OPTIONS|PYTHONPATH|DOTNET_STARTUP_HOOKS)=.*opentelemetry' | head -n 1 | cut -d= -f1)
-      if [ -n "$set_already" ]; then uses_opentelemetry "$set_already is set"; fi
+      set_already=$(printf '%s\n' "$variables" | grep -iE '^OTEL_|^CORECLR_ENABLE_PROFILING=1|^(NODE_OPTIONS|PYTHONPATH|DOTNET_STARTUP_HOOKS)=.*('"$tracing_agents)|^(JAVA_TOOL_OPTIONS|JDK_JAVA_OPTIONS|_JAVA_OPTIONS)=.*-javaagent:[^= ]*($tracing_agents)" | head -n 1 | cut -d= -f1)
+      if [ -n "$set_already" ]; then uses_tracing "$set_already is set"; fi
     fi
-    if tr '\0' '\n' <"$proc_dir/$pid/cmdline" 2>/dev/null | grep -qiE '^-javaagent:.*opentelemetry|@opentelemetry/'; then
-      uses_opentelemetry "it is in the start command"
+    if tr '\0' '\n' <"$proc_dir/$pid/cmdline" 2>/dev/null | grep -qiE "^-javaagent:[^=]*($tracing_agents)|^(--(require|import)=)?(@opentelemetry|dd-trace|newrelic|elastic-apm-node)(/|\$)"; then
+      uses_tracing "it is in the start command"
     fi
   done
 
@@ -561,25 +580,26 @@ check_not_instrumented() {
       script=$(tr '\0' '\n' <"$proc_dir/$app_pid/cmdline" | sed 1d | grep -v '^-' | head -n 1)
       case "$script" in /*) ;; *) script=$folder/$script ;; esac
       if [ -f "$script" ]; then folder=$(dirname "$script"); fi
-      pattern='@opentelemetry/(sdk-|auto-instrumentations-node)'
+      check_sentry "$folder"
+      pattern="@opentelemetry/(sdk-|auto-instrumentations-node)|['\"](dd-trace|newrelic|elastic-apm-node|skywalking-backend-js|pinpoint-node-agent|whatap)['\"/]"
       ;;
-    python) pattern='opentelemetry\.sdk' ;;
+    python) pattern="opentelemetry\.sdk|(import|from) +(ddtrace|newrelic|elasticapm|scout_apm|whatap)|['\"]elasticapm\." ;;
     java)
       if find "$proc_dir/$app_pid/fd" -type l -exec readlink {} \; 2>/dev/null | grep '\.jar$' | grep -v "^$agents_dir/" | sort -u |
         while IFS= read -r jar; do case "$jar" in *opentelemetry-sdk*) echo found ;; *) if grep -aq 'opentelemetry-sdk-trace' "$jar" 2>/dev/null; then echo found; fi ;; esac; done | grep -q found; then
-        uses_opentelemetry "opentelemetry-sdk is among its libraries"
+        uses_tracing "opentelemetry-sdk is among its libraries"
       fi
       return
       ;;
     dotnet)
-      if grep '/OpenTelemetry\.dll' "$proc_dir/$app_pid/maps" | grep -vq " $agents_dir/"; then uses_opentelemetry "OpenTelemetry.dll is among its libraries"; fi
+      if grep '/OpenTelemetry\.dll' "$proc_dir/$app_pid/maps" | grep -vq " $agents_dir/"; then uses_tracing "OpenTelemetry.dll is among its libraries"; fi
       return
       ;;
     go) return ;;
   esac
   if [ "$folder" != / ] && grep -rqsE --include='*.js' --include='*.cjs' --include='*.mjs' --include='*.ts' --include='*.py' \
     --exclude-dir=node_modules --exclude-dir=site-packages "$pattern" "$folder"; then
-    uses_opentelemetry "its code in $folder starts it"
+    uses_tracing "its code in $folder starts it"
   fi
 }
 
@@ -818,20 +838,24 @@ listening_ports() {
 }
 
 # A restart that succeeds proves little: apps die seconds later, and systemd starts them again. The same process
-# must open the ports it had and stay up for ten seconds after that.
+# must open the ports it had and stay up for ten seconds after that. Large apps take minutes to open them.
 start_app() {
   systemctl reset-failed "$unit" 2>/dev/null || true
   systemctl restart "$unit" || return 1
   main=$(show MainPID)
   steady=0
   waited=0
-  while [ "$waited" -lt 120 ]; do
+  while [ "$waited" -lt 300 ]; do
     sleep 1
     waited=$((waited + 1))
     systemctl is-active --quiet "$unit" && [ "$(show MainPID)" = "$main" ] || return 1
     listening_ports >"$work/ports.now"
     if find_app && [ -z "$(comm -23 "$work/ports" "$work/ports.now")" ]; then steady=$((steady + 1)); else steady=0; fi
     if [ "$steady" -ge 10 ]; then return 0; fi
+    if [ "$waited" = 15 ] && [ "$steady" = 0 ]; then
+      missing=$(comm -23 "$work/ports" "$work/ports.now" | paste -sd, -)
+      say "Waiting for $name to ${missing:+open port }${missing:-start}, for up to 5 minutes..."
+    fi
   done
   return 1
 }
@@ -899,9 +923,12 @@ apply_app() {
   if [ -n "$stage" ]; then rm -rf "$agent.old"; fi
 }
 
+runs_pm2() { die "$unit runs PM2, which can run many apps. Choose 'PM2' in EveryUp and enter the name that 'pm2 list' shows for this app. Nothing was changed."; }
+
 find_unit() {
   unit=$1
   case "$1" in '' | -* | *[!A-Za-z0-9:_.@\\-]*) die "Not a systemd service: $1" ;; esac
+  case "$1" in pm2 | pm2.service | pm2-*) runs_pm2 ;; esac
   [ "$(show LoadState)" = loaded ] || die "This server has no systemd service named $1. Run 'systemctl list-units --type=service' to see the names."
   # The real name behind an alias.
   unit=$(show Id)
@@ -911,6 +938,7 @@ find_unit() {
   env_file=$apps_dir/$name.env
   drop_in=$units_dir/$unit.d/zz-everyup.conf
   systemctl is-active --quiet "$unit" || die "$name is not running. Start it, check that it works, and run this command again."
+  for pid in $(service_processes); do if grep -aq '^PM2 v.*God Daemon' "$proc_dir/$pid/cmdline" 2>/dev/null; then runs_pm2; fi; done
   if ! find_app; then
     if [ -n "$other_language" ]; then die "$name runs $(language_name "$other_language"), not $(language_name "$language"). Choose $(language_name "$other_language") in EveryUp. Nothing was changed."; fi
     die "$name does not run a $(language_name "$language") app. Check the service name and the language in EveryUp. Nothing was changed."

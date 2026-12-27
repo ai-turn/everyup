@@ -127,8 +127,8 @@ separately: receiving **API 요청** (API requests) also fills the app page's **
 
 1. Click **앱 연결** (Connect app) and choose the app name, the **연결 방법** (Connect through), and the data to receive. All three kinds are on.
 2. Choose the server's operating system and the **실행 방법** (How it runs), then follow the steps on the screen. For
-   an app that runs as a systemd service, as a Windows service, or in IIS, enter the service name and run the install
-   command once. You cannot see the API Key again after closing the dialog.
+   an app that runs as a systemd service, as a Windows service, in IIS, or under PM2, enter the service name or the PM2
+   app name and run the install command once. You cannot see the API Key again after closing the dialog.
 3. Send the app one request and watch **수신 확인** (Receipt). Logs and API requests turn to **수집 중**
    (Collecting) within seconds, metrics after about a minute.
 
@@ -140,7 +140,7 @@ name shows a link to that app and a button that turns on the data it does not se
 server, move it with **다른 서버로 옮기기** (Move to another server) on its page.
 
 To add data to a connected app, open a **연결 전** (Not connected) tab on the app's page or use **연결 추가**
-(Connect more) on its connection line. The API Key stays the same. If the app runs as a service, run the command on
+(Connect more) on its connection line. The API Key stays the same. If the app runs as a service or under PM2, run the command on
 the screen. If you start it from a terminal, remove the `OTEL_…_EXPORTER=none` line shown on the screen from its
 environment and restart it.
 
@@ -152,24 +152,35 @@ Collector is installed on another server, [merge the two servers](#same-host-mer
 
 It does not change the app's code, its start command, or the service's own configuration. Environment variables the app
 already has stay, and only the needed values are added. If the app does not start normally again, the command undoes
-everything and shows why. OpenTelemetry is downloaded from the internet.
+everything and shows why. It waits up to 5 minutes for an app that is slow to start. OpenTelemetry is downloaded from the internet.
 
 | How it runs | OpenTelemetry | Environment variables |
 | --- | --- | --- |
 | systemd service | `/opt/everyup` | `/etc/everyup/apps/<service name>.env` (only root can read it) |
 | Windows service | `C:\Program Files\EveryUp` | The service's registry key (only administrators and the service's account can read it) |
 | IIS | `C:\Program Files\EveryUp` | The application pool's environment variables |
+| PM2 | `~/.pm2/everyup` | `<PM2 app name>.cjs` in the same folder (only the account that runs PM2 can read it) |
+
+With PM2, the command adds an option that loads this file to the app's `node_args` and saves it with `pm2 save`. If your
+ecosystem file sets `node_args`, copy the value shown at the end of the command into that file. Otherwise the app is
+disconnected the next time you restart it from that file.
 
 | Language | Supported versions |
 | --- | --- |
 | Node.js | 18.19 or later, 20.6 or later, 22 or later |
 | Python | 3.9 or later |
-| Java | 8 or later |
+| Java | 8 or later. Apps that run in Tomcat are supported too. |
 | .NET | .NET 8 or later, .NET Framework 4.6.2 or later. Self-contained apps are not supported. |
+| Go | 1.26 or later |
 
 - You do not need to run the command again after deploying a new version of the app. Run it again after changing the
   version of Node.js, Python, or .NET itself. If you closed the dialog, **API Key 재발급** (Reissue API Key) gives you the
   command again.
+- If the app already uses another tracing tool, such as Scouter, Pinpoint, WhaTap, Elastic APM, Datadog, or New Relic,
+  the command changes nothing and shows why. Two of them in one app interfere with each other.
+- The same goes for the Sentry packages for Node.js (`@sentry/node` and others) versions 8 to 10. Together, Sentry's
+  error reports mix up the users of requests that arrive at the same time. Update to version 11 first. This also applies
+  when you connect with **터미널** (Terminal).
 - The versions of the packages a Python app already has do not change. Packages in the EveryUp folder are used only when
   the app does not have them.
 
@@ -190,7 +201,20 @@ On Windows, open Windows PowerShell as administrator. For IIS, use `-PoolName` i
 & ([scriptblock]::Create((irm 'https://monitor.example.com/api/v1/collector/install.ps1'))) -ServiceName '<service name>' -Remove
 ```
 
-After disconnecting every app on the server, you can also delete the `/opt/everyup` or `C:\Program Files\EveryUp` folder.
+For an app that runs under PM2, use the account that runs PM2.
+
+```bash
+{ echo 'globalThis.everyup={"remove":"<PM2 app name>"}'; curl -fsSL 'https://monitor.example.com/api/v1/collector/pm2.js'; } | node -
+```
+
+On Windows, run this in PowerShell.
+
+```powershell
+'globalThis.everyup={"remove":"<PM2 app name>"}', (irm 'https://monitor.example.com/api/v1/collector/pm2.js') | node -
+```
+
+After disconnecting every app on the server, you can also delete the `/opt/everyup`, `C:\Program Files\EveryUp`, or
+`~/.pm2/everyup` folder.
 
 ### Where to put the environment variables {#env-places}
 

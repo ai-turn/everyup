@@ -30,12 +30,22 @@ describe('collector commands', () => {
 
   it('connects a service with its names quoted for each shell and the key off the argument list', () => {
     const app = { appId: 'app-1', appName: "it's 주문", language: 'node', target: 'orders', signals: ['traces', 'logs'] };
-    const linux = connectServiceCommand('https://m.example.com/', 'k-1', { ...app, kind: 'systemd' });
+    const linux = connectServiceCommand('https://m.example.com/', 'k-1', { ...app, os: 'unix', kind: 'systemd' });
     expect(linux).toMatch(/sh -s -- 'https:\/\/m\.example\.com' app app-1 node 'orders' 'it'\\''s 주문' traces,logs$/);
     expect(linux.slice(linux.indexOf('sudo'))).not.toContain('k-1');
-    expect(connectServiceCommand('https://m.example.com', 'k-1', { ...app, kind: 'windows' }))
+    expect(connectServiceCommand('https://m.example.com', 'k-1', { ...app, os: 'windows', kind: 'windows' }))
       .toContain(" -ApiKey 'k-1' -App 'app-1' -ServiceName 'orders' -Language node -AppName 'it''s 주문' -Signals 'traces,logs'");
-    expect(connectServiceCommand('https://m.example.com', 'k-1', { ...app, kind: 'iis' })).toContain(" -PoolName 'orders' ");
+    expect(connectServiceCommand('https://m.example.com', 'k-1', { ...app, os: 'windows', kind: 'iis' })).toContain(" -PoolName 'orders' ");
+  });
+
+  it('gives a PM2 app its settings on standard input, in ASCII and quoted for each shell', () => {
+    const app = { appId: 'app-1', appName: "it's 주문", language: 'node', target: 'orders', signals: ['traces', 'logs'], kind: 'pm2' as const };
+    const linux = connectServiceCommand('https://m.example.com/', 'k-1', { ...app, os: 'unix' });
+    const windows = connectServiceCommand('https://m.example.com/', 'k-1', { ...app, os: 'windows' });
+    const settings = String.raw`globalThis.everyup={"url":"https://m.example.com","apiKey":"k-1","app":"app-1","name":"it's \uc8fc\ubb38","pm2":"orders","signals":"traces,logs"};`;
+    expect(linux).toBe(String.raw`{ printf '%s\n' '${settings.replace("'", String.raw`'\''`)}'; curl -fsSL 'https://m.example.com/api/v1/collector/pm2.js'; } | node -`);
+    expect(windows).toBe(`[Net.ServicePointManager]::SecurityProtocol = 'Tls12'; '${settings.replace("'", "''")}', (irm 'https://m.example.com/api/v1/collector/pm2.js') | node -`);
+    expect(updateServiceCommand('https://m.example.com', { os: 'unix', pm2: true, appId: 'app-1', signals: ['logs'] })).toContain(`'globalThis.everyup={"app":"app-1","signals":"logs"};'`);
   });
 
   it('changes a connected service by its app ID, without the key', () => {

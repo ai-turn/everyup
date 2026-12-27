@@ -11,6 +11,8 @@ var (
 	collectorInstallScript string
 	//go:embed collector_install.ps1
 	collectorInstallPowerShell string
+	//go:embed collector_pm2.js
+	collectorPM2Script string
 )
 
 // CollectorInstallScript serves the secret-free installer for Linux servers without Docker. The API key
@@ -23,6 +25,12 @@ func CollectorInstallScript(c *fiber.Ctx) error {
 // Invoke-RestMethod returns it as a string.
 func CollectorInstallPowerShell(c *fiber.Ctx) error {
 	return sendInstaller(c, "text/plain; charset=utf-8", collectorInstallPowerShell)
+}
+
+// CollectorPM2Script serves the secret-free script that connects an app PM2 runs, on Linux and Windows. The
+// settings, the API key among them, reach it on standard input, in front of it (see its top).
+func CollectorPM2Script(c *fiber.Ctx) error {
+	return sendInstaller(c, "text/plain; charset=utf-8", collectorPM2Script)
 }
 
 func sendInstaller(c *fiber.Ctx, contentType, script string) error {

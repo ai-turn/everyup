@@ -115,8 +115,8 @@ Docker 밖에서 실행되는 앱은 API 요청·로그·메트릭을 OpenTeleme
 ### 앱 연결하기 {#connect-app}
 
 1. **앱 연결**을 누르고 앱 이름을 입력한 뒤 연결 방법과 받을 데이터를 선택합니다. 처음에는 API 요청, 로그, 메트릭이 모두 선택되어 있습니다.
-2. 앱이 있는 서버의 운영체제와 **실행 방법**을 선택하고 화면에 나오는 순서대로 진행합니다. systemd 서비스, Windows 서비스, IIS로 실행하는
-   앱은 서비스 이름을 입력하고 설치 명령을 한 번 실행하면 됩니다. API Key는 이 창을 닫으면 다시 볼 수 없습니다.
+2. 앱이 있는 서버의 운영체제와 **실행 방법**을 선택하고 화면에 나오는 순서대로 진행합니다. systemd 서비스, Windows 서비스, IIS, PM2로
+   실행하는 앱은 서비스 이름이나 PM2 앱 이름을 입력하고 설치 명령을 한 번 실행하면 됩니다. API Key는 이 창을 닫으면 다시 볼 수 없습니다.
 3. 앱에 요청을 한 번 보내고 **수신 확인**에서 상태를 확인합니다. 로그와 API 요청은 몇 초 뒤에, 메트릭은 1분쯤 뒤에 **수집 중**으로 바뀝니다.
 
 ![앱 연결 대화 상자. 앱 이름 입력란, 연결 방법 선택(Node.js, Python, Java, .NET, Go, 이미 OpenTelemetry 사용 중, 로그 파일 · 시스템 로그), 모두 켜진 API 요청·로그·메트릭 선택, API Key는 한 번만 표시된다는 안내와 연결 버튼이 있습니다.](/images/monitoring-setup-connect-light.webp){.only-light width=672 height=462}
@@ -127,7 +127,7 @@ Docker 밖에서 실행되는 앱은 API 요청·로그·메트릭을 OpenTeleme
 옮기세요.
 
 연결한 앱에 다른 데이터를 추가로 연결하려면 앱 페이지에서 **연결 전**이라고 표시된 탭을 열거나, 페이지 상단의 **데이터 연결**을 누르세요. API Key는
-그대로입니다. 서비스로 실행하는 앱은 화면에 나온 명령을 실행하고, 터미널에서 시작하는 앱은 화면에 나온 `OTEL_…_EXPORTER=none` 줄을 환경 변수에서 지우고 다시 시작하면 됩니다.
+그대로입니다. 서비스나 PM2로 실행하는 앱은 화면에 나온 명령을 실행하고, 터미널에서 시작하는 앱은 화면에 나온 `OTEL_…_EXPORTER=none` 줄을 환경 변수에서 지우고 다시 시작하면 됩니다.
 
 이 서버에 Docker Collector가 있다면 컨테이너로 실행하는 앱은 [상세 수집 설정](./otel-instrumentation)에서 연결하세요. **앱
 연결** 대화 상자에도 **상세 수집 설정** 버튼이 있습니다. 같은 호스트의 Docker Collector가 EveryUp에 다른 서버로 등록되어 있다면 먼저
@@ -136,23 +136,32 @@ Docker 밖에서 실행되는 앱은 API 요청·로그·메트릭을 OpenTeleme
 ### 설치 명령이 바꾸는 것 {#install-command}
 
 앱 코드, 시작 명령, 원래 서비스 설정은 바꾸지 않습니다. 앱이 이미 쓰던 환경 변수도 그대로 두고 필요한 값만 더합니다. 앱이 정상으로 다시
-시작하지 않으면 바꾼 것을 모두 되돌리고 이유를 표시합니다. OpenTelemetry는 인터넷에서 내려받습니다.
+시작하지 않으면 바꾼 것을 모두 되돌리고 이유를 표시합니다. 시작이 오래 걸리는 앱은 5분까지 기다립니다. OpenTelemetry는 인터넷에서 내려받습니다.
 
 | 실행 방법 | OpenTelemetry | 환경 변수 |
 | --- | --- | --- |
 | systemd 서비스 | `/opt/everyup` | `/etc/everyup/apps/<서비스 이름>.env` (root만 읽음) |
 | Windows 서비스 | `C:\Program Files\EveryUp` | 그 서비스의 레지스트리 키(관리자와 서비스 계정만 읽음) |
 | IIS | `C:\Program Files\EveryUp` | 그 응용 프로그램 풀의 환경 변수 |
+| PM2 | `~/.pm2/everyup` | 같은 폴더의 `<PM2 앱 이름>.cjs` (PM2를 실행하는 계정만 읽음) |
+
+PM2에서는 앱의 `node_args`에 위 파일을 읽는 옵션을 더하고 `pm2 save`로 저장합니다. ecosystem 파일에 `node_args`가 있다면 명령이 끝날 때 나오는
+값을 그 파일에도 적으세요. 적지 않으면 그 파일로 다시 시작할 때 연결이 끊깁니다.
 
 | 언어 | 지원하는 버전 |
 | --- | --- |
 | Node.js | 18.19 이상, 20.6 이상, 22 이상 |
 | Python | 3.9 이상 |
-| Java | 8 이상 |
+| Java | 8 이상. Tomcat에서 실행하는 앱도 지원합니다. |
 | .NET | .NET 8 이상, .NET Framework 4.6.2 이상. 런타임을 함께 배포한(self-contained) 앱은 지원하지 않습니다. |
+| Go | 1.26 이상 |
 
 - 앱을 새 버전으로 배포한 뒤에는 명령을 다시 실행하지 않아도 됩니다. Node.js, Python, .NET 자체의 버전을 바꿨다면 다시 실행하세요. 창을 닫았다면
   **API Key 재발급**으로 명령을 다시 받을 수 있습니다.
+- 다른 추적 도구(Scouter, Pinpoint, WhaTap, Elastic APM, Datadog, New Relic 등)를 쓰는 앱은 바꾸지 않고 이유를 표시합니다. 한 앱에 추적
+  도구가 둘이면 서로 방해합니다.
+- Node.js용 Sentry 패키지(`@sentry/node` 등) 8~10을 쓰는 앱도 바꾸지 않습니다. 함께 쓰면 Sentry의 오류 보고에서 동시에 들어온 요청의 사용자가
+  섞입니다. 11로 올린 뒤 연결하세요. **터미널**로 연결할 때도 같습니다.
 - Python 앱에 이미 설치된 패키지의 버전은 바꾸지 않습니다. EveryUp 폴더의 패키지는 앱의 패키지에 없는 것만 사용됩니다.
 
 ### 앱 연결 끊기 {#app-remove}
@@ -171,7 +180,19 @@ Windows에서는 관리자 권한으로 연 Windows PowerShell에서 실행합�
 & ([scriptblock]::Create((irm 'https://monitor.example.com/api/v1/collector/install.ps1'))) -ServiceName '<서비스 이름>' -Remove
 ```
 
-이 서버의 앱을 모두 끊었다면 `/opt/everyup`이나 `C:\Program Files\EveryUp` 폴더도 지울 수 있습니다.
+PM2로 실행하는 앱은 PM2를 실행하는 계정으로 끊습니다.
+
+```bash
+{ echo 'globalThis.everyup={"remove":"<PM2 앱 이름>"}'; curl -fsSL 'https://monitor.example.com/api/v1/collector/pm2.js'; } | node -
+```
+
+Windows에서는 PowerShell에서 실행합니다.
+
+```powershell
+'globalThis.everyup={"remove":"<PM2 앱 이름>"}', (irm 'https://monitor.example.com/api/v1/collector/pm2.js') | node -
+```
+
+이 서버의 앱을 모두 끊었다면 `/opt/everyup`, `C:\Program Files\EveryUp`, `~/.pm2/everyup` 폴더도 지울 수 있습니다.
 
 ### 환경 변수를 넣는 곳 {#env-places}
 

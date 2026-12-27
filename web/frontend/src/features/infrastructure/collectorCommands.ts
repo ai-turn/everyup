@@ -50,30 +50,45 @@ function windowsCommand(baseUrl: string, options: string) {
   return `[Net.ServicePointManager]::SecurityProtocol = 'Tls12'; & ([scriptblock]::Create((irm '${url}/api/v1/collector/install.ps1'))) -Url '${url}' ${options}`;
 }
 
-export type ServiceKind = 'systemd' | 'windows' | 'iis';
+export type ServiceKind = 'systemd' | 'windows' | 'iis' | 'pm2';
 
-/** 서비스로 실행 중인 앱. 같은 설치 스크립트가 앱의 서비스에 OpenTelemetry를 더하고 한 번 다시 시작한다. */
+/**
+ * PM2 앱은 Linux와 Windows가 같은 스크립트를 쓴다. 키가 든 설정은 스크립트 앞에 붙여 표준 입력으로 넘긴다.
+ * PowerShell 5.1은 표준 입력을 ASCII로 보내므로 다른 글자는 \u로 적는다.
+ */
+function pm2Command(os: 'unix' | 'windows', baseUrl: string, settings: Record<string, string>) {
+  const url = quotable(baseUrl);
+  const line = `globalThis.everyup=${JSON.stringify(settings).replace(/[^ -~]/g, char => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`)};`;
+  return os === 'windows'
+    ? `[Net.ServicePointManager]::SecurityProtocol = 'Tls12'; ${powershellQuote(line)}, (irm '${url}/api/v1/collector/pm2.js') | node -`
+    : `{ printf '%s\\n' ${shellQuote(line)}; curl -fsSL '${url}/api/v1/collector/pm2.js'; } | node -`;
+}
+
+/** 서비스나 PM2로 실행 중인 앱. 명령이 앱에 OpenTelemetry를 더하고 한 번 다시 시작한다. */
 export interface AppService {
   appId: string;
   appName: string;
   language: string;
+  os: 'unix' | 'windows';
   kind: ServiceKind;
-  /** systemd나 Windows 서비스 이름, IIS의 응용 프로그램 풀 이름. */
+  /** systemd나 Windows 서비스 이름, IIS의 응용 프로그램 풀 이름, PM2의 앱 이름. */
   target: string;
   signals: readonly string[];
 }
 
 export function connectServiceCommand(baseUrl: string, apiKey: string, app: AppService): string {
   const signals = app.signals.join(',');
+  if (app.kind === 'pm2') return pm2Command(app.os, baseUrl, { url: quotable(baseUrl), apiKey, app: app.appId, name: app.appName, pm2: app.target, signals });
   return app.kind === 'systemd'
     ? linuxCommand(baseUrl, apiKey, `app ${app.appId} ${app.language} ${shellQuote(app.target)} ${shellQuote(app.appName)} ${signals}`)
     : windowsCommand(baseUrl, `-ApiKey '${apiKey}' -App '${app.appId}' ${app.kind === 'iis' ? '-PoolName' : '-ServiceName'} ${powershellQuote(app.target)} -Language ${app.language} -AppName ${powershellQuote(app.appName)} -Signals '${signals}'`);
 }
 
 /** 이미 연결한 서비스가 보낼 데이터를 바꾼다. 서비스는 서버에 남긴 앱 ID로 찾으므로 이름을 다시 묻지 않고, 키도 서버에 있는 것을 그대로 쓴다. */
-export function updateServiceCommand(baseUrl: string, app: { os: 'unix' | 'windows'; appId: string; signals: readonly string[] }): string {
+export function updateServiceCommand(baseUrl: string, app: { os: 'unix' | 'windows'; pm2?: boolean; appId: string; signals: readonly string[] }): string {
   const url = quotable(baseUrl);
   const signals = app.signals.join(',');
+  if (app.pm2) return pm2Command(app.os, baseUrl, { app: app.appId, signals });
   return app.os === 'windows'
     ? windowsCommand(baseUrl, `-App '${app.appId}' -Signals '${signals}'`)
     : `curl -fsSL '${url}/api/v1/collector/install.sh' | sudo sh -s -- '${url}' signals ${app.appId} ${signals}`;

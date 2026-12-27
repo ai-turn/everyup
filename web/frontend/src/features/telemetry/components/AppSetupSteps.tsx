@@ -25,7 +25,7 @@ export function EnvBlock({ value, valid, onCopied, copyable = false, children }:
 
 /**
  * 앱 연결의 둘째 단계: 고른 언어와 실행 방법의 단계를 접지 않고 위에서 아래로 보인다. 마지막 단계는 언제나 수신 확인이다.
- * 서비스로 실행하는 앱은 이름을 적고 명령을 한 번 실행한다. 터미널에서 직접 시작하는 앱은 설치, 환경 변수, 실행을 따라 한다.
+ * 서비스나 PM2로 실행하는 앱은 이름을 적고 명령을 한 번 실행한다. 터미널에서 직접 시작하는 앱은 설치, 환경 변수, 실행을 따라 한다.
  * 운영체제는 여기서 한 번만 고른다. 실행 방법, 명령, 환경 변수, 확인 명령이 함께 바뀐다.
  */
 export function AppSetupSteps({ app, setup, onAppChanged, onDone, doneLabel, onKeyCopied }: {
@@ -50,7 +50,7 @@ export function AppSetupSteps({ app, setup, onAppChanged, onDone, doneLabel, onK
   const target = text.trim();
   const error = service && target ? serviceNameError(target, service) : undefined;
   const command = service && address.valid && target && !error
-    ? connectServiceCommand(address.baseUrl, app.apiKey, { appId: app.id, appName: app.name, language: setup.key, kind: service, target, signals }) : '';
+    ? connectServiceCommand(address.baseUrl, app.apiKey, { appId: app.id, appName: app.name, language: setup.key, os, kind: service, target, signals }) : '';
 
   const warning = (what: string) => <p className="flex items-start gap-1.5 type-label text-text"><TriangleAlert className="icon-lead text-attn-text" />{what}</p>;
   const addressField = (!address.saved || !address.valid) && <ConnectionAddressField address={address} hint="앱이 접속할 EveryUp 주소입니다. 앱이 있는 서버에서 접속할 수 있는 주소를 입력하세요." />;
@@ -80,7 +80,7 @@ export function AppSetupSteps({ app, setup, onAppChanged, onDone, doneLabel, onK
     </Field>}
   </div> });
   if (service) steps.push({ key: 'command', title: '설치 명령', content: <div className="space-y-label">
-    <p className="type-body text-text-muted">{SERVICE_TARGET[service].how} {setup.code ? '환경 변수를 설정하고' : 'OpenTelemetry를 설치하고'} {SERVICE_TARGET[service].restart}</p>
+    <p className="type-body text-text-muted">{forOs(SERVICE_TARGET[service].how, os)} {setup.code ? '환경 변수를 설정하고' : 'OpenTelemetry를 설치하고'} {SERVICE_TARGET[service].restart}</p>
     {addressField}
     {command
       ? <>
@@ -98,7 +98,7 @@ export function AppSetupSteps({ app, setup, onAppChanged, onDone, doneLabel, onK
       </div>
       {steps.map((item, index) => <FormStep key={item.key} n={index + 1} title={item.title}>{item.content}</FormStep>)}
       <FormStep n={steps.length + 1} title="수신 확인">
-        <AppReceipts app={app} logHint={(service && setup.serviceLogHint) || setup.logHint} questions={service ? SERVICE_QUESTIONS : undefined} heading={null} onEnabled={onAppChanged} check={{ endpoint: address.endpoint, apiKey: app.apiKey, os }} />
+        <AppReceipts app={app} logHint={setup.logHint} questions={service ? SERVICE_QUESTIONS : undefined} heading={null} onEnabled={onAppChanged} check={{ endpoint: address.endpoint, apiKey: app.apiKey, os }} />
       </FormStep>
     </div>
     <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
