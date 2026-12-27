@@ -59,7 +59,10 @@
     "user.invite.cancel",
     "user.link.invite",
     "user.link.reset",
-    "user.role"
+    "user.role",
+    "version.create",
+    "version.delete",
+    "version.update"
   ],
   "reasons": [
     "disabled",
@@ -252,6 +255,9 @@
     "period": {
       "kind": "string"
     },
+    "place": {
+      "kind": "string"
+    },
     "port": {
       "kind": "number"
     },
@@ -410,6 +416,9 @@
       "kind": "string"
     },
     "username": {
+      "kind": "string"
+    },
+    "version": {
       "kind": "string"
     },
     "weekdays": {

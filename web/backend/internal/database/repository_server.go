@@ -280,6 +280,9 @@ func mergeServersTx(tx *sql.Tx, sourceID, targetID, infrastructure string) error
 			return err
 		}
 	}
+	if _, err := tx.Exec(`UPDATE manual_versions SET server_id = ? WHERE server_id = ?`, targetID, sourceID); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(`UPDATE servers SET updated_at = ? WHERE id = ?`, time.Now(), targetID); err != nil {
 		return err
 	}

@@ -280,6 +280,7 @@ func (r *ObservedServiceRepository) Delete(id string) error {
 			`DELETE FROM api_requests WHERE service_id = ?`,
 			`DELETE FROM spans WHERE service_id = ?`,
 			`DELETE FROM otel_metrics WHERE service_id = ?`,
+			`DELETE FROM app_runtimes WHERE owner = ?`,
 			`DELETE FROM reissued_api_keys WHERE observed_service_id = ?`,
 			`DELETE FROM direct_telemetry_connections WHERE observed_service_id = ?`,
 			`DELETE FROM observed_services WHERE id = ?`,

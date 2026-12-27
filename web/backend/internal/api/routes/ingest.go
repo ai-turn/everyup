@@ -16,4 +16,6 @@ func RegisterIngestRoutes(api fiber.Router, ruleEvaluator *alerter.RuleEvaluator
 	api.Post("/otlp/v1/logs", rateLimiter, middleware.OTLPAuth(models.TelemetrySignalLogs), otlpIngestHandler.IngestLogs)
 	api.Post("/otlp/v1/traces", rateLimiter, middleware.OTLPAuth(models.TelemetrySignalTraces), otlpIngestHandler.IngestTraces)
 	api.Post("/otlp/v1/metrics", rateLimiter, middleware.OTLPAuth(models.TelemetrySignalMetrics), otlpIngestHandler.IngestMetrics)
+	// The versions of what is installed. The keys are the ones that send host metrics.
+	api.Post("/inventory", rateLimiter, middleware.OTLPAuth(models.TelemetrySignalMetrics), handlers.IngestInventory)
 }

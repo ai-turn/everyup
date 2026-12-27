@@ -207,6 +207,13 @@ func SetupRoutes(app *fiber.App, scheduler *checker.Scheduler, collectorMgr *col
 	local.Delete("/maintenance-windows/:id", maintenanceHandler.Delete)
 	local.Get("/services/:id/maintenance", maintenanceHandler.ForMonitor)
 
+	// 버전: what the servers, containers and apps use, and the entries added by hand
+	versionHandler := handlers.NewVersionHandler()
+	local.Get("/versions", versionHandler.List)
+	local.Post("/versions", versionHandler.Create)
+	local.Put("/versions/:id", versionHandler.Update)
+	local.Delete("/versions/:id", versionHandler.Delete)
+
 	// Host endpoints (read-only — write paths removed in agent-only architecture)
 	hostHandler := handlers.NewHostHandler()
 	local.Get("/hosts/summary", hostHandler.GetSummary)
