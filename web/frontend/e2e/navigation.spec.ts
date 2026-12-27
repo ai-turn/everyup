@@ -24,7 +24,7 @@ test.describe('desktop', () => {
     await page.goto('./');
     const links = mainNav(page).getByRole('link');
     // 서버 링크의 이름에는 서버 수가 붙는다. 장애 수는 서버 상태 묶음이 말하므로 개요에는 배지가 없다. Docker 환경은 서버다(ADR 0012). 환경 설정의 하위 항목은 접혀 있다.
-    await expect(links).toHaveText(['개요', /^서버(13대)?$/, '알림', '환경 설정']);
+    await expect(links).toHaveText(['개요', /^서버(13대)?$/, '알림', '버전', '환경 설정']);
     for (const menu of OLD_MENUS) await expect(mainNav(page).getByRole('link', { name: menu, exact: true })).toHaveCount(0);
     // 묶음 이름은 `메뉴` 하나다(DESIGN.md §3.4).
     await expect(mainNav(page).getByText('모니터링 대상', { exact: true })).toHaveCount(0);
@@ -292,7 +292,7 @@ test.describe('mobile', () => {
 
     await bottom.getByRole('link', { name: '더보기', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: '더보기' })).toBeVisible();
-    await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText(['앱 로그', '환경 설정']);
+    await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText(['앱 로그', '버전', '환경 설정']);
     // 환경 설정의 하위 페이지는 사이드바와 같은 순서로 그 아래에 있다.
     const sub = page.getByRole('list', { name: '환경 설정 하위 메뉴' }).getByRole('link');
     await expect(sub).toHaveText(SETTINGS_PAGES.map(([label]) => label));

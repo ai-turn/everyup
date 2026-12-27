@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { connectionText } from '../serverText';
 import { ContainerName, DetailMeta, HeaderSlot, IconButton, OverflowMenu, PageHeader, RefreshStatus, StatusLight, Tooltip, type OverflowMenuItem } from '../../../components/common';
-import { SERVERS_PATH, serverPath } from '../serverPaths';
+import { SERVERS_PATH, serverPath, versionsPath } from '../serverPaths';
 import { STATE_LABEL, type ServerRow } from '../serverStatus';
 import { ArrowLeft, ChevronRight, Settings } from 'lucide-react';
 import { MaintenanceNote } from '../../maintenance/MaintenanceNote';
@@ -80,6 +80,7 @@ export function ServerHeader({ row, onRefresh, refreshing, onSettings, updatedAt
                 : <span className={`${CAUSE} text-text-muted`}><ContainerName wrap name={cause.container} text={cause.text} /></span>}</Tooltip>}
               {/* 연결 방식과 대상 수. 수집 중인 기능은 바로 아래 탭이 말한다. */}
               <span className={META_ITEM}>{connectionText(row)}</span>
+              <span className={META_ITEM}><Link to={versionsPath(row.server.id)} className="relative link-underline before:absolute before:inset-x-0 before:-inset-y-3.5 before:content-[''] sm:before:-inset-y-1">버전 보기</Link></span>
               {causeAt && <Link to={causeAt} className="relative inline-flex shrink-0 items-center type-caption text-text link-underline before:absolute before:inset-x-0 before:-inset-y-3.5 before:content-[''] sm:before:-inset-y-1">
                 <span className="sr-only">{STATE_LABEL[row.state]} </span>원인 보기<ChevronRight aria-hidden="true" className="size-3.5" />
               </Link>}

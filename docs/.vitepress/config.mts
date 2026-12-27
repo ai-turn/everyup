@@ -149,6 +149,7 @@ export default defineConfig({
               { text: '헤더·바디 상세 수집', link: '/guide/otel-instrumentation' },
               { text: '알림', link: '/guide/notifications' },
               { text: '점검 시간', link: '/guide/maintenance-windows' },
+              { text: '버전', link: '/guide/versions' },
             ],
           },
           {
@@ -228,6 +229,7 @@ export default defineConfig({
               { text: 'Header & body capture', link: '/en/guide/otel-instrumentation' },
               { text: 'Notifications', link: '/en/guide/notifications' },
               { text: 'Maintenance windows', link: '/en/guide/maintenance-windows' },
+              { text: 'Versions', link: '/en/guide/versions' },
             ],
           },
           {

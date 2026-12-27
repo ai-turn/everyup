@@ -171,6 +171,16 @@ func (c *Client) SendServices(ctx context.Context, req ServiceSnapshotRequest) e
 	return c.post(ctx, fmt.Sprintf("/api/v1/agents/%s/services", url.PathEscape(req.AgentID)), req, nil)
 }
 
+// SendInventory sends the versions of everything installed (see the inventory package). Web stores a changed
+// list before it answers, which can take longer than the other requests may.
+func (c *Client) SendInventory(ctx context.Context, report []byte) error {
+	client := *c.client
+	client.Timeout = max(client.Timeout, time.Minute)
+	_, err := (&Client{baseURL: c.baseURL, token: c.token, client: &client}).
+		postRaw(ctx, "/api/v1/inventory", "text/tab-separated-values", report)
+	return err
+}
+
 func (c *Client) ForwardOTLPProtobuf(ctx context.Context, signal string, data []byte) ([]byte, error) {
 	path := ""
 	switch signal {
@@ -183,7 +193,7 @@ func (c *Client) ForwardOTLPProtobuf(ctx context.Context, signal string, data []
 	default:
 		return nil, fmt.Errorf("unsupported OTLP signal %q", signal)
 	}
-	return c.postProtobufResponse(ctx, path, data)
+	return c.postRaw(ctx, path, "application/x-protobuf", data)
 }
 
 func (c *Client) SendOTLPProtobuf(ctx context.Context, signal string, data []byte) error {
@@ -305,7 +315,7 @@ func encodeOTLPLogs(batches []OTLPLogBatch) ([]byte, error) {
 	return data, nil
 }
 
-func (c *Client) postProtobufResponse(ctx context.Context, path string, data []byte) ([]byte, error) {
+func (c *Client) postRaw(ctx context.Context, path, contentType string, data []byte) ([]byte, error) {
 	if !c.Enabled() {
 		return nil, fmt.Errorf("web client is not configured")
 	}
@@ -313,7 +323,7 @@ func (c *Client) postProtobufResponse(ctx context.Context, path string, data []b
 	if err != nil {
 		return nil, fmt.Errorf("create web request: %w", err)
 	}
-	httpReq.Header.Set("Content-Type", "application/x-protobuf")
+	httpReq.Header.Set("Content-Type", contentType)
 	httpReq.Header.Set("Authorization", "Bearer "+c.token)
 
 	resp, err := c.client.Do(httpReq)

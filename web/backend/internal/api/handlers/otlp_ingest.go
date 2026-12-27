@@ -108,6 +108,7 @@ func (h *OTLPIngestHandler) IngestLogs(c *fiber.Ctx) error {
 
 	for _, resourceLogs := range req.ResourceLogs {
 		resourceMap := attrsToMap(resourceLogs.GetResource().GetAttributes())
+		recordRuntime(principal, resourceMap)
 		resourceJSON := mustJSON(resourceMap)
 		serviceName := principal.ResolveServiceName(firstString(resourceMap, "service.name"))
 
@@ -200,6 +201,7 @@ func (h *OTLPIngestHandler) IngestTraces(c *fiber.Ctx) error {
 
 	for _, resourceSpans := range req.ResourceSpans {
 		resourceMap := attrsToMap(resourceSpans.GetResource().GetAttributes())
+		recordRuntime(principal, resourceMap)
 		resourceJSON := mustJSON(resourceMap)
 		serviceName := principal.ResolveServiceName(firstString(resourceMap, "service.name"))
 		routes := innerRoutes(resourceSpans.ScopeSpans)
@@ -301,6 +303,7 @@ func (h *OTLPIngestHandler) IngestMetrics(c *fiber.Ctx) error {
 	skipped := 0
 	for _, resourceMetrics := range req.ResourceMetrics {
 		resourceMap := attrsToMap(resourceMetrics.GetResource().GetAttributes())
+		recordRuntime(principal, resourceMap)
 		serviceName := principal.ResolveServiceName(firstString(resourceMap, "service.name"))
 
 		for _, scopeMetrics := range resourceMetrics.ScopeMetrics {

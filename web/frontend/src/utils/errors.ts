@@ -68,6 +68,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   // 지난 점검은 바꿀 수 없고 목록의 `다시 만들기`로 같은 설정의 새 점검을 만든다(handlers/maintenance.go).
   MAINTENANCE_ENDED: '이미 끝난 점검은 수정할 수 없습니다. 목록의 점검 메뉴에서 다시 만들기를 선택하세요.',
   MAINTENANCE_NOT_ACTIVE: '진행 중인 점검이 아닙니다. 새로고침해 최신 상태를 확인하세요.',
+  VERSION_EXISTS: '같은 항목이 이미 있습니다.',
   INCIDENT_RESOLVED: '이미 복구된 장애입니다. 새로고침해 최신 상태를 확인하세요.',
   COLLECT_FAILED: `시스템 정보를 수집하지 못했습니다. ${RETRY}`,
   UNKNOWN_ERROR: '처리하지 못했습니다. 문제가 계속되면 EveryUp 서버 로그를 확인하세요.',

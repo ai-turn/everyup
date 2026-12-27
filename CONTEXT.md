@@ -48,6 +48,10 @@ _Avoid_: Liveness Check
 A Docker Collector check that is healthy while the container is running, without asking the workload to answer. It appears only in its Server's Containers tab and Container pages.
 _Avoid_: Uptime, Response Check
 
+**Installed Version**:
+A program's name and version together with the Server, Container, app or named place that uses it, listed on the **버전** screen. It is collected from what a Server sends or entered by hand (**직접 입력**). A Server or connection sends its whole list each time. The list says what is used, never whether it is vulnerable.
+_Avoid_: Asset, SBOM, 자산
+
 **Acknowledge**:
 Taking an ongoing outage, which stops its repeat alerts. Shown as **확인 처리** (undo: **확인 처리 취소**); the person who did it is the **담당자**.
 _Avoid_: 장애 확인, 확인하기, 맡은 사람

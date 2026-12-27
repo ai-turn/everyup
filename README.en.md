@@ -80,6 +80,7 @@ Docker host, **직접 연결** (Direct connection) for any other server. For the
 | [Header & body capture](https://ai-turn.github.io/everyup/en/guide/otel-instrumentation) | Request/response headers and bodies via OpenTelemetry |
 | [Notifications](https://ai-turn.github.io/everyup/en/guide/notifications) | Telegram / Discord / Slack / webhook / email / ntfy channels and alert rules |
 | [Maintenance windows](https://ai-turn.github.io/everyup/en/guide/maintenance-windows) | Silence alerts during planned work and leave it out of uptime |
+| [Versions](https://ai-turn.github.io/everyup/en/guide/versions) | Search the versions of the programs your servers, containers and apps use |
 | [Users and roles](https://ai-turn.github.io/everyup/en/guide/users-roles) · [API tokens](https://ai-turn.github.io/everyup/en/guide/api-tokens) · [Audit log](https://ai-turn.github.io/everyup/en/guide/audit-log) | Team management |
 | [Upgrade and uninstall](https://ai-turn.github.io/everyup/en/guide/upgrade-uninstall) · [Reverse proxy](https://ai-turn.github.io/everyup/en/guide/reverse-proxy) · [Backup and restore](https://ai-turn.github.io/everyup/en/guide/backup-restore) · [Troubleshooting](https://ai-turn.github.io/everyup/en/guide/troubleshooting) | Operations |
 | [Web configuration](https://ai-turn.github.io/everyup/en/reference/web) · [Docker Collector configuration](https://ai-turn.github.io/everyup/en/reference/collector) | Environment variable and networking reference |

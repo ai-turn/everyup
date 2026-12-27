@@ -28,6 +28,8 @@ const ROUTES = [
   './alerts?tab=history',
   './alerts?tab=channels',
   './alerts/channels/new',
+  './versions',
+  './versions?q=openssl',
   './settings',
   './settings/maintenance',
   './settings/users',
@@ -41,7 +43,7 @@ const DESKTOP = { width: 1280, height: 800 };
 const ALIGN = { width: 1440, height: 900 };
 // Phone: one smoke test over the representative screens (desktop-first product).
 const PHONE = { width: 390, height: 844 };
-const PHONE_ROUTES = ['./', './servers', `./servers/${EDGE}`, `./servers/${EDGE}/monitors/uptime_mock_store`, './alerts?tab=rules', './settings'];
+const PHONE_ROUTES = ['./', './servers', `./servers/${EDGE}`, `./servers/${EDGE}/monitors/uptime_mock_store`, './alerts?tab=rules', './versions?q=openssl', './settings'];
 
 /** 넘쳐서 스크롤되는 요소. 스크롤하도록 표시한 축은 뺀다. 허용치는 없다: 서버 상태 탭의 세로 스크롤바는 1px(38 > 37)이었다. */
 function overflowing(page: Page) {

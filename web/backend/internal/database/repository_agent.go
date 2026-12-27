@@ -274,6 +274,9 @@ func (r *AgentRepository) DeactivateAgent(id string) error {
 		if _, err := tx.Exec(`UPDATE agents SET status = 'inactive', server_id = NULL, updated_at = ? WHERE id = ?`, time.Now(), id); err != nil {
 			return err
 		}
+		if err := deleteInventoryTx(tx, "agent:"+id, id); err != nil {
+			return err
+		}
 		if !serverID.Valid {
 			return nil
 		}

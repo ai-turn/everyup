@@ -3,7 +3,7 @@
 //
 // 예전에는 다섯 곳이 각자 목록을 갖고 있어서 라벨이 갈렸다(`환경설정`·`설정`·`환경 설정`).
 // 화면마다 다른 표현(사이드바의 서버 수, 팔레트의 "홈" 표시)은 각 컴포넌트가 가진다.
-import { Bell, Ellipsis, LayoutDashboard, Server, Settings, type LucideIcon } from 'lucide-react';
+import { Bell, Ellipsis, LayoutDashboard, Package, Server, Settings, type LucideIcon } from 'lucide-react';
 
 export interface NavTarget {
   /** 목록 경로이자 섹션 prefix */
@@ -34,6 +34,7 @@ export const NAV_SECTIONS: NavSection[] = [
   { to: '/servers', label: '서버', icon: Server, mobile: 'bottom', aliases: ['/logs'] },
   // 알림 링크의 확인 처리 화면(/incidents/:id)은 알림 섹션에 담긴다.
   { to: '/alerts', label: '알림', icon: Bell, mobile: 'bottom', aliases: ['/incidents'] },
+  { to: '/versions', label: '버전', icon: Package, mobile: 'more' },
   { to: '/settings', label: '환경 설정', icon: Settings, mobile: 'more',
     // 하위 화면으로 가는 유일한 길이다(사이드바, 휴대폰은 더보기). 환경 설정 첫 화면은 이 목록을 되풀이하지 않는다.
     children: [

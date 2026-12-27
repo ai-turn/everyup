@@ -30,6 +30,9 @@ export function serverPath(serverId: string, capability?: ServerCapability | 'co
   return `${SERVERS_PATH}/${encodeURIComponent(serverId)}${capability ? `/${capability}` : ''}`;
 }
 
+/** 그 서버만 거른 버전 목록. */
+export const versionsPath = (serverId: string) => `/versions?server=${encodeURIComponent(serverId)}`;
+
 /** 직접 연결한 앱 페이지의 탭(DESIGN.md §4.7 대상 상세). 키는 Docker 서비스 상세(`?tab=`)와 같다. */
 export type AppTab = 'logs' | 'requests' | 'traces' | 'metrics';
 
