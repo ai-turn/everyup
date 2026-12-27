@@ -6,7 +6,7 @@ const BATCH_SIZE: Record<string, string> = { traces: 'OTEL_BSP_MAX_EXPORT_BATCH_
 
 /**
  * 거절한 이유(제목)와 할 일. 이유의 뜻은 백엔드 `internal/rejection`에 있다.
- * collector는 앱이 아니라 서버의 OpenTelemetry Collector가 보내는 연결(서버 로그, 인프라)이다. 환경 변수가 없으므로 Collector 설정을 말한다.
+ * collector는 앱이 아니라 서버의 OpenTelemetry Collector가 보내는 연결(서버 로그, 자동 수집, 인프라)이다. 환경 변수가 없으므로 Collector 설정을 말한다.
  */
 export const REJECTION_COPY: Record<RejectionReason, { title: string; action: (signal: string, collector?: boolean) => string }> = {
   json: {
@@ -33,11 +33,11 @@ export const REJECTION_COPY: Record<RejectionReason, { title: string; action: (s
   },
   reissued_key: {
     title: '재발급하기 전의 API Key로 보내고 있습니다',
-    action: () => '로그가 있는 서버에서 새 설치 명령을 실행하세요. 그때까지의 로그는 서버에 보관됩니다.',
+    action: () => '설치 명령을 실행했던 서버에서 새 설치 명령을 실행하세요. 그때까지의 데이터는 서버에 보관됩니다.',
   },
   inactive: {
     title: '연결이 중지되어 데이터를 받지 않습니다',
-    action: () => '다시 수집하려면 API Key를 재발급해 앱에 설정하세요.',
+    action: (_, collector) => collector ? '다시 수집하려면 API Key를 재발급하고 새 설치 명령을 실행하세요.' : '다시 수집하려면 API Key를 재발급해 앱에 설정하세요.',
   },
 };
 
