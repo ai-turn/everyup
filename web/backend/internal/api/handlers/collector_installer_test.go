@@ -358,6 +358,12 @@ for code in 'from ddtrace import patch_all' 'import newrelic.agent' "INSTALLED_A
   refused app app-1 python orders Orders $all; grep -q 'its code in' "$work/out"; untouched
 done
 
+case="EveryUp's own folder below the folder of the app"
+service python3 ELF; ln -sfn "$work" "$work/proc/42/cwd"; mkdir -p "$work/agents/python/other"; echo 'import opentelemetry.sdk' > "$work/agents/python/other/sdk.py"
+refused app app-1 python orders Orders $all; if grep -q 'its code in' "$work/out"; then exit 1; fi
+echo 'import opentelemetry.sdk' > "$work/app.py"
+refused app app-1 python orders Orders $all; grep -q "its code in $work starts it" "$work/out"; rm "$work/app.py"
+
 case="Sentry on OpenTelemetry"
 for release in 7.120.0 8.55.0 10.78.2 11.29.0; do
   service node ELF; mkdir -p "$work/node_modules/@sentry/node"; printf '{\n  "name": "@sentry/node",\n  "version": "%s"\n}\n' "$release" > "$work/node_modules/@sentry/node/package.json"

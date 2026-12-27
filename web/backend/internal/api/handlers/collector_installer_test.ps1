@@ -221,6 +221,11 @@ Test-AppCommand 'an app keeps its own variables' {} {
     ($state.Stored -join "`n") -eq $before
     -not $state.Protected
 }
+Test-AppCommand "EveryUp's own folder below the folder of the app is not the app's code" {
+    function Get-AppFolder { $env:ProgramFiles }
+    New-Item -ItemType Directory -Force "$agentsDir\node\other" | Out-Null
+    Set-Content "$agentsDir\node\other\register.cjs" "require('@opentelemetry/sdk-node')"
+} { "$($state.Calls)" -eq 'restart' }
 Test-AppCommand 'an app that does not stay up is undone' { $state.Crash = $true } {
     ($state.Stored -join "`n") -eq $before
     -not $state.Protected

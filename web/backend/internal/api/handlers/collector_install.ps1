@@ -790,7 +790,7 @@ function Test-NotInstrumented($Target, $App) {
                 if ($_ -eq 'node') { Test-Sentry $Target.Name $folder }
                 $pattern = if ($_ -eq 'node') { '@opentelemetry/(sdk-|auto-instrumentations-node)|[''"](dd-trace|newrelic|elastic-apm-node|skywalking-backend-js|pinpoint-node-agent|whatap)[''"/]' } else { 'opentelemetry\.sdk|(import|from) +(ddtrace|newrelic|elasticapm|scout_apm|whatap)|[''"]elasticapm\.' }
                 $code = Get-ChildItem -LiteralPath $folder -Directory -Force -ErrorAction SilentlyContinue |
-                    Where-Object { $_.Name -notin 'node_modules', '.git', 'Lib', 'site-packages' -and -not (Test-Path -LiteralPath "$($_.FullName)\pyvenv.cfg") } |
+                    Where-Object { $_.Name -notin 'node_modules', 'Lib', 'site-packages' -and $_.Name -notmatch '^\.(?!next|output)' -and $_.FullName -ne $agentsDir -and -not (Test-Path -LiteralPath "$($_.FullName)\pyvenv.cfg") } |
                     Get-ChildItem -Recurse -File -Include *.js, *.cjs, *.mjs, *.ts, *.py -ErrorAction SilentlyContinue |
                     Where-Object { $_.FullName -notmatch '\\(node_modules|site-packages)\\' }
                 $code = @($code) + @(Get-ChildItem -Path "$folder\*" -File -Include *.js, *.cjs, *.mjs, *.ts, *.py -ErrorAction SilentlyContinue)
