@@ -98,7 +98,7 @@ export function AppSetupSteps({ app, setup, onAppChanged, onDone, doneLabel, onK
       </div>
       {steps.map((item, index) => <FormStep key={item.key} n={index + 1} title={item.title}>{item.content}</FormStep>)}
       <FormStep n={steps.length + 1} title="수신 확인">
-        <AppReceipts app={app} logHint={(service && setup.serviceLogHint) || setup.logHint} questions={service ? SERVICE_QUESTIONS : undefined} heading={null} onEnabled={onAppChanged} check={{ endpoint: address.endpoint, apiKey: app.apiKey, os }} />
+        <AppReceipts app={app} logHint={setup.logHint} questions={service ? SERVICE_QUESTIONS : undefined} heading={null} onEnabled={onAppChanged} check={{ endpoint: address.endpoint, apiKey: app.apiKey, os }} />
       </FormStep>
     </div>
     <div className="flex justify-end gap-2 border-t border-border px-6 py-4">

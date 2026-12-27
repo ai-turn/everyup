@@ -30,8 +30,6 @@ export interface AppSetup {
   only?: readonly TelemetrySignal[];
   /** 로그가 아직 오지 않았을 때 `로그` 줄 옆에 보인다: 어떤 로거의 로그가 오는지. */
   logHint?: string;
-  /** 서비스를 명령으로 연결하면 달라지는 logHint. 명령이 필요한 패키지까지 설치한다. */
-  serviceLogHint?: string;
 }
 
 const SERVICES: AppSetup['services'] = { unix: ['systemd'], windows: ['windows'] };
@@ -153,18 +151,19 @@ export const SERVICE_QUESTIONS = ['설치 명령이 끝나고 Done.이 표시됐
 
 /**
  * 앱 연결의 연결 방법. 선택지마다 자기 단계를 가지므로 하나를 더할 때 다른 선택지나 화면을 고치지 않는다.
- * 명령과 코드는 빈 폴더에서 그대로 실행해 세 데이터가 모두 들어온 것만 넣는다. 버전은 고정하지 않는다.
+ * 명령과 코드는 빈 폴더에서 그대로 실행해 세 데이터가 모두 들어온 것만 넣는다. 버전은 최신 판이 지원하지 않는 앱이 있을 때만 고정한다.
  */
 export const APP_SETUPS: readonly AppSetup[] = [
   {
     key: 'node', label: 'Node.js', services: SERVICES,
     steps: [
-      install('npm install @opentelemetry/api @opentelemetry/auto-instrumentations-node'),
+      // 이 판은 Node.js 18.19와 20.6 이상을 모두 지원한다. 다음 판부터는 더 새로운 Node.js가 필요한데, npm은 그것을 확인하지 않고 설치한다.
+      install('npm install @opentelemetry/api @opentelemetry/auto-instrumentations-node@0.81.2 @opentelemetry/winston-transport@0.34.0'),
       NEW_ENV,
-      run('node --require @opentelemetry/auto-instrumentations-node/register server.js', 'server.js는 앱의 시작 파일로 바꾸세요.'),
+      // loader가 없으면 import로 불러온 모듈(ES 모듈)의 요청과 로그가 빠진다.
+      run('node --experimental-loader=@opentelemetry/instrumentation/hook.mjs --require @opentelemetry/auto-instrumentations-node/register server.js', 'server.js는 앱의 시작 파일로 바꾸세요. 시작할 때 나오는 ExperimentalWarning은 무시해도 됩니다.'),
     ],
-    serviceLogHint: 'pino, winston, bunyan으로 남긴 로그를 수집합니다. console.log로 출력한 내용은 수집하지 않습니다.',
-    logHint: 'pino와 bunyan으로 남긴 로그를 수집합니다. winston은 @opentelemetry/winston-transport도 설치하세요. console.log로 출력한 내용은 수집하지 않습니다.',
+    logHint: 'pino, winston, bunyan으로 남긴 로그를 수집합니다. console.log로 출력한 내용은 수집하지 않습니다.',
   },
   {
     key: 'python', label: 'Python', services: SERVICES,
