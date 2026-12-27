@@ -126,7 +126,7 @@ export const SERVER_LOGS = 'server-logs';
 /** 앱을 고치지 않고 서버의 eBPF Observer가 API 요청을, Collector가 로그를 보낸다. Linux의 systemd 서비스만 연결한다. */
 export const AUTO_SETUP: AppSetup = {
   key: 'auto', label: '자동 수집', steps: [], only: ['traces', 'logs'],
-  about: 'Linux의 systemd 서비스를 언어와 관계없이 연결합니다. 앱을 수정하거나 재시작하지 않습니다. 서버에 사용 가능한 메모리가 1000MB 이상 있어야 합니다.',
+  about: 'Linux의 systemd 서비스를 언어와 관계없이 연결합니다. 앱을 수정하거나 재시작하지 않습니다. 서버에 사용 가능한 메모리가 600MB 이상 있어야 합니다.',
   logHint: COLLECTED_FROM_NOW,
 };
 

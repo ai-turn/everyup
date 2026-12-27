@@ -12,7 +12,7 @@ and app containers stay unchanged.
 
 - You need an amd64 or arm64 server with Linux kernel 5.8 or newer (RHEL 8 or newer on RHEL-family servers) and BTF
   (`/sys/kernel/btf/vmlinux`).
-- The server needs at least 600 MB of available memory at installation. Check the `available` column of `free -m`. The
+- The server needs at least 400 MB of available memory at installation. Check the `available` column of `free -m`. The
   install command does not check this again on a server that already has the Observer.
 - If a requirement is not met, the install command leaves out `everyup-ebpf`,
   installs everything else, and prints the reason at the end. On such a server, set up

@@ -10,7 +10,7 @@ Docker Collector를 설치할 때 **API 요청**을 선택하면 `everyup-ebpf` 
 ## 요구 사항과 제약 {#notes}
 
 - amd64·arm64 서버, Linux 커널 5.8 이상(RHEL 계열은 RHEL 8 이상)과 BTF(`/sys/kernel/btf/vmlinux`)가 필요합니다.
-- 설치할 때 사용 가능한 메모리가 600MB 이상 있어야 합니다. `free -m`의 `available` 값으로 확인하세요. 이미 설치한 서버에서 설치 명령을 다시 실행할 때는 확인하지 않습니다.
+- 설치할 때 사용 가능한 메모리가 400MB 이상 있어야 합니다. `free -m`의 `available` 값으로 확인하세요. 이미 설치한 서버에서 설치 명령을 다시 실행할 때는 확인하지 않습니다.
 - 이 조건이 맞지 않는 서버에서는 설치 명령이 `everyup-ebpf`를 제외한 나머지만 설치하고, 마지막에 이유를 표시합니다.
   이런 서버에서는 [상세 수집](./otel-instrumentation)을 설정하거나
   [앱에 OpenTelemetry를 직접 연결](./monitoring-setup#direct-otel)하면 API 요청을 볼 수 있습니다. 커널을 업그레이드하거나 메모리를 확보한 뒤에는 설치 명령을 다시 실행하세요.

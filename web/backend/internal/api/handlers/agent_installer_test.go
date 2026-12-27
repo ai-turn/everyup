@@ -185,6 +185,16 @@ func TestBuildAgentComposeKeepsObserverOffTheCollectorAndDocker(t *testing.T) {
 	if !strings.Contains(compose, "          - open_ports: \"1-65535\"\n            container_name: \"*\"\n") {
 		t.Fatal("the observer does not look at processes again when a port opens")
 	}
+	// Smaller maps with the default wakeup_len lose requests from 200 a second on. Both kinds of server need the pair.
+	server, err := os.ReadFile("collector_install.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, config := range map[string]string{"Docker": compose, "Linux": string(server)} {
+		if !strings.Contains(config, "global_scale_factor: -2\n") || !strings.Contains(config, "wakeup_len: 100\n") {
+			t.Fatalf("%s: the map size and wakeup_len belong together", name)
+		}
+	}
 	// Without it, running the installer again leaves the observer on its old configuration.
 	if !strings.Contains(compose, "    labels:\n      everyup.obi-config: \"") {
 		t.Fatal("the observer service does not change with its configuration")
@@ -203,6 +213,42 @@ func TestBuildAgentComposeKeepsObserverOffTheServersOwnPrograms(t *testing.T) {
 		if !strings.Contains(observer, expected) {
 			t.Fatalf("the observer cannot tell containers apart without %q", expected)
 		}
+	}
+}
+
+// agent/docker-compose.yml is for installing by hand. Its observer must be the one the install command sets up.
+func TestManualComposeHasTheSameObserver(t *testing.T) {
+	manual, err := os.ReadFile("../../../../../agent/docker-compose.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The service and its configuration, without comments, indentation and the label that marks a new configuration.
+	observer := func(compose string) string {
+		var lines []string
+		in := false
+		for _, line := range strings.Split(strings.ReplaceAll(compose, "\r\n", "\n"), "\n") {
+			text, _, _ := strings.Cut(line, " #")
+			text = strings.TrimSpace(text)
+			if text == "" || strings.HasPrefix(text, "#") || strings.HasPrefix(text, "everyup.obi-config:") {
+				continue
+			}
+			if indent := len(line) - len(strings.TrimLeft(line, " ")); indent == 0 {
+				in = text == "configs:"
+			} else if indent == 2 {
+				in = text == "everyup-ebpf:" || text == "everyup-obi-config:"
+			}
+			if in {
+				lines = append(lines, text)
+			}
+		}
+		return strings.Join(lines, "\n")
+	}
+	installed := observer(buildAgentCompose("https://everyup.example.com", "edge", "evup_svc_test", models.DefaultAgentProfile(), true))
+	if !strings.Contains(installed, "privileged: true") || !strings.Contains(installed, "wakeup_len: 100") {
+		t.Fatalf("the comparison misses the observer:\n%s", installed)
+	}
+	if got := observer(string(manual)); got != installed {
+		t.Fatalf("agent/docker-compose.yml has another observer. Change it as well, and raise everyup.obi-config in it.\n--- by hand\n%s\n--- install command\n%s", got, installed)
 	}
 }
 
