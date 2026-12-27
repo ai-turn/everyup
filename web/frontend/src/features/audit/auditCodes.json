@@ -338,6 +338,11 @@
     "setup": {
       "kind": "string",
       "values": [
+        "dotnet",
+        "go",
+        "java",
+        "node",
+        "python",
         "server-logs"
       ]
     },

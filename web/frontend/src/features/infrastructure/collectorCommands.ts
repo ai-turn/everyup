@@ -27,8 +27,12 @@ const powershellQuote = (value: string) => `'${value.replace(/['‘’‚‛]/g,
  * 주소는 화면이 검사한 http(s) URL이고, 따옴표가 든 주소는 스크립트가 거절한다.
  */
 export function linuxInstallCommand(baseUrl: string, apiKey: string, logs?: LogSources): string {
+  return linuxCommand(baseUrl, apiKey, logs && `logs ${logs.appId} ${logs.names.map(shellQuote).join(' ')}`);
+}
+
+function linuxCommand(baseUrl: string, apiKey: string, options?: string) {
   const url = quotable(baseUrl);
-  return `{ echo "EVERYUP_API_KEY='${apiKey}'"; curl -fsSL '${url}/api/v1/collector/install.sh'; } | sudo sh -s -- '${url}'${logs ? ` logs ${logs.appId} ${logs.names.map(shellQuote).join(' ')}` : ''}`;
+  return `{ echo "EVERYUP_API_KEY='${apiKey}'"; curl -fsSL '${url}/api/v1/collector/install.sh'; } | sudo sh -s -- '${url}'${options ? ` ${options}` : ''}`;
 }
 
 /**
@@ -36,10 +40,43 @@ export function linuxInstallCommand(baseUrl: string, apiKey: string, logs?: LogS
  * TLS 1.2를 먼저 켠다: 옛 Windows Server의 PowerShell 5.1은 기본이 아니다. `-ApiKey`라는 이름은 PSReadLine이 명령 기록에서 빼는 낱말이다.
  */
 export function windowsInstallCommand(baseUrl: string, apiKey: string, logs?: LogSources): string {
-  const url = quotable(baseUrl);
   const names = logs?.names.map(powershellQuote).join(',');
   const source = !logs ? '' : ` -App '${logs.appId}' ${logs.kind === 'event' ? `-EventLog ${names}` : `-LogFile ${names} -Encoding ${logs.encoding ?? 'utf-8'}`}`;
-  return `[Net.ServicePointManager]::SecurityProtocol = 'Tls12'; & ([scriptblock]::Create((irm '${url}/api/v1/collector/install.ps1'))) -Url '${url}' -ApiKey '${apiKey}'${source}`;
+  return windowsCommand(baseUrl, `-ApiKey '${apiKey}'${source}`);
+}
+
+function windowsCommand(baseUrl: string, options: string) {
+  const url = quotable(baseUrl);
+  return `[Net.ServicePointManager]::SecurityProtocol = 'Tls12'; & ([scriptblock]::Create((irm '${url}/api/v1/collector/install.ps1'))) -Url '${url}' ${options}`;
+}
+
+export type ServiceKind = 'systemd' | 'windows' | 'iis';
+
+/** 서비스로 실행 중인 앱. 같은 설치 스크립트가 앱의 서비스에 OpenTelemetry를 더하고 한 번 다시 시작한다. */
+export interface AppService {
+  appId: string;
+  appName: string;
+  language: string;
+  kind: ServiceKind;
+  /** systemd나 Windows 서비스 이름, IIS의 응용 프로그램 풀 이름. */
+  target: string;
+  signals: readonly string[];
+}
+
+export function connectServiceCommand(baseUrl: string, apiKey: string, app: AppService): string {
+  const signals = app.signals.join(',');
+  return app.kind === 'systemd'
+    ? linuxCommand(baseUrl, apiKey, `app ${app.appId} ${app.language} ${shellQuote(app.target)} ${shellQuote(app.appName)} ${signals}`)
+    : windowsCommand(baseUrl, `-ApiKey '${apiKey}' -App '${app.appId}' ${app.kind === 'iis' ? '-PoolName' : '-ServiceName'} ${powershellQuote(app.target)} -Language ${app.language} -AppName ${powershellQuote(app.appName)} -Signals '${signals}'`);
+}
+
+/** 이미 연결한 서비스가 보낼 데이터를 바꾼다. 서비스는 서버에 남긴 앱 ID로 찾으므로 이름을 다시 묻지 않고, 키도 서버에 있는 것을 그대로 쓴다. */
+export function updateServiceCommand(baseUrl: string, app: { os: 'unix' | 'windows'; appId: string; signals: readonly string[] }): string {
+  const url = quotable(baseUrl);
+  const signals = app.signals.join(',');
+  return app.os === 'windows'
+    ? windowsCommand(baseUrl, `-App '${app.appId}' -Signals '${signals}'`)
+    : `curl -fsSL '${url}/api/v1/collector/install.sh' | sudo sh -s -- '${url}' signals ${app.appId} ${signals}`;
 }
 
 /**

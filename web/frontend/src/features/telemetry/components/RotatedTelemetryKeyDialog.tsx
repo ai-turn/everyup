@@ -5,13 +5,13 @@ import { useUncopiedKeyGuard } from '../../../hooks/useUncopiedKeyGuard';
 import type { ObservedService, ObservedServiceSetup } from '../../../services/api';
 import { useConnectionAddress } from '../../services/useConnectionAddress';
 import { ConnectionAddressField } from '../../services/components/ConnectionAddressField';
-import { OS_OPTIONS, SERVER_LOGS, envText, type SetupOs } from '../appSetups';
+import { OS_OPTIONS, SERVER_LOGS, envText, languageSetup, type SetupOs } from '../appSetups';
 import { AppReceipts } from './AppReceipts';
-import { EnvBlock } from './AppSetupSteps';
+import { AppSetupSteps, EnvBlock } from './AppSetupSteps';
 import { ServerLogSteps } from './ServerLogSteps';
 import { SetupDialog } from './SetupDialog';
 
-/** 재발급한 키를 한 번 보이는 창. 서버 로그로 연결한 앱은 연결할 때와 같은 단계를 새 키로 다시 보인다. */
+/** 재발급한 키를 한 번 보이는 창. 언어나 서버 로그로 연결한 앱은 연결할 때와 같은 단계를 새 키로 다시 보인다. */
 export function RotatedTelemetryKeyDialog({ setup, onClose }: { setup: ObservedServiceSetup; onClose: () => void }) {
   const key = useUncopiedKeyGuard(true);
   const address = useConnectionAddress();
@@ -21,6 +21,12 @@ export function RotatedTelemetryKeyDialog({ setup, onClose }: { setup: ObservedS
   if (setup.setup === SERVER_LOGS) return (
     <SetupDialog title="API Key 재발급" keyGuard={key} onClose={onClose}>
       <ServerLogSteps app={{ ...app, apiKey: setup.apiKey }} onAppChanged={setApp} onDone={key.guard(onClose)} doneLabel="완료" onKeyCopied={key.markCopied} />
+    </SetupDialog>
+  );
+  const language = languageSetup(setup.setup);
+  if (language) return (
+    <SetupDialog title="API Key 재발급" keyGuard={key} onClose={onClose}>
+      <AppSetupSteps app={{ ...app, apiKey: setup.apiKey }} setup={language} onAppChanged={setApp} onDone={key.guard(onClose)} doneLabel="완료" onKeyCopied={key.markCopied} />
     </SetupDialog>
   );
   return (

@@ -7,6 +7,10 @@
 # With "logs <app-id> <file or systemd service>..." after the address, it sends those logs to one app
 # instead of the server's infrastructure metrics. Both can run on one server, for any number of apps.
 #
+# With "app <app-id> <node|python|java|dotnet|go> <systemd service> <app name> <data types>" it installs no
+# Collector: it makes a running service send its own data (traces,logs,metrics) and restarts it once. With
+# "signals <app-id> <data types>" it changes what that service sends.
+#
 # The key arrives on standard input in front of this script, never as an argument, so it does not end
 # up in sudo logs or the process list. Running the command again gives the same result.
 set -eu
@@ -34,10 +38,21 @@ state_dir=/var/lib/otelcol-contrib/everyup
 tmpfiles_dir=/etc/tmpfiles.d
 merge_lists=--feature-gates=confmap.enableMergeAppendOption
 app=
+# Apps: the environment of each connected service, and OpenTelemetry for its language.
+apps_dir=/etc/everyup/apps
+agents_dir=/opt/everyup
+units_dir=/etc/systemd/system
+java_version=2.34.0
+java_checksum=da44154cea128257779c8a782b9651fd7c0c6aa177cd3810f9a867ac8509555d
+undo=restore_previous
 target=$conf_dir/everyup.yaml
 folder_rules=
 groups_added=
 work=
+stage=
+mode=infrastructure
+proc_dir=/proc
+cgroup_dir=/sys/fs/cgroup
 changed=false
 had_options=false
 was_active=false
@@ -55,9 +70,9 @@ check_input() {
   esac
   # Both values are written into YAML, where the Collector also expands $.
   case "$base_url" in *[!][A-Za-z0-9._~:/%-]*) die "The EveryUp address has characters that are not allowed: $base_url" ;; esac
-  case "${EVERYUP_API_KEY:-}" in
+  if [ "$mode" != signals ]; then case "${EVERYUP_API_KEY:-}" in
     '' | *[!A-Za-z0-9._-]*) die "The API key is missing. Copy the whole command from EveryUp and paste it again." ;;
-  esac
+  esac; fi
   case "$app" in *[!A-Za-z0-9-]*) die "The app ID has characters that are not allowed: $app" ;; esac
 }
 
@@ -459,22 +474,525 @@ restore_previous() {
   fi
 }
 
+# ---- Apps that run as a systemd service ----
+
+show() { systemctl show -p "$1" "$unit" | cut -d= -f2-; }
+
+language_name() {
+  case "$1" in
+    node) echo Node.js ;;
+    python) echo Python ;;
+    java) echo Java ;;
+    dotnet) echo .NET ;;
+    go) echo Go ;;
+  esac
+}
+
+# Every process of the service, the main one first.
+service_processes() {
+  group=$(show ControlGroup)
+  {
+    show MainPID
+    if [ -n "$group" ]; then
+      for root in "$cgroup_dir" "$cgroup_dir/systemd"; do
+        if [ -d "$root$group" ]; then find "$root$group" -name cgroup.procs -exec cat {} +; fi
+      done
+    fi
+  } | awk '$0 > 0 && !seen[$0]++'
+}
+
+process_language() {
+  exe=$(readlink "$proc_dir/$1/exe") || return 0
+  exe=${exe% (deleted)}
+  case "$exe" in
+    */node | */nodejs) echo node ;;
+    */python | */python[23]*) echo python ;;
+    *)
+      if grep -q '/libjvm\.so' "$proc_dir/$1/maps" 2>/dev/null; then
+        echo java
+      elif grep -q '/libcoreclr\.so' "$proc_dir/$1/maps" 2>/dev/null; then
+        echo dotnet
+      elif grep -aq ' Go buildinf:' "$proc_dir/$1/exe" 2>/dev/null; then
+        echo go
+      fi
+      ;;
+  esac
+}
+
+# Sets app_pid to the process that runs the chosen language: a service may start it through a shell or npm.
+# Otherwise sets other_language to one that does run here.
+find_app() {
+  app_pid=
+  other_language=
+  for pid in $(service_processes); do
+    runs=$(process_language "$pid")
+    if [ "$runs" = "$language" ]; then
+      app_pid=$pid
+      return 0
+    fi
+    other_language=${other_language:-$runs}
+  done
+  return 1
+}
+
+environment_of() { tr '\0' '\n' <"$proc_dir/$1/environ" 2>/dev/null; }
+
+uses_opentelemetry() {
+  die "$name already uses OpenTelemetry or another tracing agent ($1). Nothing was changed. In EveryUp, connect this app with '이미 OpenTelemetry 사용 중' (already using OpenTelemetry)."
+}
+
+# Two agents in one process break each other, and a second destination would replace the first.
+check_not_instrumented() {
+  for pid in $(service_processes); do
+    variables=$(environment_of "$pid")
+    if ! printf '%s\n' "$variables" | grep -q '^EVERYUP_APP_ID='; then
+      set_already=$(printf '%s\n' "$variables" | grep -iE '^OTEL_|^CORECLR_ENABLE_PROFILING=1|^(NODE_OPTIONS|JAVA_TOOL_OPTIONS|JDK_JAVA_OPTIONS|PYTHONPATH|DOTNET_STARTUP_HOOKS)=.*opentelemetry' | head -n 1 | cut -d= -f1)
+      if [ -n "$set_already" ]; then uses_opentelemetry "$set_already is set"; fi
+    fi
+    if tr '\0' '\n' <"$proc_dir/$pid/cmdline" 2>/dev/null | grep -qiE '^-javaagent:.*opentelemetry|@opentelemetry/'; then
+      uses_opentelemetry "it is in the start command"
+    fi
+  done
+
+  # An app that starts OpenTelemetry in its own code.
+  folder=$(readlink "$proc_dir/$app_pid/cwd") || folder=/
+  case "$language" in
+    node)
+      script=$(tr '\0' '\n' <"$proc_dir/$app_pid/cmdline" | sed 1d | grep -v '^-' | head -n 1)
+      case "$script" in /*) ;; *) script=$folder/$script ;; esac
+      if [ -f "$script" ]; then folder=$(dirname "$script"); fi
+      pattern='@opentelemetry/(sdk-|auto-instrumentations-node)'
+      ;;
+    python) pattern='opentelemetry\.sdk' ;;
+    java)
+      if find "$proc_dir/$app_pid/fd" -type l -exec readlink {} \; 2>/dev/null | grep '\.jar$' | grep -v "^$agents_dir/" | sort -u |
+        while IFS= read -r jar; do case "$jar" in *opentelemetry-sdk*) echo found ;; *) if grep -aq 'opentelemetry-sdk-trace' "$jar" 2>/dev/null; then echo found; fi ;; esac; done | grep -q found; then
+        uses_opentelemetry "opentelemetry-sdk is among its libraries"
+      fi
+      return
+      ;;
+    dotnet)
+      if grep '/OpenTelemetry\.dll' "$proc_dir/$app_pid/maps" | grep -vq " $agents_dir/"; then uses_opentelemetry "OpenTelemetry.dll is among its libraries"; fi
+      return
+      ;;
+    go) return ;;
+  esac
+  if [ "$folder" != / ] && grep -rqsE --include='*.js' --include='*.cjs' --include='*.mjs' --include='*.ts' --include='*.py' \
+    --exclude-dir=node_modules --exclude-dir=site-packages "$pattern" "$folder"; then
+    uses_opentelemetry "its code in $folder starts it"
+  fi
+}
+
+# Runs the app's own programs with the app's rights, not root's. Nothing of the service's environment applies.
+as_app() {
+  # shellcheck disable=SC2086 # two options
+  setpriv $app_ids --clear-groups env -i "HOME=$stage" "PATH=${exe%/*}:/usr/local/bin:/usr/bin:/bin" "LANG=C.UTF-8" "$@"
+}
+
+# Folders everyone can read and only root can change, whatever the folder above them allows.
+shared_folder() { install -d -m 755 "$agents_dir" "$agents_dir/$language" "$1"; }
+
+# A folder of this service's own, filled as the app's user and then handed to root.
+begin_agent() {
+  agent=$agents_dir/$language/$folder_name
+  stage=$agent.new
+  rm -rf "$stage"
+  # The app's user reads these files, now and when it runs.
+  umask 022
+  shared_folder "$stage"
+  app_ids="--reuid=$(stat -c %u "$proc_dir/$app_pid") --regid=$(stat -c %g "$proc_dir/$app_pid")"
+  chown "$(stat -c %u:%g "$proc_dir/$app_pid")" "$stage"
+}
+
+finish_agent() {
+  rm -rf "$stage/.npm" "$stage/.cache"
+  chown -R 0:0 "$stage"
+  chmod -R u=rwX,go=rX "$stage"
+  umask 077
+}
+
+install_node() {
+  begin_agent
+  # The newest release needs Node.js 22.15.
+  agent_version=$(as_app "$exe" -p 'const [a, b] = process.versions.node.split(".").map(Number); a > 22 || (a === 22 && b >= 15) ? "0.85.0" : a > 20 || (a === 20 && b >= 6) || (a === 18 && b >= 19) ? "0.81.2" : ""') || die "Could not run $exe."
+  [ -n "$agent_version" ] || die "OpenTelemetry needs Node.js 18.19, 20.6 or later. $name runs $(as_app "$exe" --version)."
+  npm=${exe%/*}/npm
+  [ -x "$npm" ] || npm=$(command -v npm) || die "npm was not found next to $exe. Install npm and run this command again. Nothing was changed."
+  if [ "$(cat "$agent/version" 2>/dev/null)" = "$agent_version" ]; then
+    rm -rf "$stage"
+    stage=
+    umask 077
+  else
+    say "Downloading OpenTelemetry for Node.js..."
+    (cd "$stage" && as_app "$npm" install --prefix "$stage" --ignore-scripts --no-audit --no-fund --no-update-notifier --loglevel=error \
+      "@opentelemetry/api@1" "@opentelemetry/auto-instrumentations-node@$agent_version" \
+      "@opentelemetry/winston-transport@$([ "$agent_version" = 0.85.0 ] && echo 0.35.1 || echo 0.34.0)") >"$work/tool" 2>&1 || tool_failed npm
+    cat >"$work/register.cjs" <<'JS'
+// Written by the EveryUp install command. Skips worker threads, and npm when it starts the app.
+if (require('node:worker_threads').isMainThread && !/[\\/](npm|npx|pnpm|yarn|corepack)(-cli)?(\.[cm]?js)?$/.test(process.argv[1] || '')) {
+  // Apps written as ES modules need this hook as well.
+  const { pathToFileURL } = require('node:url');
+  require('node:module').register(pathToFileURL(require.resolve('@opentelemetry/instrumentation/hook.mjs')));
+  const own = process.listeners('SIGTERM');
+  require('@opentelemetry/auto-instrumentations-node/register');
+  // OpenTelemetry's SIGTERM handler sends what is left, but an app without a handler of its own would no longer stop.
+  const flush = process.listeners('SIGTERM').find((listener) => !own.includes(listener));
+  process.removeListener('SIGTERM', flush);
+  process.once('SIGTERM', async () => {
+    const alone = process.listenerCount('SIGTERM') === 0;
+    await Promise.race([flush(), new Promise((resolve) => setTimeout(resolve, 5000))]);
+    if (alone) process.kill(process.pid, 'SIGTERM');
+  });
+}
+JS
+    cat "$work/register.cjs" >"$stage/register.cjs"
+    echo "$agent_version" >"$stage/version"
+    finish_agent
+  fi
+  # The default also asks cloud providers for the server's details, and writes a warning to the app's log elsewhere.
+  put OTEL_NODE_RESOURCE_DETECTORS env,host,os,process
+  add_option NODE_OPTIONS "--require $agent/register.cjs"
+}
+
+tool_failed() {
+  tail -n 15 "$work/tool" >&2
+  die "$1 could not install OpenTelemetry. See its message above. $name was not changed."
+}
+
+# The interpreter as the app starts it: /proc has the resolved path, which is outside the virtual environment.
+app_python() {
+  first=$(tr '\0' '\n' <"$proc_dir/$app_pid/cmdline" | head -n 1)
+  case "$first" in /*/python*) if [ -x "$first" ]; then echo "$first"; return; fi ;; esac
+  # A program that renames its process, as gunicorn can. Its first line names the interpreter.
+  started=$(show ExecStart | sed -n 's/.*path=\([^ ;]*\).*/\1/p' | head -n 1)
+  case "$(head -c 2 "$started" 2>/dev/null | tr -d '\0')" in
+    '#!')
+      first=$(head -n 1 "$started" | sed 's/^#! *//; s/ .*//')
+      case "$first" in /*/python*) if [ -x "$first" ]; then echo "$first"; return; fi ;; esac
+      ;;
+  esac
+  echo "$exe"
+}
+
+install_python() {
+  begin_agent
+  python=$(app_python)
+  as_app "$python" -c 'import sys; sys.exit(sys.version_info < (3, 9))' || die "OpenTelemetry needs Python 3.9 or later. $name runs $(as_app "$python" --version 2>&1)."
+  if as_app "$python" -m pip --version >/dev/null 2>&1; then
+    pip="$python -m pip"
+  elif as_app python3 -m pip --python "$python" --version >/dev/null 2>&1; then
+    pip="python3 -m pip --python $python"
+  else
+    die "pip was not found for $python. Install pip in the app's Python environment and run this command again. Nothing was changed."
+  fi
+  say "Downloading OpenTelemetry for Python..."
+  # The app's own packages keep their versions: they come first, and these must fit them.
+  # shellcheck disable=SC2086 # a program and its options
+  as_app $pip freeze 2>/dev/null | grep -E '^[A-Za-z0-9._-]+==[^= ]+$' >"$work/constraints" || true
+  cat "$work/constraints" >"$stage/constraints.txt"
+  options="--quiet --disable-pip-version-check --no-warn-conflicts --no-cache-dir -c $stage/constraints.txt"
+  # shellcheck disable=SC2086
+  as_app $pip install $options --target "$stage/list" opentelemetry-instrumentation >"$work/tool" 2>&1 || tool_failed pip
+  as_app env "PYTHONPATH=$stage/list" "$python" -c 'from opentelemetry.instrumentation.bootstrap import run; run()' >"$work/requirements" 2>"$work/tool" || tool_failed pip
+  cat "$work/requirements" >"$stage/requirements.txt"
+  # shellcheck disable=SC2086
+  as_app $pip install $options --target "$stage/packages" -r "$stage/requirements.txt" opentelemetry-distro opentelemetry-exporter-otlp-proto-http >"$work/tool" 2>&1 || tool_failed pip
+  # Python 3.9 of Red Hat keeps compiled packages apart, and pip then leaves out the second folder of the same name.
+  if [ ! -d "$stage/packages/google/protobuf" ]; then
+    protobuf=$(ls "$stage/packages" | sed -n 's/^protobuf-\(.*\)\.dist-info$/\1/p')
+    # shellcheck disable=SC2086
+    as_app $pip install $options --no-deps --target "$stage/list/protobuf" "protobuf==$protobuf" >"$work/tool" 2>&1 || tool_failed pip
+    as_app cp -R "$stage/list/protobuf/google/." "$stage/packages/google/"
+  fi
+  rm -rf "$stage/list"
+  {
+    echo '# Written by the EveryUp install command. Python runs this file when it starts.'
+    as_app "$python" -c 'import sys; print("PREFIXES = %r" % ((sys.prefix, sys.base_prefix),))'
+    cat <<'PY'
+import os
+import sys
+
+# Not in another Python that the app starts.
+if sys.prefix in PREFIXES:
+    # Last, so that the app's own packages come first.
+    sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "packages"))
+    try:
+        from opentelemetry.instrumentation.auto_instrumentation import initialize
+
+        initialize()
+    except Exception as error:
+        print("EveryUp: OpenTelemetry did not start: %s" % error, file=sys.stderr)
+PY
+  } >"$stage/sitecustomize.py"
+  finish_agent
+  add_path PYTHONPATH "$agent"
+}
+
+# Downloads once per version, for every app of the language.
+download() {
+  command -v curl >/dev/null 2>&1 || die "curl is required."
+  curl -fL# --retry 2 -o "$work/download" "$1" || die "Could not download $1. $name was not changed."
+  printf '%s  %s\n' "$2" "$work/download" | sha256sum -c - >/dev/null 2>&1 || die "The downloaded file does not match its checksum. $name was not changed."
+}
+
+install_java() {
+  jar=$agents_dir/java/$java_version/opentelemetry-javaagent.jar
+  if [ ! -f "$jar" ]; then
+    say "Downloading OpenTelemetry for Java (about 27 MB)..."
+    download "https://github.com/open-telemetry/opentelemetry-java-instrumentation/releases/download/v$java_version/opentelemetry-javaagent.jar" "$java_checksum"
+    shared_folder "${jar%/*}"
+    install -m 644 "$work/download" "$jar.new"
+    mv "$jar.new" "$jar"
+  fi
+  add_option JAVA_TOOL_OPTIONS "-javaagent:$jar"
+}
+
+install_dotnet() {
+  runtime=$(sed -n 's|.*/shared/Microsoft\.NETCore\.App/\([0-9]*\)\..*/libcoreclr\.so$|\1|p' "$proc_dir/$app_pid/maps" | head -n 1)
+  [ -n "$runtime" ] || die "$name is published with its own .NET runtime (self-contained), which OpenTelemetry cannot be added to from outside. Publish it as framework-dependent, or add OpenTelemetry in its code. Nothing was changed."
+  [ "$runtime" -ge 8 ] || die "OpenTelemetry needs .NET 8 or later. $name runs .NET $runtime. Nothing was changed."
+  # 1.19.1 is the last release with .NET 8 and 9.
+  if [ "$runtime" -ge 10 ]; then dotnet_version=1.21.0; else dotnet_version=1.19.1; fi
+  case "$arch-$dotnet_version" in
+    amd64-1.21.0) cpu=x64 dotnet_checksum=2fa3489ef1decdf54932fd6a6f15915ba3682e1e4c65820794830694e153a0c7 ;;
+    arm64-1.21.0) cpu=arm64 dotnet_checksum=f9cf3a9a8ef313ccb5e4a69eec9c6eafb0b63aa1dd8300d0bd780905811b49b9 ;;
+    amd64-1.19.1) cpu=x64 dotnet_checksum=fe4ddaf4c54b960dbb150db7cc4531c06598f2c1a70e56b3a8c13c7118e4df58 ;;
+    arm64-1.19.1) cpu=arm64 dotnet_checksum=0bb2e2ac37c68058addfb96d7955a85bc639db202b1e70991ca73f70ae39d70e ;;
+  esac
+  home=$agents_dir/dotnet/$dotnet_version
+  if [ ! -d "$home" ]; then
+    say "Downloading OpenTelemetry for .NET (about 21 MB)..."
+    download "https://github.com/open-telemetry/opentelemetry-dotnet-instrumentation/releases/download/v$dotnet_version/opentelemetry-dotnet-instrumentation-linux-glibc-$cpu.zip" "$dotnet_checksum"
+    rm -rf "$home.new"
+    shared_folder "$home.new"
+    if command -v unzip >/dev/null 2>&1; then
+      unzip -q "$work/download" -d "$home.new"
+    elif command -v python3 >/dev/null 2>&1; then
+      python3 -m zipfile -e "$work/download" "$home.new"
+    else
+      die "unzip is required. Install it and run this command again. Nothing was changed."
+    fi
+    chmod -R u=rwX,go=rX "$home.new"
+    mv "$home.new" "$home"
+  fi
+  put CORECLR_ENABLE_PROFILING 1
+  put CORECLR_PROFILER "{918728DD-259F-4A6A-AC2B-B85E1B658318}"
+  put CORECLR_PROFILER_PATH "$home/linux-$cpu/OpenTelemetry.AutoInstrumentation.Native.so"
+  put OTEL_DOTNET_AUTO_HOME "$home"
+  add_path DOTNET_STARTUP_HOOKS "$home/net/OpenTelemetry.AutoInstrumentation.StartupHook.dll"
+}
+
+# Go apps carry OpenTelemetry in their own code (the code step in EveryUp).
+install_go() {
+  grep -aq 'go\.opentelemetry\.io/otel/sdk' "$exe" ||
+    die "$exe was built without OpenTelemetry. Add the code from EveryUp, deploy the new build, and run this command again. Nothing was changed."
+}
+
+# One line of the environment file. systemd reads \\ and \" inside the quotes and nothing else that can occur.
+put() { printf '%s="%s"\n' "$1" "$(printf '%s' "$2" | sed 's/[\\"]/\\&/g')" >>"$work/env"; }
+
+# What the service has in a variable now, without what an earlier run added.
+value_now() { printf '%s\n' "$service_environment" | sed -n "s/^$1=//p" | head -n 1 | sed "$2"; }
+
+# ponytail: this copies the value of today. If the service's own value changes later, run the command again.
+add_option() {
+  now=$(value_now "$1" "s# *\(--require \|-javaagent:\)$agents_dir/[^ ]*##")
+  put "$1" "${now:+$now }$2"
+}
+add_path() {
+  now=$(value_now "$1" "s#:*$agents_dir/[^:]*##")
+  put "$1" "${now:+$now:}$2"
+}
+
+put_exporters() {
+  for signal in traces logs metrics; do
+    case ",$signals," in *",$signal,"*) ;; *) put "OTEL_$(printf '%s' "$signal" | tr '[:lower:]' '[:upper:]')_EXPORTER" none ;; esac
+  done
+}
+
+# The fixed ports the service listens on. Ports the system hands out differ after every start.
+listening_ports() {
+  limit=$(cut -f1 "$proc_dir/sys/net/ipv4/ip_local_port_range" 2>/dev/null) || limit=
+  service_processes | sed 's/.*/pid=&,/' >"$work/pids"
+  ss -H -ltnp 2>/dev/null | grep -Ff "$work/pids" | awk -v limit="${limit:-32768}" '{ sub(/.*:/, "", $4); if ($4 + 0 < limit) print $4 }' | sort -u
+}
+
+# A restart that succeeds proves little: apps die seconds later, and systemd starts them again. The same process
+# must open the ports it had and stay up for ten seconds after that.
+start_app() {
+  systemctl reset-failed "$unit" 2>/dev/null || true
+  systemctl restart "$unit" || return 1
+  main=$(show MainPID)
+  steady=0
+  waited=0
+  while [ "$waited" -lt 120 ]; do
+    sleep 1
+    waited=$((waited + 1))
+    systemctl is-active --quiet "$unit" && [ "$(show MainPID)" = "$main" ] || return 1
+    listening_ports >"$work/ports.now"
+    if find_app && [ -z "$(comm -23 "$work/ports" "$work/ports.now")" ]; then steady=$((steady + 1)); else steady=0; fi
+    if [ "$steady" -ge 10 ]; then return 0; fi
+  done
+  return 1
+}
+
+# The start script of an app can set the same variable again.
+check_received() {
+  received=$(environment_of "$app_pid")
+  while IFS= read -r line; do
+    variable=${line%%=*}
+    case "$variable" in NODE_OPTIONS | JAVA_TOOL_OPTIONS | PYTHONPATH | DOTNET_STARTUP_HOOKS | OTEL_EXPORTER_OTLP_ENDPOINT) ;; *) continue ;; esac
+    value=$(printf '%s' "${line#*=}" | sed 's/^"//; s/"$//; s/\\\(.\)/\1/g')
+    printf '%s\n' "$received" | grep -qxF "$variable=$value" ||
+      die "The app did not receive $variable: the way $name starts it sets or clears that variable. Add this value there and run the command again: $value"
+  done <"$env_file"
+}
+
+# shellcheck disable=SC2329 # called by finish
+restore_app() {
+  for file in "$env_file" "$drop_in"; do
+    saved=$work/previous/${file##*/}
+    if [ -f "$saved" ]; then cp -p "$saved" "$file"; else rm -f "$file"; fi
+  done
+  rmdir "${drop_in%/*}" 2>/dev/null || true
+  if [ -n "$stage" ] && [ ! -d "$stage" ]; then
+    rm -rf "$agent"
+    if [ -d "$agent.old" ]; then mv "$agent.old" "$agent"; fi
+  fi
+  systemctl daemon-reload
+  systemctl reset-failed "$unit" 2>/dev/null || true
+  systemctl restart "$unit" || true
+  sleep 2
+  if systemctl is-active --quiet "$unit"; then
+    printf '%s\n' "The change was undone and $name is running as before." >&2
+  else
+    printf '%s\n' "The change was undone, but $name is not running. See: journalctl -u $name" >&2
+  fi
+}
+
+# Applies $work/env to the service, restarts it once and checks it.
+apply_app() {
+  mkdir "$work/previous"
+  for file in "$env_file" "$drop_in"; do if [ -f "$file" ]; then cp -p "$file" "$work/previous/"; fi; done
+  listening_ports >"$work/ports"
+  say "Restarting $name..."
+  changed=true
+  if [ -n "$stage" ]; then
+    rm -rf "$agent.old"
+    if [ -d "$agent" ]; then mv "$agent" "$agent.old"; fi
+    mv "$stage" "$agent"
+  fi
+  # Only root reads the key. systemd reads the file before it starts the app as its own user, and shows only its path.
+  install -d -m 700 "$apps_dir"
+  cat "$work/env" >"$env_file"
+  chmod 600 "$env_file"
+  # Named to come last: a file named later would win over this one.
+  (umask 022 && mkdir -p "${drop_in%/*}" && printf '# Written by the EveryUp install command.\n[Service]\nEnvironmentFile=-%s\n' "$(printf '%s' "$env_file" | sed 's/\\/\\\\/g; s/%/%%/g')" >"$drop_in")
+  systemctl daemon-reload
+  since=$(date '+%Y-%m-%d %H:%M:%S')
+  if ! start_app; then
+    journalctl -u "$unit" --since "$since" -n 20 --no-pager -o cat >&2 || true
+    die "$name did not stay running with OpenTelemetry. Its last log lines are above."
+  fi
+  check_received
+  changed=false
+  if [ -n "$stage" ]; then rm -rf "$agent.old"; fi
+}
+
+find_unit() {
+  unit=$1
+  case "$1" in '' | -* | *[!A-Za-z0-9:_.@\\-]*) die "Not a systemd service: $1" ;; esac
+  [ "$(show LoadState)" = loaded ] || die "This server has no systemd service named $1. Run 'systemctl list-units --type=service' to see the names."
+  # The real name behind an alias.
+  unit=$(show Id)
+  case "$unit" in *.service) ;; *) die "Not a systemd service: $1" ;; esac
+  name=${unit%.service}
+  folder_name=$(printf '%s' "$name" | tr -c 'A-Za-z0-9@._-' _)
+  env_file=$apps_dir/$name.env
+  drop_in=$units_dir/$unit.d/zz-everyup.conf
+  systemctl is-active --quiet "$unit" || die "$name is not running. Start it, check that it works, and run this command again."
+  if ! find_app; then
+    if [ -n "$other_language" ]; then die "$name runs $(language_name "$other_language"), not $(language_name "$language"). Choose $(language_name "$other_language") in EveryUp. Nothing was changed."; fi
+    die "$name does not run a $(language_name "$language") app. Check the service name and the language in EveryUp. Nothing was changed."
+  fi
+}
+
+connect_app() {
+  language=$1
+  [ -n "$(language_name "$language")" ] || die "$usage"
+  case "$3" in '' | *[[:cntrl:]]*) die "The app name is missing or has characters that are not allowed." ;; esac
+  check_signals "$4"
+  find_unit "$2"
+  exe=$(readlink "$proc_dir/$app_pid/exe")
+  exe=${exe% (deleted)}
+  check_not_instrumented
+  main=$(show MainPID)
+  service_environment=$(environment_of "$([ "$main" -gt 0 ] && echo "$main" || echo "$app_pid")")
+
+  echo '# Written by the EveryUp install command. Running the command again replaces this file.' >"$work/env"
+  put EVERYUP_APP_ID "$app"
+  put EVERYUP_LANGUAGE "$language"
+  put OTEL_SERVICE_NAME "$3"
+  put OTEL_EXPORTER_OTLP_PROTOCOL http/protobuf
+  put OTEL_EXPORTER_OTLP_ENDPOINT "$base_url/api/v1/otlp"
+  put OTEL_EXPORTER_OTLP_HEADERS "Authorization=Bearer%20$EVERYUP_API_KEY"
+  "install_$language"
+  put_exporters
+  apply_app
+  connected
+}
+
+check_signals() {
+  signals=$1
+  case ",$signals," in *,traces,* | *,logs,* | *,metrics,*) ;; *) die "$usage" ;; esac
+}
+
+connected() {
+  say ""
+  say "Done. $name now sends its data to $base_url and keeps doing so after a reboot."
+  say "Settings: $env_file"
+}
+
+# Everything else, the key too, stays as the first command wrote it.
+change_signals() {
+  check_signals "$1"
+  files=$(grep -lxF "EVERYUP_APP_ID=\"$app\"" "$apps_dir"/*.env 2>/dev/null) || die "No service on this server was connected to this app with an EveryUp command. Run this on the server where the app runs. If you set the environment variables yourself, choose '터미널' (terminal) in EveryUp."
+  IFS='
+'
+  for env_file in $files; do
+    unset IFS
+    language=$(sed -n 's/^EVERYUP_LANGUAGE="\(.*\)"$/\1/p' "$env_file")
+    find_unit "$(basename "$env_file" .env)"
+    grep -v '^OTEL_[A-Z]*_EXPORTER=' "$env_file" >"$work/env"
+    put_exporters
+    apply_app
+    rm -rf "$work/previous"
+    connected
+  done
+}
+
 # Runs on every exit, including Ctrl+C: a half-made change never stays.
 # shellcheck disable=SC2329 # called by the traps in main
 finish() {
   status=$?
   trap - EXIT INT TERM
-  if [ "$changed" = true ]; then restore_previous; fi
+  if [ "$changed" = true ]; then "$undo"; fi
+  if [ -n "$stage" ]; then rm -rf "$stage"; fi
   if [ -n "$work" ]; then rm -rf "$work"; fi
   exit "$status"
 }
 
 main() {
-  usage="Usage: install.sh <everyup-url> [logs <app-id> <file or systemd service>...]"
+  usage="Usage: install.sh <everyup-url> [logs <app-id> <file or systemd service>... | app <app-id> <language> <systemd service> <app name> <data types> | signals <app-id> <data types>]"
   [ "$#" -ge 1 ] || die "$usage"
   base_url=${1%/}
   if [ "$#" -gt 1 ]; then
-    [ "$2" = logs ] && [ "$#" -ge 4 ] && [ -n "$3" ] || die "$usage"
+    mode=$2
+    case "$mode $#" in
+      "logs 3") die "$usage" ;;
+      logs\ [1-9]* | "app 7" | "signals 4") [ -n "$3" ] || die "$usage" ;;
+      *) die "$usage" ;;
+    esac
     app=$3
     target=$conf_dir/everyup-logs-$app.yaml
     folder_rules=$tmpfiles_dir/everyup-logs-$app.conf
@@ -482,12 +1000,24 @@ main() {
   fi
   check_input
   check_host
-  if [ -n "$app" ]; then for source; do check_source "$source"; done; fi
+  if [ "$mode" = logs ]; then for source; do check_source "$source"; done; fi
 
   trap finish EXIT
   trap 'exit 130' INT
   trap 'exit 143' TERM
   work=$(mktemp -d)
+  case "$mode" in
+    app)
+      undo=restore_app
+      connect_app "$@"
+      return
+      ;;
+    signals)
+      undo=restore_app
+      change_signals "$@"
+      return
+      ;;
+  esac
   save_previous
 
   installed=$(package_version)

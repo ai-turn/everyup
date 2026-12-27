@@ -42,7 +42,7 @@ export function LogLine({ time, dated, level, source, container = false, message
     <div className="flex flex-wrap items-start gap-x-3 gap-y-1 @lg:flex-nowrap">
       <time dateTime={time} className={`icon-lead shrink-0 font-mono type-caption tabular-nums text-text-faint ${dated ? '@lg:w-32' : 'w-16'}`}>{formatDateTime(time)}</time>
       <span className={`${LEVEL_BASE} icon-lead ${LEVEL_TEXT[level] ?? LEVEL_TEXT.info}`}>{level}</span>
-      {source && <span className="min-w-0 shrink-0 truncate type-body text-text-muted @lg:w-32">{container ? <ContainerName name={source} /> : source}</span>}
+      {source && <span className="min-w-0 shrink-0 truncate type-body text-text-muted @lg:w-32 @3xl:w-56">{container ? <ContainerName name={source} /> : source}</span>}
       {/* pre-wrap은 스택 트레이스의 줄을 지킨다. */}
       {wrap ? <p className={`min-w-0 flex-1 font-mono text-sm ${messageText} @max-lg:order-last @max-lg:basis-full whitespace-pre-wrap wrap-break-word`}>{message}</p>
         // 잘린 메시지는 힌트로 전체를 보인다(잘렸을 때만 생긴다).

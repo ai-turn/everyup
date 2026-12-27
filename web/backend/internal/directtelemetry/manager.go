@@ -141,7 +141,9 @@ func (m *Manager) validateInput(input models.ObservedServiceInput) (models.Obser
 		return input, err
 	}
 	input.Signals = signals
-	if input.Setup != "" && input.Setup != models.AppSetupServerLogs {
+	switch input.Setup {
+	case "", models.AppSetupServerLogs, models.AppSetupNode, models.AppSetupPython, models.AppSetupJava, models.AppSetupDotnet, models.AppSetupGo:
+	default:
 		return input, fmt.Errorf("%w: unsupported setup %q", ErrInvalidInput, input.Setup)
 	}
 	return input, nil

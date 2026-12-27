@@ -146,6 +146,7 @@ test('connecting an app to an empty server keeps the key guidance and lands on t
   const dialog = page.getByRole('dialog', { name: '앱 연결' });
   await dialog.getByLabel('앱 이름').fill('staging-api');
   await dialog.getByRole('button', { name: '연결', exact: true }).click();
+  await dialog.getByRole('button', { name: '터미널', exact: true }).click();
   const copy = dialog.getByRole('button', { name: '환경 변수 복사' });
   await expect(copy).toBeVisible();
   // 서버 데이터를 다시 불러와 탭의 본문이 바뀌어도 키 안내는 남는다.

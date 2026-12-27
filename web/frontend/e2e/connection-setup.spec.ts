@@ -32,7 +32,7 @@ test('connecting an app turns on all three data types at once and waits for actu
   await expect(dialog.getByRole('checkbox', { checked: true })).toHaveCount(3);
   await dialog.getByLabel('앱 이름').fill('new-app');
   await dialog.getByRole('button', { name: '연결', exact: true }).click();
-  await expect(dialog.getByRole('button', { name: '환경 변수 복사' })).toBeFocused();
+  await dialog.getByRole('button', { name: '터미널', exact: true }).click();
   const env = dialog.getByRole('group', { name: '환경 변수', exact: true });
   await expect(env).toContainText('OTEL_SERVICE_NAME=new-app');
   await expect(env).toContainText('OTEL_EXPORTER_OTLP_ENDPOINT=https://monitor.example.com/api/v1/otlp');
@@ -51,6 +51,55 @@ test('connecting an app turns on all three data types at once and waits for actu
   await expect(dialog.getByText('이 창을 닫으면 API Key를 다시 볼 수 없습니다.', { exact: false })).toBeVisible();
 });
 
+test('an app that runs as a service needs only its service name and one command', async ({ page }) => {
+  await page.goto(LOGS_TAB);
+  await page.getByRole('button', { name: '앱 연결', exact: true }).click();
+  const connect = page.getByRole('dialog', { name: '앱 연결' });
+  await connect.getByLabel('앱 이름').fill("it's billing");
+  await connect.getByRole('button', { name: '.NET', exact: true }).click();
+  await connect.getByRole('checkbox', { name: '메트릭', exact: true }).uncheck();
+  await connect.getByRole('button', { name: '연결', exact: true }).click();
+  const command = connect.getByRole('group', { name: '설치 명령', exact: true });
+  await expect(connect.getByLabel('서비스 이름')).toBeFocused();
+  await expect(connect.getByRole('button', { name: 'IIS', exact: true })).toHaveCount(0);
+  await expect(connect.getByText('앱을 한 번 재시작합니다.', { exact: false })).toBeVisible();
+  await expect(command).toHaveCount(0);
+  await connect.getByLabel('서비스 이름').fill('billing api');
+  await connect.getByLabel('서비스 이름').blur();
+  await expect(connect.getByText('orders-api처럼 서비스 이름만 입력하세요')).toBeVisible();
+  await connect.getByLabel('서비스 이름').fill('billing');
+  await expect(command).toContainText(/sudo sh -s -- '\S+' app \S+ dotnet 'billing' 'it'\\''s billing' traces,logs$/);
+  await connect.getByRole('button', { name: 'Windows', exact: true }).click();
+  await connect.getByRole('button', { name: 'IIS', exact: true }).click();
+  await connect.getByLabel('응용 프로그램 풀 이름').fill('Billing Pool');
+  await expect(command).toContainText("-PoolName 'Billing Pool' -Language dotnet -AppName 'it''s billing' -Signals 'traces,logs'");
+  await copySecret(connect.getByRole('button', { name: '설치 명령 복사', exact: true }));
+  await connect.getByRole('button', { name: '앱 보기', exact: true }).click();
+  await expect(connect).toHaveCount(0);
+
+  // 재발급하면 연결 단계를 새 키로 다시 보인다.
+  await page.getByRole('tabpanel').getByRole('button', { name: 'API Key 재발급', exact: true }).click();
+  await page.getByRole('dialog', { name: /재발급할까요/ }).getByRole('button', { name: 'API Key 재발급', exact: true }).click();
+  const reissued = page.getByRole('dialog', { name: 'API Key 재발급', exact: true });
+  await reissued.getByLabel('서비스 이름').fill('billing');
+  await expect(reissued.getByRole('group', { name: '설치 명령', exact: true })).toContainText(/ app \S+ dotnet 'billing' /);
+  await reissued.getByRole('button', { name: '터미널', exact: true }).click();
+  await expect(reissued.getByRole('group', { name: '환경 변수', exact: true })).toContainText('OTEL_METRICS_EXPORTER=none');
+  await copySecret(reissued.getByRole('button', { name: '환경 변수 복사', exact: true }));
+  await reissued.getByRole('button', { name: '완료', exact: true }).click();
+  await expect(reissued).toHaveCount(0);
+
+  // 데이터를 더할 때는 키가 없는 명령이다.
+  await page.getByRole('tab', { name: /^메트릭/ }).click();
+  await page.getByRole('button', { name: '메트릭 연결', exact: true }).first().click();
+  const attach = page.getByRole('dialog', { name: '메트릭 연결' });
+  await attach.getByRole('button', { name: '연결', exact: true }).click();
+  await expect(attach.getByRole('group', { name: '변경 명령' })).toContainText(/^curl .* signals \S+ traces,logs,metrics/);
+  await expect(attach.getByRole('group', { name: '변경 명령' })).not.toContainText('API_KEY');
+  await attach.getByRole('button', { name: '터미널', exact: true }).click();
+  await expect(attach.getByRole('group', { name: '지울 환경 변수' })).toContainText('OTEL_METRICS_EXPORTER=none');
+});
+
 test('a data type left out is turned off in the environment and has no receipt row', async ({ page }) => {
   await page.goto(LOGS_TAB);
   await page.getByRole('button', { name: '앱 연결', exact: true }).click();
@@ -63,6 +112,7 @@ test('a data type left out is turned off in the environment and has no receipt r
   await dialog.getByRole('checkbox', { name: '로그', exact: true }).check();
   await dialog.getByRole('button', { name: '연결', exact: true }).click();
   await expect(dialog.getByRole('group', { name: 'main.go', exact: true })).toContainText('setupOTel');
+  await dialog.getByRole('button', { name: '터미널', exact: true }).click();
   // A logs-only key refuses traces and metrics, so the SDK must not send them.
   const env = dialog.getByRole('group', { name: '환경 변수', exact: true });
   await expect(env).toContainText('OTEL_TRACES_EXPORTER=none');

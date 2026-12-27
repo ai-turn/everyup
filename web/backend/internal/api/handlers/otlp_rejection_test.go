@@ -201,6 +201,22 @@ func TestInfrastructureRejectionAndLastSeen(t *testing.T) {
 	}
 }
 
+// The dialogs show the steps an app was connected with, so the choice is kept and nothing else is taken.
+func TestAppRemembersHowItWasConnected(t *testing.T) {
+	ts := setupTestServer(t)
+	auth := authHeader(ts.setupAdmin(t, "admin", "testpass123"))
+	for _, setup := range []string{"node", "python", "java", "dotnet", "go"} {
+		app := mustCreateApp(t, ts, auth, map[string]interface{}{"name": setup, "signals": []string{"logs"}, "setup": setup})
+		_, result := ts.doRequest(t, "POST", "/api/v1/observed-services/"+app.ID+"/rotate-key", nil, auth...)
+		if !strings.Contains(string(result.Data), `"setup":"`+setup+`"`) {
+			t.Fatalf("%s is not remembered: %s", setup, result.Data)
+		}
+	}
+	if response, _ := ts.doRequest(t, "POST", "/api/v1/observed-services", map[string]interface{}{"name": "x", "signals": []string{"logs"}, "setup": "ruby"}, auth...); response.StatusCode != 400 {
+		t.Fatalf("unknown setup: %d, want 400", response.StatusCode)
+	}
+}
+
 // A Collector drops lines refused with 401 for good and retries 503, so after a reissue the lines
 // between the old key and the new install command must not be lost.
 func TestReissuedKeyOfServerLogsAsksTheCollectorToWait(t *testing.T) {

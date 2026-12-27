@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import script from '../../../../backend/internal/api/handlers/collector_install.sh?raw';
 import powershell from '../../../../backend/internal/api/handlers/collector_install.ps1?raw';
-import { COLLECTOR_VERSION, DOCKER_RUN_COMMAND, dockerCollectorConfig, linuxInstallCommand, windowsInstallCommand } from './collectorCommands';
+import { COLLECTOR_VERSION, DOCKER_RUN_COMMAND, connectServiceCommand, dockerCollectorConfig, linuxInstallCommand, updateServiceCommand, windowsInstallCommand } from './collectorCommands';
 
 describe('collector commands', () => {
   it('passes the key on standard input, never as an argument of sudo', () => {
@@ -26,6 +26,22 @@ describe('collector commands', () => {
       .toContain(" -ApiKey 'k' -App 'app-1' -LogFile 'C:\\it''s\\*.log' -Encoding euc-kr");
     expect(windowsInstallCommand('https://m.example.com', 'k', { appId: 'app-1', kind: 'event', names: ['Application', 'System'] }))
       .toContain(" -App 'app-1' -EventLog 'Application','System'");
+  });
+
+  it('connects a service with its names quoted for each shell and the key off the argument list', () => {
+    const app = { appId: 'app-1', appName: "it's 주문", language: 'node', target: 'orders', signals: ['traces', 'logs'] };
+    const linux = connectServiceCommand('https://m.example.com/', 'k-1', { ...app, kind: 'systemd' });
+    expect(linux).toMatch(/sh -s -- 'https:\/\/m\.example\.com' app app-1 node 'orders' 'it'\\''s 주문' traces,logs$/);
+    expect(linux.slice(linux.indexOf('sudo'))).not.toContain('k-1');
+    expect(connectServiceCommand('https://m.example.com', 'k-1', { ...app, kind: 'windows' }))
+      .toContain(" -ApiKey 'k-1' -App 'app-1' -ServiceName 'orders' -Language node -AppName 'it''s 주문' -Signals 'traces,logs'");
+    expect(connectServiceCommand('https://m.example.com', 'k-1', { ...app, kind: 'iis' })).toContain(" -PoolName 'orders' ");
+  });
+
+  it('changes a connected service by its app ID, without the key', () => {
+    const change = { appId: 'app-1', signals: ['logs'] };
+    expect(updateServiceCommand('https://m.example.com', { ...change, os: 'unix' })).toBe("curl -fsSL 'https://m.example.com/api/v1/collector/install.sh' | sudo sh -s -- 'https://m.example.com' signals app-1 logs");
+    expect(updateServiceCommand('https://m.example.com', { ...change, os: 'windows' })).toMatch(/ -Url 'https:\/\/m\.example\.com' -App 'app-1' -Signals 'logs'$/);
   });
 
   it('runs the same Collector version from the packages and from Docker', () => {

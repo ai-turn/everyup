@@ -16,6 +16,7 @@ export const LOG_ENCODINGS = [{ value: 'utf-8', label: 'UTF-8' }, { value: 'euc-
 export const SERVER_LOG_RECEIPTS = {
   logHint: '명령을 실행한 뒤에 기록된 로그부터 수집합니다.',
   questions: INSTALL_QUESTIONS,
+  collector: true,
 };
 
 /** 한 줄에 하나씩 적은 이름. */

@@ -27,8 +27,8 @@ export interface ObservedService {
   signals: TelemetrySignal[];
   logLevelFilter?: LogLevel[];
   apiExcludePaths?: string[];
-  /** 서버의 로그 파일이나 시스템 로그로 연결한 앱이다. 환경 변수가 아니라 설치 명령으로 연결한다. */
-  setup?: 'server-logs';
+  /** 앱을 연결할 때 고른 방법. 언어면 서비스를 명령으로 연결할 수 있고, server-logs는 서버의 Collector가 로그를 읽는다. */
+  setup?: 'server-logs' | 'node' | 'python' | 'java' | 'dotnet' | 'go';
   isActive: boolean;
   apiKeyMasked?: string;
   lastSeenAt?: string;
