@@ -82,15 +82,16 @@ func (r *ApiRequestRepository) Create(req *models.ApiRequest) error {
 	return nil
 }
 
-// CreateBatch inserts multiple ApiRequests in a single transaction.
-// Returns the count of inserted rows.
-func (r *ApiRequestRepository) CreateBatch(reqs []models.ApiRequest) (int, error) {
+// CreateBatch inserts multiple ApiRequests in a single transaction and returns the ones it stored.
+// A request whose trace and span ID are stored already is left out: a sender that did not get the
+// answer in time sends the same requests again. The check belongs in this transaction: before it, the
+// first copy may still be on its way in. Requests without the IDs cannot be told apart and are all stored.
+func (r *ApiRequestRepository) CreateBatch(reqs []models.ApiRequest) (stored []models.ApiRequest, err error) {
 	if len(reqs) == 0 {
-		return 0, nil
+		return nil, nil
 	}
 
-	count := 0
-	err := Transaction(func(tx *sql.Tx) error {
+	err = Transaction(func(tx *sql.Tx) error {
 		stmt, err := tx.Prepare(`
 			INSERT INTO api_requests
 				(service_id, agent_id, request_id, method, path, path_template,
@@ -102,8 +103,23 @@ func (r *ApiRequestRepository) CreateBatch(reqs []models.ApiRequest) (int, error
 			return err
 		}
 		defer stmt.Close()
+		// INSERT ... WHERE NOT EXISTS would build a temporary table for every row, which is several times slower.
+		known, err := tx.Prepare(`SELECT EXISTS (SELECT 1 FROM api_requests WHERE span_id = ? AND trace_id = ?)`)
+		if err != nil {
+			return err
+		}
+		defer known.Close()
 
 		for _, req := range reqs {
+			if req.TraceID != "" && req.SpanID != "" {
+				var again bool
+				if err := known.QueryRow(req.SpanID, req.TraceID).Scan(&again); err != nil {
+					return err
+				}
+				if again {
+					continue
+				}
+			}
 			_, err := stmt.Exec(
 				req.ServiceID, req.AgentID, req.RequestID, req.Method, req.Path, req.PathTemplate,
 				req.StatusCode, req.DurationMs, req.ClientIP,
@@ -113,11 +129,14 @@ func (r *ApiRequestRepository) CreateBatch(reqs []models.ApiRequest) (int, error
 			if err != nil {
 				return err
 			}
-			count++
+			stored = append(stored, req)
 		}
 		return nil
 	})
-	return count, err
+	if err != nil {
+		return nil, err
+	}
+	return stored, nil
 }
 
 // GetByID returns the ApiRequest with the given ID.

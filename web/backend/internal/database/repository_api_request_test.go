@@ -132,12 +132,12 @@ func TestApiRequestRepo_CreateBatch(t *testing.T) {
 		makeTestRequest("svc-batch", "DELETE", "/c", 500, true, now),
 	}
 
-	count, err := repo.CreateBatch(reqs)
+	stored, err := repo.CreateBatch(reqs)
 	if err != nil {
 		t.Fatalf("CreateBatch failed: %v", err)
 	}
-	if count != 3 {
-		t.Errorf("CreateBatch returned count = %d, want 3", count)
+	if len(stored) != 3 { // without trace and span IDs nothing is taken for a copy
+		t.Errorf("CreateBatch stored %d, want 3", len(stored))
 	}
 
 	// List should return all 3.

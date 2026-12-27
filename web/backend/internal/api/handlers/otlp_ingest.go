@@ -221,7 +221,7 @@ func (h *OTLPIngestHandler) IngestTraces(c *fiber.Ctx) error {
 		}
 	}
 
-	spans, requests, fresh, err := h.reqRepo.KeepOneSource(principal.AgentID, spans, requests)
+	spans, better, fresh, err := h.reqRepo.KeepOneSource(principal.AgentID, spans, requests)
 	if err != nil {
 		log.Printf("[OTLP] failed to compare request sources for %s: %v", principal.Name, err)
 		return storeError(c, err)
@@ -233,14 +233,16 @@ func (h *OTLPIngestHandler) IngestTraces(c *fiber.Ctx) error {
 		return storeError(c, err)
 	}
 
-	insertedRequests, err := h.reqRepo.CreateBatch(requests)
+	replaced, err := h.reqRepo.CreateBatch(better)
+	if err == nil {
+		fresh, err = h.reqRepo.CreateBatch(fresh)
+	}
 	if err != nil {
 		log.Printf("[OTLP] failed to store API request projections for %s: %v", principal.Name, err)
 		return storeError(c, err)
 	}
-	if insertedRequests > 0 {
-		h.apiRequestHandler.evaluateApiRequestAlerts(principal.ServiceID, principal.AgentID, fresh)
-	}
+	// Only what was stored now: a request sent again has been checked already.
+	h.apiRequestHandler.evaluateApiRequestAlerts(principal.ServiceID, principal.AgentID, fresh)
 
 	if len(spans) > 0 {
 		h.accepted(principal, models.TelemetrySignalTraces)
@@ -258,7 +260,7 @@ func (h *OTLPIngestHandler) IngestTraces(c *fiber.Ctx) error {
 	}
 	c.Set(fiber.HeaderContentType, "application/x-protobuf")
 	c.Set("X-EveryUp-Spans", strconv.Itoa(insertedSpans))
-	c.Set("X-EveryUp-Api-Requests", strconv.Itoa(insertedRequests))
+	c.Set("X-EveryUp-Api-Requests", strconv.Itoa(len(replaced)+len(fresh)))
 	return c.Status(fiber.StatusOK).Send(respBody)
 }
 
