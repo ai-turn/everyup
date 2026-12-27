@@ -35,9 +35,9 @@ Docker 서버에는 Docker Collector를 설치해, 앱을 고치지 않고 컨�
 
 [업타임 모니터](https://ai-turn.github.io/everyup/guide/uptime-monitors)는 웹 주소와 Ping 응답, SMB·원격 데스크톱·SSH 같은 포트를 확인하고,
 정기 작업이 제때 실행됐는지를 하트비트로 확인합니다.
-앱을 [OpenTelemetry로 연결](https://ai-turn.github.io/everyup/guide/monitoring-setup#connect-app)하면 API 요청, 로그, 메트릭을 함께 받습니다.
-[알림 채널](https://ai-turn.github.io/everyup/guide/notifications)을 하나 추가하면 서버의 데이터가 끊기거나 컨테이너에 장애가 생길 때 알림이 옵니다. 다른 조건으로도
-알림을 받으려면 규칙을 추가하세요.
+Docker 없이 systemd, Windows 서비스, IIS, PM2로 실행하는 앱도 [명령 하나로 연결](https://ai-turn.github.io/everyup/guide/monitoring-setup#connect-app)해 API 요청, 로그, 메트릭을 함께 받습니다.
+[알림 채널](https://ai-turn.github.io/everyup/guide/notifications)을 하나 추가하면 서버의 데이터가 끊기거나 컨테이너에 장애가 생길 때 알림이 옵니다.
+취약점 소식이 나오면 [버전](https://ai-turn.github.io/everyup/guide/versions) 화면에서 프로그램 이름을 검색해, 그 프로그램을 쓰는 서버와 컨테이너를 찾으세요.
 
 | 구성 | 역할 | 실행 위치 |
 | --- | --- | --- |
