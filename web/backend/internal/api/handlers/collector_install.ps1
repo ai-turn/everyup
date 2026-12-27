@@ -469,7 +469,7 @@ function Install-Collector {
 # ---- Apps that run as a Windows service or in IIS ----
 
 # One folder for OpenTelemetry. Only administrators can write below Program Files.
-$agentsDir = Join-Path $env:ProgramFiles 'EveryUp'
+$agentsDir = "$env:ProgramFiles\EveryUp"
 $javaVersion = '2.34.0'
 $javaChecksum = 'da44154cea128257779c8a782b9651fd7c0c6aa177cd3810f9a867ac8509555d'
 $languageNames = @{ node = 'Node.js'; python = 'Python'; java = 'Java'; dotnet = '.NET'; go = 'Go' }

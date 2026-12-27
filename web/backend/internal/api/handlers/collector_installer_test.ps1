@@ -223,6 +223,8 @@ Test-AppCommand 'an app keeps its own variables' {} {
 }
 Test-AppCommand "EveryUp's own folder below the folder of the app is not the app's code" {
     function Get-AppFolder { $env:ProgramFiles }
+    # The way this system writes paths: the tests run on Linux too.
+    $agentsDir = Join-Path $env:ProgramFiles 'EveryUp'
     New-Item -ItemType Directory -Force "$agentsDir\node\other" | Out-Null
     Set-Content "$agentsDir\node\other\register.cjs" "require('@opentelemetry/sdk-node')"
 } { "$($state.Calls)" -eq 'restart' }
