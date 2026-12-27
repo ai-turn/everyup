@@ -358,6 +358,8 @@ for code in 'from ddtrace import patch_all' 'import newrelic.agent' "INSTALLED_A
   refused app app-1 python orders Orders $all; grep -q 'its code in' "$work/out"; untouched
 done
 
+rm "$work"/srv/app.*
+
 case="EveryUp's own folder below the folder of the app"
 service python3 ELF; ln -sfn "$work" "$work/proc/42/cwd"; mkdir -p "$work/agents/python/other"; echo 'import opentelemetry.sdk' > "$work/agents/python/other/sdk.py"
 refused app app-1 python orders Orders $all; if grep -q 'its code in' "$work/out"; then exit 1; fi
