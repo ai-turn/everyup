@@ -218,6 +218,123 @@ refused logs app-1; grep -q 'Usage' "$work/out"
 if grep -q '^curl' "$CALLS"; then echo "installed before checking"; exit 1; fi
 `
 
+// appHarness does the same for the commands that connect an app of a systemd service. The process of the
+// service is a folder in a stand-in for /proc, which every restart fills the way systemd would.
+const appHarness = `set -eu
+work=$(mktemp -d)
+trap 'code=$?; [ $code = 0 ] || { echo "failed in case: $case"; cat "$work/out"; }; rm -rf "$work"' EXIT
+case=setup; : > "$work/out"
+export WORK="$work" CALLS="$work/calls"
+mkdir "$work/bin" "$work/systemd" "$work/units"; : > "$work/debian"
+export PATH="$work/bin:$PATH"
+cat > "$work/install.sh" <<'EVERYUP_SCRIPT'
+__SCRIPT__
+EVERYUP_SCRIPT
+sed -i "s|/run/systemd/system|$work/systemd|g; s|/etc/debian_version|$work/debian|g; s|^apps_dir=.*|apps_dir=$work/etc/apps|; s|^agents_dir=.*|agents_dir=$work/agents|; s|^units_dir=.*|units_dir=$work/units|; s|^proc_dir=.*|proc_dir=$work/proc|; s|^cgroup_dir=.*|cgroup_dir=$work/cgroup|" "$work/install.sh"
+
+stub() { { echo '#!/bin/sh'; echo 'printf "%s\n" "${0##*/} $*" >> "$CALLS"'; cat; } > "$work/bin/$1"; chmod +x "$work/bin/$1"; }
+stub id <<'S'
+echo 0
+S
+stub uname <<'S'
+case "$1" in -m) echo x86_64 ;; *) echo Linux ;; esac
+S
+for name in sleep journalctl dpkg sha256sum; do stub "$name" </dev/null; done
+stub curl <<'S'
+[ -z "${OFFLINE:-}" ] || exit 6
+while [ "$1" != -o ]; do shift; done
+echo jar > "$2"
+S
+stub ss <<'S'
+echo "LISTEN 0 128 0.0.0.0:8080 0.0.0.0:* users:((app,pid=42,fd=3))"
+S
+stub systemctl <<'S'
+case "$1 $*" in
+  show*LoadState*) case "$*" in *"orders"*) echo LoadState=loaded ;; *) echo LoadState=not-found ;; esac ;;
+  show*Id*) echo Id=orders.service ;;
+  show*MainPID*) echo MainPID=42 ;;
+  show*) echo ControlGroup= ;;
+  is-active*) [ -f "$WORK/active" ] ;;
+  restart*)
+    touch "$WORK/active"
+    file=$(sed -n 's/^EnvironmentFile=-//p' "$WORK/units/orders.service.d/zz-everyup.conf" 2>/dev/null)
+    { cat "$WORK/own"; if [ -n "$file" ]; then sed '/^#/d; s/="/=/; s/"$//; s/\\\(.\)/\1/g' "$file"; fi; } | awk -F= '!/=/ { next } { n[$1]=$0 } END { for (k in n) print n[k] }' | tr '\n' '\0' > "$WORK/proc/42/environ"
+    if [ -n "$file" ] && [ -n "${CRASH:-}" ]; then rm "$WORK/active"; fi
+    if [ -n "${CLEARS:-}" ]; then grep -zv '^JAVA_TOOL_OPTIONS=' "$WORK/proc/42/environ" > "$WORK/kept"; cat "$WORK/kept" > "$WORK/proc/42/environ"; fi ;;
+esac
+S
+
+# A running service: its program, what /proc/<pid>/maps lists, and its own environment.
+service() {
+  rm -rf "$work/proc" "$work/etc" "$work/agents" "$work/units"; mkdir -p "$work/proc/42/fd" "$work/units" "$work/srv"
+  printf '%s' "$2" > "$work/srv/$1"; ln -s "$work/srv/$1" "$work/proc/42/exe"; ln -s "$work/srv" "$work/proc/42/cwd"
+  echo "${3:-}" > "$work/proc/42/maps"; echo "$1" > "$work/proc/42/cmdline"; printf '%s\n' "${4:-HOME=/}" > "$work/own"
+  systemctl restart orders; : > "$CALLS"
+}
+run() { { echo "EVERYUP_API_KEY='everyup_test'"; cat "$work/install.sh"; } | sh -s -- https://monitor.example.com "$@" > "$work/out" 2>&1; }
+refused() { if run "$@"; then echo "should have failed"; exit 1; fi; }
+untouched() { test ! -e "$env_file"; test ! -e "$drop_in"; if grep -q '^systemctl restart' "$CALLS"; then echo "restarted"; exit 1; fi; }
+env_file=$work/etc/apps/orders.env drop_in=$work/units/orders.service.d/zz-everyup.conf
+jvm="7f00 r-xp /usr/lib/jvm/lib/server/libjvm.so"
+all=traces,logs,metrics
+
+case="a Java service with options of its own"
+service java ELF "$jvm" 'JAVA_TOOL_OPTIONS=-Xmx1g -Dname="a b"'
+run app app-1 java orders "Orders \"API\" 1" traces,logs
+grep -qxF 'OTEL_SERVICE_NAME="Orders \"API\" 1"' "$env_file"
+grep -qxF 'OTEL_EXPORTER_OTLP_ENDPOINT="https://monitor.example.com/api/v1/otlp"' "$env_file"
+grep -qxF 'OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer%20everyup_test"' "$env_file"
+grep -qxF "JAVA_TOOL_OPTIONS=\"-Xmx1g -Dname=\\\"a b\\\" -javaagent:$work/agents/java/2.34.0/opentelemetry-javaagent.jar\"" "$env_file"
+grep -qxF 'OTEL_METRICS_EXPORTER="none"' "$env_file"
+[ "$(stat -c %a "$env_file") $(stat -c %a "$work/etc/apps") $(stat -c %a "$work/agents/java/2.34.0")" = "600 700 755" ]
+[ "$(grep -c '^systemctl restart' "$CALLS")" = 1 ]
+if grep -q everyup_test "$CALLS" "$work/out" "$drop_in"; then echo "the key leaked"; exit 1; fi
+
+case="second run"; cp "$env_file" "$work/first"; : > "$CALLS"
+run app app-1 java orders "Orders \"API\" 1" traces,logs
+cmp "$work/first" "$env_file"
+if grep -q '^curl' "$CALLS"; then echo "downloaded again"; exit 1; fi
+
+case="more data, without a key"
+sh "$work/install.sh" https://monitor.example.com signals app-1 $all > "$work/out" 2>&1
+if grep -q _EXPORTER= "$env_file"; then echo "still off"; exit 1; fi
+grep -q 'Bearer%20everyup_test' "$env_file"
+refused signals app-2 $all; grep -q 'No service on this server' "$work/out"
+
+case="a change that fails keeps the earlier one"; cp "$env_file" "$work/first"
+export CRASH=1; refused app app-1 java orders Orders traces; unset CRASH
+cmp "$work/first" "$env_file"; test -f "$drop_in"
+
+case="the app does not stay up"
+service java ELF "$jvm"
+export CRASH=1; refused app app-1 java orders Orders $all; unset CRASH
+test ! -e "$env_file"; test ! -e "$drop_in"; test ! -d "${drop_in%/*}"
+grep -q 'undone and orders is running as before' "$work/out"
+
+case="the start script clears the variable"
+service java ELF "$jvm"
+export CLEARS=1; refused app app-1 java orders Orders $all; unset CLEARS
+grep -q 'did not receive JAVA_TOOL_OPTIONS' "$work/out"; test ! -e "$env_file"
+
+case="Go, with OpenTelemetry in its code and without"
+service shop ' Go buildinf: go.opentelemetry.io/otel/sdk v1'
+run app app-1 go orders Orders $all; test -f "$env_file"
+service shop ' Go buildinf: '
+refused app app-1 go orders Orders $all; grep -q 'built without OpenTelemetry' "$work/out"; untouched
+
+case="stops before it changes anything"
+service java ELF "$jvm"
+refused app app-1 node orders Orders $all; grep -q 'orders runs Java, not Node.js' "$work/out"; untouched
+refused app app-1 java nope Orders $all; grep -q 'no systemd service named nope' "$work/out"; untouched
+refused app app-1 java '../x' Orders $all; untouched
+refused app app-1 java orders Orders nothing; untouched
+refused app app-1 java orders "$(printf 'a\nB=c')" $all; untouched
+export OFFLINE=1; refused app app-1 java orders Orders $all; unset OFFLINE; untouched
+rm "$work/active"; refused app app-1 java orders Orders $all; grep -q 'orders is not running' "$work/out"; untouched
+service java ELF "$jvm" OTEL_EXPORTER_OTLP_ENDPOINT=http://other:4318
+refused app app-1 java orders Orders $all; grep -q 'already uses OpenTelemetry' "$work/out"; untouched
+`
+
 func TestCollectorInstaller(t *testing.T) {
 	sh, err := exec.LookPath("sh")
 	if err != nil {
@@ -226,10 +343,15 @@ func TestCollectorInstaller(t *testing.T) {
 	if kernel, err := exec.Command(sh, "-c", "uname -s").Output(); err != nil || strings.TrimSpace(string(kernel)) != "Linux" {
 		t.Skipf("Linux shell required; this one reports %q", strings.TrimSpace(string(kernel)))
 	}
-	cmd := exec.Command(sh, "-s")
-	cmd.Stdin = strings.NewReader(strings.Replace(collectorHarness, "__SCRIPT__", collectorInstallScript, 1))
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("collector installer: %v\n%s", err, out)
+	for name, harness := range map[string]string{"collector": collectorHarness, "app": appHarness} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			cmd := exec.Command(sh, "-s")
+			cmd.Stdin = strings.NewReader(strings.Replace(harness, "__SCRIPT__", collectorInstallScript, 1))
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
+		})
 	}
 }
 

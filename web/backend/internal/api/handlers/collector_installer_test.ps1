@@ -158,5 +158,84 @@ if ($env:OS -eq 'Windows_NT') {
     Remove-Item -Recurse -Force $folder
 }
 
+# Apps of a Windows service. The service here is NSSM's: it keeps the app's variables in a list, which it does not have itself.
+function Test-AppCommand([string] $Name, [scriptblock] $Arrange, [scriptblock] $Assert, [hashtable] $With = @{}) {
+    $programFiles = $env:ProgramFiles
+    $env:ProgramFiles = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid())
+    $values = @{ Url = 'http://everyup:3001/'; ApiKey = 'key_1'; App = 'app-1'; ServiceName = 'orders'; Language = 'node'; AppName = 'Orders 1'; Signals = 'traces,logs' }
+    foreach ($key in $With.Keys) { $values[$key] = $With[$key] }
+    $source = [IO.File]::ReadAllText($Installer).TrimEnd()
+    . ([scriptblock]::Create($source.Substring(0, $source.LastIndexOf("`n")))) @values
+    $state = @{ Stored = @('PORT=8080', 'NODE_OPTIONS=--no-warnings'); Runs = 'node'; Status = 'Running'; Crash = $false; Calls = @(); Protected = $false }
+
+    function Test-Administrator { $true }
+    function Get-Architecture { 'x64' }
+    function Add-ProcessReader {}
+    function Clear-KeyFromHistory {}
+    function Get-Service($Name) { if ($Name -eq 'orders') { [pscustomobject] @{ Name = 'orders'; Status = $state.Status } } }
+    function Get-Health { 8080 }
+    function Get-TargetProcess { [pscustomobject] @{ ProcessId = 1; Name = 'nssm.exe'; CommandLine = 'nssm.exe' }; [pscustomobject] @{ ProcessId = 2; Name = 'app.exe'; CommandLine = 'app.exe' } }
+    function Get-ProcessLanguage($Process) { if ($Process.ProcessId -eq 2) { $state.Runs } }
+    function Get-ProcessEnvironment($Id) { if ($Id -eq 2) { $state.Stored } }
+    function Get-AppFolder {}
+    function Get-StoredEnvironment { $state.Stored }
+    function Set-StoredEnvironment($Target, $Lines) { $state.Stored = @($Lines) }
+    function Get-ConnectedTarget { if ($state.Stored -contains "EVERYUP_APP_ID=$App") { @{ Name = 'orders'; Pool = $false; Language = 'node' } } }
+    function Protect-ServiceKey { $state.Protected = $true }
+    function Unprotect-ServiceKey { $state.Protected = $false }
+    function Install-NodeAgent($Target, $App, $Current) { Join-Value 'NODE_OPTIONS' $Current "--require `"$($agentsDir.Replace('\', '/'))/node/orders/1/register.cjs`"" ' ' }
+    function Test-AppStart { $state.Calls += 'restart'; -not $state.Crash -or $state.Calls.Count -gt 1 }
+    function Get-AppError {}
+    function Write-Host($Object) { $state.Output += "$Object`n" }
+
+    try {
+        . $Arrange
+        $before = $state.Stored -join "`n"
+        try { Connect-App } catch { $state.Output += "Error: $($_.Exception.Message)" }
+        foreach ($check in & $Assert) {
+            if (-not $check) { $script:failed++; [Console]::WriteLine("FAIL $Name`n$($state.Output)`n$($state.Stored -join "`n")"); break }
+        }
+    }
+    finally { Remove-Item -Recurse -Force $env:ProgramFiles -ErrorAction SilentlyContinue; $env:ProgramFiles = $programFiles }
+}
+
+Test-AppCommand 'an app keeps its own variables' {} {
+    $state.Stored[0] -eq 'PORT=8080'
+    ($state.Stored -like 'NODE_OPTIONS=*') -like 'NODE_OPTIONS=--no-warnings --require "*/EveryUp/node/orders/1/register.cjs"'
+    $state.Stored -contains 'OTEL_SERVICE_NAME=Orders 1'
+    $state.Stored -contains 'OTEL_EXPORTER_OTLP_ENDPOINT=http://everyup:3001/api/v1/otlp'
+    $state.Stored -contains 'OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20key_1'
+    $state.Stored -contains 'OTEL_METRICS_EXPORTER=none'
+    $state.Protected
+    "$($state.Calls)" -eq 'restart'
+    -not $state.Output.Contains('key_1')
+    # A second run, more data without a key, and the way back.
+    $first = $state.Stored -join "`n"
+    Connect-App
+    ($state.Stored -join "`n") -eq $first
+    $ServiceName = $ApiKey = ''; $Signals = 'traces,logs,metrics'
+    Connect-App
+    ($state.Stored -join "`n") -eq ($first -replace "`nOTEL_METRICS_EXPORTER=none")
+    $ServiceName = 'orders'; $Remove = $true
+    Connect-App
+    ($state.Stored -join "`n") -eq $before
+    -not $state.Protected
+}
+Test-AppCommand 'an app that does not stay up is undone' { $state.Crash = $true } {
+    ($state.Stored -join "`n") -eq $before
+    -not $state.Protected
+    "$($state.Calls)" -eq 'restart restart'
+    $state.Output -match 'undone and orders is running as before'
+}
+foreach ($case in @(
+        @{ Says = 'orders runs Java, not Node\.js'; Arrange = { $state.Runs = 'java' } }
+        @{ Says = 'orders is not running'; Arrange = { $state.Status = 'Stopped' } }
+        @{ Says = 'already uses OpenTelemetry'; Arrange = { $state.Stored += 'OTEL_EXPORTER_OTLP_ENDPOINT=http://other:4318' } }
+        @{ Says = 'no Windows service named nope'; With = @{ ServiceName = 'nope' } }
+        @{ Says = 'API key or another value is missing'; With = @{ ApiKey = '' } }
+        @{ Says = 'No service or application pool'; With = @{ ApiKey = ''; ServiceName = '' } })) {
+    Test-AppCommand $case.Says $(if ($case.Arrange) { $case.Arrange } else { {} }) { -not $state.Calls; ($state.Stored -join "`n") -eq $before; $state.Output -match $case.Says } -With $(if ($case.With) { $case.With } else { @{} })
+}
+
 if ($failed) { exit 1 }
 [Console]::WriteLine('ok')
