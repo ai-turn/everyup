@@ -44,10 +44,10 @@ services:
     restart: unless-stopped
 
   # --- Automatic zero-code API tracing (OpenTelemetry eBPF Instrumentation) ---
-  # Discovers processes in Docker/OCI containers automatically. No app port
+  # Discovers processes in Docker containers automatically. No app port
   # list, app image change, or app restart is required. The Docker collector stays
   # unprivileged; only this isolated observer receives the eBPF permissions.
-  # Requires Linux kernel 5.8+ (RHEL 8+) with BTF. Remove this service on an
+  # Requires Linux kernel 5.8+ (RHEL 8+) with BTF and 600 MB of available memory. Remove this service on an
   # unsupported host; container health, logs, events, and host metrics keep working.
   everyup-ebpf:
     image: otel/ebpf-instrument:v1.0.1
@@ -55,11 +55,14 @@ services:
     restart: unless-stopped
     privileged: true   # load eBPF probes; kept separate from everyup-agent
     pid: "host"        # observe application processes in the host PID namespace
+    # On cgroup v1 OBI recognizes the containers of other processes only from a cgroup namespace of its own.
+    cgroup: private
     # OBI writes to the memory of Go apps unless the kernel is locked down. It takes an empty file as locked down.
     tmpfs:
       - /sys/kernel/security
     volumes:
       - /dev/null:/sys/kernel/security/lockdown:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro  # tells containers from the server's own programs
     networks:
       everyup-monitoring: {}
     depends_on:
@@ -75,11 +78,11 @@ services:
       # metrics as well would count the same requests twice.
       OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: "http://everyup-agent:4318/v1/traces"
       OTEL_EXPORTER_OTLP_TRACES_PROTOCOL: "http/protobuf"
-      # Marks these resources for strict PID-to-Docker-service attribution.
+      # Marks these resources for strict attribution to Docker services.
       OTEL_RESOURCE_ATTRIBUTES: "everyup.source=ebpf"
     labels:
       # Compose does not recreate the container when only the config below changes. Raise this with it.
-      everyup.obi-config: "3"
+      everyup.obi-config: "4"
 
 volumes:
   everyup-agent-data:
@@ -93,19 +96,18 @@ networks:
   everyup-monitoring:
     name: everyup-monitoring
 
-# Kept inline so installation still needs only this one Compose file. OBI does
-# not receive the Docker socket: this preserves its host:PID instance identity,
-# which the Docker collector resolves against Docker without trusting executable names.
+# Kept inline so installation still needs only this one Compose file.
 configs:
   everyup-obi-config:
     content: |
       discovery:
         instrument:
+          # Only processes that Docker knows as a container, never the server's own programs.
           - exe_path: "*"
-            containers_only: true
+            container_name: "*"
           # Scan again when a port opens: an app that was still runc at the first scan is found only then.
           - open_ports: "1-65535"
-            containers_only: true
+            container_name: "*"
         exclude_instrument:
           - exe_path: "*everyup-agent*"
           - exe_path: "*containerd*"
@@ -120,6 +122,8 @@ configs:
         instrumentations: [http, grpc, sql, redis, kafka, mqtt, mongo, couchbase, memcached]
       attributes:
         select:
+          resource:
+            exclude: ["cloud.*", "azure.*", "aws.*", "gcp.*", "host.id", "host.type", "host.image.*"]
           traces:
             exclude:
               - url.query

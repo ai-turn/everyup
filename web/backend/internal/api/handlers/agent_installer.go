@@ -135,14 +135,18 @@ func normalizeAgentBaseURL(value string) (string, error) {
 // An excluded process is judged again only when OBI scans ports. The open_ports entry makes it scan whenever
 // a port opens; with exe_path alone it scans only at its start, and apps that listen later stay unseen.
 //
-// The last two sections keep the protocols and attributes EveryUp stores: query strings, user agents and
-// the like stay out.
+// container_name keeps OBI off the programs that run on the server itself. Its containers_only setting cannot:
+// it takes every process outside the observer's own network namespace for a container. The name comes from
+// Docker, which is why the service mounts the Docker socket.
+//
+// The last two sections keep the protocols and attributes EveryUp stores: query strings, user agents, the
+// cloud account and instance the server belongs to, and the like stay out.
 const obiConfig = `      discovery:
         instrument:
           - exe_path: "*"
-            containers_only: true
+            container_name: "*"
           - open_ports: "1-65535"
-            containers_only: true
+            container_name: "*"
         exclude_instrument:
           - exe_path: "*everyup-agent*"
           - exe_path: "*containerd*"
@@ -156,6 +160,8 @@ const obiConfig = `      discovery:
         instrumentations: [http, grpc, sql, redis, kafka, mqtt, mongo, couchbase, memcached]
       attributes:
         select:
+          resource:
+            exclude: ["cloud.*", "azure.*", "aws.*", "gcp.*", "host.id", "host.type", "host.image.*"]
           traces:
             exclude:
               - url.query
@@ -235,11 +241,14 @@ func buildAgentCompose(baseURL, agentName, apiKey string, profile models.AgentPr
     restart: unless-stopped
     privileged: true
     pid: "host"
+    # On cgroup v1 OBI recognizes the containers of other processes only from a cgroup namespace of its own.
+    cgroup: private
     # OBI writes to the memory of Go apps unless the kernel is locked down. It takes an empty file as locked down.
     tmpfs:
       - /sys/kernel/security
     volumes:
       - /dev/null:/sys/kernel/security/lockdown:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
     networks:
       everyup-monitoring: {}
     depends_on:
