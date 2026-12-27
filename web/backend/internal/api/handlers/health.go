@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"log"
 	"runtime"
 	"time"
 
@@ -26,16 +27,16 @@ func NewHealthHandler() *HealthHandler {
 	}
 }
 
-// Health returns API server health status
+// Health answers 503 when the database cannot be read. Anyone may call it, so the reason goes to the
+// server log only.
 func (h *HealthHandler) Health(c *fiber.Ctx) error {
 	// Check database connection
-	dbStatus := "connected"
-	if err := database.DB.Ping(); err != nil {
-		dbStatus = "disconnected"
+	httpStatus, status, dbStatus := fiber.StatusOK, "healthy", "connected"
+	services, err := h.serviceRepo.GetAll()
+	if err != nil {
+		log.Printf("health: database cannot be read: %v", err)
+		httpStatus, status, dbStatus = fiber.StatusServiceUnavailable, "unhealthy", "disconnected"
 	}
-
-	// Get active services count
-	services, _ := h.serviceRepo.GetAll()
 	activeServices := len(services)
 
 	// Calculate uptime
@@ -46,10 +47,10 @@ func (h *HealthHandler) Health(c *fiber.Ctx) error {
 	var memStats runtime.MemStats
 	runtime.ReadMemStats(&memStats)
 
-	return c.JSON(fiber.Map{
-		"success": true,
+	return c.Status(httpStatus).JSON(fiber.Map{
+		"success": err == nil,
 		"data": fiber.Map{
-			"status":         "healthy",
+			"status":         status,
 			"version":        Version,
 			"uptime":         uptimeStr,
 			"database":       dbStatus,

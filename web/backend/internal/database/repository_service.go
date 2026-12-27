@@ -147,7 +147,7 @@ func (r *ServiceRepository) GetAll(typeFilter ...string) ([]models.Service, erro
 		s.Status = models.StatusUnknown
 		services = append(services, s)
 	}
-	return services, nil
+	return services, rows.Err()
 }
 
 // GetByID returns a service by ID
