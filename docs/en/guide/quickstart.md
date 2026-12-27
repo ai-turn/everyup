@@ -84,9 +84,8 @@ capabilities you need. On the **서버** (Servers) screen, open a server and use
 | [Server logs](./monitoring-setup#server-logs) (log files, systemd, Windows Event Log) | **로그** (Logs) tab › **앱 연결** (Connect app) › **로그 파일 · 시스템 로그** (Log files · system logs) |
 | Server resources | **인프라** (Infrastructure) tab › **인프라 연결** (Connect infrastructure) |
 
-The same buttons on the server's **개요** (Overview) tab open the same dialogs. **앱 연결** (Connect app) walks
-through the install command, environment variables, and run command for your language, and shows whether data is
-arriving. To apply them to a service or a container, see
+The same buttons on the server's **개요** (Overview) tab open the same dialogs. **앱 연결** (Connect app) gives you
+one command that connects an app running as a service, and shows whether data is arriving. For details, see
 [Connecting OpenTelemetry directly](./monitoring-setup#direct-otel).
 
 ## 4. Install the Docker Collector (optional) {#docker}

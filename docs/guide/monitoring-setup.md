@@ -115,43 +115,68 @@ Docker 밖에서 실행되는 앱은 API 요청·로그·메트릭을 OpenTeleme
 ### 앱 연결하기 {#connect-app}
 
 1. **앱 연결**을 누르고 앱 이름을 입력한 뒤 연결 방법과 받을 데이터를 선택합니다. 처음에는 API 요청, 로그, 메트릭이 모두 선택되어 있습니다.
-2. 앱을 실행하는 운영체제를 선택하고, 화면에 나오는 순서대로 설치, 환경 변수 설정, 앱 실행을 진행합니다. **환경 변수 복사**로 전송 주소와
-   API Key를 한 번에 복사할 수 있습니다. API Key는 이 창을 닫으면 다시 볼 수 없습니다.
+2. 앱이 있는 서버의 운영체제와 **실행 방법**을 선택하고 화면에 나오는 순서대로 진행합니다. systemd 서비스, Windows 서비스, IIS로 실행하는
+   앱은 서비스 이름을 입력하고 설치 명령을 한 번 실행하면 됩니다. API Key는 이 창을 닫으면 다시 볼 수 없습니다.
 3. 앱에 요청을 한 번 보내고 **수신 확인**에서 상태를 확인합니다. 로그와 API 요청은 몇 초 뒤에, 메트릭은 1분쯤 뒤에 **수집 중**으로 바뀝니다.
 
-![앱 연결 대화 상자. 앱 이름 입력란, 연결 방법 선택(Node.js, Python, Java, Go, 이미 OpenTelemetry 사용 중, 로그 파일 · 시스템 로그), 모두 켜진 API 요청·로그·메트릭 선택, API Key는 한 번만 표시된다는 안내와 연결 버튼이 있습니다.](/images/monitoring-setup-connect-light.webp){.only-light width=672 height=462}
-![앱 연결 대화 상자. 앱 이름 입력란, 연결 방법 선택(Node.js, Python, Java, Go, 이미 OpenTelemetry 사용 중, 로그 파일 · 시스템 로그), 모두 켜진 API 요청·로그·메트릭 선택, API Key는 한 번만 표시된다는 안내와 연결 버튼이 있습니다.](/images/monitoring-setup-connect-dark.webp){.only-dark width=672 height=462}
+![앱 연결 대화 상자. 앱 이름 입력란, 연결 방법 선택(Node.js, Python, Java, .NET, Go, 이미 OpenTelemetry 사용 중, 로그 파일 · 시스템 로그), 모두 켜진 API 요청·로그·메트릭 선택, API Key는 한 번만 표시된다는 안내와 연결 버튼이 있습니다.](/images/monitoring-setup-connect-light.webp){.only-light width=672 height=462}
+![앱 연결 대화 상자. 앱 이름 입력란, 연결 방법 선택(Node.js, Python, Java, .NET, Go, 이미 OpenTelemetry 사용 중, 로그 파일 · 시스템 로그), 모두 켜진 API 요청·로그·메트릭 선택, API Key는 한 번만 표시된다는 안내와 연결 버튼이 있습니다.](/images/monitoring-setup-connect-dark.webp){.only-dark width=672 height=462}
 
 같은 서버에는 이름이 같은 앱을 둘 수 없습니다(대소문자와 앞뒤 공백은 구분하지 않습니다). 이미 있는 이름을 입력하면 그 앱의 페이지로
 가는 링크와, 아직 받지 않는 데이터를 연결하는 버튼이 나옵니다. 다른 서버에 있는 앱이라면 그 앱 페이지에서 **다른 서버로 옮기기**로
 옮기세요.
 
 연결한 앱에 다른 데이터를 추가로 연결하려면 앱 페이지에서 **연결 전**이라고 표시된 탭을 열거나, 페이지 상단의 **데이터 연결**을 누르세요. API Key는
-그대로입니다. 화면에 나온 `OTEL_…_EXPORTER=none` 줄을 앱의 환경 변수에서 지우고 앱을 다시 시작하면 됩니다.
+그대로입니다. 서비스로 실행하는 앱은 화면에 나온 명령을 실행하고, 터미널에서 시작하는 앱은 화면에 나온 `OTEL_…_EXPORTER=none` 줄을 환경 변수에서 지우고 다시 시작하면 됩니다.
 
 이 서버에 Docker Collector가 있다면 컨테이너로 실행하는 앱은 [상세 수집 설정](./otel-instrumentation)에서 연결하세요. **앱
 연결** 대화 상자에도 **상세 수집 설정** 버튼이 있습니다. 같은 호스트의 Docker Collector가 EveryUp에 다른 서버로 등록되어 있다면 먼저
 [두 서버를 합치세요](#same-host-merge).
 
-### 환경 변수를 넣는 곳 {#env-places}
+### 설치 명령이 바꾸는 것 {#install-command}
 
-대화 상자는 터미널에서 앱을 실행하는 방법을 보여 줍니다. 서비스나 컨테이너로 실행한다면 같은 값을 아래 위치에 넣고 다시
-시작하세요. `.env`에는 API Key가 들어 있으므로 앱을 실행하는 계정만 읽을 수 있게 하세요(`chmod 600 .env`).
+앱 코드, 시작 명령, 원래 서비스 설정은 바꾸지 않습니다. 앱이 이미 쓰던 환경 변수도 그대로 두고 필요한 값만 더합니다. 앱이 정상으로 다시
+시작하지 않으면 바꾼 것을 모두 되돌리고 이유를 표시합니다. OpenTelemetry는 인터넷에서 내려받습니다.
 
-**systemd**: 서비스 유닛의 `[Service]`에 `.env` 파일을 지정합니다.
+| 실행 방법 | OpenTelemetry | 환경 변수 |
+| --- | --- | --- |
+| systemd 서비스 | `/opt/everyup` | `/etc/everyup/apps/<서비스 이름>.env` (root만 읽음) |
+| Windows 서비스 | `C:\Program Files\EveryUp` | 그 서비스의 레지스트리 키(관리자와 서비스 계정만 읽음) |
+| IIS | `C:\Program Files\EveryUp` | 그 응용 프로그램 풀의 환경 변수 |
 
-```ini
-[Service]
-EnvironmentFile=/opt/orders-api/.env
-```
+| 언어 | 지원하는 버전 |
+| --- | --- |
+| Node.js | 18.19 이상, 20.6 이상, 22 이상 |
+| Python | 3.9 이상 |
+| Java | 8 이상 |
+| .NET | .NET 8 이상, .NET Framework 4.6.2 이상. 런타임을 함께 배포한(self-contained) 앱은 지원하지 않습니다. |
+
+- 앱을 새 버전으로 배포한 뒤에는 명령을 다시 실행하지 않아도 됩니다. Node.js나 Python 자체의 버전을 바꿨다면 다시 실행하세요. 창을 닫았다면
+  **API Key 재발급**으로 명령을 다시 받을 수 있습니다.
+- Python 앱에 이미 설치된 패키지의 버전은 바꾸지 않습니다. EveryUp 폴더의 패키지는 앱의 패키지에 없는 것만 사용됩니다.
+
+### 앱 연결 끊기 {#app-remove}
+
+앱 이름 대신 서비스 이름이나 응용 프로그램 풀 이름을 넣어 앱이 있는 서버에서 실행하세요. 앱을 한 번 재시작하고, 더 이상 데이터를 보내지 않습니다.
 
 ```bash
+sudo rm /etc/everyup/apps/<서비스 이름>.env /etc/systemd/system/<서비스 이름>.service.d/zz-everyup.conf
 sudo systemctl daemon-reload
-sudo systemctl restart orders-api
+sudo systemctl restart <서비스 이름>
 ```
 
-`Environment=`에 직접 적는다면 `Bearer%20`을 `Bearer%%20`으로 바꾸세요. systemd는 `%`를 특수 문자로 처리하므로, 그대로 두면
-그 변수를 무시합니다.
+Windows에서는 관리자 권한으로 연 Windows PowerShell에서 실행합니다. IIS라면 `-ServiceName` 대신 `-PoolName`을 씁니다.
+
+```powershell
+& ([scriptblock]::Create((irm 'https://monitor.example.com/api/v1/collector/install.ps1'))) -ServiceName '<서비스 이름>' -Remove
+```
+
+이 서버의 앱을 모두 끊었다면 `/opt/everyup`이나 `C:\Program Files\EveryUp` 폴더도 지울 수 있습니다.
+
+### 환경 변수를 넣는 곳 {#env-places}
+
+**실행 방법**에서 **터미널**을 선택하면 환경 변수와 실행 명령이 나옵니다. 컨테이너나 작업 스케줄러로 실행하는 앱은 같은 값을 아래 위치에 넣고
+다시 시작하세요. `.env`에는 API Key가 들어 있으므로 앱을 실행하는 계정만 읽을 수 있게 하세요(`chmod 600 .env`).
 
 **Docker Compose**: 서비스에 `env_file`을 지정하고 `docker compose up -d`를 실행합니다. 언어별 설치와 실행 명령은 이미지에
 넣어야 합니다.
@@ -174,26 +199,8 @@ set "OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf"
 set "OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%%20<API Key>"
 ```
 
-**Windows 서비스**: 관리자 PowerShell에서 그 서비스에만 환경 변수를 지정합니다. 이미 있던 `Environment` 값은 이 목록으로 바뀝니다.
-
-```powershell
-$values = @(
-  'OTEL_SERVICE_NAME=orders-api'
-  'OTEL_EXPORTER_OTLP_ENDPOINT=https://monitor.example.com/api/v1/otlp'
-  'OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf'
-  'OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20<API Key>'
-)
-New-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\OrdersApi' -Name Environment -PropertyType MultiString -Value $values -Force
-Restart-Service OrdersApi
-```
-
-**IIS**: 관리자 PowerShell에서 응용 프로그램 풀에 변수마다 한 번씩 추가하고 풀을 재생합니다.
-
-```powershell
-$appcmd = "$env:WINDIR\System32\inetsrv\appcmd.exe"
-& $appcmd set config -section:system.applicationHost/applicationPools "/+[name='OrdersApi'].environmentVariables.[name='OTEL_SERVICE_NAME',value='orders-api']" /commit:apphost
-& $appcmd recycle apppool OrdersApi
-```
+**이미 OpenTelemetry를 사용하는 서비스**: 지금 `OTEL_`로 시작하는 값을 넣은 곳에서 값을 바꾸세요. systemd 유닛의 `Environment=`에 적는다면
+`Bearer%20`을 `Bearer%%20`으로 씁니다. systemd는 `%`를 특수 문자로 처리하므로, 그대로 두면 그 변수를 무시합니다.
 
 ### 데이터가 오지 않을 때 {#no-data}
 

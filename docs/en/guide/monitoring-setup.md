@@ -126,47 +126,77 @@ separately: receiving **API 요청** (API requests) also fills the app page's **
 ### Connect an app {#connect-app}
 
 1. Click **앱 연결** (Connect app) and choose the app name, the **연결 방법** (Connect through), and the data to receive. All three kinds are on.
-2. Choose the operating system the app runs on, then follow the steps on the screen: install, environment
-   variables, run. **환경 변수 복사** (Copy environment variables) copies the export address and the API Key
-   together. You cannot see the API Key again after closing the dialog.
+2. Choose the server's operating system and the **실행 방법** (How it runs), then follow the steps on the screen. For
+   an app that runs as a systemd service, as a Windows service, or in IIS, enter the service name and run the install
+   command once. You cannot see the API Key again after closing the dialog.
 3. Send the app one request and watch **수신 확인** (Receipt). Logs and API requests turn to **수집 중**
    (Collecting) within seconds, metrics after about a minute.
 
-![The 앱 연결 (Connect app) dialog. It has the app name field, the 연결 방법 (Connect through) choice (Node.js, Python, Java, Go, already using OpenTelemetry, log files and system logs), API requests, logs, and metrics all turned on, a note that the API Key is shown only once, and the 연결 (Connect) button.](/images/monitoring-setup-connect-light.webp){.only-light width=672 height=462}
-![The 앱 연결 (Connect app) dialog. It has the app name field, the 연결 방법 (Connect through) choice (Node.js, Python, Java, Go, already using OpenTelemetry, log files and system logs), API requests, logs, and metrics all turned on, a note that the API Key is shown only once, and the 연결 (Connect) button.](/images/monitoring-setup-connect-dark.webp){.only-dark width=672 height=462}
+![The 앱 연결 (Connect app) dialog. It has the app name field, the 연결 방법 (Connect through) choice (Node.js, Python, Java, .NET, Go, already using OpenTelemetry, log files and system logs), API requests, logs, and metrics all turned on, a note that the API Key is shown only once, and the 연결 (Connect) button.](/images/monitoring-setup-connect-light.webp){.only-light width=672 height=462}
+![The 앱 연결 (Connect app) dialog. It has the app name field, the 연결 방법 (Connect through) choice (Node.js, Python, Java, .NET, Go, already using OpenTelemetry, log files and system logs), API requests, logs, and metrics all turned on, a note that the API Key is shown only once, and the 연결 (Connect) button.](/images/monitoring-setup-connect-dark.webp){.only-dark width=672 height=462}
 
 A server cannot have two apps with the same name (case and surrounding spaces are ignored). Entering an existing
 name shows a link to that app and a button that turns on the data it does not send yet. For an app on another
 server, move it with **다른 서버로 옮기기** (Move to another server) on its page.
 
 To add data to a connected app, open a **연결 전** (Not connected) tab on the app's page or use **연결 추가**
-(Connect more) on its connection line. The API Key stays the same. Remove the `OTEL_…_EXPORTER=none` line shown on
-the screen from the app's environment and restart the app.
+(Connect more) on its connection line. The API Key stays the same. If the app runs as a service, run the command on
+the screen. If you start it from a terminal, remove the `OTEL_…_EXPORTER=none` line shown on the screen from its
+environment and restart it.
 
 If this server has a Docker Collector, connect containerized apps in
 [detailed collection settings](./otel-instrumentation); the dialog has a button for it. If the same host's Docker
 Collector is installed on another server, [merge the two servers](#same-host-merge) first.
 
-### Where to put the environment variables {#env-places}
+### What the install command changes {#install-command}
 
-The dialog shows how to run the app from a terminal. For a service or a container, put the same values in one of
-these places and restart it. The `.env` file holds the API Key, so make it readable only by the account that runs
-the app (`chmod 600 .env`).
+It does not change the app's code, its start command, or the service's own configuration. Environment variables the app
+already has stay, and only the needed values are added. If the app does not start normally again, the command undoes
+everything and shows why. OpenTelemetry is downloaded from the internet.
 
-**systemd**: point the `[Service]` section at the file.
+| How it runs | OpenTelemetry | Environment variables |
+| --- | --- | --- |
+| systemd service | `/opt/everyup` | `/etc/everyup/apps/<service name>.env` (only root can read it) |
+| Windows service | `C:\Program Files\EveryUp` | The service's registry key (only administrators and the service's account can read it) |
+| IIS | `C:\Program Files\EveryUp` | The application pool's environment variables |
 
-```ini
-[Service]
-EnvironmentFile=/opt/orders-api/.env
-```
+| Language | Supported versions |
+| --- | --- |
+| Node.js | 18.19 or later, 20.6 or later, 22 or later |
+| Python | 3.9 or later |
+| Java | 8 or later |
+| .NET | .NET 8 or later, .NET Framework 4.6.2 or later. Self-contained apps are not supported. |
+
+- You do not need to run the command again after deploying a new version of the app. Run it again after changing the
+  version of Node.js or Python itself. If you closed the dialog, **API Key 재발급** (Reissue API Key) gives you the
+  command again.
+- The versions of the packages a Python app already has do not change. Packages in the EveryUp folder are used only when
+  the app does not have them.
+
+### Disconnect an app {#app-remove}
+
+Run this on the app's server with the service name or the application pool name. It restarts the app once, and the app
+stops sending data.
 
 ```bash
+sudo rm /etc/everyup/apps/<service name>.env /etc/systemd/system/<service name>.service.d/zz-everyup.conf
 sudo systemctl daemon-reload
-sudo systemctl restart orders-api
+sudo systemctl restart <service name>
 ```
 
-If you write the value in `Environment=` instead, change `Bearer%20` to `Bearer%%20`. systemd treats `%` as a
-special character and drops the variable otherwise.
+On Windows, open Windows PowerShell as administrator. For IIS, use `-PoolName` instead of `-ServiceName`.
+
+```powershell
+& ([scriptblock]::Create((irm 'https://monitor.example.com/api/v1/collector/install.ps1'))) -ServiceName '<service name>' -Remove
+```
+
+After disconnecting every app on the server, you can also delete the `/opt/everyup` or `C:\Program Files\EveryUp` folder.
+
+### Where to put the environment variables {#env-places}
+
+Choosing **터미널** (Terminal) under **실행 방법** (How it runs) shows the environment variables and the run command. For
+a container or Task Scheduler, put the same values in one of these places and restart the app. The `.env` file holds the
+API Key, so make it readable only by the account that runs the app (`chmod 600 .env`).
 
 **Docker Compose**: set `env_file` on the service and run `docker compose up -d`. The language's install and run
 commands belong in the image.
@@ -189,27 +219,9 @@ set "OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf"
 set "OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%%20<API Key>"
 ```
 
-**Windows service**: set the variables for that service only, from an administrator PowerShell. This replaces any
-existing `Environment` value.
-
-```powershell
-$values = @(
-  'OTEL_SERVICE_NAME=orders-api'
-  'OTEL_EXPORTER_OTLP_ENDPOINT=https://monitor.example.com/api/v1/otlp'
-  'OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf'
-  'OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20<API Key>'
-)
-New-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\OrdersApi' -Name Environment -PropertyType MultiString -Value $values -Force
-Restart-Service OrdersApi
-```
-
-**IIS**: from an administrator PowerShell, add each variable to the application pool, then recycle the pool.
-
-```powershell
-$appcmd = "$env:WINDIR\System32\inetsrv\appcmd.exe"
-& $appcmd set config -section:system.applicationHost/applicationPools "/+[name='OrdersApi'].environmentVariables.[name='OTEL_SERVICE_NAME',value='orders-api']" /commit:apphost
-& $appcmd recycle apppool OrdersApi
-```
+**A service that already uses OpenTelemetry**: change the values where its `OTEL_` variables are set now. In a systemd
+unit's `Environment=`, write `Bearer%20` as `Bearer%%20`. systemd treats `%` as a special character and drops the
+variable otherwise.
 
 ### When no data arrives {#no-data}
 
