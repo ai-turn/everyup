@@ -597,8 +597,12 @@ check_not_instrumented() {
       ;;
     go) return ;;
   esac
-  if [ "$folder" != / ] && grep -rqsE --include='*.js' --include='*.cjs' --include='*.mjs' --include='*.ts' --include='*.py' \
-    --exclude-dir=node_modules --exclude-dir=site-packages "$pattern" "$folder"; then
+  # Not EveryUp's own folder, nor hidden ones, except where Next.js and Nuxt (.next, .output) keep built apps.
+  ours=
+  case "$agents_dir" in "$folder"/*) ours=.${agents_dir#"$folder"}/ ;; esac
+  if [ "$folder" != / ] && (cd "$folder" && grep -rlsE --include='*.js' --include='*.cjs' --include='*.mjs' --include='*.ts' --include='*.py' \
+    --exclude-dir=node_modules --exclude-dir=site-packages --exclude-dir='.[!no]*' "$pattern" .) |
+    awk -v ours="$ours" 'ours == "" || index($0, ours) != 1 { found = 1 } END { exit !found }'; then
     uses_tracing "its code in $folder starts it"
   fi
 }

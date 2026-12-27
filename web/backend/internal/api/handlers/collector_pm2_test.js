@@ -132,6 +132,13 @@ for (const [env, code, expected, change] of [
   assert.strictEqual(restarts(), 0);
   assert(!fs.existsSync(file));
 }
+// The app's file is in the home folder, next to the settings of an app that is connected.
+reset();
+assert(run(command).ok);
+const both = state();
+both.apps.push(Object.assign({}, both.apps[0], { name: 'other', pm_id: 1, pm2_env: Object.assign({}, both.apps[0].pm2_env, { node_args: [] }) }));
+fs.writeFileSync(at('state.json'), JSON.stringify(both));
+assert(run(Object.assign({}, command, { pm2: 'other', app: 'app-2' })).ok);
 for (const [release, stops] of [['7.120.0', false], ['9.47.2', true], ['11.29.0', false]]) {
   reset();
   fs.mkdirSync(at('app', 'node_modules', '@sentry', 'node'), { recursive: true });
