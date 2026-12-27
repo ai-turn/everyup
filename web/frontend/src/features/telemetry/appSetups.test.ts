@@ -38,8 +38,9 @@ it('checks the address with the real curl on Windows', () => {
 
 it('offers only the ways to run an app that work for its language and system', () => {
   const methods = (key: string, os: 'unix' | 'windows') => runMethods(APP_SETUPS.find(setup => setup.key === key)!, os).map(item => item.value);
-  expect(methods('node', 'unix')).toEqual(['systemd', 'terminal']);
-  expect(methods('node', 'windows')).toEqual(['windows', 'terminal']);
+  expect(methods('node', 'unix')).toEqual(['systemd', 'pm2', 'terminal']);
+  expect(methods('node', 'windows')).toEqual(['windows', 'pm2', 'terminal']);
+  expect(methods('python', 'unix')).toEqual(['systemd', 'terminal']);
   expect(methods('dotnet', 'windows')).toEqual(['windows', 'iis', 'terminal']);
   expect(methods('otel', 'unix')).toEqual(['terminal']);
   expect([languageSetup('java')?.label, languageSetup('server-logs'), languageSetup(undefined)]).toEqual(['Java', undefined, undefined]);

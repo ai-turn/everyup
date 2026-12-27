@@ -100,6 +100,30 @@ test('an app that runs as a service needs only its service name and one command'
   await expect(attach.getByRole('group', { name: '지울 환경 변수' })).toContainText('OTEL_METRICS_EXPORTER=none');
 });
 
+test('a Node.js app that PM2 runs gets one command for each system, and another one for more data', async ({ page }) => {
+  await page.goto(LOGS_TAB);
+  await page.getByRole('button', { name: '앱 연결', exact: true }).click();
+  const connect = page.getByRole('dialog', { name: '앱 연결' });
+  await connect.getByLabel('앱 이름').fill('billing');
+  await connect.getByRole('checkbox', { name: '메트릭', exact: true }).uncheck();
+  await connect.getByRole('button', { name: '연결', exact: true }).click();
+  await connect.getByRole('button', { name: 'PM2', exact: true }).click();
+  await connect.getByLabel('PM2 앱 이름').fill('billing app');
+  const command = connect.getByRole('group', { name: '설치 명령', exact: true });
+  await expect(command).toContainText(/"pm2":"billing app","signals":"traces,logs"};'; curl .*\/collector\/pm2\.js'; } \| node -$/);
+  await connect.getByRole('button', { name: 'Windows', exact: true }).click();
+  await expect(command).toContainText(/\(irm '\S+\/collector\/pm2\.js'\) \| node -$/);
+  await copySecret(connect.getByRole('button', { name: '설치 명령 복사', exact: true }));
+  await connect.getByRole('button', { name: '앱 보기', exact: true }).click();
+
+  await page.getByRole('tab', { name: /^메트릭/ }).click();
+  await page.getByRole('button', { name: '메트릭 연결', exact: true }).first().click();
+  const attach = page.getByRole('dialog', { name: '메트릭 연결' });
+  await attach.getByRole('button', { name: '연결', exact: true }).click();
+  await attach.getByRole('button', { name: 'PM2', exact: true }).click();
+  await expect(attach.getByRole('group', { name: '변경 명령' })).toContainText(/globalThis\.everyup=\{"app":"\S+","signals":"traces,logs,metrics"\};/);
+});
+
 test('a data type left out is turned off in the environment and has no receipt row', async ({ page }) => {
   await page.goto(LOGS_TAB);
   await page.getByRole('button', { name: '앱 연결', exact: true }).click();

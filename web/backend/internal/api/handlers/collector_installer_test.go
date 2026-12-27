@@ -333,6 +333,49 @@ export OFFLINE=1; refused app app-1 java orders Orders $all; unset OFFLINE; unto
 rm "$work/active"; refused app app-1 java orders Orders $all; grep -q 'orders is not running' "$work/out"; untouched
 service java ELF "$jvm" OTEL_EXPORTER_OTLP_ENDPOINT=http://other:4318
 refused app app-1 java orders Orders $all; grep -q 'already uses OpenTelemetry' "$work/out"; untouched
+refused app app-1 node pm2-deploy Orders $all; grep -q "Choose 'PM2'" "$work/out"; untouched
+printf 'PM2 v7.1.4: God Daemon (/root/.pm2)' > "$work/proc/42/cmdline"
+refused app app-1 java orders Orders $all; grep -q "Choose 'PM2'" "$work/out"; untouched
+
+case="another tracing agent, and an agent that does not trace"
+for option in -javaagent:/opt/scouter/scouter.agent.jar -javaagent:/opt/pinpoint-bootstrap-3.0.jar -javaagent:/opt/whatap.agent-2.jar=a -javaagent:/opt/elastic-apm-agent.jar -javaagent:/opt/dd-java-agent.jar -javaagent:/opt/newrelic/newrelic.jar; do
+  service java ELF "$jvm"; printf 'java\0%s\0-jar\0app.jar\0' "$option" > "$work/proc/42/cmdline"
+  refused app app-1 java orders Orders $all; grep -q 'another tracing agent' "$work/out"; untouched
+  service java ELF "$jvm" "JAVA_TOOL_OPTIONS=-Xmx1g $option"
+  refused app app-1 java orders Orders $all; grep -q 'JAVA_TOOL_OPTIONS is set' "$work/out"; untouched
+done
+service java ELF "$jvm" 'JAVA_TOOL_OPTIONS=-javaagent:/opt/jmx_prometheus_javaagent.jar=8081:/etc/pinpoint.yml'
+printf 'java\0-javaagent:/opt/aspectjweaver.jar\0-Dx=newrelic\0-jar\0app.jar\0' > "$work/proc/42/cmdline"
+run app app-1 java orders Orders $all; test -f "$env_file"
+
+case="another tracing agent in the code of the app"
+for code in "require('dd-trace').init()" "import 'newrelic'" 'const apm = require("elastic-apm-node/start")'; do
+  service node ELF; echo "$code" > "$work/srv/app.js"
+  refused app app-1 node orders Orders $all; grep -q 'app.js\|its code in' "$work/out"; untouched
+done
+for code in 'from ddtrace import patch_all' 'import newrelic.agent' "INSTALLED_APPS = ['elasticapm.contrib.django']"; do
+  service python3 ELF; echo "$code" > "$work/srv/app.py"
+  refused app app-1 python orders Orders $all; grep -q 'its code in' "$work/out"; untouched
+done
+
+case="Sentry on OpenTelemetry"
+for release in 7.120.0 8.55.0 10.78.2 11.29.0; do
+  service node ELF; mkdir -p "$work/node_modules/@sentry/node"; printf '{\n  "name": "@sentry/node",\n  "version": "%s"\n}\n' "$release" > "$work/node_modules/@sentry/node/package.json"
+  refused app app-1 node orders Orders $all
+  case "$release" in 8* | 10*) grep -q 'uses @sentry/node .*Update Sentry to version 11' "$work/out" ;; *) if grep -q sentry "$work/out"; then exit 1; fi ;; esac; untouched
+done
+rm -r "$work/node_modules"
+
+case="an app that is slow to open its port"
+service java ELF "$jvm"; echo 0 > "$work/asked"
+stub ss <<'S'
+n=$(($(cat "$WORK/asked") + 1)); echo $n > "$WORK/asked"
+if [ $n = 1 ] || [ $n -gt "$SLOW" ]; then echo "LISTEN 0 128 0.0.0.0:8080 0.0.0.0:* users:((app,pid=42,fd=3))"; fi
+S
+export SLOW=250; run app app-1 java orders Orders $all; test -f "$env_file"
+grep -q 'Waiting for orders to open port 8080, for up to 5 minutes' "$work/out"
+service java ELF "$jvm"; echo 0 > "$work/asked"
+export SLOW=400; refused app app-1 java orders Orders $all; test ! -e "$env_file"
 `
 
 func TestCollectorInstaller(t *testing.T) {
@@ -365,6 +408,16 @@ func TestCollectorInstallerWindows(t *testing.T) {
 	}
 	out, err := exec.Command(shell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "collector_installer_test.ps1", "-Installer", "collector_install.ps1").CombinedOutput()
 	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+}
+
+// The script for apps that PM2 runs, on both systems: collector_pm2_test.js has stand-ins for PM2 and npm.
+func TestCollectorPM2(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("Node.js is not installed")
+	}
+	if out, err := exec.Command("node", "collector_pm2_test.js").CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
 }

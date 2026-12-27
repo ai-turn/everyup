@@ -4,7 +4,7 @@ import type { ObservedService, TelemetrySignal } from '../../../services/api';
 import { updateServiceCommand } from '../../infrastructure/collectorCommands';
 import { ConnectionAddressField } from '../../services/components/ConnectionAddressField';
 import { useConnectionAddress } from '../../services/useConnectionAddress';
-import { OS_OPTIONS, SERVER_LOGS, SERVICE_QUESTIONS, SERVICE_TARGET, exporterOff, languageSetup, type SetupOs } from '../appSetups';
+import { OS_OPTIONS, SERVER_LOGS, SERVICE_QUESTIONS, SERVICE_TARGET, exporterOff, forOs, languageSetup, type SetupOs } from '../appSetups';
 import { APP_SIGNALS, signalList } from '../signals';
 import { objectParticle } from '../../incidents/ackText';
 import { AppReceipts } from './AppReceipts';
@@ -15,7 +15,7 @@ export function AttachedSignals({ app, signals, onChanged, onDone, doneLabel }: 
 }) {
   const names = signalList(signals);
   // 서비스로 연결했는지 터미널에서 시작하는지는 서버만 알므로 창에서 고른다.
-  const [method, setMethod] = useState<'service' | 'terminal'>('service');
+  const [method, setMethod] = useState<'service' | 'pm2' | 'terminal'>('service');
   const [os, setOs] = useState<SetupOs>('unix');
   const address = useConnectionAddress();
   const language = languageSetup(app.setup);
@@ -29,17 +29,17 @@ export function AttachedSignals({ app, signals, onChanged, onDone, doneLabel }: 
       <h3 className="type-card-title text-text">{app.name}에 {names}{objectParticle(names)} 연결했습니다</h3>
       {language ? <>
         <div className="flex flex-wrap items-center gap-3">
-          <SegmentedControl options={[{ value: 'service', label: language.services?.[os].includes('iis') ? '서비스 · IIS' : '서비스' }, { value: 'terminal', label: '터미널' }]} value={method} onChange={setMethod} ariaLabel="앱을 실행하는 방법" />
-          {method === 'service' && <SegmentedControl options={OS_OPTIONS} value={os} onChange={setOs} ariaLabel="앱을 실행하는 운영체제" />}
+          <SegmentedControl options={[{ value: 'service', label: language.services?.[os].includes('iis') ? '서비스 · IIS' : '서비스' }, ...language.services?.[os].includes('pm2') ? [{ value: 'pm2' as const, label: 'PM2' }] : [], { value: 'terminal', label: '터미널' }]} value={method} onChange={setMethod} ariaLabel="앱을 실행하는 방법" />
+          {method !== 'terminal' && <SegmentedControl options={OS_OPTIONS} value={os} onChange={setOs} ariaLabel="앱을 실행하는 운영체제" />}
         </div>
         {method === 'terminal' ? lines : <>
           {(!address.saved || !address.valid) && <ConnectionAddressField address={address} />}
           <div className="space-y-label">
-            <p className="type-body text-text-muted">{SERVICE_TARGET[os === 'unix' ? 'systemd' : 'windows'].how} {SERVICE_TARGET.systemd.restart}</p>
-            {address.valid && <SecretBox value={updateServiceCommand(address.baseUrl, { os, appId: app.id, signals: APP_SIGNALS.filter(signal => app.signals.includes(signal)) })} label="변경 명령" toastMessage="변경 명령을 복사했습니다" />}
+            <p className="type-body text-text-muted">{forOs(SERVICE_TARGET[method === 'pm2' ? 'pm2' : os === 'unix' ? 'systemd' : 'windows'].how, os)} {SERVICE_TARGET.systemd.restart}</p>
+            {address.valid && <SecretBox value={updateServiceCommand(address.baseUrl, { os, pm2: method === 'pm2', appId: app.id, signals: APP_SIGNALS.filter(signal => app.signals.includes(signal)) })} label="변경 명령" toastMessage="변경 명령을 복사했습니다" />}
           </div>
         </>}
-        {receipts(method === 'service' ? SERVICE_QUESTIONS : undefined)}
+        {receipts(method === 'terminal' ? undefined : SERVICE_QUESTIONS)}
       </> : <>
         {app.setup === SERVER_LOGS ? <p className="type-body text-text">앱에 OpenTelemetry를 설정해야 데이터가 들어옵니다. API Key를 재발급하면 앱에 설정할 환경 변수가 표시됩니다.</p> : lines}
         {receipts()}
