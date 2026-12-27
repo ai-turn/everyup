@@ -38,6 +38,7 @@ Docker가 없는 서버에서 실행하는 앱을 명령 하나로 연결하고,
 
 해당하면 하면 좋은 것:
 
+- **`agent/docker-compose.yml`로 Docker Collector를 직접 설치했다면** 2번 대신 [새 파일](https://github.com/ai-turn/everyup/blob/v1.12.0/agent/docker-compose.yml)을 받아 지금 쓰는 주소와 API Key를 넣고, 파일 첫머리의 `EVERYUP_DOCKER_GID` 명령과 `docker compose up -d`를 실행한다(#483).
 - **이미 인프라를 연결한 Linux와 Windows 서버**는 그대로 두어도 지금까지 받던 값이 들어온다. 버전 목록도 받으려면 인프라 탭에서 `API Key 재발급`을 누르고 새 명령을 바로 실행한다. 재발급한 때부터 새 명령을 실행할 때까지는 인프라 값이 들어오지 않는다.
 - **Docker 소켓 프록시를 직접 구성했다면** `IMAGES`를 허용한다. 막아 두면 컨테이너 이미지의 주 프로그램 버전이 나오지 않는다.
 - **이미 연결한 Go 앱**에서 서비스 사이의 트레이스를 이으려면 `setupOTel`에 `otel.SetTextMapPropagator(propagation.TraceContext{})`를, `import`에 `go.opentelemetry.io/otel/propagation`을 더하고 다시 배포한다.
