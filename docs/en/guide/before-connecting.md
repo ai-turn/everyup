@@ -80,3 +80,77 @@ The other signals can keep their defaults. See [Retention](../reference/web#rete
   **메모리 사용률 높음** (High memory usage), and **디스크 공간 부족** (Low disk space), and connect a
   [notification channel](./notifications).
 - **Why first**: these rules start turned off, so until you turn them on, a full disk sends no alert.
+
+## Alert when EveryUp itself stops {#everyup-down}
+
+- **Decide**: have one of the servers you will monitor check EveryUp every minute and send an alert after three checks in a
+  row without an answer.
+- **Why first**: when EveryUp stops, its alerts stop too, so you would not hear about problems on any other server either.
+
+The commands below use [ntfy](./notifications#ntfy) to send one message when EveryUp stops and one when it is back. Replace
+`https://everyup.example.com` and `<topic>` before running them. Only administrators can read the topic in the script.
+
+**Linux** (cron):
+
+```bash
+sudo sh -c 'umask 077; cat > /usr/local/sbin/everyup-check; chmod 700 /usr/local/sbin/everyup-check' <<'EOF'
+#!/bin/sh
+everyup='https://everyup.example.com'
+ntfy='https://ntfy.sh/<topic>'
+state=/var/lib/everyup-check
+
+# Passed as an argument, the address would show up in the process list for every user.
+send() { printf 'url = "%s"\n' "$ntfy" | curl -fs -m 10 -o /dev/null -K - -d "$1"; }
+
+fails=$(cat "$state" 2>/dev/null)
+fails=${fails:-0}
+if curl -fsL -m 10 "$everyup/api/v1/health" | grep -q '"status":"healthy"'; then
+  if [ "$fails" -ge 3 ]; then send 'EveryUp is responding again.' || exit 1; fi
+  fails=0
+else
+  fails=$((fails + 1))
+  if [ "$fails" -eq 3 ]; then send 'EveryUp has not responded normally for 3 minutes. Other alerts may not arrive until it is back.' || exit 1; fi
+fi
+# A failed send stops above this line, so the count stays and the next minute tries again.
+echo "$fails" > "$state"
+EOF
+echo '* * * * * root /usr/local/sbin/everyup-check' | sudo tee /etc/cron.d/everyup-check
+```
+
+**Windows** (Task Scheduler, from PowerShell as administrator):
+
+```powershell
+$folder = "$env:ProgramFiles\EveryUpCheck"
+New-Item -ItemType Directory -Force $folder | Out-Null
+icacls $folder /inheritance:r /grant '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null
+[IO.File]::WriteAllText("$folder\check.ps1", @'
+$everyup = 'https://everyup.example.com'
+$ntfy = 'https://ntfy.sh/<topic>'
+$state = "$PSScriptRoot\fails.txt"
+$ErrorActionPreference = 'Stop'
+[Net.ServicePointManager]::SecurityProtocol = 'Tls12'
+
+function Send($text) {
+    Invoke-RestMethod $ntfy -Method Post -Body ([Text.Encoding]::UTF8.GetBytes($text)) -TimeoutSec 10 | Out-Null
+}
+
+$fails = 0
+if (Test-Path $state) { $fails = [int](Get-Content $state) }
+try { $up = (Invoke-RestMethod "$everyup/api/v1/health" -TimeoutSec 10).data.status -eq 'healthy' } catch { $up = $false }
+if ($up) {
+    if ($fails -ge 3) { Send 'EveryUp is responding again.' }
+    $fails = 0
+} else {
+    $fails++
+    if ($fails -eq 3) { Send 'EveryUp has not responded normally for 3 minutes. Other alerts may not arrive until it is back.' }
+}
+# A failed send stops above this line, so the count stays and the next minute tries again.
+Set-Content $state $fails
+'@, [Text.Encoding]::UTF8)
+$action = New-ScheduledTaskAction -Execute powershell.exe -Argument "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$folder\check.ps1`""
+$trigger = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 1)
+Register-ScheduledTask -TaskName 'EveryUp check' -Action $action -Trigger $trigger -User SYSTEM -Force
+```
+
+Then stop EveryUp with `docker compose stop everyup` to see the alert arrive, and start it again with
+`docker compose start everyup`.

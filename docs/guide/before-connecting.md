@@ -78,3 +78,75 @@ docker compose exec everyup cat /app/data/.encryption_key
 - **정할 것**: **알림** 화면의 **알림 규칙** 탭에서 **CPU 사용률 높음**, **메모리 사용률 높음**, **디스크 공간 부족**을
   켜고 [알림 채널](./notifications)을 연결합니다.
 - **먼저 정하는 이유**: 이 규칙들은 처음에 꺼져 있어서, 켜지 않으면 디스크가 가득 차도 알림이 오지 않습니다.
+
+## EveryUp이 멈췄을 때의 알림 {#everyup-down}
+
+- **정할 것**: 모니터링할 서버 중 한 대가 1분마다 EveryUp을 확인하고, 세 번 연속 응답이 없으면 알림을 보내게 합니다.
+- **먼저 정하는 이유**: EveryUp이 멈추면 알림도 오지 않습니다. 그동안 다른 서버에 생긴 장애도 알 수 없습니다.
+
+아래 명령은 [ntfy](./notifications#ntfy)로 멈췄을 때 한 번, 다시 응답할 때 한 번 알림을 보냅니다. `https://everyup.example.com`과
+`<토픽>`을 바꿔 실행하세요. 스크립트에 적힌 토픽은 관리자만 볼 수 있습니다.
+
+**Linux** (cron):
+
+```bash
+sudo sh -c 'umask 077; cat > /usr/local/sbin/everyup-check; chmod 700 /usr/local/sbin/everyup-check' <<'EOF'
+#!/bin/sh
+everyup='https://everyup.example.com'
+ntfy='https://ntfy.sh/<토픽>'
+state=/var/lib/everyup-check
+
+# 주소를 명령 인자로 넘기면 다른 사용자가 프로세스 목록에서 볼 수 있습니다.
+send() { printf 'url = "%s"\n' "$ntfy" | curl -fs -m 10 -o /dev/null -K - -d "$1"; }
+
+fails=$(cat "$state" 2>/dev/null)
+fails=${fails:-0}
+if curl -fsL -m 10 "$everyup/api/v1/health" | grep -q '"status":"healthy"'; then
+  if [ "$fails" -ge 3 ]; then send 'EveryUp이 다시 응답합니다.' || exit 1; fi
+  fails=0
+else
+  fails=$((fails + 1))
+  if [ "$fails" -eq 3 ]; then send 'EveryUp이 3분째 정상 응답하지 않습니다. 그동안 다른 알림도 오지 않습니다.' || exit 1; fi
+fi
+# 알림을 보내지 못했으면 위에서 끝나 횟수가 그대로이므로, 1분 뒤에 다시 보냅니다.
+echo "$fails" > "$state"
+EOF
+echo '* * * * * root /usr/local/sbin/everyup-check' | sudo tee /etc/cron.d/everyup-check
+```
+
+**Windows** (작업 스케줄러, 관리자 권한 PowerShell):
+
+```powershell
+$folder = "$env:ProgramFiles\EveryUpCheck"
+New-Item -ItemType Directory -Force $folder | Out-Null
+icacls $folder /inheritance:r /grant '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null
+[IO.File]::WriteAllText("$folder\check.ps1", @'
+$everyup = 'https://everyup.example.com'
+$ntfy = 'https://ntfy.sh/<토픽>'
+$state = "$PSScriptRoot\fails.txt"
+$ErrorActionPreference = 'Stop'
+[Net.ServicePointManager]::SecurityProtocol = 'Tls12'
+
+function Send($text) {
+    Invoke-RestMethod $ntfy -Method Post -Body ([Text.Encoding]::UTF8.GetBytes($text)) -TimeoutSec 10 | Out-Null
+}
+
+$fails = 0
+if (Test-Path $state) { $fails = [int](Get-Content $state) }
+try { $up = (Invoke-RestMethod "$everyup/api/v1/health" -TimeoutSec 10).data.status -eq 'healthy' } catch { $up = $false }
+if ($up) {
+    if ($fails -ge 3) { Send 'EveryUp이 다시 응답합니다.' }
+    $fails = 0
+} else {
+    $fails++
+    if ($fails -eq 3) { Send 'EveryUp이 3분째 정상 응답하지 않습니다. 그동안 다른 알림도 오지 않습니다.' }
+}
+# 알림을 보내지 못했으면 위에서 끝나 횟수가 그대로이므로, 1분 뒤에 다시 보냅니다.
+Set-Content $state $fails
+'@, [Text.Encoding]::UTF8)
+$action = New-ScheduledTaskAction -Execute powershell.exe -Argument "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$folder\check.ps1`""
+$trigger = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 1)
+Register-ScheduledTask -TaskName 'EveryUp check' -Action $action -Trigger $trigger -User SYSTEM -Force
+```
+
+등록한 뒤 `docker compose stop everyup`으로 EveryUp을 멈춰 알림이 오는지 확인하고, `docker compose start everyup`으로 다시 시작하세요.
