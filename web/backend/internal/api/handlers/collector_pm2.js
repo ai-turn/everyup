@@ -182,7 +182,9 @@ function ports(name) {
     const children = run('ps', ['-eo', 'pid=,ppid=']).out.trim().split('\n').map((line) => line.trim().split(/\s+/).map(Number));
     const daemon = Number(read(path.join(home, 'pm2.pid')));
     for (let before = 0; before !== pids.size;) { before = pids.size; for (const [pid, parent] of children) if (parent !== daemon && pids.has(parent)) pids.add(pid); }
-    for (const line of run('ss', ['-Hltnp']).out.split('\n')) {
+    // RHEL has ss in /usr/sbin, which is not in the PATH of every account.
+    const env = Object.assign({}, process.env, { PATH: `${process.env.PATH}:/usr/sbin:/sbin` });
+    for (const line of run('ss', ['-Hltnp'], { env }).out.split('\n')) {
       if ([...line.matchAll(/pid=(\d+)/g)].some((match) => pids.has(Number(match[1])))) found.push(Number(line.trim().split(/\s+/)[3].split(':').pop()));
     }
   }
