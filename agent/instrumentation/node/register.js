@@ -169,6 +169,10 @@ try {
   const { NodeSDK } = require('@opentelemetry/sdk-node');
   const { getNodeAutoInstrumentations } = require('@opentelemetry/auto-instrumentations-node');
 
+  // Traces and logs only: the SDK would send metrics too unless told otherwise. The variable goes back
+  // afterwards, because the app may have an SDK of its own.
+  const metrics = process.env.OTEL_METRICS_EXPORTER;
+  if (!metrics) process.env.OTEL_METRICS_EXPORTER = 'none';
   const sdk = new NodeSDK({
     instrumentations: [
       getNodeAutoInstrumentations({
@@ -195,6 +199,7 @@ try {
   });
 
   sdk.start();
+  if (metrics === undefined) delete process.env.OTEL_METRICS_EXPORTER;
   process.on('SIGTERM', () => { sdk.shutdown().catch(() => {}); });
 } catch (err) {
   // eslint-disable-next-line no-console

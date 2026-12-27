@@ -30,8 +30,8 @@ COPY instrumentation/node/register.js ./
 
 # OTel Java agent: JAVA_TOOL_OPTIONS=-javaagent:... needs only this jar.
 FROM --platform=$BUILDPLATFORM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS instrumentation-java
-ARG OTEL_JAVAAGENT_VERSION=2.28.1
-ARG OTEL_JAVAAGENT_SHA256=faa89bdeebf9b1f52be4a4374689176717b02a59df2d8f8b6eb9aa39f9292589
+ARG OTEL_JAVAAGENT_VERSION=2.34.0
+ARG OTEL_JAVAAGENT_SHA256=da44154cea128257779c8a782b9651fd7c0c6aa177cd3810f9a867ac8509555d
 RUN wget -q -O /opentelemetry-javaagent.jar \
     "https://github.com/open-telemetry/opentelemetry-java-instrumentation/releases/download/v${OTEL_JAVAAGENT_VERSION}/opentelemetry-javaagent.jar" \
     && echo "${OTEL_JAVAAGENT_SHA256}  /opentelemetry-javaagent.jar" | sha256sum -c -

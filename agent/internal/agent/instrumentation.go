@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"errors"
 	"io"
 	"io/fs"
 	"log"
@@ -42,6 +43,9 @@ func (a *Agent) syncInstrumentationVolume() {
 	if err != nil {
 		log.Printf("instrumentation bundle sync failed: %v", err)
 		return
+	}
+	if err := removeLeftovers(src, dst); err != nil {
+		log.Printf("instrumentation bundle cleanup failed: %v", err)
 	}
 	log.Printf("instrumentation bundle synced to %s: files=%d", dst, files)
 	a.auditEvent("instrumentation_synced", a.cfg.ServiceName, "", "app instrumentation bundle copied to shared volume", map[string]interface{}{
@@ -93,6 +97,44 @@ func copyTree(src, dst string) (int, error) {
 		return nil
 	})
 	return count, err
+}
+
+// removeLeftovers deletes what an earlier release left in the bundle's own folders. Node.js looks for a
+// package in the nearest node_modules first, so an old nested copy would win over the new one.
+// Anything beside those folders is not ours and stays.
+func removeLeftovers(src, dst string) error {
+	bundles, err := os.ReadDir(src)
+	if err != nil {
+		return err
+	}
+	for _, bundle := range bundles {
+		if !bundle.IsDir() {
+			continue
+		}
+		err := filepath.WalkDir(filepath.Join(dst, bundle.Name()), func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			rel, err := filepath.Rel(dst, path)
+			if err != nil {
+				return err
+			}
+			if _, err := os.Lstat(filepath.Join(src, rel)); !errors.Is(err, fs.ErrNotExist) {
+				return err
+			}
+			if err := os.RemoveAll(path); err != nil {
+				return err
+			}
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func copyFile(src, dst string) error {
