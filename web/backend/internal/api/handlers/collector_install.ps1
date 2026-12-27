@@ -788,7 +788,7 @@ function Test-NotInstrumented($Target, $App) {
             }
             { $_ -in 'node', 'python' } {
                 if ($_ -eq 'node') { Test-Sentry $Target.Name $folder }
-                $pattern = if ($_ -eq 'node') { '@opentelemetry/(sdk-|auto-instrumentations-node)|[''"](dd-trace|newrelic|elastic-apm-node|skywalking-backend-js|pinpoint-node-agent|whatap)[''"/]' } else { 'opentelemetry\.sdk|(import|from) +(ddtrace|newrelic|elasticapm|scout_apm|whatap)|[''"]elasticapm\.' }
+                $pattern = if ($_ -eq 'node') { '@opentelemetry/(sdk-|auto-instrumentations-node)|@vercel/otel|[''"](dd-trace|newrelic|elastic-apm-node|skywalking-backend-js|pinpoint-node-agent|whatap)[''"/]' } else { 'opentelemetry\.sdk|(import|from) +(ddtrace|newrelic|elasticapm|scout_apm|whatap)|[''"]elasticapm\.' }
                 $code = Get-ChildItem -LiteralPath $folder -Directory -Force -ErrorAction SilentlyContinue |
                     Where-Object { $_.Name -notin 'node_modules', 'Lib', 'site-packages' -and $_.Name -notmatch '^\.(?!next|output)' -and $_.FullName -ne $agentsDir -and -not (Test-Path -LiteralPath "$($_.FullName)\pyvenv.cfg") } |
                     Get-ChildItem -Recurse -File -Include *.js, *.cjs, *.mjs, *.ts, *.py -ErrorAction SilentlyContinue |
@@ -809,6 +809,8 @@ function Get-AppFolder($Target, $App) {
         $file = $token.Value.Trim('"')
         if ($file -match '\.(js|cjs|mjs|py|dll)$' -and $file.IndexOfAny([IO.Path]::GetInvalidPathChars()) -lt 0) {
             $file = [IO.Path]::Combine("$current\", $file)
+            # A package that starts the app, such as next or nest, has the app's code where it runs.
+            if ($file -match '[\\/]node_modules[\\/]') { break }
             if ([IO.File]::Exists($file)) { return [IO.Path]::GetDirectoryName($file) }
         }
     }

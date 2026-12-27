@@ -125,6 +125,7 @@ for (const [env, code, expected, change] of [
   [{ OTEL_SERVICE_NAME: 'x' }, '', /OTEL_SERVICE_NAME is set/],
   [{ node_args: ['-r', 'dd-trace/init'] }, '', /it is in node_args/],
   [{}, "require('newrelic')", /server\.js starts it/],
+  [{}, "import { registerOTel } from '@vercel/otel'", /server\.js starts it/],
   [{}, '', /command is incomplete/, { apiKey: '' }],
 ]) {
   reset(env, code);

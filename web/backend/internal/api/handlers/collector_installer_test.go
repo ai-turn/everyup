@@ -349,10 +349,12 @@ printf 'java\0-javaagent:/opt/aspectjweaver.jar\0-Dx=newrelic\0-jar\0app.jar\0' 
 run app app-1 java orders Orders $all; test -f "$env_file"
 
 case="another tracing agent in the code of the app"
-for code in "require('dd-trace').init()" "import 'newrelic'" 'const apm = require("elastic-apm-node/start")'; do
+for code in "import { registerOTel } from '@vercel/otel'" "require('dd-trace').init()" "import 'newrelic'" 'const apm = require("elastic-apm-node/start")'; do
   service node ELF; echo "$code" > "$work/srv/app.js"
   refused app app-1 node orders Orders $all; grep -q 'app.js\|its code in' "$work/out"; untouched
 done
+mkdir -p "$work/srv/node_modules/next"; : > "$work/srv/node_modules/next/start.js"; printf 'node\0node_modules/next/start.js\0start\0' > "$work/proc/42/cmdline"
+refused app app-1 node orders Orders $all; grep -q "its code in $work/srv starts it" "$work/out"; untouched
 for code in 'from ddtrace import patch_all' 'import newrelic.agent' "INSTALLED_APPS = ['elasticapm.contrib.django']"; do
   service python3 ELF; echo "$code" > "$work/srv/app.py"
   refused app app-1 python orders Orders $all; grep -q 'its code in' "$work/out"; untouched

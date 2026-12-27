@@ -108,7 +108,7 @@ function findApp(name) {
   return found;
 }
 
-const TRACERS = '@opentelemetry/(sdk-|auto-instrumentations-node)|[\'"](dd-trace|newrelic|elastic-apm-node|@dynatrace/oneagent|@appdynamics/appdynamics|appdynamics|skywalking-backend-js|pinpoint-node-agent|whatap)[\'"/]';
+const TRACERS = '@opentelemetry/(sdk-|auto-instrumentations-node)|@vercel/otel|[\'"](dd-trace|newrelic|elastic-apm-node|@dynatrace/oneagent|@appdynamics/appdynamics|appdynamics|skywalking-backend-js|pinpoint-node-agent|whatap)[\'"/]';
 
 // Leaves out EveryUp's own folder and the hidden ones of a home folder. Next.js and Nuxt keep built apps in hidden ones.
 function sourceWith(pattern, directory) {
