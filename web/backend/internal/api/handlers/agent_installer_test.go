@@ -182,12 +182,27 @@ func TestBuildAgentComposeKeepsObserverOffTheCollectorAndDocker(t *testing.T) {
 		}
 	}
 	// Without it, an app that is still runc when the observer starts and listens later is never observed.
-	if !strings.Contains(compose, "          - open_ports: \"1-65535\"\n            containers_only: true\n") {
+	if !strings.Contains(compose, "          - open_ports: \"1-65535\"\n            container_name: \"*\"\n") {
 		t.Fatal("the observer does not look at processes again when a port opens")
 	}
 	// Without it, running the installer again leaves the observer on its old configuration.
 	if !strings.Contains(compose, "    labels:\n      everyup.obi-config: \"") {
 		t.Fatal("the observer service does not change with its configuration")
+	}
+}
+
+// The programs that run on the server itself are not the observer's: OBI would load its agent into their
+// JVMs and open the debugger port of their Node.js.
+func TestBuildAgentComposeKeepsObserverOffTheServersOwnPrograms(t *testing.T) {
+	compose := buildAgentCompose("https://everyup.example.com", "edge", "evup_svc_test", models.DefaultAgentProfile(), true)
+	_, observer, _ := strings.Cut(compose, "  everyup-ebpf:\n")
+	if strings.Contains(observer, "containers_only") || strings.Count(observer, "            container_name: \"*\"\n") != 2 {
+		t.Fatal("the observer selects processes that Docker does not know")
+	}
+	for _, expected := range []string{"    cgroup: private\n", "    stop_grace_period: 60s\n", "      - /var/run/docker.sock:/var/run/docker.sock:ro\n"} {
+		if !strings.Contains(observer, expected) {
+			t.Fatalf("the observer cannot tell containers apart without %q", expected)
+		}
 	}
 }
 

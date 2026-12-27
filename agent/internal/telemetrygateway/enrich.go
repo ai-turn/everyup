@@ -76,9 +76,9 @@ func hasEBPFSource(body []byte) bool {
 // enrichTraces applies service attribution to a trace payload:
 //
 //   - Resources marked everyup.source=ebpf (the bundled eBPF sidecar) are
-//     attributed per resource: the instrumented process's host PID (from
-//     service.instance.id "host:pid") is resolved against Docker, falling back
-//     to server.address when it is an IP. The resolved name overrides the
+//     attributed per resource: the container the sidecar read from Docker,
+//     then the instrumented process's host PID (from service.instance.id
+//     "host:pid"), then server.address when it is an IP. The resolved name overrides the
 //     sidecar's executable-based service.name. Unresolvable eBPF resources are
 //     dropped — host noise (docker-proxy, the sidecar itself) must not surface
 //     as phantom services.
@@ -195,7 +195,10 @@ func enrichMetrics(body []byte, connName string, connOK bool) ([]byte, bool) {
 }
 
 // resolveEBPFService maps one eBPF-sourced ResourceSpans to a service name:
-// host PID from service.instance.id ("host:pid") first, then the spans'
+// container.id first, then container.name: for five minutes the sidecar keeps
+// sending the old ID of a container recreated under the same name. A sidecar
+// that does not ask Docker sends neither; then the
+// host PID from service.instance.id ("host:pid"), then the spans'
 // server.address against the network-identity index (it holds container IPs,
 // container names, and compose service aliases — the sidecar's rDNS usually
 // hands us the alias, e.g. "whoami"). The PID path alone is not enough: for Go
@@ -203,6 +206,13 @@ func enrichMetrics(body []byte, connName string, connOK bool) ([]byte, bool) {
 // runtime may have already reaped. A resource groups spans of exactly one
 // process, so one lookup attributes the whole batch.
 func resolveEBPFService(rs *tracepb.ResourceSpans, pids PIDResolver, ips ServiceResolver) (string, bool) {
+	if ips != nil {
+		for _, key := range []string{resourceAttr(rs.GetResource(), "container.id"), "/" + resourceAttr(rs.GetResource(), "container.name")} {
+			if name, ok := ips.ServiceNameByIP(key); ok {
+				return name, true
+			}
+		}
+	}
 	if pids != nil {
 		if pid := instancePID(resourceAttr(rs.GetResource(), "service.instance.id")); pid > 0 {
 			if name, ok := pids.ServiceNameByPID(pid); ok {

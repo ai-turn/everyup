@@ -5,24 +5,29 @@ When you select API collection while installing the Docker Collector, the bundle
 and app containers stay unchanged.
 
 - **Native Linux host**: response times and traces are attributed to each container automatically.
-- **Docker Desktop**: the PID-translation limitation can prevent automatic service attribution. Use
+- **Docker Desktop**: response times and traces may not be attributed to containers automatically. Use
   [app-side OpenTelemetry](./otel-instrumentation) there.
 
 ## Requirements and limits {#notes}
 
 - You need an amd64 or arm64 server with Linux kernel 5.8 or newer (RHEL 8 or newer on RHEL-family servers) and BTF
-  (`/sys/kernel/btf/vmlinux`). If the kernel or BTF requirement is not met, the install command leaves out `everyup-ebpf`,
+  (`/sys/kernel/btf/vmlinux`).
+- The server needs at least 600 MB of available memory at installation. Check the `available` column of `free -m`. The
+  install command does not check this again on a server that already has the Observer.
+- If a requirement is not met, the install command leaves out `everyup-ebpf`,
   installs everything else, and prints the reason at the end. On such a server, set up
   [header and body capture](./otel-instrumentation) or [connect the app directly through OpenTelemetry](./monitoring-setup#direct-otel)
-  to see API requests. After upgrading the kernel, run the install command again.
-- A Docker Desktop VM can meet the kernel requirements and still have the PID attribution limitation described above.
+  to see API requests. After upgrading the kernel or freeing memory, run the install command again.
 - The Observer needs `privileged` and `pid: host`. The
   elevated Observer is kept separate from the regular Docker Collector. Remove it if that
   is not acceptable for your host; everything else keeps working.
+- The Observer attaches only to programs in containers. It reads the Docker socket to find out which programs those are.
+  To see the API requests of an app that runs directly on the server,
+  [connect the app through OpenTelemetry](./monitoring-setup#direct-otel).
 - By default, the Observer does not collect query strings, headers, or bodies. If you need headers or bodies, use
   [app-side OpenTelemetry](./otel-instrumentation).
-- A service freshly (re)started may drop its first seconds of spans until the
-  Collector's next PID refresh (one check interval).
+- A container that has just started or restarted may miss the requests of its first few seconds, until the Observer
+  finds it.
 - A Python app that serves HTTPS itself may have missing requests. Handle HTTPS in a proxy in front of the app, such as
   nginx, or [connect the app directly through OpenTelemetry](./monitoring-setup#direct-otel).
 - An app may have missing HTTPS requests if its start script does some work first, such as waiting for a database, and
@@ -32,13 +37,13 @@ and app containers stay unchanged.
 - An app may have all of its requests missing if it is started with `exec` by a Go program that contains an HTTP library
   and does some work first. Restarting the Observer once the app is fully up fixes this too.
 - The Observer image is pinned to a tested release in the Compose file. Upgrade it only after
-  checking that it works on your kernel and still matches PIDs to services.
+  checking that it works on your kernel and still attributes response times and traces to containers.
 
 ## How it works
 
 The Docker Collector's access-log parser reads method, path, and status without extracting response
-times. eBPF observes host processes to build traces, and the Docker Collector attributes each span
-to the matching container. The Observer discovers processes running in Docker/OCI containers, so you do not
+times. eBPF observes the processes in containers to build traces, and the Docker Collector attributes each span
+to the matching container. The Observer discovers processes running in Docker containers, so you do not
 need to configure application ports.
 
 The Compose bundle starts an `everyup-ebpf` service using
@@ -47,9 +52,9 @@ It captures real SERVER spans (method, path, status, **latency**) on the support
 runtimes, including Go and HTTPS. A span records one operation in a request's trace.
 
 OBI sends spans to the Docker Collector's OTLP gateway, tagged
-`everyup.source=ebpf`. The Docker Collector uses the process's PID to
-find its container and sets the span's service name to the container's name. Spans it
-cannot match, such as those from host processes, the Observer itself, or stale PIDs, are dropped
+`everyup.source=ebpf`. The Docker Collector uses the container ID in each span to
+find the container and sets the span's service name to the container's name. Spans it
+cannot match are dropped
 so they never appear as phantom services. Services covered by real spans stop
 receiving synthetic access-log spans, so requests are not counted twice.
 

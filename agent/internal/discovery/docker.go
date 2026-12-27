@@ -407,7 +407,7 @@ func (c *DockerClient) ListTargets(ctx context.Context) ([]Target, error) {
 }
 
 // ServiceIPMap maps each container's network identities — bridge IP(s),
-// container name, and compose service label — to its service name, so the
+// short ID, container name, and compose service label — to its service name, so the
 // telemetry gateway can attribute inbound OTLP by connection source IP and
 // eBPF sidecar spans by server.address (Docker's rDNS hands the sidecar the
 // compose service alias, e.g. "whoami", not an IP). Best-effort: containers on
@@ -450,6 +450,8 @@ func (c *DockerClient) ServiceIPMap(ctx context.Context) (map[string]string, map
 				}
 			}
 		}
+		add(shortID(container.ID), name)
+		add("/"+containerName(container), name) // unlike the bare name, no other container's alias can equal it
 		add(containerName(container), name)
 		add(container.Labels[ComposeServiceLabel], name)
 	}

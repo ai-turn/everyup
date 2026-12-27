@@ -28,8 +28,8 @@ function combineCapabilityState(states: (AgentCapabilityState | undefined)[]): S
   return 'waiting';
 }
 
-/** 이 서버에서는 API 요청 자동 수집을 쓸 수 없다. 사용자가 고칠 수 없는 이유만 넣는다(capabilities.go automaticTracingStatus). 권한이나 멈춘 Observer는 고칠 수 있다. */
-const UNSUPPORTED_TRACING = new Set(['unsupported_arch', 'unsupported_kernel', 'btf_missing']);
+/** 이 서버에서는 API 요청 자동 수집을 쓸 수 없다. 고칠 수 없는 이유와, 설치 명령이 메모리가 부족해 Observer를 뺀 경우만 넣는다(capabilities.go automaticTracingStatus). 권한이나 멈춘 Observer는 고칠 수 있다. */
+const UNSUPPORTED_TRACING = new Set(['unsupported_arch', 'unsupported_kernel', 'btf_missing', 'observer_not_installed']);
 
 /**
  * 설정 가이드의 필수 단계 판정. 가이드(`MonitoringSetupPanel`)와 설치 진행 표시(`SetupProgress`의 `기능 확인`)가 같은 판정을 쓴다:

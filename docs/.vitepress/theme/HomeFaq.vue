@@ -7,7 +7,7 @@ import { glue } from './glue'
 // 근거: Web 이미지만 배포(릴리스에 바이너리 없음), agent_installer.go의 docker.sock:ro 마운트,
 // agent/internal/discovery/docker.go는 Docker API에 GET만 보냄, docker-publish.yml의 linux/amd64,linux/arm64,
 // config.go의 보존 기본값, guide/backup-restore.md.
-// CPU·메모리 최소 사양은 정해 두거나 측정한 값이 없어서 넣지 않았다.
+// CPU·메모리 최소 사양은 정해 두거나 측정한 값이 없어서 넣지 않았다. eBPF Observer의 메모리만 측정했다(agent_installer.go ebpf_memory).
 // 답의 문자열은 v-html로 그린다(<code>만 쓴다). 링크는 base와 언어 경로를 붙이도록 따로 둔다.
 // 배치: 넓은 화면에서는 왼쪽 1/3에 제목, 오른쪽 2/3에 질문 목록. 위 섹션들과 같은 1152px 폭·왼쪽 정렬을 지키면서
 // 답의 한 줄 길이(최대 34em, 약 510px)는 읽기 좋은 폭으로 둔다. 예전에는 768px 목록만 왼쪽에 붙어 오른쪽 1/3이 비었다.
@@ -40,7 +40,7 @@ const items = computed<Item[]>(() =>
           q: 'docker.sock을 마운트해도 안전한가요?',
           a: [
             'Docker Collector는 Docker 소켓으로 컨테이너 목록과 상세 정보, 로그, 자원 사용량을 읽기만 합니다. 컨테이너를 만들거나 중지하거나 삭제하는 요청은 보내지 않습니다.',
-            '다만 소켓에 접근하는 권한은 서버 관리자 권한과 같고, 설치 명령이 쓰는 <code>:ro</code> 마운트로는 이 권한이 줄지 않습니다. 접근을 제한하려면 Docker Collector 앞에 Docker socket proxy를 두세요. API 요청 자동 수집을 켜면 eBPF Observer가 <code>privileged</code> 권한과 호스트 PID 네임스페이스(<code>pid: host</code>)로 따로 실행되니, 허용할 수 없는 호스트에서는 이 기능을 끄세요.',
+            '다만 소켓에 접근하는 권한은 서버 관리자 권한과 같고, 설치 명령이 쓰는 <code>:ro</code> 마운트로는 이 권한이 줄지 않습니다. 접근을 제한하려면 Docker Collector 앞에 Docker socket proxy를 두세요. API 요청 자동 수집을 켜면 eBPF Observer가 <code>privileged</code> 권한과 호스트 PID 네임스페이스(<code>pid: host</code>)로 따로 실행되고 같은 소켓도 읽으니, 허용할 수 없는 호스트에서는 이 기능을 끄세요.',
           ],
           links: [
             { text: 'Docker Collector가 수집하는 데이터 보기', href: '/guide/introduction#docker-collector' },
@@ -50,7 +50,7 @@ const items = computed<Item[]>(() =>
         {
           q: '어떤 CPU 아키텍처를 지원하나요?',
           a: [
-            'Web과 Docker Collector 이미지는 amd64와 arm64를 모두 지원합니다. Docker Collector는 Linux Docker 호스트에 설치합니다. API 요청 자동 수집(eBPF Observer)에는 Linux 커널 5.8 이상(RHEL 계열은 RHEL 8 이상)과 BTF가 필요합니다.',
+            'Web과 Docker Collector 이미지는 amd64와 arm64를 모두 지원합니다. Docker Collector는 Linux Docker 호스트에 설치합니다. API 요청 자동 수집(eBPF Observer)에는 Linux 커널 5.8 이상(RHEL 계열은 RHEL 8 이상)과 BTF, 사용 가능한 메모리 600MB 이상이 필요합니다.',
           ],
           links: [{ text: 'eBPF Observer 조건 보기', href: '/guide/ebpf-observer#notes' }],
         },
@@ -82,7 +82,7 @@ const items = computed<Item[]>(() =>
           q: 'Is it safe to mount docker.sock?',
           a: [
             'The Docker Collector only reads the container list and details, logs, and resource usage through the Docker socket. It never sends requests that create, stop, or remove containers.',
-            'Access to the socket is still equivalent to administrator access on the server, and the <code>:ro</code> mount in the install command does not reduce it. To restrict access, put a Docker socket proxy in front of the Docker Collector. Turning on automatic API collection runs the eBPF Observer separately with <code>privileged</code> access in the host PID namespace (<code>pid: host</code>), so leave it off on hosts that cannot allow that.',
+            'Access to the socket is still equivalent to administrator access on the server, and the <code>:ro</code> mount in the install command does not reduce it. To restrict access, put a Docker socket proxy in front of the Docker Collector. Turning on automatic API collection runs the eBPF Observer separately with <code>privileged</code> access in the host PID namespace (<code>pid: host</code>), where it also reads the same socket, so leave it off on hosts that cannot allow that.',
           ],
           links: [
             { text: 'What the Docker Collector reads', href: '/guide/introduction#docker-collector' },
@@ -92,7 +92,7 @@ const items = computed<Item[]>(() =>
         {
           q: 'Which CPU architectures are supported?',
           a: [
-            'Web and Docker Collector images are published for both amd64 and arm64. The Docker Collector runs on Linux Docker hosts. Automatic API collection (eBPF Observer) needs Linux kernel 5.8 or later (RHEL 8 or later) with BTF.',
+            'Web and Docker Collector images are published for both amd64 and arm64. The Docker Collector runs on Linux Docker hosts. Automatic API collection (eBPF Observer) needs Linux kernel 5.8 or later (RHEL 8 or later) with BTF and at least 600 MB of available memory.',
           ],
           links: [{ text: 'eBPF Observer requirements', href: '/guide/ebpf-observer#notes' }],
         },

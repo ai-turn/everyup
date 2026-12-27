@@ -78,6 +78,6 @@ function CapabilityStatus({ status, statusError, capability }: {
     {enabled ? <>
       <p className="type-body text-text">이미 수집 범위에 포함된 기능입니다. 아래에서 수신 여부를 확인하세요.</p>
       <ReceiptPanel signals={status.signals} expected={[capability === 'api' ? 'traces' : capability]} />
-    </> : (capability === 'api' ? <p className="type-body text-text-muted">API 요청을 수집하면 호스트 권한을 쓰는 eBPF Observer도 함께 실행됩니다.</p> : null)}
+    </> : (capability === 'api' ? <p className="type-body text-text-muted">API 요청을 수집하면 호스트 권한을 쓰는 eBPF Observer도 함께 실행됩니다. 사용 가능한 메모리가 600MB 이상 필요합니다.</p> : null)}
   </>;
 }

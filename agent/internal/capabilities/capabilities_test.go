@@ -78,6 +78,17 @@ func TestCheckKernelVersion(t *testing.T) {
 	}
 }
 
+func TestCheckTellsMissingObserverFromStoppedOne(t *testing.T) {
+	in := Inputs{HostRoot: supportedHost(t, "6.8.0", "[none]"), Arch: "amd64", DockerEnabled: true, DockerReachable: true}
+	if got := Check(in).AutomaticTracing; got.State != StateUnavailable || got.Reason != "observer_not_installed" {
+		t.Errorf("without the observer: %+v", got)
+	}
+	in.ObserverFound, in.ObserverState = true, "exited"
+	if got := Check(in).AutomaticTracing; got.State != StateDegraded || got.Reason != "observer_not_running" {
+		t.Errorf("with a stopped observer: %+v", got)
+	}
+}
+
 func supportedHost(t *testing.T, kernel, lockdown string) string {
 	t.Helper()
 	root := t.TempDir()

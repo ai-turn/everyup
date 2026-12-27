@@ -161,10 +161,10 @@ func TestServiceIPMapIdentifiesObserverByContainerName(t *testing.T) {
 func TestSameServiceNameInTwoProjects(t *testing.T) {
 	client := NewDockerClient("tcp://unused", 0)
 	client.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
-		body := `[{"Id":"s","Names":["/shop-api-1"],"Image":"node:24","State":"running","Labels":{"com.docker.compose.project":"shop","com.docker.compose.service":"api"},"NetworkSettings":{"Networks":{"shop":{"IPAddress":"172.20.0.2"}}}},` +
+		body := `[{"Id":"0123456789abcdef","Names":["/shop-api-1"],"Image":"node:24","State":"running","Labels":{"com.docker.compose.project":"shop","com.docker.compose.service":"api"},"NetworkSettings":{"Networks":{"shop":{"IPAddress":"172.20.0.2"}}}},` +
 			`{"Id":"b","Names":["/blog-api-1"],"Image":"python:3","State":"running","Labels":{"com.docker.compose.project":"blog","com.docker.compose.service":"api"},"NetworkSettings":{"Networks":{"blog":{"IPAddress":"172.21.0.2"}}}}]`
 		switch {
-		case strings.Contains(req.URL.Path, "/s/top"):
+		case strings.Contains(req.URL.Path, "/0123456789abcdef/top"):
 			body = `{"Titles":["PID","CMD"],"Processes":[["11","node server.js"]]}`
 		case strings.Contains(req.URL.Path, "/b/top"):
 			body = `{"Titles":["PID","CMD"],"Processes":[["22","python app.py"]]}`
@@ -175,7 +175,7 @@ func TestSameServiceNameInTwoProjects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if names["172.20.0.2"] != "shop/api" || names["172.21.0.2"] != "blog/api" || names["shop-api-1"] != "shop/api" {
+	if names["172.20.0.2"] != "shop/api" || names["172.21.0.2"] != "blog/api" || names["shop-api-1"] != "shop/api" || names["0123456789ab"] != "shop/api" || names["/shop-api-1"] != "shop/api" {
 		t.Fatalf("names = %v", names)
 	}
 	if name, ok := names["api"]; ok {

@@ -135,14 +135,18 @@ func normalizeAgentBaseURL(value string) (string, error) {
 // An excluded process is judged again only when OBI scans ports. The open_ports entry makes it scan whenever
 // a port opens; with exe_path alone it scans only at its start, and apps that listen later stay unseen.
 //
-// The last two sections keep the protocols and attributes EveryUp stores: query strings, user agents and
-// the like stay out.
+// container_name keeps OBI off the programs that run on the server itself. Its containers_only setting cannot:
+// it takes every process outside the observer's own network namespace for a container. The name comes from
+// Docker, which is why the service mounts the Docker socket.
+//
+// The last two sections keep the protocols and attributes EveryUp stores: query strings, user agents, the
+// cloud account and instance the server belongs to, and the like stay out.
 const obiConfig = `      discovery:
         instrument:
           - exe_path: "*"
-            containers_only: true
+            container_name: "*"
           - open_ports: "1-65535"
-            containers_only: true
+            container_name: "*"
         exclude_instrument:
           - exe_path: "*everyup-agent*"
           - exe_path: "*containerd*"
@@ -156,6 +160,8 @@ const obiConfig = `      discovery:
         instrumentations: [http, grpc, sql, redis, kafka, mqtt, mongo, couchbase, memcached]
       attributes:
         select:
+          resource:
+            exclude: ["cloud.*", "azure.*", "aws.*", "gcp.*", "host.id", "host.type", "host.image.*"]
           traces:
             exclude:
               - url.query
@@ -168,8 +174,8 @@ const obiConfig = `      discovery:
               - dns.question.name
 `
 
-// ebpfSupported is false when the installer found that the server's kernel cannot run the eBPF
-// Observer. The rest of the profile, including the OTLP gateway, stays as selected.
+// ebpfSupported is false when the installer found that the server lacks the kernel or the memory for the
+// eBPF Observer. The rest of the profile, including the OTLP gateway, stays as selected.
 func buildAgentCompose(baseURL, agentName, apiKey string, profile models.AgentProfile, ebpfSupported bool) string {
 	if profile.Kind == "" {
 		profile = models.DefaultAgentProfile()
@@ -182,7 +188,7 @@ func buildAgentCompose(baseURL, agentName, apiKey string, profile models.AgentPr
 
 	var compose strings.Builder
 	if automaticTracing && !ebpfSupported {
-		compose.WriteString("# everyup-ebpf is left out: this server's kernel cannot run it.\n")
+		compose.WriteString("# everyup-ebpf is left out: this server did not have the kernel or the memory for it. Run the install command again once it does.\n")
 		automaticTracing = false
 	}
 	compose.WriteString(`services:
@@ -235,11 +241,16 @@ func buildAgentCompose(baseURL, agentName, apiKey string, profile models.AgentPr
     restart: unless-stopped
     privileged: true
     pid: "host"
+    # OBI can take 20 seconds to detach. When it outlives a restart of Docker, Docker does not start it again.
+    stop_grace_period: 60s
+    # On cgroup v1 OBI recognizes the containers of other processes only from a cgroup namespace of its own.
+    cgroup: private
     # OBI writes to the memory of Go apps unless the kernel is locked down. It takes an empty file as locked down.
     tmpfs:
       - /sys/kernel/security
     volumes:
       - /dev/null:/sys/kernel/security/lockdown:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
     networks:
       everyup-monitoring: {}
     depends_on:
@@ -330,7 +341,7 @@ if [ ! -r /var/run/docker.sock ]; then
   exit 1
 fi
 
-# The eBPF Observer exits right away on these servers, so it is not installed there.
+# The eBPF Observer is left out where it exits right away (kernel) or would push other programs out of memory.
 ebpf=supported
 ebpf_reason=
 kernel=$(uname -r)
@@ -352,6 +363,15 @@ esac
 if [ "$ebpf" = supported ] && [ ! -r /sys/kernel/btf/vmlinux ]; then
   ebpf=unsupported
   ebpf_reason="It needs a kernel with BTF (/sys/kernel/btf/vmlinux). This server runs $kernel without it."
+fi
+# An Observer that is already installed is part of what the server uses, so replacing it needs no more.
+ebpf_memory=600
+if [ "$ebpf" = supported ] && [ -z "$(docker ps -aq --filter label=com.docker.compose.service=everyup-ebpf)" ]; then
+  available=$(awk '/^MemAvailable:/ { print int($2 / 1024) }' /proc/meminfo)
+  if [ "${available:-$ebpf_memory}" -lt "$ebpf_memory" ]; then
+    ebpf=unsupported
+    ebpf_reason="It needs $ebpf_memory MB of available memory, and this server has $available MB. Once there is enough, run a new install command from Web."
+  fi
 fi
 
 docker_gid=$(stat -c '%g' /var/run/docker.sock)

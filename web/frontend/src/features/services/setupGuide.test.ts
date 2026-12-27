@@ -54,7 +54,7 @@ test('a server that cannot run automatic API collection settles without it', () 
   const fresh = (signals: string[]): CollectorSetupStatus => ({ ...status(signals), signals: status(signals).signals.map((s) => ({ ...s, lastReceivedAt: now })) });
   const blocked = (reason: string): ConnectedAgent => ({ ...agent([]), capabilities: { ...agent([]).capabilities!, automaticTracing: { state: 'unavailable', reason } } });
   const others = ['uptime', 'logs', 'infrastructure', 'metrics'];
-  for (const reason of ['unsupported_kernel', 'btf_missing', 'unsupported_arch']) {
+  for (const reason of ['unsupported_kernel', 'btf_missing', 'unsupported_arch', 'observer_not_installed']) {
     expect(setupGuide(blocked(reason), fresh(others))).toMatchObject({ requiredReady: 3, requiredTotal: 3, requiredComplete: true, settled: true, tracingUnsupported: true });
   }
   expect(setupGuide(blocked('btf_missing'), fresh(others)).collected).toEqual(['uptime', 'logs', 'metrics', 'infrastructure']);

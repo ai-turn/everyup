@@ -169,6 +169,22 @@ func TestEnrichTracesEBPFAttribution(t *testing.T) {
 	}
 }
 
+// The observer names the container itself, so a container the PID index has not seen yet still resolves.
+func TestEnrichTracesEBPFContainerID(t *testing.T) {
+	rs := ebpfResource("api", "api.shop-api-1", "api")
+	rs.Resource.Attributes = append(rs.Resource.Attributes, kv("container.id", "0123456789ab"))
+	out, _, forward := enrichTraces(marshalTraces(t, rs), "", false, fakePIDResolver{}, fakeIPResolver{"0123456789ab": "shop/api", "api": "blog/api"})
+	if !forward || serviceNameOf(unmarshalTraces(t, out).GetResourceSpans()[0]) != "shop/api" {
+		t.Fatal("span not attributed by container ID")
+	}
+	// A recreated container: the observer still sends the ID of the one before it.
+	rs.Resource.Attributes = append(rs.Resource.Attributes, kv("container.name", "shop-api-1"))
+	out, _, forward = enrichTraces(marshalTraces(t, rs), "", false, fakePIDResolver{}, fakeIPResolver{"fedcba987654": "shop/api", "/shop-api-1": "shop/api"})
+	if !forward || serviceNameOf(unmarshalTraces(t, out).GetResourceSpans()[0]) != "shop/api" {
+		t.Fatal("span not attributed by container name")
+	}
+}
+
 func TestEnrichTracesDropsQueryStringsOfEBPFSpans(t *testing.T) {
 	const url = "http://api:8080/orders?email=someone@example.com"
 	observed, app := ebpfResource("web", "host:7", "web"), appResource("")
