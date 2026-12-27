@@ -129,7 +129,11 @@ func automaticTracingStatus(in Inputs, host Host) Status {
 	if !in.DockerReachable {
 		return Status{State: StateUnavailable, Reason: "docker_unreachable"}
 	}
-	if !in.ObserverFound || !strings.EqualFold(in.ObserverState, "running") {
+	// The installer leaves it out on a server without enough memory. Compose creates it before the Agent starts.
+	if !in.ObserverFound {
+		return Status{State: StateUnavailable, Reason: "observer_not_installed"}
+	}
+	if !strings.EqualFold(in.ObserverState, "running") {
 		return Status{State: StateDegraded, Reason: "observer_not_running", Detail: in.ObserverState}
 	}
 	return Status{State: StateAvailable}

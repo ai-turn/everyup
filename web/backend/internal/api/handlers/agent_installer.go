@@ -174,8 +174,8 @@ const obiConfig = `      discovery:
               - dns.question.name
 `
 
-// ebpfSupported is false when the installer found that the server's kernel cannot run the eBPF
-// Observer. The rest of the profile, including the OTLP gateway, stays as selected.
+// ebpfSupported is false when the installer found that the server lacks the kernel or the memory for the
+// eBPF Observer. The rest of the profile, including the OTLP gateway, stays as selected.
 func buildAgentCompose(baseURL, agentName, apiKey string, profile models.AgentProfile, ebpfSupported bool) string {
 	if profile.Kind == "" {
 		profile = models.DefaultAgentProfile()
@@ -188,7 +188,7 @@ func buildAgentCompose(baseURL, agentName, apiKey string, profile models.AgentPr
 
 	var compose strings.Builder
 	if automaticTracing && !ebpfSupported {
-		compose.WriteString("# everyup-ebpf is left out: this server's kernel cannot run it.\n")
+		compose.WriteString("# everyup-ebpf is left out: this server did not have the kernel or the memory for it. Run the install command again once it does.\n")
 		automaticTracing = false
 	}
 	compose.WriteString(`services:
@@ -339,7 +339,7 @@ if [ ! -r /var/run/docker.sock ]; then
   exit 1
 fi
 
-# The eBPF Observer exits right away on these servers, so it is not installed there.
+# The eBPF Observer is left out where it exits right away (kernel) or would push other programs out of memory.
 ebpf=supported
 ebpf_reason=
 kernel=$(uname -r)
@@ -361,6 +361,15 @@ esac
 if [ "$ebpf" = supported ] && [ ! -r /sys/kernel/btf/vmlinux ]; then
   ebpf=unsupported
   ebpf_reason="It needs a kernel with BTF (/sys/kernel/btf/vmlinux). This server runs $kernel without it."
+fi
+# An Observer that is already installed is part of what the server uses, so replacing it needs no more.
+ebpf_memory=600
+if [ "$ebpf" = supported ] && [ -z "$(docker ps -aq --filter label=com.docker.compose.service=everyup-ebpf)" ]; then
+  available=$(awk '/^MemAvailable:/ { print int($2 / 1024) }' /proc/meminfo)
+  if [ "${available:-$ebpf_memory}" -lt "$ebpf_memory" ]; then
+    ebpf=unsupported
+    ebpf_reason="It needs $ebpf_memory MB of available memory, and this server has $available MB. Once there is enough, run a new install command from Web."
+  fi
 fi
 
 docker_gid=$(stat -c '%g' /var/run/docker.sock)
