@@ -231,6 +231,9 @@ foreach ($case in @(
         @{ Says = 'orders runs Java, not Node\.js'; Arrange = { $state.Runs = 'java' } }
         @{ Says = 'orders is not running'; Arrange = { $state.Status = 'Stopped' } }
         @{ Says = 'already uses OpenTelemetry'; Arrange = { $state.Stored += 'OTEL_EXPORTER_OTLP_ENDPOINT=http://other:4318' } }
+        @{ Says = 'another tracing agent \(JAVA_TOOL_OPTIONS'; Arrange = { $state.Stored += 'JAVA_TOOL_OPTIONS=-javaagent:C:\scouter\scouter.agent.jar' } }
+        @{ Says = 'another tracing agent \(it is in the start'; Arrange = { function Get-TargetProcess { [pscustomobject] @{ ProcessId = 2; Name = 'app.exe'; CommandLine = 'java "-javaagent:C:\Program Files\whatap\whatap.agent.jar" -jar app.jar' } } } }
+        @{ Says = "Choose 'PM2'"; Arrange = { function Get-TargetProcess { [pscustomobject] @{ ProcessId = 2; Name = 'node.exe'; CommandLine = 'node C:\npm\node_modules\pm2\lib\Daemon.js' } } } }
         @{ Says = 'no Windows service named nope'; With = @{ ServiceName = 'nope' } }
         @{ Says = 'API key or another value is missing'; With = @{ ApiKey = '' } }
         @{ Says = 'No service or application pool'; With = @{ ApiKey = ''; ServiceName = '' } })) {
@@ -238,16 +241,34 @@ foreach ($case in @(
 }
 
 # A pool with one site: it works only when that site answers as it did.
-foreach ($case in @{ Status = 200; Works = $true }, @{ Status = 500; Works = $false }) {
+foreach ($case in @{ Status = 200; Works = $true; Within = 20 }, @{ Status = 500; Works = $false; Within = 130 }, @{ Status = 0; Works = $false; Within = 310 }) {
     Test-Installer "one site that answers $($case.Status)" {} {
-        $clock = @{ Now = Get-Date }
+        $clock = @{ Now = Get-Date; Passed = 0 }
         function Get-Date { $clock.Now }
-        function Start-Sleep($Seconds) { $clock.Now = $clock.Now.AddSeconds($Seconds) }
+        function Start-Sleep($Seconds) { $clock.Now = $clock.Now.AddSeconds($Seconds); $clock.Passed += $Seconds }
+        function Write-Host {}
         function Restart-Target {}
         function Get-Health { $case.Status }
         function Find-App { [pscustomobject] @{ ProcessId = 7 } }
         function Get-ProcessEnvironment { 'EVERYUP_RUN=new' }
         (Test-AppStart @{ Pool = $true; Run = 'new' } @(200)) -eq $case.Works
+        $clock.Passed -le $case.Within
+    }
+}
+# A service: it works when it opens the port it had, however long that takes, and fails at once when it keeps ending.
+foreach ($case in @{ Slow = 250; Pids = { 7 }; Works = $true; Within = 280 }, @{ Slow = 400; Pids = { 7 }; Works = $false; Within = 310 },
+    @{ Slow = 400; Pids = { [int] (100 + $clock.Passed / 10) }; Works = $false; Within = 60 }, @{ Slow = 400; Pids = { if ($clock.Passed -lt 10) { 7 } }; Works = $false; Within = 60 }) {
+    Test-Installer "a service whose port opens after $($case.Slow) seconds" {} {
+        $clock = @{ Now = Get-Date; Passed = 0 }
+        function Get-Date { $clock.Now }
+        function Start-Sleep($Seconds) { $clock.Now = $clock.Now.AddSeconds($Seconds); $clock.Passed += $Seconds }
+        function Restart-Target {}
+        function Get-Service { @{ Status = 'Running' } }
+        function Write-Host {}
+        function Get-Health { if ($clock.Passed -gt $case.Slow) { 8080 } }
+        function Find-App { $id = & $case.Pids; if ($id) { [pscustomobject] @{ ProcessId = $id } } }
+        (Test-AppStart @{ Name = 'orders' } @(8080)) -eq $case.Works
+        $clock.Passed -le $case.Within
     }
 }
 # The worker of a pool loads .NET Framework for a site without .NET as well.
