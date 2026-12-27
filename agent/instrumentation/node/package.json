@@ -5,7 +5,10 @@
   "description": "EveryUp zero-code OTel bootstrap for Node.js apps: loaded via NODE_OPTIONS=--require, adds auto-instrumentation plus opt-in masked header/body capture.",
   "dependencies": {
     "@opentelemetry/api": "^1.9.0",
-    "@opentelemetry/auto-instrumentations-node": "^0.62.0",
-    "@opentelemetry/sdk-node": "^0.203.0"
+    "@opentelemetry/auto-instrumentations-node": "0.81.2",
+    "@opentelemetry/sdk-node": "^0.223.0"
+  },
+  "overrides": {
+    "gaxios": "^7.1.4"
   }
 }
