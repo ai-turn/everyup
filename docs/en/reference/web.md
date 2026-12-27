@@ -208,8 +208,9 @@ Default prefix: `/api/v1`.
 | Monitoring | `GET /services`<br>`GET /hosts`<br>`GET /dashboard/timeline` |
 | Logs and traces | `GET /logs`<br>`POST /otlp/v1/logs`<br>`POST /otlp/v1/traces` |
 | Alerting | `GET /notifications`<br>`GET /alert-rules` |
-| Docker Collector sync (`/agents` compatibility API) | `POST /agents/enroll`<br>`POST /agents/:agentId/services`<br>`POST /agents/:agentId/events`<br>`POST /agents/:agentId/metrics` |
+| Docker Collector sync (`/agents` compatibility API) | `POST /agents/enroll`<br>`POST /agents/:agentId/services`<br>`POST /agents/:agentId/events`<br>`POST /agents/:agentId/metrics`<br>`POST /inventory` |
 | Servers | `GET /servers` (`?include=docker` adds servers with a Docker Collector)<br>`POST /servers/:id/merge`<br>`GET /same-host-dismissals` |
+| Versions | `GET /versions` (`?q=`, `?serverId=`)<br>`POST /versions`<br>`PUT /versions/:id`<br>`DELETE /versions/:id` |
 | Container detail | `GET /agents/services/all`<br>`GET /agents/:agentId/services/:key/history`<br>`GET /agents/:agentId/services/:key/uptime`<br>`GET /agents/:agentId/services/:key/logs`<br>`GET /agents/:agentId/services/:key/requests` |
 
 Scripts and CI use the same API with an [API token](../guide/api-tokens) in an `Authorization: Bearer eu_…` header.

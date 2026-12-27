@@ -175,6 +175,12 @@ Only the three variables marked **required** must be set; everything else has a 
 
 For host resource alerts, use Web's [infrastructure alert rules](/en/guide/notifications#rules).
 
+### Program versions {#versions}
+
+Every 20 minutes the Docker Collector sends Web the program versions of the host and the container images. There is no variable to set. The
+host's operating system and packages are read from `/hostfs`, and the programs of an image through the Docker API. See
+[Versions](../guide/versions#collected) for what is collected.
+
 ### OTel Collector and telemetry gateway
 
 - **`EVERYUP_OTEL_CONFIG_ENABLED`** · default `false`\

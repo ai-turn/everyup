@@ -62,6 +62,8 @@ This applies both when you install the Docker Collector and when you connect a c
   It is not installed on servers with a kernel older than 5.8, except RHEL 8.
 - **Infrastructure**: if the server already sends infrastructure through an OpenTelemetry Collector, you pick one
   [host metrics source](#host-metrics-source).
+- **Program versions**: there is nothing to select; they appear on the [Versions](./versions) screen. Packages installed on the host need
+  infrastructure or API requests, and programs in containers need container state.
 - **Without container state**: apps sending data to the Docker Collector's OTLP gateway (`:4318`) each need a bearer token in their
   `Authorization` header. See the [Collector networking notes](../reference/collector#networking) for the command and exporter settings.
 

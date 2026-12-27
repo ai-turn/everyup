@@ -76,6 +76,7 @@ docker compose up -d
 | [헤더·바디 상세 수집](https://ai-turn.github.io/everyup/guide/otel-instrumentation) | OpenTelemetry로 요청/응답 헤더·바디 수집 |
 | [알림](https://ai-turn.github.io/everyup/guide/notifications) | Telegram / Discord / Slack / Webhook / 이메일 / ntfy 채널과 알림 규칙 |
 | [점검 시간](https://ai-turn.github.io/everyup/guide/maintenance-windows) | 예정된 작업 동안 알림을 끄고 업타임에서 제외 |
+| [버전](https://ai-turn.github.io/everyup/guide/versions) | 서버·컨테이너·앱에서 쓰는 프로그램의 버전 검색 |
 | [사용자와 역할](https://ai-turn.github.io/everyup/guide/users-roles) · [API 토큰](https://ai-turn.github.io/everyup/guide/api-tokens) · [감사 로그](https://ai-turn.github.io/everyup/guide/audit-log) | 팀 관리 |
 | [업그레이드·제거](https://ai-turn.github.io/everyup/guide/upgrade-uninstall) · [리버스 프록시](https://ai-turn.github.io/everyup/guide/reverse-proxy) · [백업·복원](https://ai-turn.github.io/everyup/guide/backup-restore) · [문제 해결](https://ai-turn.github.io/everyup/guide/troubleshooting) | 운영 |
 | [Web 설정](https://ai-turn.github.io/everyup/reference/web) · [Docker Collector 설정](https://ai-turn.github.io/everyup/reference/collector) | 환경 변수·네트워킹 레퍼런스 |

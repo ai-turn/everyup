@@ -164,6 +164,11 @@ Compose로 실행한 컨테이너의 이름은 `프로젝트/서비스`입니다
 
 호스트 자원 알림은 Web의 [인프라 알림 규칙](/guide/notifications#rules)으로 받습니다.
 
+### 프로그램 버전 {#versions}
+
+환경 변수 없이 20분마다 호스트와 컨테이너 이미지의 프로그램 버전을 Web으로 보냅니다. 호스트의 운영체제와 패키지는 `/hostfs`에서,
+이미지의 프로그램은 Docker API에서 읽습니다. 무엇을 수집하는지는 [버전](../guide/versions#collected)을 참고하세요.
+
 ### OpenTelemetry Collector와 텔레메트리 게이트웨이
 
 - **`EVERYUP_OTEL_CONFIG_ENABLED`** · 기본값 `false`\

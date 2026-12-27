@@ -35,6 +35,7 @@ Docker Collector가 수집한 데이터를 함께 보여줍니다. 업타임 탭
 | 인프라 | 호스트 CPU·메모리·디스크·네트워크 추이 | [OpenTelemetry Collector로 인프라 연결](./monitoring-setup#direct-otel) 또는 Docker Collector의 인프라 수집 |
 | 컨테이너 상태 | 자동 발견한 컨테이너의 실행 상태와 응답 결과 | Docker Collector의 컨테이너 상태 수집 선택 |
 | 알림 | 규칙·채널·발송 결과 | [알림 채널 추가](./notifications). 서버 데이터 수신 끊김과 컨테이너 장애 규칙은 처음부터 켜져 있습니다. |
+| 버전 | 서버·컨테이너·앱에서 쓰는 프로그램의 버전 | [Docker Collector 또는 앱의 OpenTelemetry 연결](./versions#collected). 그 밖의 버전은 직접 입력합니다. |
 
 API 요청 추이는 과거 데이터가 있으면 지난주와 비교할 수 있습니다. 컨테이너의 추이에는 배포·재시작
 시점도 함께 표시됩니다. **응답 시간 p95**는 측정한 요청의 95%가 이 시간 안에 끝났다는 뜻입니다.
@@ -81,6 +82,7 @@ Docker Collector는 모니터링할 Linux Docker 호스트에 필요한 구성 �
 | stdout/stderr 로그 | `docker logs` |
 | API 요청 메서드, 경로, 상태 코드 (응답 시간은 추출하지 않음) | access log 파싱 |
 | 호스트 CPU, 메모리, 디스크, 네트워크 | `/hostfs` 마운트 |
+| [프로그램 버전](./versions): 운영체제, 커널, 호스트와 이미지에 설치된 패키지 | `/hostfs` 마운트, Docker 소켓 |
 
 API 상태 코드는 앱이나 프록시가 access log를 stdout/stderr로 남길 때 표시됩니다.
 access log가 없어도 컨테이너 상태, 일반 로그, 호스트 메트릭은 계속 수집됩니다.
