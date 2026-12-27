@@ -101,6 +101,8 @@ The monitored server needs:
 
 - Linux, Docker Engine, Docker Compose 2.23.1 or newer, `curl`, and `sudo`.
   Check the Compose version with `docker compose version`.
+- At least 600 MB of available memory to collect API requests automatically. With less, everything else is installed.
+  For the kernel requirements, see [eBPF Observer requirements](./ebpf-observer#notes).
 - Network access to the address set in [`EVERYUP_PUBLIC_URL`](#public-url), or to port `3001` on the dashboard
   server if you did not set it
 

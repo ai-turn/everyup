@@ -87,7 +87,7 @@ access log가 없어도 컨테이너 상태, 일반 로그, 호스트 메트릭�
 
 #### API 요청 자동 수집 (eBPF Observer)
 
-`everyup-ebpf` 컨테이너가 OpenTelemetry eBPF Instrumentation(OBI)으로 호스트 프로세스를 관찰해, API 요청의
+`everyup-ebpf` 컨테이너가 OpenTelemetry eBPF Instrumentation(OBI)으로 컨테이너의 프로세스를 관찰해, API 요청의
 메서드, 경로, 상태 코드와 실제 응답 시간을 트레이스로 남깁니다. Go를 포함한 여러 언어와 HTTPS 서비스를 지원합니다.
 지원하는 호스트·런타임과 앱 간 트레이스 연결 조건은 [eBPF 가이드](./ebpf-observer)에서 확인하세요.
 

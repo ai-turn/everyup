@@ -94,7 +94,7 @@ metrics are still collected.
 
 #### Automatic eBPF Observer in the monitoring bundle
 
-The `everyup-ebpf` container uses OpenTelemetry eBPF Instrumentation (OBI) to observe host processes and records
+The `everyup-ebpf` container uses OpenTelemetry eBPF Instrumentation (OBI) to observe the processes in containers and records
 each API request's method, path, status, and actual response time as a trace. It covers many languages, including
 Go, and HTTPS services. See the [eBPF guide](./ebpf-observer) for supported hosts, runtimes, and cross-service trace correlation requirements.
 
