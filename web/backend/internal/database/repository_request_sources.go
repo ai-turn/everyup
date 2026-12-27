@@ -30,6 +30,7 @@ func requestSourceRank(attributes, resource []byte) int {
 type sourcedRequest struct {
 	id         int64
 	traceID    string
+	spanID     string
 	signature  string
 	rank       int
 	start, end time.Time
@@ -59,11 +60,12 @@ func (r sourcedRequest) sameRequest(other sourcedRequest) bool {
 // the less detailed source only after the better one has arrived, so the requests before that come
 // twice. Each incoming request is paired with at most one stored request of another source: a less
 // detailed stored one is deleted, a less detailed incoming one is left out of the returned spans
-// and requests. fresh holds the returned requests no other source had reported, the ones that have
-// not been checked against alert rules yet.
-func (r *ApiRequestRepository) KeepOneSource(agentID string, spans []models.Span, reqs []models.ApiRequest) (keptSpans []models.Span, kept, fresh []models.ApiRequest, err error) {
+// and requests. The requests come in two parts: better replaces what another source had reported, and
+// fresh holds the ones no other source had, which have not been checked against alert rules yet.
+// A request sent again is fresh too, and CreateBatch leaves it out.
+func (r *ApiRequestRepository) KeepOneSource(agentID string, spans []models.Span, reqs []models.ApiRequest) (keptSpans []models.Span, better, fresh []models.ApiRequest, err error) {
 	if agentID == "" || len(reqs) == 0 {
-		return spans, reqs, reqs, nil
+		return spans, nil, reqs, nil
 	}
 	type spanKey struct{ trace, span string }
 	bySpan := make(map[spanKey]*models.Span, len(spans))
@@ -100,13 +102,17 @@ func (r *ApiRequestRepository) KeepOneSource(agentID string, spans []models.Span
 			incoming := newSourcedRequest(0, req.TraceID, req.Method, req.Path, req.StatusCode, req.DurationMs, req.CreatedAt, span.Attributes, span.Resource)
 			var match *sourcedRequest
 			for i := range stored[req.ServiceName] {
-				if other := &stored[req.ServiceName][i]; !other.matched && incoming.sameRequest(*other) {
-					match = other
+				other := &stored[req.ServiceName][i]
+				if req.SpanID != "" && other.spanID == req.SpanID && other.traceID == req.TraceID {
+					match = nil // sent again: what looks like it from another source is another request
 					break
+				}
+				if match == nil && !other.matched && incoming.sameRequest(*other) {
+					match = other
 				}
 			}
 			if match == nil {
-				kept, fresh = append(kept, req), append(fresh, req)
+				fresh = append(fresh, req)
 				continue
 			}
 			match.matched = true
@@ -114,7 +120,7 @@ func (r *ApiRequestRepository) KeepOneSource(agentID string, spans []models.Span
 				dropped[traceKey{req.ServiceName, req.TraceID}] = true
 				continue
 			}
-			kept = append(kept, req)
+			better = append(better, req)
 			if _, err := tx.Exec(`DELETE FROM api_requests WHERE id = ?`, match.id); err != nil {
 				return err
 			}
@@ -135,7 +141,7 @@ func (r *ApiRequestRepository) KeepOneSource(agentID string, spans []models.Span
 			keptSpans = append(keptSpans, span)
 		}
 	}
-	return keptSpans, kept, fresh, nil
+	return keptSpans, better, fresh, nil
 }
 
 // storedRequestsAround reads the service's stored requests near the incoming ones, oldest first.
@@ -161,7 +167,7 @@ func storedRequestsAround(tx *sql.Tx, agentID, serviceName string, reqs []models
 		from = from.Add(-time.Minute)
 	}
 	rows, err := tx.Query(`
-		SELECT r.id, r.trace_id, r.method, r.path, r.status_code, r.duration_ms, r.created_at, COALESCE(s.attributes,''), COALESCE(s.resource,'')
+		SELECT r.id, r.trace_id, r.span_id, r.method, r.path, r.status_code, r.duration_ms, r.created_at, COALESCE(s.attributes,''), COALESCE(s.resource,'')
 		FROM api_requests r JOIN spans s ON s.trace_id = r.trace_id AND s.span_id = r.span_id
 		WHERE r.agent_id = ? AND r.service_name = ? AND r.created_at >= ? AND r.created_at <= ? AND (NOT ? OR r.duration_ms > 0)
 		ORDER BY r.created_at`, agentID, serviceName, from.UTC(), to.Add(requestSourceTolerance+time.Second).UTC(), accessLog)
@@ -173,12 +179,14 @@ func storedRequestsAround(tx *sql.Tx, agentID, serviceName string, reqs []models
 	for rows.Next() {
 		var id int64
 		var status, durationMs int
-		var traceID, method, path, attributes, resource string
+		var traceID, spanID, method, path, attributes, resource string
 		var start time.Time
-		if err := rows.Scan(&id, &traceID, &method, &path, &status, &durationMs, &start, &attributes, &resource); err != nil {
+		if err := rows.Scan(&id, &traceID, &spanID, &method, &path, &status, &durationMs, &start, &attributes, &resource); err != nil {
 			return nil, err
 		}
-		found = append(found, newSourcedRequest(id, traceID, method, path, status, durationMs, start, []byte(attributes), []byte(resource)))
+		request := newSourcedRequest(id, traceID, method, path, status, durationMs, start, []byte(attributes), []byte(resource))
+		request.spanID = spanID
+		found = append(found, request)
 	}
 	return found, rows.Err()
 }

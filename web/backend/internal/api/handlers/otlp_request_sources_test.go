@@ -3,10 +3,12 @@ package handlers_test
 import (
 	"encoding/json"
 	"fmt"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/aiturn/everyup/internal/database"
+	"github.com/aiturn/everyup/internal/models"
 	collectortracepb "go.opentelemetry.io/proto/otlp/collector/trace/v1"
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
@@ -113,6 +115,17 @@ func TestOneRequestFromSeveralSourcesIsCountedOnce(t *testing.T) {
 		t.Errorf("another status, service or time is another request: %d rows, %v", differs, err)
 	}
 
+	// Two requests, of which one is known from eBPF as well. Sending that one again must not replace the other.
+	send("log", "shop/api", "/again", 200, 0, time.Millisecond)
+	send("log", "shop/api", "/again", 200, 0, time.Millisecond)
+	send("ebpf", "shop/api", "/again", 200, 0, time.Millisecond)
+	id--
+	send("ebpf", "shop/api", "/again", 200, 0, time.Millisecond)
+	var again int
+	if err := database.DB.QueryRow(`SELECT COUNT(*) FROM api_requests WHERE path='/again'`).Scan(&again); err != nil || again != 2 {
+		t.Errorf("one of two requests sent again: %d rows, want 2, %v", again, err)
+	}
+
 	// A Docker Collector before v1.11.0 calls shop:api and blog:api both "api": those are two requests.
 	for _, key := range []string{"shop:api", "blog:api"} {
 		if _, err := database.DB.Exec(`INSERT INTO agent_services (agent_id, key, name, check_type, endpoint, observed_at) VALUES (?, ?, 'api', 'docker', '', CURRENT_TIMESTAMP)`, agent.ID, key); err != nil {
@@ -125,4 +138,42 @@ func TestOneRequestFromSeveralSourcesIsCountedOnce(t *testing.T) {
 	if err := database.DB.QueryRow(`SELECT COUNT(*) FROM api_requests WHERE path='/shared-name'`).Scan(&shared); err != nil || shared != 2 {
 		t.Errorf("two containers of the same name: %d rows, want 2, %v", shared, err)
 	}
+}
+
+// The eBPF Observer waits five seconds for an answer and then sends the same requests again, while Web may
+// still be storing the first copy. They are stored once and judged by the alert rules once.
+func TestRequestsSentAgainAreStoredOnce(t *testing.T) {
+	d := newDockerServer(t)
+	batch := func(first, count int) *collectortracepb.ExportTraceServiceRequest {
+		var spans []*tracepb.Span
+		for i := first; i < first+count; i++ {
+			traceID, spanID := make([]byte, 16), make([]byte, 8)
+			traceID[14], traceID[15], spanID[6], spanID[7] = byte(i>>8), byte(i), byte(i>>8), byte(i)
+			spans = append(spans, directServerSpan(traceID, spanID, "/orders", 500, uint64(time.Now().UnixNano())))
+		}
+		return &collectortracepb.ExportTraceServiceRequest{ResourceSpans: []*tracepb.ResourceSpans{{
+			Resource: resourceOf("web"), ScopeSpans: []*tracepb.ScopeSpans{{Spans: spans}}}}}
+	}
+	post := func(msg *collectortracepb.ExportTraceServiceRequest) {
+		if status := postOTLPStatus(t, d.ts, "/api/v1/otlp/v1/traces", d.apiKey, msg); status != 200 {
+			t.Errorf("ingest status = %d", status)
+		}
+	}
+	sent := batch(1, 300)
+	var copies sync.WaitGroup
+	for range 4 {
+		copies.Add(1)
+		go func() { defer copies.Done(); post(sent) }()
+	}
+	copies.Wait()
+	var rows int
+	if err := database.DB.QueryRow(`SELECT COUNT(*) FROM api_requests WHERE path = '/orders'`).Scan(&rows); err != nil || rows != 300 {
+		t.Fatalf("300 requests sent four times at once: %d stored, %v", rows, err)
+	}
+
+	d.rules(models.AlertRule{Type: models.AlertRuleTypeLog, Metric: models.AlertMetricApiStatus, Operator: models.AlertOperatorGTE, Threshold: 500})
+	post(sent)
+	d.want("requests that were stored before")
+	post(batch(300, 2)) // the last one of before and a new one
+	d.want("a new request next to an old one", "r-web → web", "r-server → web")
 }
