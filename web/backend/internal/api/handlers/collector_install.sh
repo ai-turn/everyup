@@ -330,6 +330,9 @@ YAML
     convert_message_bytes: true
     convert_to_semantic_conventions: true
     operators:
+      # The line keep_journal_place writes.
+      - type: filter
+        expr: 'attributes["syslog.identifier"] == "everyup-install"'
       # The journal repeats about 20 fields on every line, the full command line among them.
       - type: retain
         fields:
@@ -454,6 +457,25 @@ start_service() {
   pid=$(systemctl show -p MainPID "$service")
   sleep 4
   systemctl is-active --quiet "$service" && [ "$(systemctl show -p MainPID "$service")" = "$pid" ]
+}
+
+# Until a first line is read, the Collector has no place in the journal and starts at its end each time. It also
+# starts one journal per second, so after a restart the first lines of a quiet app would be lost. This writes a
+# line in the name of the service, which EveryUp does not store, until the Collector has saved a place.
+keep_journal_place() {
+  for source; do if ! is_file "$source"; then break; fi; done
+  if is_file "$source"; then return; fi
+  case "$source" in *.service | *.socket | *.timer | *.mount | *.path | *.scope | *.slice | *.target) ;; *) source=$source.service ;; esac
+  waited=0
+  until grep -qs lastReadCursor "$state_dir/receiver_journald_everyup-$app"; do
+    if [ "$waited" -ge 120 ]; then
+      say "The Collector has not read the journal of $source yet. Lines written right after a restart can be missing until it has."
+      return
+    fi
+    printf 'MESSAGE=EveryUp now reads this log.\nPRIORITY=6\nSYSLOG_IDENTIFIER=everyup-install\nOBJECT_SYSTEMD_UNIT=%s\n' "$source" | logger --journald || true
+    waited=$((waited + 1))
+    sleep 1
+  done
 }
 
 save_previous() {
@@ -1536,6 +1558,7 @@ main() {
     journalctl -u "$service" -n 20 --no-pager -o cat >&2 || true
     die "The Collector did not stay running, so the change was not applied."
   fi
+  if [ -n "$app" ] && [ "$#" -gt 0 ]; then keep_journal_place "$@"; fi
   if [ "$mode" = auto ]; then
     apply_observer
     wait_for_observer

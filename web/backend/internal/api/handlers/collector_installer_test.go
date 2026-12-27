@@ -38,6 +38,12 @@ stub uname <<'S'
 case "$1" in -m) echo "${MACHINE:-x86_64}" ;; *) echo Linux ;; esac
 S
 for name in sleep chown journalctl usermod gpasswd; do stub "$name" </dev/null; done
+# The Collector reads the third line written to the journal, and saves its place.
+stub logger <<'S'
+cat >> "$WORK/marks"
+[ -z "${UNREAD:-}" ] || exit 0
+[ "$(grep -c '^MESSAGE=' "$WORK/marks")" -lt 3 ] || for yaml in "$WORK"/etc/everyup-logs-*.yaml; do app=${yaml##*/everyup-logs-}; printf '\0$.journald_input.lastReadCursor\0' > "$WORK/state/everyup/receiver_journald_everyup-${app%.yaml}"; done
+S
 stub sha256sum <<'S'
 cat > /dev/null
 [ -z "${BAD_CHECKSUM:-}" ]
@@ -187,12 +193,23 @@ grep -q 'level: none' "$yaml"
 grep -q '^usermod -aG systemd-journal otelcol-contrib$' "$CALLS"
 equal "$(stat -c %a "$yaml")" 640
 if grep -q everyup_test "$CALLS" "$work/out"; then echo "the key leaked"; exit 1; fi
+grep -qF "expr: 'attributes[\"syslog.identifier\"] == \"everyup-install\"'" "$yaml"
+equal "$(grep -c '^OBJECT_SYSTEMD_UNIT=nginx.service$' "$work/marks") $(grep -c '^SYSLOG_IDENTIFIER=everyup-install$' "$work/marks")" "3 3"
+
+case="the place in the journal is known"; rm "$work/marks"
+install https://monitor.example.com logs app-1 nginx; test ! -e "$work/marks"
+
+case="the Collector does not read the journal"
+UNREAD=1 install https://monitor.example.com logs app-2 nginx
+grep -q '^OBJECT_SYSTEMD_UNIT=nginx.service$' "$work/marks"; grep -q 'has not read the journal of nginx.service' "$work/out"; grep -q '^Done' "$work/out"
+rm "$work/etc/everyup-logs-app-2.yaml" "$work/marks"
 
 case="a path that YAML and the Collector would change"
 install https://monitor.example.com logs app-1 "$work/my logs/it's \$1.log"
 grep -qF -- "- '$work/my logs/it''s \$\$1.log'" "$yaml"
 grep -q 'on_truncate: read_new' "$yaml"; grep -q 'fsync: true' "$yaml"
 if grep -q journald "$yaml"; then echo "kept a source that was not asked for"; exit 1; fi
+test ! -e "$work/marks"
 
 case="infrastructure and logs side by side"
 install https://monitor.example.com
@@ -581,7 +598,7 @@ install https://monitor.example.com
 touch "$work/state/everyup/receiver_journald_everyup-app-3" "$work/state/everyup/exporter_otlp_http_everyup-requests-app-3_traces" "$work/state/everyup/receiver_journald_everyup-app-2"
 remove shop.service
 if grep -q app-3 "$config" "$work/etc/otelcol-contrib.conf"; then exit 1; fi; grep -q app-2 "$config"; test -f "$work/observing"
-equal "$(ls "$work/state/everyup")" receiver_journald_everyup-app-2
+equal "$(cd "$work/state/everyup"; ls | grep -v app-1)" receiver_journald_everyup-app-2
 remove billing
 test ! -e "$work/obi"; test ! -e "$work/ebpf"; test ! -e "$work/units/everyup-ebpf.service"; test ! -f "$work/observing"
 equal "$(options)" "\"$ours\""; test -f "$work/active"
