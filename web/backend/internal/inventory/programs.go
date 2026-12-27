@@ -18,7 +18,7 @@ const (
 )
 
 // rulesVersion makes every stored list be judged again at its next report. Raise it with any change below.
-const rulesVersion = "1"
+const rulesVersion = "2"
 
 // product is a program the screen shows at once: web and application servers, databases and language
 // runtimes. The operating system, the kernel and what users entered are shown as well.
@@ -28,7 +28,8 @@ type product struct {
 	keys []string
 	// alias is what else people search for it.
 	alias string
-	// packages matches the one package that carries the program, not its libraries and tools.
+	// packages matches the one package that carries the program, not its libraries and tools, and what
+	// Windows calls it in its list of installed programs.
 	packages string
 }
 
@@ -40,30 +41,34 @@ var products = []product{
 	{"Traefik", []string{"traefik"}, "", `traefik`},
 	{"Varnish", []string{"varnish"}, "", `varnish`},
 
-	{"Tomcat", []string{"tomcat"}, "apache", `tomcat\d*`},
+	{"Tomcat", []string{"tomcat"}, "apache", `tomcat\d*|Apache Tomcat .*`},
 	{"Jetty", []string{"jetty"}, "", `jetty\d*`},
 	{"WildFly", []string{"wildfly"}, "jboss", `wildfly`},
 
-	{"PostgreSQL", []string{"pg", "postgres", "postgresql"}, "postgres", `postgresql-\d+|postgresql\d*-server`},
-	{"MySQL", []string{"mysql"}, "", `mysql-server-\d[\d.]*|mysql-server|mysql-community-server`},
-	{"MariaDB", []string{"mariadb"}, "mysql", `mariadb-server(-\d[\d.]*)?`},
-	{"MongoDB", []string{"mongo"}, "", `mongodb-org-server|mongodb-server`},
+	{"IIS", []string{"iis"}, "internet information services", ``},
+	{"SQL Server", []string{"sqlserver"}, "mssql", ``},
+
+	{"PostgreSQL", []string{"pg", "postgres", "postgresql"}, "postgres", `postgresql-\d+|postgresql\d*-server|PostgreSQL \d+ *`},
+	{"MySQL", []string{"mysql"}, "", `mysql-server-\d[\d.]*|mysql-server|mysql-community-server|MySQL Server [\d.]+`},
+	{"MariaDB", []string{"mariadb"}, "mysql", `mariadb-server(-\d[\d.]*)?|MariaDB [\d.]+ .*`},
+	{"MongoDB", []string{"mongo"}, "", `mongodb-org-server|mongodb-server|MongoDB [\d.]+ .*`},
 	{"Redis", []string{"redis"}, "", `redis|redis-server`},
 	{"Valkey", []string{"valkey"}, "redis", `valkey|valkey-server`},
 	{"Memcached", []string{"memcached"}, "", `memcached`},
 	{"Elasticsearch", []string{"elasticsearch", "elastic"}, "", `elasticsearch`},
 	{"OpenSearch", []string{"opensearch"}, "", `opensearch`},
 	{"Cassandra", []string{"cassandra"}, "apache", `cassandra`},
-	{"RabbitMQ", []string{"rabbitmq"}, "", `rabbitmq-server`},
+	{"RabbitMQ", []string{"rabbitmq"}, "", `rabbitmq-server|RabbitMQ Server.*`},
 	{"Kafka", []string{"kafka"}, "apache", `kafka`},
 
-	{"Node.js", []string{"node", "nodejs"}, "nodejs", `nodejs`},
-	{"Java", []string{"java"}, "openjdk jdk jre", `openjdk-\d+-(jre|jdk)(-headless)?|java-[\d.]+-openjdk(-headless)?|temurin-\d+-(jdk|jre)|java-[\d.]+-amazon-corretto(-headless|-devel)?`},
-	{"Python", []string{"python"}, "python3", `python3|python3\.\d+|python3\d+`},
+	{"Node.js", []string{"node", "nodejs"}, "nodejs", `nodejs|Node\.js`},
+	{"Java", []string{"java"}, "openjdk jdk jre", `openjdk-\d+-(jre|jdk)(-headless)?|java-[\d.]+-openjdk(-headless)?|temurin-\d+-(jdk|jre)|java-[\d.]+-amazon-corretto(-headless|-devel)?|Java \d+ .*|Java.TM. .*|(Eclipse Temurin|Microsoft Build of OpenJDK|Amazon Corretto|Zulu|Liberica) .*|(OpenJDK|RedHat OpenJDK) .*`},
+	{"Python", []string{"python"}, "python3", `python3|python3\.\d+|python3\d+|Python [\d.]+ .(64|32)-bit.`},
 	{"PHP", []string{"php"}, "", `php\d*(\.\d+)?(-cli|-fpm)?`},
 	{"Ruby", []string{"ruby"}, "", `ruby|ruby\d[\d.]*`},
 	{"Go", []string{"golang", "go"}, "golang", `golang|golang-\d[\d.]*`},
 	{".NET", []string{"dotnet", "aspnet"}, "dotnet asp.net core", `(dotnet|aspnetcore)-runtime-\d+\.\d+`},
+	{".NET Framework", []string{"dotnet-framework"}, "dotnet", ``},
 	{"Deno", []string{"deno"}, "", `deno`},
 	{"Bun", []string{"bun"}, "", `bun`},
 }

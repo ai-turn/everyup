@@ -11,6 +11,10 @@ var (
 	collectorInstallScript string
 	//go:embed collector_install.ps1
 	collectorInstallPowerShell string
+	//go:embed collector_versions.sh
+	collectorVersionsScript string
+	//go:embed collector_versions.ps1
+	collectorVersionsPowerShell string
 	//go:embed collector_pm2.js
 	collectorPM2Script string
 )
@@ -25,6 +29,16 @@ func CollectorInstallScript(c *fiber.Ctx) error {
 // Invoke-RestMethod returns it as a string.
 func CollectorInstallPowerShell(c *fiber.Ctx) error {
 	return sendInstaller(c, "text/plain; charset=utf-8", collectorInstallPowerShell)
+}
+
+// CollectorVersionsScript and CollectorVersionsPowerShell serve what the installers add to a server to send
+// the versions of its programs (POST /api/v1/inventory).
+func CollectorVersionsScript(c *fiber.Ctx) error {
+	return sendInstaller(c, "text/x-shellscript; charset=utf-8", collectorVersionsScript)
+}
+
+func CollectorVersionsPowerShell(c *fiber.Ctx) error {
+	return sendInstaller(c, "text/plain; charset=utf-8", collectorVersionsPowerShell)
 }
 
 // CollectorPM2Script serves the secret-free script that connects an app PM2 runs, on Linux and Windows. The

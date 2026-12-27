@@ -60,6 +60,6 @@ Alert deliveries (`demoSends` in `mockRouter.ts`) follow the same data: in the l
 
 ## Versions
 
-`/versions` (`mocks/versions.ts`) builds its rows from the demo's servers, containers and apps, so every place links to a page that exists. `agent_demo_02` never reported and the directly connected servers send no list, so a search names them as not covered; `shop/search` is an image without a package list. `외부 캐시` and `db-primary-01` have entries made by hand. The empty scenario has no rows.
+`/versions` (`mocks/versions.ts`) builds its rows from the demo's servers, containers and apps, so every place links to a page that exists. `agent_demo_02` never reported and the servers without an infrastructure connection send no list, so a search names them as not covered; `batch-host-01` is a Windows server; `shop/search` is an image without a package list. `외부 캐시` and `db-primary-01` have entries made by hand. The empty scenario has no rows.
 
 Scenarios return copied read data where they need a variation. The base fixtures remain mutable for normal demo create, update, and delete flows. Legacy `mockScenario` URL links still work, but the selector is the intended UX.

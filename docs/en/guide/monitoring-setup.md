@@ -217,7 +217,8 @@ On Windows, run this in PowerShell.
 ```
 
 After disconnecting every app on the server, you can also delete the `/opt/everyup`, `C:\Program Files\EveryUp`, or
-`~/.pm2/everyup` folder.
+`~/.pm2/everyup` folder. If the server sends [program versions](./versions), keep `/opt/everyup/versions.sh` and
+`C:\Program Files\EveryUp\versions`.
 
 ### Connect without changing the app {#auto-collect}
 
@@ -332,9 +333,12 @@ The command does the following:
 1. Downloads and installs the official OpenTelemetry Collector package (`otelcol-contrib` 0.167.0) from GitHub. It picks deb or rpm and amd64 or arm64 by itself.
 2. Saves its settings separately in `/etc/otelcol-contrib/everyup.yaml`. The file holds the API Key, so only root and the Collector can read it.
 3. Validates the settings and starts the systemd service `otelcol-contrib`, which also starts after a reboot.
+4. Sends the installed [program versions](./versions) and adds a systemd timer, `everyup-versions`, that sends them again every 50 minutes. Only root can
+   change the script (`/opt/everyup/versions.sh`) and its settings with the API Key (`/etc/everyup/versions.conf`). If this step fails, the
+   infrastructure connection stays.
 
 - **Requirements**: Linux with systemd, `sudo`, `curl`, and network access from this server to the EveryUp address. No inbound port is opened.
-- **Tested distributions**: Ubuntu 24.04, AlmaLinux 9
+- **Tested distributions**: Ubuntu 24.04, AlmaLinux 8 and 9
 - **Servers that already run `otelcol-contrib`**: your settings and version stay as they are, and only EveryUp's settings are added. If the installed
   version is older than 0.167.0 and cannot read them, the command stops without changing anything. Upgrade the package and run it again.
 - **If it fails**: the previous settings are restored and the reason is shown. You can run the command more than once.
@@ -373,6 +377,15 @@ sudo rm -rf /etc/otelcol-contrib /var/lib/otelcol-contrib /etc/tmpfiles.d/everyu
 If you share it, delete `--config=/etc/otelcol-contrib/everyup.yaml` from `/etc/otelcol-contrib/otelcol-contrib.conf`, restart
 the service, and then delete `everyup.yaml`.
 
+The timer that sends [program versions](./versions) is removed separately.
+
+```bash
+sudo systemctl disable --now everyup-versions.timer
+sudo rm -f /etc/systemd/system/everyup-versions.* /etc/everyup/versions.conf /opt/everyup/versions.sh
+sudo rmdir --ignore-fail-on-non-empty /etc/everyup /opt/everyup
+sudo systemctl daemon-reload
+```
+
 ## Connect a Windows server {#windows-server}
 
 A Windows server also takes one command. On the result screen of **인프라 연결** (Connect infrastructure), switch **실행 방법** (Run with) to
@@ -383,6 +396,9 @@ The command does the following.
 1. Downloads the official OpenTelemetry Collector installer (`otelcol-contrib` 0.167.0 MSI) from GitHub and installs it. It detects x64 and arm64.
 2. Saves its settings in `C:\Program Files\OpenTelemetry Collector\everyup.yaml`. The file holds the API key, so only SYSTEM and administrators can read it.
 3. Checks the settings and starts the Windows service `otelcol-contrib`. It keeps running after a restart.
+4. Sends the installed [program versions](./versions) and adds a scheduled task, `EveryUp versions`, that sends them again every 50 minutes. The script and
+   the API key are in `C:\Program Files\EveryUp\versions`, which only SYSTEM and administrators can open. If this step fails, the
+   infrastructure connection stays.
 
 - **Requirements**: Windows Server 2016 or later, administrator rights, and network access from this server to the EveryUp address. No inbound port is opened.
 - **Tested versions**: Windows Server 2022, Windows Server 2025
@@ -410,6 +426,14 @@ Upgrade the [same way as on Linux](#linux-upgrade). To remove a Collector that o
 ```powershell
 Get-Package 'OpenTelemetry Collector*' | Uninstall-Package
 Remove-Item -Recurse 'C:\Program Files\OpenTelemetry Collector'
+```
+
+The scheduled task that sends [program versions](./versions) is removed separately.
+
+```powershell
+Unregister-ScheduledTask -TaskName 'EveryUp versions' -Confirm:$false
+Remove-Item -Recurse 'C:\Program Files\EveryUp\versions'
+if (-not (Get-ChildItem 'C:\Program Files\EveryUp')) { Remove-Item 'C:\Program Files\EveryUp' }
 ```
 
 ## Connect server logs {#server-logs}

@@ -27,13 +27,15 @@
 | --- | --- | --- |
 | Docker 서버 | 운영체제, 커널, 설치된 패키지 전체(dpkg, rpm, apk) | Docker Collector의 수집 범위에 인프라 또는 API 요청 |
 | 컨테이너 | 이미지의 이름과 태그, 이미지의 주 프로그램(`NGINX_VERSION` 같은 이미지 설정), 이미지에 설치된 패키지 전체(dpkg, rpm, apk) | Docker Collector의 수집 범위에 컨테이너 상태 |
+| Docker 없는 Linux 서버 | 운영체제, 커널, 설치된 패키지 전체(dpkg, rpm), 패키지로 설치하지 않고 실행 중인 Java·Tomcat·Node.js·nginx·Apache | [인프라 연결](./monitoring-setup#linux-server) |
+| Windows 서버 | 운영체제와 업데이트 번호, 설치된 프로그램 목록, IIS, .NET, SQL Server, 압축을 풀어 실행 중인 Java·Tomcat·Node.js·nginx·Apache | [인프라 연결](./monitoring-setup#windows-server) |
 | 앱 | Java, Node.js, Python, .NET 같은 언어 실행 환경 | [OpenTelemetry 연결](./monitoring-setup#direct-otel) |
 
-Docker Collector는 20분마다 전체 목록을 보냅니다. 프로그램을 업데이트하면 1시간 안에 목록이 바뀝니다. 하루 넘게 새 목록이 오지 않은
-서버의 항목에는 마지막 수집 시각이 붙습니다.
+Docker Collector는 20분마다, 인프라를 연결한 서버는 50분마다 전체 목록을 보냅니다. 프로그램을 업데이트하면 1시간 안에 목록이 바뀝니다.
+하루 넘게 새 목록이 오지 않은 서버의 항목에는 마지막 수집 시각이 붙습니다.
 
-Docker Collector는 파일을 읽기만 하고 서버의 프로그램을 실행하지 않습니다. 보내는 것은 이름과 버전뿐이며, 컨테이너의 환경 변수와
-실행 명령은 읽지 않습니다. 이미지의 파일은 이미지마다 한 번만 읽습니다.
+찾은 프로그램은 실행하지 않고 파일만 읽습니다. 보내는 것은 이름과 버전뿐이며, 환경 변수와 실행 명령은 보내지 않습니다. 이미지의 파일은
+이미지마다 한 번만 읽습니다. 실행 중인 프로그램의 파일에서 버전을 찾지 못하면 버전이 `알 수 없음`으로 나옵니다.
 
 [Docker socket proxy](https://github.com/ai-turn/everyup/blob/main/agent/docs/docker-socket-proxy.md)를 사용한다면 `IMAGES` 접근도
 허용해야 이미지의 주 프로그램이 수집됩니다.
@@ -43,13 +45,14 @@ Docker Collector는 파일을 읽기만 하고 서버의 프로그램을 실행�
 다음은 목록에 나오지 않습니다. **검색 결과가 없다고 해서 설치되지 않은 것은 아닙니다.** 중요한 것은 [직접 입력](#manual)해 두세요.
 
 - **앱 안에 포함된 라이브러리**: Spring, Next.js, Log4j처럼 앱과 함께 배포하는 라이브러리입니다.
-- **패키지로 설치하지 않은 프로그램**: Docker 서버의 호스트에 압축을 풀거나 직접 빌드해 설치한 프로그램, 이미지에 직접 복사해 넣은 프로그램입니다.
-  이미지 설정에 버전이 적혀 있으면 나옵니다.
+- **패키지로 설치하지 않은 프로그램**: Docker 없는 서버에서는 실행 중인 Java, Tomcat, Node.js, nginx, Apache만 찾습니다. Docker 서버의 호스트에 압축을
+  풀거나 직접 빌드해 설치한 프로그램과 이미지에 직접 복사해 넣은 프로그램은 나오지 않습니다. 이미지 설정에 버전이 적혀 있으면 나옵니다.
+- **Windows에서 사용자 한 명에게만 설치한 프로그램**: 서버 전체에 설치한 프로그램만 읽습니다.
 - **패키지 목록이 없는 이미지**: 실행 파일 하나만 넣어 만든 이미지입니다. 이미지의 이름과 태그는 나옵니다.
 - **실행한 뒤 컨테이너 안에서 바꾼 패키지**: 이미지가 같으면 다시 읽지 않습니다. 이미지를 새로 만들어 배포하면 반영됩니다.
 - **중지된 컨테이너**와 Docker Collector·eBPF Observer 자신입니다.
 - [자동 수집](./monitoring-setup#auto-collect)으로 연결한 **앱의 언어 실행 환경**입니다.
-- **Docker Collector가 없는 서버**의 운영체제와 패키지입니다.
+- **Docker Collector도 인프라 연결도 없는 서버**와, Docker로 실행한 OpenTelemetry Collector만 있는 서버의 운영체제와 패키지입니다.
 
 ## 직접 입력 {#manual}
 

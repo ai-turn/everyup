@@ -27,13 +27,15 @@ Below the results, EveryUp names the servers that send no versions, and the serv
 | --- | --- | --- |
 | Docker server | Operating system, kernel, every installed package (dpkg, rpm, apk) | Infrastructure or API requests in the Docker Collector's collection scope |
 | Container | The image's name and tag, its main program (image settings such as `NGINX_VERSION`), every package installed in the image (dpkg, rpm, apk) | Container state in the Docker Collector's collection scope |
+| Linux server without Docker | Operating system, kernel, every installed package (dpkg, rpm), and Java, Tomcat, Node.js, nginx and Apache that run without being a package | [An infrastructure connection](./monitoring-setup#linux-server) |
+| Windows server | Operating system with its update number, the list of installed programs, IIS, .NET, SQL Server, and Java, Tomcat, Node.js, nginx and Apache that run from an unpacked folder | [An infrastructure connection](./monitoring-setup#windows-server) |
 | App | The language runtime, such as Java, Node.js, Python or .NET | An [OpenTelemetry connection](./monitoring-setup#direct-otel) |
 
-The Docker Collector sends the whole list every 20 minutes, so an update shows within the hour. When a server has sent nothing for over a day, its
-entries carry the time of the last list.
+The Docker Collector sends the whole list every 20 minutes, and a server with an infrastructure connection every 50 minutes, so an update shows
+within the hour. When a server has sent nothing for over a day, its entries carry the time of the last list.
 
-The Docker Collector only reads files and never runs a program it finds. It sends names and versions; it does not read a container's
-environment variables or command line. It reads the files of each image once.
+A program that is found is never run; only its files are read. Names and versions are sent, never environment variables or command lines. The files
+of each image are read once. When the files of a running program do not say its version, the list shows `알 수 없음` (Unknown).
 
 If you use a [Docker socket proxy](https://github.com/ai-turn/everyup/blob/main/agent/docs/docker-socket-proxy.md), also allow `IMAGES` so that
 the main program of each image is collected.
@@ -44,13 +46,15 @@ The following is not in the list. **No search result does not mean that a progra
 [by hand](#manual).
 
 - **Libraries inside an app**: Spring, Next.js, Log4j and anything else deployed with the app.
-- **Programs not installed as a package**: unpacked or built by hand on a Docker server, or copied into an image. They are listed when the
-  image's settings name the version.
+- **Programs not installed as a package**: on a server without Docker only Java, Tomcat, Node.js, nginx and Apache are found, while they run.
+  Programs unpacked or built by hand on a Docker server, or copied into an image, are not listed unless the image's settings name the version.
+- **Programs installed for a single Windows user**: only those installed for the whole server are read.
 - **Images without a package list**, made of a single executable. Their name and tag are listed.
 - **Packages changed inside a running container**: the same image is not read again. Build and deploy a new image to see the change.
 - **Stopped containers**, and the Docker Collector and eBPF Observer themselves.
 - The **language runtime of an app** connected with [**자동 수집**](./monitoring-setup#auto-collect) (Automatic collection).
-- The operating system and packages of a **server without a Docker Collector**.
+- The operating system and packages of a **server without a Docker Collector or an infrastructure connection**, or with only an OpenTelemetry
+  Collector that runs in Docker.
 
 ## Entries by hand {#manual}
 

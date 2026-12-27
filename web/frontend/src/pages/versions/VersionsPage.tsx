@@ -141,7 +141,7 @@ export function VersionsPage() {
                   description="Spring, Next.js처럼 앱 안에 포함된 라이브러리는 이 목록에 나오지 않습니다." action={{ label: '필터 해제', onClick: clear }} />
               ) : (
                 <EmptyState icon={Package} headingLevel="h2" compact={Boolean(serverId)} title="아직 수집된 버전이 없습니다"
-                  description="서버에 Docker Collector를 설치하거나 앱을 연결하면 버전이 자동으로 표시됩니다." />
+                  description="서버에 Docker Collector를 설치하거나 인프라나 앱을 연결하면 버전이 자동으로 표시됩니다." />
               )}
           {data && more > 0 && (
             <Button size="sm" variant="quiet" disabled={loading} onClick={() => { setExpandedScope(scope); countRef.current?.focus(); }}>{more.toLocaleString()}개 더 보기</Button>

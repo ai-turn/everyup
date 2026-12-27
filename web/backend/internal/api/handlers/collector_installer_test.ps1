@@ -30,6 +30,7 @@ function Test-Installer([string] $Name, [scriptblock] $Arrange, [scriptblock] $A
     function Get-ConfigError { if ($state.Reject) { 'line 3: bad' } }
     function Test-CollectorStart { $state.Calls += 'restart'; -not $state.Crash }
     function Get-StartError { 'port in use' }
+    function Invoke-RestMethod { if ($state.NoVersions) { throw 'not found' }; 'param($Install, $Url, $ApiKey); $state.Versions = "$Url $ApiKey"' }
     function Restart-Service { $state.Calls += 'restore' }
     function Stop-Service { $state.Service.State = 'Stopped' }
     function Get-PSReadLineOption { [pscustomobject] @{ HistorySavePath = $state.History } }
@@ -58,6 +59,12 @@ Test-Installer 'new server' {} {
     (Get-Setting).Contains('Bearer key_1')
     (Get-Setting).Contains('level: none')
     -not (Get-Setting).Contains("`r")
+    $state.Output -match 'Done\.'
+    $state.Versions -eq 'http://everyup:3001 key_1'
+}
+Test-Installer 'the list of programs cannot be sent' { $state.NoVersions = $true } {
+    $state.Service.State -eq 'Running'
+    $state.Output -match 'could not be sent: not found'
     $state.Output -match 'Done\.'
 }
 Test-Installer 'second run changes only the restart' { Set-Running $own } {

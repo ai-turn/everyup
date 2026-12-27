@@ -196,6 +196,7 @@ Windows에서는 PowerShell에서 실행합니다.
 ```
 
 이 서버의 앱을 모두 끊었다면 `/opt/everyup`, `C:\Program Files\EveryUp`, `~/.pm2/everyup` 폴더도 지울 수 있습니다.
+[프로그램 버전](./versions)을 보내는 서버라면 `/opt/everyup/versions.sh`와 `C:\Program Files\EveryUp\versions`는 남겨 두세요.
 
 ### 앱을 고치지 않고 연결하기 {#auto-collect}
 
@@ -297,9 +298,11 @@ Docker를 쓰지 않는 서버도 명령 하나로 연결할 수 있습니다. *
 1. OpenTelemetry Collector의 공식 패키지(`otelcol-contrib` 0.167.0)를 GitHub에서 받아 설치합니다. deb와 rpm, amd64와 arm64를 자동으로 구분합니다.
 2. 설정을 `/etc/otelcol-contrib/everyup.yaml`에 따로 저장합니다. API Key가 들어 있어 root와 Collector만 읽을 수 있습니다.
 3. 설정을 검사한 뒤 systemd 서비스 `otelcol-contrib`를 시작합니다. 서버를 다시 시작해도 계속 실행됩니다.
+4. 설치된 [프로그램 버전](./versions)을 보내고, 50분마다 다시 보내는 systemd 타이머 `everyup-versions`를 등록합니다. 스크립트(`/opt/everyup/versions.sh`)와
+   API Key가 든 설정(`/etc/everyup/versions.conf`)은 root만 바꿀 수 있습니다. 이 단계가 실패해도 인프라 연결은 유지됩니다.
 
 - **필요한 것**: systemd를 쓰는 Linux, `sudo` 권한, `curl`, 그리고 이 서버에서 EveryUp 주소로 접속할 수 있는 네트워크. 인바운드 포트는 열지 않아도 됩니다.
-- **테스트한 배포판**: Ubuntu 24.04, AlmaLinux 9
+- **테스트한 배포판**: Ubuntu 24.04, AlmaLinux 8·9
 - **이미 `otelcol-contrib`를 쓰는 서버**: 기존 설정과 버전은 바꾸지 않고 EveryUp 설정만 추가합니다. 설치된 버전이 0.167.0보다 오래되어 설정을 읽지
   못하면 아무것도 바꾸지 않고 멈춥니다. 이때는 패키지를 업그레이드한 뒤 다시 실행하세요.
 - **실패한 경우**: 전에 쓰던 설정으로 되돌리고 이유를 표시합니다. 명령은 여러 번 실행해도 됩니다.
@@ -338,6 +341,15 @@ sudo rm -rf /etc/otelcol-contrib /var/lib/otelcol-contrib /etc/tmpfiles.d/everyu
 다른 설정과 함께 쓴다면 `/etc/otelcol-contrib/otelcol-contrib.conf`에서 `--config=/etc/otelcol-contrib/everyup.yaml`을 지우고
 서비스를 다시 시작한 뒤 `everyup.yaml`을 지우세요.
 
+[프로그램 버전](./versions)을 보내는 타이머는 따로 제거합니다.
+
+```bash
+sudo systemctl disable --now everyup-versions.timer
+sudo rm -f /etc/systemd/system/everyup-versions.* /etc/everyup/versions.conf /opt/everyup/versions.sh
+sudo rmdir --ignore-fail-on-non-empty /etc/everyup /opt/everyup
+sudo systemctl daemon-reload
+```
+
 ## Windows 서버 연결 {#windows-server}
 
 Windows 서버도 명령 하나로 연결합니다. **인프라 연결**에서 **연결**을 누르면 나오는 화면에서 **실행 방법**을 **Windows**로 바꾸고 명령을 복사하세요. 연결할 서버에서
@@ -348,6 +360,8 @@ Windows 서버도 명령 하나로 연결합니다. **인프라 연결**에서 *
 1. OpenTelemetry Collector의 공식 설치 파일(`otelcol-contrib` 0.167.0 MSI)을 GitHub에서 받아 설치합니다. x64와 arm64를 자동으로 구분합니다.
 2. 설정을 `C:\Program Files\OpenTelemetry Collector\everyup.yaml`에 저장합니다. API Key가 들어 있어 SYSTEM과 관리자만 읽을 수 있습니다.
 3. 설정을 검사한 뒤 Windows 서비스 `otelcol-contrib`를 시작합니다. 서버를 다시 시작해도 계속 실행됩니다.
+4. 설치된 [프로그램 버전](./versions)을 보내고, 50분마다 다시 보내는 예약 작업 `EveryUp versions`를 등록합니다. 스크립트와 API Key는
+   `C:\Program Files\EveryUp\versions`에 있고 SYSTEM과 관리자만 열 수 있습니다. 이 단계가 실패해도 인프라 연결은 유지됩니다.
 
 - **필요한 것**: Windows Server 2016 이상, 관리자 권한, 그리고 이 서버에서 EveryUp 주소로 접속할 수 있는 네트워크. 인바운드 포트는 열지 않아도 됩니다.
 - **테스트한 버전**: Windows Server 2022, Windows Server 2025
@@ -375,6 +389,14 @@ Get-WinEvent -MaxEvents 20 -FilterHashtable @{ LogName = 'Application'; Provider
 ```powershell
 Get-Package 'OpenTelemetry Collector*' | Uninstall-Package
 Remove-Item -Recurse 'C:\Program Files\OpenTelemetry Collector'
+```
+
+[프로그램 버전](./versions)을 보내는 예약 작업은 따로 제거합니다.
+
+```powershell
+Unregister-ScheduledTask -TaskName 'EveryUp versions' -Confirm:$false
+Remove-Item -Recurse 'C:\Program Files\EveryUp\versions'
+if (-not (Get-ChildItem 'C:\Program Files\EveryUp')) { Remove-Item 'C:\Program Files\EveryUp' }
 ```
 
 ## 서버 로그 연결 {#server-logs}

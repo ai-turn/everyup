@@ -17,7 +17,16 @@ const ALMA: Item[] = [
 const ALPINE: Item[] = [['libssl3', '3.5.4-r0', false, 'openssl'], ['libcrypto3', '3.5.4-r0', false, 'openssl'], ['musl', '1.2.5-r12'], ['busybox', '1.37.0-r20'], ['zlib', '1.3.1-r2']];
 const DEBIAN: Item[] = [['openssl', '3.0.17-1~deb12u3'], ['libssl3', '3.0.17-1~deb12u3', false, 'openssl'], ['libc6', '2.36-9+deb12u13', false, 'glibc'], ['zlib1g', '1:1.2.13.dfsg-1', false, 'zlib'], ['bash', '5.2.15-2+b9']];
 
-const HOSTS: Record<string, Item[]> = { agent_demo_01: UBUNTU, agent_demo_03: ALMA, agent_demo_04: UBUNTU };
+const WINDOWS: Item[] = [
+  ['Windows Server 2022 Standard', '10.0.20348.4405', true], ['.NET', '10.0.1', true], ['.NET Framework', '4.8.04161', true], ['IIS', '10.0', true],
+  ['SQL Server', '16.0.4215.2', true], ['7-Zip 25.01 (x64)', '25.01'], ['Microsoft Edge', '143.0.3650.96'], ['Microsoft Visual C++ 2015-2022 Redistributable (x64) - 14.44.35211', '14.44.35211.0'],
+];
+
+const HOSTS: Record<string, Item[]> = {
+  agent_demo_01: UBUNTU, agent_demo_03: ALMA, agent_demo_04: UBUNTU,
+  server_mock_edge_host_01: [...UBUNTU, ['nginx', '1.24.0-2ubuntu7.5', true]], server_mock_db_primary_01: [...ALMA, ['postgresql-server', '16.11-1.el9_7', true, 'postgresql']],
+  server_mock_staging_host_01: UBUNTU, server_mock_batch_host_01: WINDOWS,
+};
 /** 이미지마다 같은 목록이다. 이미지의 이름으로 찾는다. */
 const IMAGES: [image: RegExp, items: Item[]][] = [
   [/^postgres:/, [['PostgreSQL', '16.11', true], ...ALPINE]],

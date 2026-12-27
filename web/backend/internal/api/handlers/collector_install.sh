@@ -1019,6 +1019,16 @@ change_signals() {
   done
 }
 
+# The 버전 screen's list has a script and a timer of its own (collector_versions.sh), which undoes itself when
+# it fails. The metrics arrive either way.
+send_versions() {
+  if curl -fsSL --retry 2 -o "$work/versions.sh" "$base_url/api/v1/collector/versions.sh" &&
+    printf '%s\n' "$EVERYUP_API_KEY" | sh "$work/versions.sh" install "$base_url"; then
+    return
+  fi
+  say "The versions of installed programs could not be sent. Everything else works. Run this command again to retry."
+}
+
 # ---- Apps whose requests are collected from outside, with eBPF ----
 #
 # OBI (OpenTelemetry eBPF Instrumentation) attaches to the processes that listen on an app's ports and hands their
@@ -1376,6 +1386,8 @@ disconnect() {
   if [ ! -f "$observer_unit" ]; then
     say "No other app needs the eBPF Observer, so it was removed."
     rm -rf "$observer_dir"
+    # The versions list keeps its settings in the same folder.
+    rmdir "${observer_dir%/*}" 2>/dev/null || true
   fi
   if [ -z "$options" ]; then say "The Collector ($service) has nothing left to send and is off. You can remove its package."; fi
 }
@@ -1522,6 +1534,7 @@ main() {
     wait_for_observer
   fi
   changed=false
+  if [ -z "$app" ]; then send_versions; fi
 
   say ""
   if [ "$mode" = auto ]; then

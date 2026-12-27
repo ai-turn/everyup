@@ -14,6 +14,8 @@ import (
 const (
 	maxField = 300
 	MaxItems = 100_000
+
+	unknownVersion = "알 수 없음"
 )
 
 var (
@@ -65,8 +67,11 @@ func Parse(body []byte) (items []Item, digest string, err error) {
 		item := Item{Kind: fields[0], Name: fields[1], Version: fields[2]}
 		switch item.Kind {
 		case KindOS, KindKernel, KindProgram, KindImage, KindPackage:
-			if item.Name == "" || item.Version == "" {
-				continue // Windows lists programs without a version
+			if item.Name == "" {
+				continue
+			}
+			if item.Version == "" { // Windows lists such programs, and a program's files may not say
+				item.Version = unknownVersion
 			}
 		case KindUnread:
 			item.Name, item.Version = "", ""
