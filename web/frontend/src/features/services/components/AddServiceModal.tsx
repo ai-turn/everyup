@@ -271,6 +271,7 @@ function AgentInstallCommand({
             <div>
               <p className="type-label text-text">{applying ? '적용 명령' : '설치 명령'}</p>
               <p className="mt-intra type-body text-text-muted">서버 환경을 검사하고 기존 설정을 백업한 뒤 Docker Collector를 실행합니다.</p>
+              {!applying && <p className="mt-intra type-body text-text-muted">Linux, Docker Compose 2.23.1 이상, sudo 권한이 필요합니다.</p>}
             </div>
             <CopyButton
               onCopy={() => copyOrWarn(installCommand)}
