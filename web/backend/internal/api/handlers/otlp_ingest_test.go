@@ -217,6 +217,31 @@ func TestSpanToAPIRequestOnlyProjectsHTTPServerSpans(t *testing.T) {
 	if _, ok := spanToAPIRequest(service.ID, "", "checkout-api", service.ApiExcludePaths, clientSpan); ok {
 		t.Fatal("client span should not project to api_requests")
 	}
+
+	parent := []byte{1, 2, 3, 4, 5, 6, 7, 8}
+	for _, tt := range []struct {
+		name   string
+		parent []byte
+		flags  uint32
+		want   bool
+	}{
+		{"no parent", nil, 0x101, true},
+		{"parent in another service", parent, 0x301, true},
+		{"parent in the same process", parent, 0x101, false},
+		{"older SDK without flags", parent, 0, true},
+	} {
+		span := proto.Clone(serverSpan).(*tracepb.Span)
+		span.ParentSpanId, span.Flags = tt.parent, tt.flags
+		if _, ok := spanToAPIRequest(service.ID, "", "checkout-api", service.ApiExcludePaths, span); ok != tt.want {
+			t.Errorf("%s: counted = %v, want %v", tt.name, ok, tt.want)
+		}
+		if !tt.want {
+			routes := innerRoutes([]*tracepb.ScopeSpans{{Spans: []*tracepb.Span{span}}})
+			if got := routes[bytesToHex(span.TraceId)+bytesToHex(parent)]; got != "/orders/{id}" {
+				t.Errorf("route for the outer span = %q", got)
+			}
+		}
+	}
 }
 
 func TestPathExcluded(t *testing.T) {

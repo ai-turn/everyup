@@ -202,6 +202,7 @@ func (h *OTLPIngestHandler) IngestTraces(c *fiber.Ctx) error {
 		resourceMap := attrsToMap(resourceSpans.GetResource().GetAttributes())
 		resourceJSON := mustJSON(resourceMap)
 		serviceName := principal.ResolveServiceName(firstString(resourceMap, "service.name"))
+		routes := innerRoutes(resourceSpans.ScopeSpans)
 
 		for _, scopeSpans := range resourceSpans.ScopeSpans {
 			for _, span := range scopeSpans.Spans {
@@ -209,6 +210,9 @@ func (h *OTLPIngestHandler) IngestTraces(c *fiber.Ctx) error {
 				spans = append(spans, modelSpan)
 
 				if apiReq, ok := spanToAPIRequest(principal.ServiceID, principal.AgentID, serviceName, principal.ApiExcludePaths, span); ok {
+					if route := routes[apiReq.TraceID+apiReq.SpanID]; route != "" && apiReq.Route == "" {
+						apiReq.Route, apiReq.PathTemplate = route, route
+					}
 					requests = append(requests, apiReq)
 				}
 			}
@@ -678,8 +682,29 @@ func pathExcluded(path string, rules []string) bool {
 	return false
 }
 
+// insideRequest reports whether a SERVER span only repeats the request of its parent in the same process, as the one
+// Next.js adds under the HTTP instrumentation's does. Without the flags, from older SDKs, nobody knows, so it counts.
+func insideRequest(span *tracepb.Span) bool {
+	const known, remote = uint32(tracepb.SpanFlags_SPAN_FLAGS_CONTEXT_HAS_IS_REMOTE_MASK), uint32(tracepb.SpanFlags_SPAN_FLAGS_CONTEXT_IS_REMOTE_MASK)
+	return span.GetKind() == tracepb.Span_SPAN_KIND_SERVER && len(span.GetParentSpanId()) > 0 && span.GetFlags()&(known|remote) == known
+}
+
+// innerRoutes returns the routes only the inner span of a request knows, by the trace and span ID of the outer one.
+// ponytail: only within one export. A request split over two keeps its path instead.
+func innerRoutes(scopes []*tracepb.ScopeSpans) map[string]string {
+	routes := map[string]string{}
+	for _, scope := range scopes {
+		for _, span := range scope.Spans {
+			if insideRequest(span) {
+				routes[bytesToHex(span.GetTraceId())+bytesToHex(span.GetParentSpanId())] = firstString(attrsToMap(span.GetAttributes()), "http.route")
+			}
+		}
+	}
+	return routes
+}
+
 func spanToAPIRequest(serviceID, agentID, serviceName string, apiExcludePaths []string, span *tracepb.Span) (models.ApiRequest, bool) {
-	if span.GetKind() != tracepb.Span_SPAN_KIND_SERVER {
+	if span.GetKind() != tracepb.Span_SPAN_KIND_SERVER || insideRequest(span) {
 		return models.ApiRequest{}, false
 	}
 
