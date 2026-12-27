@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"net/http"
 	"net/url"
@@ -29,6 +30,8 @@ type Target struct {
 	State       string // Docker container state ("running", "exited", etc.); docker liveness only
 	StatusText  string // Docker status line ("Up 2 hours", "Exited (137) 2m ago")
 	CreatedAt   time.Time
+	Image       string // reference the container was started with, such as "nginx:1.27"
+	ImageID     string
 }
 
 // Down is the one judgement of a container: it is not running, or its own HEALTHCHECK fails. Docker
@@ -290,6 +293,41 @@ func (c *DockerClient) getJSON(ctx context.Context, endpoint string, out interfa
 	return json.NewDecoder(resp.Body).Decode(out)
 }
 
+// ImageEnv returns the environment an image sets itself. What a container was given on top of it can hold
+// passwords and is never read.
+func (c *DockerClient) ImageEnv(ctx context.Context, imageID string) ([]string, error) {
+	var image struct {
+		Config struct {
+			Env []string `json:"Env"`
+		} `json:"Config"`
+	}
+	err := c.getJSON(ctx, fmt.Sprintf("http://docker/images/%s/json", url.PathEscape(imageID)), &image)
+	return image.Config.Env, err
+}
+
+// Archive returns a file or directory of a container as a tar stream, or fs.ErrNotExist. The container keeps
+// running, but Docker answers no other request about it until the stream is closed, so read it at once.
+func (c *DockerClient) Archive(ctx context.Context, containerID, path string) (io.ReadCloser, error) {
+	endpoint := fmt.Sprintf("http://docker/containers/%s/archive?%s", url.PathEscape(containerID), url.Values{"path": {path}}.Encode())
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := c.logsClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode == http.StatusOK {
+		return resp.Body, nil
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+	if resp.StatusCode == http.StatusNotFound && !strings.Contains(string(body), "No such container") {
+		return nil, fs.ErrNotExist
+	}
+	return nil, fmt.Errorf("docker archive returned %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+}
+
 type DockerClient struct {
 	socketPath string
 	client     *http.Client
@@ -302,6 +340,7 @@ type dockerContainer struct {
 	ID              string            `json:"Id"`
 	Names           []string          `json:"Names"`
 	Image           string            `json:"Image"`
+	ImageID         string            `json:"ImageID"`
 	Labels          map[string]string `json:"Labels"`
 	State           string            `json:"State"`   // "running", "exited", "dead", "created", etc.
 	Created         int64             `json:"Created"` // Unix seconds
@@ -401,6 +440,7 @@ func (c *DockerClient) ListTargets(ctx context.Context) ([]Target, error) {
 		target.State = container.State
 		target.StatusText = container.Status
 		target.CreatedAt = time.Unix(container.Created, 0)
+		target.Image, target.ImageID = container.Image, container.ImageID
 		targets = append(targets, target)
 	}
 	return targets, nil

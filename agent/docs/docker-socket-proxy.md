@@ -3,7 +3,7 @@
 Access to the Docker socket is equivalent to administrator access on the host,
 even with a `:ro` mount. For stricter production deployments, put a Docker socket proxy between the Docker
 collector and the Docker Engine. The Docker collector only needs read access for
-container discovery, container logs, events, and stats.
+container discovery, container logs, events, stats, and the image settings and package lists behind the versions screen.
 
 ```yaml
 services:
@@ -13,6 +13,7 @@ services:
     environment:
       CONTAINERS: "1"
       EVENTS: "1"
+      IMAGES: "1"
       INFO: "1"
       VERSION: "1"
     volumes:

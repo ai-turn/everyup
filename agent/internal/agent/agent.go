@@ -226,6 +226,7 @@ func (a *Agent) startWebSync(ctx context.Context) {
 			}
 		}
 	}()
+	go a.runInventory(ctx)
 	log.Printf("EveryUp Web sync enabled")
 }
 
