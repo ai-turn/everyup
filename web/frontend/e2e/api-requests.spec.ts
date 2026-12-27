@@ -287,7 +287,8 @@ test('a wrong key is reported by its source, and two silent minutes bring the ch
   const state: ApiState = { queries: [] };
   await page.clock.install();
   await mockApi(page, state);
-  const { receipt } = await connectNewApp(page);
+  const { dialog, receipt } = await connectNewApp(page);
+  await dialog.getByRole('button', { name: '터미널', exact: true }).click();
   await expect(receipt.getByText('수신 대기', { exact: true })).toHaveCount(3);
   await expect(receipt).not.toContainText('2분이 지나도');
   await page.clock.fastForward(121_000);
@@ -310,6 +311,7 @@ test('without a saved address the connection asks for one the app can reach', as
   await mockApi(page, { queries: [] });
   await page.route('**/api/v1/settings/connection', route => route.fulfill({ json: { success: true, data: { publicUrl: '' } } }));
   const { dialog } = await connectNewApp(page);
+  await dialog.getByRole('button', { name: '터미널', exact: true }).click();
   const copy = dialog.getByRole('button', { name: '환경 변수 복사' });
   // 지금 브라우저의 주소(127.0.0.1)는 다른 서버의 앱이 접속할 수 없다.
   await expect(copy).toBeDisabled();

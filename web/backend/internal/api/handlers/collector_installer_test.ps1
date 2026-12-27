@@ -256,7 +256,7 @@ foreach ($case in @{ File = 'index.html'; Runs = $false }, @{ File = 'default.as
     Test-Installer "a site with $($case.File)" {} {
         $folder = Join-Path $installDir 'site'
         New-Item -ItemType Directory -Force $folder | Out-Null
-        [IO.File]::WriteAllText("$folder\$($case.File)", '')
+        [IO.File]::WriteAllText((Join-Path $folder $case.File), '')
         (Test-DotnetWorker @{ Sites = @(@{ Folder = $folder }) } @{ ProcessId = 7 }) -eq $case.Runs
     }
 }

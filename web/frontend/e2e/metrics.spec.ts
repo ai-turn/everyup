@@ -123,6 +123,7 @@ test('connecting from the metrics tab opens the new app waiting for its metrics'
   const dialog = page.getByRole('dialog', { name: '앱 연결' });
   await dialog.getByLabel('앱 이름').fill('new-metrics-service');
   await dialog.getByRole('button', { name: '연결', exact: true }).click();
+  await dialog.getByRole('button', { name: '터미널', exact: true }).click();
   await copySecret(dialog.getByRole('button', { name: '환경 변수 복사' }));
   await dialog.getByRole('button', { name: '앱 보기', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'new-metrics-service', exact: true })).toBeVisible();
