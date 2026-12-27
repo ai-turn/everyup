@@ -16,8 +16,8 @@ hero:
 # 히어로 제목 위의 릴리스 소식 한 줄 (HomeNews.vue). 릴리스할 때 고친다.
 news:
   label: New version
-  text: v1.12.0 · Connect apps on servers without Docker in one command, and search the versions of the programs your servers and containers use
-  link: https://github.com/ai-turn/everyup/releases/tag/v1.12.0
+  text: v1.12.1 · Fixed missing systemd service logs right after a Linux server reboots
+  link: https://github.com/ai-turn/everyup/releases/tag/v1.12.1
 
 carousel:
   - title: Overview

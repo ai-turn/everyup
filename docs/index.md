@@ -16,8 +16,8 @@ hero:
 # 히어로 제목 위의 릴리스 소식 한 줄 (HomeNews.vue). 릴리스할 때 고친다.
 news:
   label: 새 버전
-  text: v1.12.0 · Docker가 없는 서버의 앱도 명령 하나로 연결하고, 서버와 컨테이너에서 쓰는 프로그램의 버전을 검색합니다
-  link: https://github.com/ai-turn/everyup/releases/tag/v1.12.0
+  text: v1.12.1 · Linux 서버를 재부팅한 직후에 systemd 서비스의 로그가 빠지던 문제를 고쳤습니다
+  link: https://github.com/ai-turn/everyup/releases/tag/v1.12.1
 
 carousel:
   - title: 개요
