@@ -16,8 +16,8 @@ hero:
 # 히어로 제목 위의 릴리스 소식 한 줄 (HomeNews.vue). 릴리스할 때 고친다.
 news:
   label: 새 버전
-  text: v1.11.0 · Docker가 없는 Linux와 Windows 서버도 명령 하나로 연결합니다. Docker 서버에서는 Web을 올린 뒤 설치 명령도 다시 실행하세요
-  link: https://github.com/ai-turn/everyup/releases/tag/v1.11.0
+  text: v1.12.0 · Docker가 없는 서버의 앱도 명령 하나로 연결하고, 서버와 컨테이너에서 쓰는 프로그램의 버전을 검색합니다
+  link: https://github.com/ai-turn/everyup/releases/tag/v1.12.0
 
 carousel:
   - title: 개요

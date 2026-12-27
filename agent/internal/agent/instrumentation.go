@@ -137,13 +137,15 @@ func removeLeftovers(src, dst string) error {
 	return nil
 }
 
+// copyFile puts a new file in place of dst instead of writing into it: a running Java app keeps its jar open.
 func copyFile(src, dst string) error {
 	in, err := os.Open(src)
 	if err != nil {
 		return err
 	}
 	defer in.Close()
-	out, err := os.Create(dst)
+	temp := dst + ".new"
+	out, err := os.Create(temp)
 	if err != nil {
 		return err
 	}
@@ -151,5 +153,8 @@ func copyFile(src, dst string) error {
 		out.Close()
 		return err
 	}
-	return out.Close()
+	if err := out.Close(); err != nil {
+		return err
+	}
+	return os.Rename(temp, dst)
 }

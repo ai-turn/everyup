@@ -60,7 +60,8 @@ and the Docker Collector does not need a reinstall. If the same host was also re
 2. Run the install command it shows **on the monitored server**. The command works once, within 10 minutes.
 
 The images change to the versions that match the new Web. The collection scope and the data already collected stay the
-same. Apps with [header and body capture](./otel-instrumentation) use the new capture code after a restart; other apps need none. The installer backs up the existing `compose.yaml` as `compose.yaml.bak.<timestamp>`
+same. Apps with [header and body capture](./otel-instrumentation) use the
+new capture code only after you apply it again, which restarts them; other apps need nothing. The installer backs up the existing `compose.yaml` as `compose.yaml.bak.<timestamp>`
 before overwriting it, so copy over any edits you made to that file.
 
 Check the new version with this command. The image tag must differ from the one before the reinstall.

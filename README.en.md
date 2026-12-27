@@ -37,9 +37,10 @@ On a Docker host, install the Docker Collector to get container state, logs, API
 
 [Uptime monitors](https://ai-turn.github.io/everyup/en/guide/uptime-monitors) check web addresses, hosts (by ping), and ports such as
 SMB, Remote Desktop, and SSH, and use heartbeats to check that scheduled jobs ran on time.
-Apps [connected through OpenTelemetry](https://ai-turn.github.io/everyup/en/guide/monitoring-setup#connect-app) send API requests, logs, and metrics together.
+Apps that run without Docker, as systemd or Windows services or under IIS or PM2, also [connect with one command](https://ai-turn.github.io/everyup/en/guide/monitoring-setup#connect-app) and send API requests, logs, and metrics together.
 Add one [notification channel](https://ai-turn.github.io/everyup/en/guide/notifications) and you are alerted when a server stops reporting or a container
-stops, fails its health check, or keeps restarting. Add rules only for other conditions.
+stops, fails its health check, or keeps restarting.
+When a vulnerability is announced, search the [versions](https://ai-turn.github.io/everyup/en/guide/versions) screen for the program to find the servers and containers that use it.
 
 | Part | What it does | Where it runs |
 | --- | --- | --- |
