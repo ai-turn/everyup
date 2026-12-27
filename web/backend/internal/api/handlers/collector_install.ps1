@@ -472,16 +472,13 @@ function Install-Collector {
 $agentsDir = "$env:ProgramFiles\EveryUp"
 $javaVersion = '2.34.0'
 $javaChecksum = 'da44154cea128257779c8a782b9651fd7c0c6aa177cd3810f9a867ac8509555d'
-$dotnetVersion = '1.21.0'
-$dotnetChecksum = 'ba158d746e5144c9bf9b25ba1127750dff5b007990ad66aac741850af7e8a901'
 $languageNames = @{ node = 'Node.js'; python = 'Python'; java = 'Java'; dotnet = '.NET'; go = 'Go' }
 # Variables that may already have a value of the app's own, and what this script adds to them.
 $shared = @{
-    NODE_OPTIONS                        = " *--require `"$([regex]::Escape($agentsDir.Replace('\', '/')))/[^`"]*`""
-    JAVA_TOOL_OPTIONS                   = " *`"-javaagent:$([regex]::Escape($agentsDir))\\[^`"]*`""
-    PYTHONPATH                          = ";*$([regex]::Escape($agentsDir))\\[^;]*"
-    DOTNET_STARTUP_HOOKS                = ";*$([regex]::Escape($agentsDir))\\[^;]*"
-    ASPNETCORE_HOSTINGSTARTUPASSEMBLIES = ';*OpenTelemetry\.AutoInstrumentation\.AspNetCoreBootstrapper'
+    NODE_OPTIONS         = " *--require `"$([regex]::Escape($agentsDir.Replace('\', '/')))/[^`"]*`""
+    JAVA_TOOL_OPTIONS    = " *`"-javaagent:$([regex]::Escape($agentsDir))\\[^`"]*`""
+    PYTHONPATH           = ";*$([regex]::Escape($agentsDir))\\[^;]*"
+    DOTNET_STARTUP_HOOKS = ";*$([regex]::Escape($agentsDir))\\[^;]*"
 }
 
 # What Windows PowerShell has no command for: the environment, the folder and every module of another process.
@@ -718,11 +715,21 @@ function Get-ProcessLanguage($Process) {
         [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes($file)).Contains(' Go buildinf:')) { return 'go' }
 }
 
+function Test-DotnetWorker($Target, $Process) {
+    if ([EveryUp.ProcessReader]::Modules($Process.ProcessId) -like '*\coreclr.dll') { return $true }
+    if ($null -eq $Target.Framework) {
+        $Target.Framework = [bool] ($Target.Sites | ForEach-Object { Get-ChildItem -Path "$($_.Folder)\*" -Recurse -Include 'bin', 'Global.asax', '*.aspx', '*.ashx', '*.asmx', '*.svc', '*.cshtml' -ErrorAction SilentlyContinue } | Select-Object -First 1)
+    }
+    $Target.Framework
+}
+
 # The process that runs the chosen language: a service may start it through a wrapper or npm.
 function Find-App($Target) {
     $other = $null
     foreach ($process in @(Get-TargetProcess $Target)) {
         $runs = Get-ProcessLanguage $process
+        # The worker loads .NET Framework for sites without .NET too, and next to an ASP.NET Core app with a process of its own.
+        if ($runs -eq 'dotnet' -and $process.Name -eq 'w3wp.exe' -and -not (Test-DotnetWorker $Target $process)) { continue }
         if ($runs -eq $Target.Language) { return $process }
         if (-not $other) { $other = $runs }
     }
@@ -907,12 +914,14 @@ function Install-DotnetAgent($Target, $App, [string[]] $Current) {
         if ($core -notmatch '\\shared\\Microsoft\.NETCore\.App\\(\d+)\.') { throw "$($Target.Name) is published with its own .NET runtime (self-contained), which OpenTelemetry cannot be added to from outside. Publish it as framework-dependent, or add OpenTelemetry in its code. Nothing was changed." }
         if ([int] $Matches[1] -lt 8) { throw "OpenTelemetry needs .NET 8 or later. $($Target.Name) runs .NET $($Matches[1]). Nothing was changed." }
     }
-    $folder = "$agentsDir\dotnet\$dotnetVersion"
+    # 1.19.1 is the last release with .NET 8 and 9.
+    $release, $checksum = if ($core -and [int] $Matches[1] -lt 10) { '1.19.1', 'edd886349d14894f3f11916c725e52f7306f6ba48885d4a36a4d411e27dfafbb' } else { '1.21.0', 'ba158d746e5144c9bf9b25ba1127750dff5b007990ad66aac741850af7e8a901' }
+    $folder = "$agentsDir\dotnet\$release"
     if (-not (Test-Path -LiteralPath $folder)) {
         Write-Host 'Downloading OpenTelemetry for .NET (about 40 MB)...'
         New-Item -ItemType Directory -Force -Path "$agentsDir\dotnet" | Out-Null
         Remove-Item -Recurse -Force -LiteralPath "$folder.new" -ErrorAction SilentlyContinue
-        Get-Download "https://github.com/open-telemetry/opentelemetry-dotnet-instrumentation/releases/download/v$dotnetVersion/opentelemetry-dotnet-instrumentation-windows.zip" $dotnetChecksum "$folder.zip"
+        Get-Download "https://github.com/open-telemetry/opentelemetry-dotnet-instrumentation/releases/download/v$release/opentelemetry-dotnet-instrumentation-windows.zip" $checksum "$folder.zip"
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         [IO.Compression.ZipFile]::ExtractToDirectory("$folder.zip", "$folder.new")
         Remove-Item -LiteralPath "$folder.zip"
@@ -926,7 +935,6 @@ function Install-DotnetAgent($Target, $App, [string[]] $Current) {
     "OTEL_DOTNET_AUTO_HOME=$folder"
     if ($core) {
         Join-Value 'DOTNET_STARTUP_HOOKS' $Current "$folder\net\OpenTelemetry.AutoInstrumentation.StartupHook.dll" ';'
-        Join-Value 'ASPNETCORE_HOSTINGSTARTUPASSEMBLIES' $Current 'OpenTelemetry.AutoInstrumentation.AspNetCoreBootstrapper' ';'
     }
     else {
         Register-FrameworkLibrary $folder
@@ -1014,7 +1022,9 @@ function Restart-Target($Target) {
         return
     }
     $dependents = @(Get-Service $Target.Name | ForEach-Object DependentServices | Where-Object Status -eq 'Running')
-    Restart-Service $Target.Name -Force -WarningAction SilentlyContinue
+    # Windows reports an error for an app that ends at once when it is told to stop, but it has stopped.
+    try { Stop-Service $Target.Name -Force -WarningAction SilentlyContinue } catch { if ((Get-Service $Target.Name).Status -ne 'Stopped') { throw } }
+    Start-Service $Target.Name -WarningAction SilentlyContinue
     $dependents | Start-Service
 }
 
@@ -1031,7 +1041,7 @@ function Test-AppStart($Target, $Before) {
             $now = @(Get-Health $Target)
             $failed = @(for ($i = 0; $i -lt $now.Count; $i++) { if ($now[$i] -ne $Before[$i] -and ($now[$i] -eq 0 -or $now[$i] -ge 500)) { $i } })
             $app = Find-App $Target
-            $well = -not $failed -and $app -and ((Get-ProcessEnvironment $app.ProcessId) -contains "EVERYUP_RUN=$($Target.Run)" -or -not $Target.Run)
+            $well = $failed.Count -eq 0 -and $app -and ((Get-ProcessEnvironment $app.ProcessId) -contains "EVERYUP_RUN=$($Target.Run)" -or -not $Target.Run)
         }
         else {
             if ((Get-Service $Target.Name).Status -ne 'Running') { return $false }

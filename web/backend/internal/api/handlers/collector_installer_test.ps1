@@ -237,5 +237,29 @@ foreach ($case in @(
     Test-AppCommand $case.Says $(if ($case.Arrange) { $case.Arrange } else { {} }) { -not $state.Calls; ($state.Stored -join "`n") -eq $before; $state.Output -match $case.Says } -With $(if ($case.With) { $case.With } else { @{} })
 }
 
+# A pool with one site: it works only when that site answers as it did.
+foreach ($case in @{ Status = 200; Works = $true }, @{ Status = 500; Works = $false }) {
+    Test-Installer "one site that answers $($case.Status)" {} {
+        $clock = @{ Now = Get-Date }
+        function Get-Date { $clock.Now }
+        function Start-Sleep($Seconds) { $clock.Now = $clock.Now.AddSeconds($Seconds) }
+        function Restart-Target {}
+        function Get-Health { $case.Status }
+        function Find-App { [pscustomobject] @{ ProcessId = 7 } }
+        function Get-ProcessEnvironment { 'EVERYUP_RUN=new' }
+        (Test-AppStart @{ Pool = $true; Run = 'new' } @(200)) -eq $case.Works
+    }
+}
+# The worker of a pool loads .NET Framework for a site without .NET as well.
+Add-Type 'namespace EveryUp { public static class ProcessReader { public static string[] Modules(int id) { return new[] { @"C:\Windows\clr.dll" }; } } }'
+foreach ($case in @{ File = 'index.html'; Runs = $false }, @{ File = 'default.aspx'; Runs = $true }) {
+    Test-Installer "a site with $($case.File)" {} {
+        $folder = Join-Path $installDir 'site'
+        New-Item -ItemType Directory -Force $folder | Out-Null
+        [IO.File]::WriteAllText("$folder\$($case.File)", '')
+        (Test-DotnetWorker @{ Sites = @(@{ Folder = $folder }) } @{ ProcessId = 7 }) -eq $case.Runs
+    }
+}
+
 if ($failed) { exit 1 }
 [Console]::WriteLine('ok')

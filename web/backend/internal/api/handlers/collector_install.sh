@@ -44,7 +44,6 @@ agents_dir=/opt/everyup
 units_dir=/etc/systemd/system
 java_version=2.34.0
 java_checksum=da44154cea128257779c8a782b9651fd7c0c6aa177cd3810f9a867ac8509555d
-dotnet_version=1.21.0
 undo=restore_previous
 target=$conf_dir/everyup.yaml
 folder_rules=
@@ -698,6 +697,13 @@ install_python() {
   cat "$work/requirements" >"$stage/requirements.txt"
   # shellcheck disable=SC2086
   as_app $pip install $options --target "$stage/packages" -r "$stage/requirements.txt" opentelemetry-distro opentelemetry-exporter-otlp-proto-http >"$work/tool" 2>&1 || tool_failed pip
+  # Python 3.9 of Red Hat keeps compiled packages apart, and pip then leaves out the second folder of the same name.
+  if [ ! -d "$stage/packages/google/protobuf" ]; then
+    protobuf=$(ls "$stage/packages" | sed -n 's/^protobuf-\(.*\)\.dist-info$/\1/p')
+    # shellcheck disable=SC2086
+    as_app $pip install $options --no-deps --target "$stage/list/protobuf" "protobuf==$protobuf" >"$work/tool" 2>&1 || tool_failed pip
+    as_app cp -R "$stage/list/protobuf/google/." "$stage/packages/google/"
+  fi
   rm -rf "$stage/list"
   {
     echo '# Written by the EveryUp install command. Python runs this file when it starts.'
@@ -745,9 +751,13 @@ install_dotnet() {
   runtime=$(sed -n 's|.*/shared/Microsoft\.NETCore\.App/\([0-9]*\)\..*/libcoreclr\.so$|\1|p' "$proc_dir/$app_pid/maps" | head -n 1)
   [ -n "$runtime" ] || die "$name is published with its own .NET runtime (self-contained), which OpenTelemetry cannot be added to from outside. Publish it as framework-dependent, or add OpenTelemetry in its code. Nothing was changed."
   [ "$runtime" -ge 8 ] || die "OpenTelemetry needs .NET 8 or later. $name runs .NET $runtime. Nothing was changed."
-  case "$arch" in
-    amd64) cpu=x64 dotnet_checksum=2fa3489ef1decdf54932fd6a6f15915ba3682e1e4c65820794830694e153a0c7 ;;
-    arm64) cpu=arm64 dotnet_checksum=f9cf3a9a8ef313ccb5e4a69eec9c6eafb0b63aa1dd8300d0bd780905811b49b9 ;;
+  # 1.19.1 is the last release with .NET 8 and 9.
+  if [ "$runtime" -ge 10 ]; then dotnet_version=1.21.0; else dotnet_version=1.19.1; fi
+  case "$arch-$dotnet_version" in
+    amd64-1.21.0) cpu=x64 dotnet_checksum=2fa3489ef1decdf54932fd6a6f15915ba3682e1e4c65820794830694e153a0c7 ;;
+    arm64-1.21.0) cpu=arm64 dotnet_checksum=f9cf3a9a8ef313ccb5e4a69eec9c6eafb0b63aa1dd8300d0bd780905811b49b9 ;;
+    amd64-1.19.1) cpu=x64 dotnet_checksum=fe4ddaf4c54b960dbb150db7cc4531c06598f2c1a70e56b3a8c13c7118e4df58 ;;
+    arm64-1.19.1) cpu=arm64 dotnet_checksum=0bb2e2ac37c68058addfb96d7955a85bc639db202b1e70991ca73f70ae39d70e ;;
   esac
   home=$agents_dir/dotnet/$dotnet_version
   if [ ! -d "$home" ]; then
