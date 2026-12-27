@@ -94,7 +94,7 @@ Linux Docker 호스트에 모니터링 번들(Docker Collector와 필요한 구�
 
 - Linux, Docker Engine, Docker Compose 2.23.1 이상, `curl`, `sudo` 권한.
   Compose 버전은 `docker compose version`으로 확인하세요.
-- API 요청을 자동으로 수집하려면 사용 가능한 메모리 600MB 이상. 부족하면 나머지 기능만 설치합니다.
+- API 요청을 자동으로 수집하려면 사용 가능한 메모리 400MB 이상. 부족하면 나머지 기능만 설치합니다.
   커널 조건은 [eBPF Observer 요구 사항](./ebpf-observer#notes)에 있습니다.
 - [`EVERYUP_PUBLIC_URL`](#public-url)로 지정한 주소(지정하지 않았다면 대시보드 서버의 `3001` 포트)에 접속할 수
   있는 네트워크
