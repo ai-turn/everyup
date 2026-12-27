@@ -1038,9 +1038,10 @@ send_versions() {
 
 observer_version=1.0.1
 observer_endpoint=127.0.0.1:14318
-# OBI takes about 250 MB. The rest is room to spare: most of it is kernel memory, which comes back a second after the
-# server ended OBI for lack of memory. A program that needs it sooner is ended as well.
-observer_memory=1000
+# OBI takes about 120 MB, and up to 410 MB went missing while it attached to eight apps. The rest is room to spare: its
+# kernel memory comes back a second after the server ended OBI for lack of memory. A program that needs it sooner is
+# ended as well.
+observer_memory=600
 observer_unit=$units_dir/$observer.service
 observer_changed=false
 observer_was_active=false
@@ -1236,6 +1237,12 @@ otel_traces_export:
   instrumentations: [http, grpc, sql, redis, kafka, mqtt, mongo, couchbase, memcached]
   # By default OBI holds requests for 15 seconds before it sends them.
   batch_timeout: 1s
+ebpf:
+  # Most of OBI's memory is maps whose size is set at its start. Each step below 0 halves them.
+  maps_config:
+    global_scale_factor: -2
+  # The event buffer shrinks as well. At the default of 500, OBI would wait for more than fits in it.
+  wakeup_len: 100
 attributes:
   select:
     resource:
@@ -1257,8 +1264,8 @@ YAML
 # until the next boot or install command.
 #
 # OBI writes to the memory of Go apps unless the kernel is locked down. It takes an empty file as locked down.
-# A server without memory to spare for OBI hardly responds for minutes while it starts, so it waits: 500 MB are what OBI
-# takes and as much again.
+# A server without memory to spare for OBI hardly responds for minutes while it starts, so it waits: OBI
+# itself holds up to 190 MB while it starts.
 write_observer_unit() {
   cat <<UNIT
 # Written by the EveryUp install command.
@@ -1270,7 +1277,7 @@ StartLimitIntervalSec=1800
 StartLimitBurst=4
 
 [Service]
-ExecStart=/bin/sh -c 'until grep -Eq "^MemAvailable: +([5-9][0-9]{5}|[0-9]{7,}) kB" /proc/meminfo; do [ -n "\$\$said" ] || echo "Waiting for 500 MB of available memory"; said=1; sleep 10; done; exec $observer_program'
+ExecStart=/bin/sh -c 'until grep -Eq "^MemAvailable: +([3-9][0-9]{5}|[0-9]{7,}) kB" /proc/meminfo; do [ -n "\$\$said" ] || echo "Waiting for 300 MB of available memory"; said=1; sleep 10; done; exec $observer_program'
 Environment=OTEL_EBPF_CONFIG_PATH=$observer_dir/config.yml
 Environment=OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://$observer_endpoint/v1/traces
 Environment=OTEL_EXPORTER_OTLP_TRACES_PROTOCOL=http/protobuf

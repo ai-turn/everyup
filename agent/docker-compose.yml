@@ -8,6 +8,7 @@
 #   mkdir everyup-agent && cd everyup-agent
 #   curl -fO https://raw.githubusercontent.com/ai-turn/everyup/main/agent/docker-compose.yml
 #   # edit this compose file: set EVERYUP_WEB_BASE_URL and EVERYUP_AGENT_API_KEY
+#   echo "EVERYUP_DOCKER_GID=$(stat -c '%g' /var/run/docker.sock)" > .env
 #   docker compose up -d
 # =============================================================================
 
@@ -19,6 +20,9 @@ services:
     #   context: .
     #   dockerfile: Dockerfile
     container_name: everyup-agent
+    # The group that may open the Docker socket. The Docker collector does not run as root.
+    group_add:
+      - "${EVERYUP_DOCKER_GID:-0}"
     # Lets this container open the Docker socket and /hostfs where Docker runs with
     # selinux-enabled. SELinux stays on for the server and every other container.
     security_opt:
@@ -47,7 +51,7 @@ services:
   # Discovers processes in Docker containers automatically. No app port
   # list, app image change, or app restart is required. The Docker collector stays
   # unprivileged; only this isolated observer receives the eBPF permissions.
-  # Requires Linux kernel 5.8+ (RHEL 8+) with BTF and 600 MB of available memory. Remove this service on an
+  # Requires Linux kernel 5.8+ (RHEL 8+) with BTF and 400 MB of available memory. Remove this service on an
   # unsupported host; container health, logs, events, and host metrics keep working.
   everyup-ebpf:
     image: otel/ebpf-instrument:v1.0.1
@@ -57,6 +61,8 @@ services:
     pid: "host"        # observe application processes in the host PID namespace
     # OBI can take 20 seconds to detach. When it outlives a restart of Docker, Docker does not start it again.
     stop_grace_period: 60s
+    # When the server runs out of memory, the kernel ends OBI before any app.
+    oom_score_adj: 1000
     # On cgroup v1 OBI recognizes the containers of other processes only from a cgroup namespace of its own.
     cgroup: private
     # OBI writes to the memory of Go apps unless the kernel is locked down. It takes an empty file as locked down.
@@ -84,7 +90,7 @@ services:
       OTEL_RESOURCE_ATTRIBUTES: "everyup.source=ebpf"
     labels:
       # Compose does not recreate the container when only the config below changes. Raise this with it.
-      everyup.obi-config: "4"
+      everyup.obi-config: "5"
 
 volumes:
   everyup-agent-data:
@@ -122,6 +128,14 @@ configs:
       # Only the protocols and attributes EveryUp stores: query strings, user agents and the like stay out.
       otel_traces_export:
         instrumentations: [http, grpc, sql, redis, kafka, mqtt, mongo, couchbase, memcached]
+        # By default OBI holds requests for 15 seconds before it sends them.
+        batch_timeout: 1s
+      ebpf:
+        # Most of OBI's memory is maps whose size is set at its start. Each step below 0 halves them.
+        maps_config:
+          global_scale_factor: -2
+        # The event buffer shrinks as well. At the default of 500, OBI would wait for more than fits in it.
+        wakeup_len: 100
       attributes:
         select:
           resource:

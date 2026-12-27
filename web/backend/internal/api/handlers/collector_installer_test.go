@@ -526,8 +526,8 @@ grep -q 'containers_only: true' "$config"
 grep -qxF 'OOMScoreAdjust=1000' "$work/units/everyup-ebpf.service"
 grep -qF '[ -n "$$said" ]' "$work/units/everyup-ebpf.service"
 enough=$(sed -n 's/^ExecStart=.*grep -Eq "\([^"]*\)".*/\1/p' "$work/units/everyup-ebpf.service")
-echo 'MemAvailable:     500000 kB' | grep -Eq "$enough"; echo 'MemAvailable:   16000000 kB' | grep -Eq "$enough"
-if echo 'MemAvailable:     499999 kB' | grep -Eq "$enough"; then echo 'starts without memory'; exit 1; fi
+echo 'MemAvailable:     300000 kB' | grep -Eq "$enough"; echo 'MemAvailable:   16000000 kB' | grep -Eq "$enough"
+if echo 'MemAvailable:     299999 kB' | grep -Eq "$enough"; then echo 'starts without memory'; exit 1; fi
 grep -qxF 'BindReadOnlyPaths=/dev/null:/sys/kernel/security/lockdown' "$work/units/everyup-ebpf.service"
 yaml=$work/etc/everyup-requests-app-1.yaml
 grep -qF "span: ['resource.attributes[\"service.namespace\"] != \"app-1\"']" "$yaml"
@@ -594,7 +594,7 @@ auto app-1 shop Shop logs; test ! -e "$work/units/everyup-ebpf.service"; test -f
 case="stops before it changes anything"; clean
 stops() { want=$1; shift; : > "$CALLS"; if auto "$@"; then echo "should have failed"; exit 1; fi; grep -q "$want" "$work/out" || { echo "want: $want"; exit 1; }; untouched; }
 export KERNEL=5.4.0-1; stops 'kernel 5.8' app-1 shop Shop $all; unset KERNEL
-echo 'MemAvailable:     900000 kB' > "$work/proc/meminfo"; stops 'needs 1000 MB' app-1 shop Shop $all
+echo 'MemAvailable:     500000 kB' > "$work/proc/meminfo"; stops 'needs 600 MB' app-1 shop Shop $all
 clean; rm "$work/btf"; stops BTF app-1 shop Shop $all; : > "$work/btf"
 stops 'no systemd service' app-1 nope Shop $all
 stops 'not running' app-1 idle Shop $all

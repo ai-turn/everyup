@@ -235,7 +235,7 @@ Metrics, query strings, headers, and bodies are not collected. If you need them,
 between apps may not be joined into one trace.
 
 - **Requirements**: an amd64 or arm64 server, Linux kernel 5.8 or newer (RHEL 8 or newer on RHEL-family servers) with BTF
-  (`/sys/kernel/btf/vmlinux`), at least 1000 MB of available memory (the `available` column of `free -m`), and `sudo`. If
+  (`/sys/kernel/btf/vmlinux`), at least 600 MB of available memory (the `available` column of `free -m`), and `sudo`. If
   something is missing, the command changes nothing and shows why.
 - **Tested distributions**: Ubuntu 22.04, Ubuntu 24.04, AlmaLinux 8, AlmaLinux 9
 - **What it installs**: the OpenTelemetry Collector, and the eBPF Observer (the `everyup-ebpf` service), which watches the
@@ -247,9 +247,9 @@ between apps may not be joined into one trace.
 - Apps that already use OpenTelemetry or another tracing tool are not connected.
 - If the app handles HTTPS itself, see the [limits for HTTPS requests](./ebpf-observer#notes). Connect containerized apps
   with the [Docker Collector](./quickstart#docker).
-- If the server runs out of memory, the eBPF Observer is stopped first. The memory it used (about 250 MB) takes about a
+- If the server runs out of memory, the eBPF Observer is stopped first. The memory it used (about 120 MB) takes about a
   second to come back, so a program that asks for a lot of memory in that second can be stopped too. The eBPF Observer
-  starts again once at least 500 MB is available, but stays off if this keeps happening. Once there is
+  starts again once at least 300 MB is available, but stays off if this keeps happening. Once there is
   enough memory, run the install command again or turn it on with `sudo systemctl restart everyup-ebpf`.
 
 ::: warning Node.js apps on a server that several people log in to

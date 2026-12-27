@@ -211,7 +211,7 @@ Windows에서는 PowerShell에서 실행합니다.
 메트릭, 쿼리 문자열, 헤더, 바디는 받지 않습니다. 이 데이터가 필요하면 연결 방법에서 앱의 언어를 선택하세요. 앱 사이의 호출이 하나의 트레이스로
 이어지지 않을 수도 있습니다.
 
-- **필요한 것**: amd64·arm64 서버, Linux 커널 5.8 이상(RHEL 계열은 RHEL 8 이상)과 BTF(`/sys/kernel/btf/vmlinux`), 사용 가능한 메모리 1000MB 이상(`free -m`의
+- **필요한 것**: amd64·arm64 서버, Linux 커널 5.8 이상(RHEL 계열은 RHEL 8 이상)과 BTF(`/sys/kernel/btf/vmlinux`), 사용 가능한 메모리 600MB 이상(`free -m`의
   `available` 값), `sudo` 권한. 조건이 맞지 않으면 명령이 아무것도 바꾸지 않고 이유를 표시합니다.
 - **테스트한 배포판**: Ubuntu 22.04, Ubuntu 24.04, AlmaLinux 8, AlmaLinux 9
 - **설치하는 것**: OpenTelemetry Collector와, 요청을 관찰하는 eBPF Observer(`everyup-ebpf` 서비스). 앱이 여러 개여도 서버에 하나씩만 설치합니다.
@@ -220,8 +220,8 @@ Windows에서는 PowerShell에서 실행합니다.
 - 이미 OpenTelemetry나 다른 추적 도구를 쓰는 앱은 연결하지 않습니다.
 - 앱이 HTTPS를 직접 처리한다면 [HTTPS 요청의 제약](./ebpf-observer#notes)을 확인하세요. 컨테이너로 실행하는 앱은
   [Docker Collector](./quickstart#docker)로 연결하세요.
-- 서버의 메모리가 모자라면 eBPF Observer가 먼저 종료됩니다. 하지만 eBPF Observer가 쓰던 메모리(약 250MB)는 1초쯤 뒤에 반환되므로, 그 사이에
-  메모리를 많이 요청한 프로그램도 종료될 수 있습니다. eBPF Observer는 사용 가능한 메모리가 500MB 이상이 되면 다시 시작하지만,
+- 서버의 메모리가 모자라면 eBPF Observer가 먼저 종료됩니다. 하지만 eBPF Observer가 쓰던 메모리(약 120MB)는 1초쯤 뒤에 반환되므로, 그 사이에
+  메모리를 많이 요청한 프로그램도 종료될 수 있습니다. eBPF Observer는 사용 가능한 메모리가 300MB 이상이 되면 다시 시작하지만,
   이런 일이 되풀이되면 꺼진 채로 둡니다. 메모리를 확보한 뒤 설치 명령을 다시 실행하거나 `sudo systemctl restart everyup-ebpf`로 켜세요.
 
 ::: warning 여러 사람이 로그인하는 서버에서 Node.js 앱을 실행한다면
