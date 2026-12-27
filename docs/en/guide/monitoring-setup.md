@@ -128,14 +128,15 @@ separately: receiving **API 요청** (API requests) also fills the app page's **
 ### Connect an app {#connect-app}
 
 1. Click **앱 연결** (Connect app) and choose the app name, the **연결 방법** (Connect through), and the data to receive. All three kinds are on.
+   If you cannot change or restart the app, pick [**자동 수집**](#auto-collect) (Automatic collection).
 2. Choose the server's operating system and the **실행 방법** (How it runs), then follow the steps on the screen. For
    an app that runs as a systemd service, as a Windows service, in IIS, or under PM2, enter the service name or the PM2
    app name and run the install command once. You cannot see the API Key again after closing the dialog.
 3. Send the app one request and watch **수신 확인** (Receipt). Logs and API requests turn to **수집 중**
    (Collecting) within seconds, metrics after about a minute.
 
-![The 앱 연결 (Connect app) dialog. It has the app name field, the 연결 방법 (Connect through) choice (Node.js, Python, Java, .NET, Go, already using OpenTelemetry, log files and system logs), API requests, logs, and metrics all turned on, a note that the API Key is shown only once, and the 연결 (Connect) button.](/images/monitoring-setup-connect-light.webp){.only-light width=672 height=462}
-![The 앱 연결 (Connect app) dialog. It has the app name field, the 연결 방법 (Connect through) choice (Node.js, Python, Java, .NET, Go, already using OpenTelemetry, log files and system logs), API requests, logs, and metrics all turned on, a note that the API Key is shown only once, and the 연결 (Connect) button.](/images/monitoring-setup-connect-dark.webp){.only-dark width=672 height=462}
+![The 앱 연결 (Connect app) dialog. It has the app name field, the 연결 방법 (Connect through) choice (Node.js, Python, Java, .NET, Go, automatic collection, already using OpenTelemetry, log files and system logs), API requests, logs, and metrics all turned on, a note that the API Key is shown only once, and the 연결 (Connect) button.](/images/monitoring-setup-connect-light.webp){.only-light width=672 height=500}
+![The 앱 연결 (Connect app) dialog. It has the app name field, the 연결 방법 (Connect through) choice (Node.js, Python, Java, .NET, Go, automatic collection, already using OpenTelemetry, log files and system logs), API requests, logs, and metrics all turned on, a note that the API Key is shown only once, and the 연결 (Connect) button.](/images/monitoring-setup-connect-dark.webp){.only-dark width=672 height=500}
 
 A server cannot have two apps with the same name (case and surrounding spaces are ignored). Entering an existing
 name shows a link to that app and a button that turns on the data it does not send yet. For an app on another
@@ -188,7 +189,7 @@ disconnected the next time you restart it from that file.
 
 ### Disconnect an app {#app-remove}
 
-Run this on the app's server with the service name or the application pool name. It restarts the app once, and the app
+This is for apps you connected by language. Run it on the app's server with the service name or the application pool name. It restarts the app once, and the app
 stops sending data.
 
 ```bash
@@ -217,6 +218,60 @@ On Windows, run this in PowerShell.
 
 After disconnecting every app on the server, you can also delete the `/opt/everyup`, `C:\Program Files\EveryUp`, or
 `~/.pm2/everyup` folder.
+
+### Connect without changing the app {#auto-collect}
+
+If you cannot change the app's code or settings, or cannot restart it now, pick **자동 수집** (Automatic collection) under
+**연결 방법** (Connect through). It works for any systemd service on Linux, whatever its language, including
+Go. Enter the service name and run the install command once on the app's server. The app is not restarted.
+
+| Data | What arrives |
+| --- | --- |
+| API requests | Method, path, status code, and response time. The other APIs and databases the app calls appear on the **트레이스** (Traces) tab. |
+| Logs | The service's systemd log, which includes what the app prints to stdout and stderr. |
+
+Metrics, query strings, headers, and bodies are not collected. If you need them, pick the app's language instead. Calls
+between apps may not be joined into one trace.
+
+- **Requirements**: an amd64 or arm64 server, Linux kernel 5.8 or newer (RHEL 8 or newer on RHEL-family servers) with BTF
+  (`/sys/kernel/btf/vmlinux`), at least 1000 MB of available memory (the `available` column of `free -m`), and `sudo`. If
+  something is missing, the command changes nothing and shows why.
+- **Tested distributions**: Ubuntu 22.04, Ubuntu 24.04, AlmaLinux 8, AlmaLinux 9
+- **What it installs**: the OpenTelemetry Collector, and the eBPF Observer (the `everyup-ebpf` service), which watches the
+  requests. A server has one of each, however many apps you connect.
+- **Apps are told apart by the port they listen on.** Run the command again after changing an app's port. An app that
+  listens only on ports from 32768 up cannot be connected.
+- Connecting or disconnecting an app leaves out about 10 seconds of requests to the other apps connected this way. The first few
+  seconds after an app restarts can be missing too.
+- Apps that already use OpenTelemetry or another tracing tool are not connected.
+- If the app handles HTTPS itself, see the [limits for HTTPS requests](./ebpf-observer#notes). Connect containerized apps
+  with the [Docker Collector](./quickstart#docker).
+- If the server runs out of memory, the eBPF Observer is stopped first. The memory it used (about 250 MB) takes about a
+  second to come back, so a program that asks for a lot of memory in that second can be stopped too. The eBPF Observer
+  starts again once at least 500 MB is available, but stays off if this keeps happening. Once there is
+  enough memory, run the install command again or turn it on with `sudo systemctl restart everyup-ebpf`.
+
+::: warning Node.js apps on a server that several people log in to
+When the eBPF Observer attaches to a Node.js app, it briefly opens the app's debugger port (`127.0.0.1:9229`). During that
+moment, another user on the same server who connects to the port can run code with the app's permissions. If the server has
+users you do not trust, turn this off before connecting the app. Requests are still collected, but the APIs and databases a
+Node.js app calls may not be joined to the request that caused them.
+
+```bash
+sudo mkdir -p /etc/systemd/system/everyup-ebpf.service.d
+printf '[Service]\nEnvironment=OTEL_EBPF_NODEJS_ENABLED=false\n' | sudo tee /etc/systemd/system/everyup-ebpf.service.d/override.conf
+sudo systemctl daemon-reload
+```
+
+If apps are connected already, also run `sudo systemctl restart everyup-ebpf`.
+:::
+
+To disconnect an app, run this on its server with your EveryUp address. The other apps stay connected, and the eBPF
+Observer is removed with the last one.
+
+```bash
+curl -fsSL 'https://monitor.example.com/api/v1/collector/install.sh' | sudo sh -s -- 'https://monitor.example.com' remove '<service name>'
+```
 
 ### Where to put the environment variables {#env-places}
 
@@ -307,7 +362,7 @@ sudo rpm -U otelcol-contrib_0.167.0_linux_amd64.rpm    # RHEL, Rocky, AlmaLinux
 After upgrading EveryUp, reissue the API Key on the **인프라** tab and run the new command. The Collector moves to the version that
 EveryUp release uses. Upgrade a Collector you share with other settings yourself.
 
-If only EveryUp used the Collector, remove the package:
+If only EveryUp used the Collector, remove the package. Disconnect apps that use [automatic collection](#auto-collect) first.
 
 ```bash
 sudo dpkg -P otelcol-contrib    # Ubuntu, Debian

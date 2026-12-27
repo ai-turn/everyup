@@ -27,7 +27,7 @@ Docker Collector가 수집한 데이터를 함께 보여줍니다. 업타임 탭
 | --- | --- | --- |
 | 개요 | 진행 중인 장애, 체크 응답 시간, 업타임 모니터, 살펴볼 서버, 최근 장애 | 모니터링 대상 연결 |
 | 업타임 | 직접 등록한 업타임 모니터의 웹 주소·포트(SMB, 원격 데스크톱, SSH 등)·Ping 체크와 하트비트 | [업타임 모니터 추가](./uptime-monitors) |
-| API 응답 시간·트레이스 | 요청 수·오류율·응답 시간 추이와 span | 앱의 [OpenTelemetry 직접 연결](./monitoring-setup#direct-otel) 또는 Docker Collector와 함께 설치되는 [eBPF Observer](./ebpf-observer) |
+| API 응답 시간·트레이스 | 요청 수·오류율·응답 시간 추이와 span | 앱의 [OpenTelemetry 직접 연결](./monitoring-setup#direct-otel), 앱을 고치지 않는 [자동 수집](./monitoring-setup#auto-collect)(Linux의 systemd 서비스) 또는 Docker Collector와 함께 설치되는 [eBPF Observer](./ebpf-observer) |
 | API 상태 | access log에서 추출한 요청 메서드·경로·상태 코드 | Docker Collector가 있는 서버에서 앱이나 프록시의 access log 출력 |
 | 헤더·바디 상세 수집 | 요청·응답 헤더와 바디 | [언어별 설정](./otel-instrumentation). 바디 자동 수집은 Node.js에서 따로 켭니다. |
 | 로그 | 오류·경고 추이, 반복 메시지 묶기, 검색 | 앱의 OTLP 로그 전송, [서버 로그 연결](./monitoring-setup#server-logs)(로그 파일, systemd, Windows 이벤트 로그) 또는 Docker Collector의 stdout/stderr 수집 |

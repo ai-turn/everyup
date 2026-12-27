@@ -49,6 +49,7 @@ The following is not in the list. **No search result does not mean that a progra
 - **Images without a package list**, made of a single executable. Their name and tag are listed.
 - **Packages changed inside a running container**: the same image is not read again. Build and deploy a new image to see the change.
 - **Stopped containers**, and the Docker Collector and eBPF Observer themselves.
+- The **language runtime of an app** connected with [**자동 수집**](./monitoring-setup#auto-collect) (Automatic collection).
 - The operating system and packages of a **server without a Docker Collector**.
 
 ## Entries by hand {#manual}
