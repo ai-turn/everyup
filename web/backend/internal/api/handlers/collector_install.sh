@@ -1386,6 +1386,8 @@ disconnect() {
   if [ ! -f "$observer_unit" ]; then
     say "No other app needs the eBPF Observer, so it was removed."
     rm -rf "$observer_dir"
+    # The versions list keeps its settings in the same folder.
+    rmdir "${observer_dir%/*}" 2>/dev/null || true
   fi
   if [ -z "$options" ]; then say "The Collector ($service) has nothing left to send and is off. You can remove its package."; fi
 }
