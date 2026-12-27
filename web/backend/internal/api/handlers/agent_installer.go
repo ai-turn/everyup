@@ -241,6 +241,8 @@ func buildAgentCompose(baseURL, agentName, apiKey string, profile models.AgentPr
     restart: unless-stopped
     privileged: true
     pid: "host"
+    # OBI can take 20 seconds to detach. When it outlives a restart of Docker, Docker does not start it again.
+    stop_grace_period: 60s
     # On cgroup v1 OBI recognizes the containers of other processes only from a cgroup namespace of its own.
     cgroup: private
     # OBI writes to the memory of Go apps unless the kernel is locked down. It takes an empty file as locked down.
