@@ -6,9 +6,9 @@ import (
 	"testing"
 )
 
-// collectorHarness runs the real installer against stub package and service commands in a temporary
-// root, so its branches are covered without touching the machine. A real Linux server covers the rest.
-const collectorHarness = `set -eu
+// collectorStubs lets the real installer run against stub package and service commands in a temporary root, so its
+// branches are covered without touching the machine. A real Linux server covers the rest.
+const collectorStubs = `set -eu
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export WORK="$work" CALLS="$work/calls"
@@ -93,7 +93,9 @@ options() { sed -n 's/^OTELCOL_OPTIONS=//p' "$work/etc/otelcol-contrib.conf"; }
 equal() { [ "$1" = "$2" ] || { echo "case $case: got [$1], want [$2]"; cat "$work/out"; exit 1; }; }
 trap 'code=$?; [ $code = 0 ] || { echo "failed in case: $case"; cat "$work/out"; }; rm -rf "$work"' EXIT
 ours="--config=$work/etc/everyup.yaml"
+`
 
+const collectorHarness = collectorStubs + `
 for format in deb rpm; do
   case="$format: new server"; reset $format
   install https://monitor.example.com/
@@ -470,6 +472,142 @@ service java ELF "$jvm"; echo 0 > "$work/asked"
 export SLOW=400; refused app app-1 java orders Orders $all; test ! -e "$env_file"
 `
 
+// autoHarness covers the apps whose requests are collected from outside. Two services run, shop on port 8080 and
+// billing on 8081 and 40000; the observer attaches to whatever its configuration names.
+const autoHarness = collectorStubs + `
+sed -i "s|^apps_dir=.*|apps_dir=$work/apps|; s|^units_dir=.*|units_dir=$work/units|; s|^observer_dir=.*|observer_dir=$work/ebpf|; s|^observer_program=.*|observer_program=$work/obi|; s|^btf_file=.*|btf_file=$work/btf|; s|^proc_dir=.*|proc_dir=$work/proc|; s|^cgroup_dir=.*|cgroup_dir=$work/cgroup|" "$work/install.sh"
+stub uname <<'S'
+case "$1" in -m) echo x86_64 ;; -r) echo "${KERNEL:-6.8.0-31-generic}" ;; *) echo Linux ;; esac
+S
+stub tar <<'S'
+echo program
+S
+stub ss <<'S'
+cat "$WORK/listening"
+S
+stub journalctl <<'S'
+[ -n "${DETACHED:-}" ] || ! grep -q open_ports "$WORK/ebpf/config.yml" 2>/dev/null || echo "msg=\"instrumenting process\" pid=41 ino=$(stat -Lc %i "$WORK/proc/42/exe") type=go"
+S
+stub systemctl <<'S'
+[ "$1" != show ] || for unit; do :; done
+unit=${unit%.service}
+case "$1 $*" in
+  "cat "*) [ -f "$WORK/package" ] ;;
+  show*ExecStart*) echo 'otelcol-contrib $OTELCOL_OPTIONS' ;;
+  show*LoadState*) case "$unit" in shop | billing | idle | docker) echo LoadState=loaded ;; *) echo LoadState=not-found ;; esac ;;
+  show*Id*) echo "Id=$unit.service" ;;
+  show*MainPID*) case "$unit" in shop) echo MainPID=42 ;; billing) echo MainPID=43 ;; *) echo MainPID=44 ;; esac ;;
+  show*) echo ControlGroup= ;;
+  is-active*everyup-ebpf) [ -f "$WORK/observing" ] ;;
+  is-active*otelcol-contrib) [ -f "$WORK/active" ] ;;
+  is-active*idle*) exit 1 ;;
+  restart*everyup-ebpf) if [ -n "${OBI_CRASH:-}" ]; then rm -f "$WORK/observing"; exit 1; fi; touch "$WORK/observing" ;;
+  restart*otelcol-contrib) touch "$WORK/active" ;;
+  disable*everyup-ebpf) rm -f "$WORK/observing" ;;
+  disable*otelcol-contrib) rm -f "$WORK/active" ;;
+esac
+S
+ports() { printf 'LISTEN 0 128 0.0.0.0:%s 0.0.0.0:* users:((app,pid=%s,fd=3))\n' "$@" > "$work/listening"; }
+clean() {
+  reset "${1:-deb}"; rm -rf "$work/ebpf" "$work/units" "$work/obi" "$work/observing" "$work/proc" "$work/state" "$work/apps"
+  mkdir -p "$work/units" "$work/srv"; : > "$work/btf"; ports 8080 42 8081 43 40000 43
+  for pid in 42 43 44; do mkdir -p "$work/proc/$pid/fd"; echo app > "$work/proc/$pid/cmdline"; : > "$work/proc/$pid/maps"; echo HOME=/ > "$work/proc/$pid/environ"; ln -s "$work/srv" "$work/proc/$pid/cwd"; printf ELF > "$work/srv/app"; ln -s "$work/srv/app" "$work/proc/$pid/exe"; done
+  echo 'MemAvailable:    2000000 kB' > "$work/proc/meminfo"
+}
+auto() { install https://monitor.example.com auto "$@"; }
+untouched() { test ! -e "$work/ebpf"; test ! -e "$work/units/everyup-ebpf.service"; test ! -e "$work/etc"; if grep -Eq '^(curl|dpkg|rpm -U)|^systemctl (restart|enable)' "$CALLS"; then echo "changed something"; exit 1; fi; }
+config=$work/ebpf/config.yml
+all=traces,logs
+
+case="requests and logs of a service"; clean
+auto app-1 shop 'Shop "API" $1' $all
+grep -qxF "    - {name: 'shop', namespace: \"app-1\", open_ports: \"8080\"}" "$config"
+grep -q 'containers_only: true' "$config"
+grep -qxF 'OOMScoreAdjust=1000' "$work/units/everyup-ebpf.service"
+grep -qF '[ -n "$$said" ]' "$work/units/everyup-ebpf.service"
+enough=$(sed -n 's/^ExecStart=.*grep -Eq "\([^"]*\)".*/\1/p' "$work/units/everyup-ebpf.service")
+echo 'MemAvailable:     500000 kB' | grep -Eq "$enough"; echo 'MemAvailable:   16000000 kB' | grep -Eq "$enough"
+if echo 'MemAvailable:     499999 kB' | grep -Eq "$enough"; then echo 'starts without memory'; exit 1; fi
+grep -qxF 'BindReadOnlyPaths=/dev/null:/sys/kernel/security/lockdown' "$work/units/everyup-ebpf.service"
+yaml=$work/etc/everyup-requests-app-1.yaml
+grep -qF "span: ['resource.attributes[\"service.namespace\"] != \"app-1\"']" "$yaml"
+grep -qF 'replace_pattern(span.attributes["url.full"], "\\?.*", "")' "$yaml"
+grep -qF "'set(resource.attributes[\"service.name\"], \"Shop \\\"API\\\" \$\$1\")'" "$yaml"
+grep -qF -- "- 'shop'" "$work/etc/everyup-logs-app-1.yaml"
+equal "$(options)" "\"--config=$work/etc/everyup-logs-app-1.yaml --config=$yaml\""
+equal "$(stat -c %a "$yaml") $(stat -c %a "$work/obi")" "640 755"
+grep -q 'requests (port 8080) and logs' "$work/out"; grep -q "remove 'shop'" "$work/out"
+if grep -Eq '^systemctl (restart|stop) shop' "$CALLS"; then echo "restarted the app"; exit 1; fi
+if grep -q everyup_test "$CALLS" "$work/out" || grep -rq everyup_test "$work/ebpf" "$work/units"; then echo "the key leaked"; exit 1; fi
+
+case="second run"; cp -r "$work/etc" "$work/first"; cp -r "$work/ebpf" "$work/first-ebpf"; : > "$CALLS"
+auto app-1 shop 'Shop "API" $1' $all
+diff -r "$work/first" "$work/etc"; diff -r "$work/first-ebpf" "$work/ebpf"; rm -r "$work/first" "$work/first-ebpf"
+if grep -Eq '^curl|^systemctl restart everyup-ebpf' "$CALLS"; then echo "restarted the observer for nothing"; exit 1; fi
+
+case="another app, without its logs and its random port"
+auto app-2 billing.service Billing traces
+grep -qF 'namespace: "app-1", open_ports: "8080"' "$config"; grep -qF 'namespace: "app-2", open_ports: "8081"' "$config"
+test ! -e "$work/etc/everyup-logs-app-2.yaml"
+
+case="its logs later, without a key"
+sh "$work/install.sh" https://monitor.example.com signals app-2 $all > "$work/out" 2>&1
+grep -qF 'Bearer everyup_test' "$work/etc/everyup-logs-app-2.yaml"; grep -qF '"service.name"], "Billing"' "$work/etc/everyup-requests-app-2.yaml"
+
+case="a failure keeps the earlier apps"; cp -r "$work/ebpf" "$work/first-ebpf"; cp -r "$work/etc" "$work/first"; cp "$work/units/everyup-ebpf.service" "$work/unit"
+ports 8080 42 8082 43
+for failure in INVALID=1 OBI_CRASH=1 DETACHED=1; do
+  export "$failure"; if auto app-2 billing Billing $all; then exit 1; fi; unset "${failure%=1}"
+  diff -r "$work/first" "$work/etc"; diff -r "$work/first-ebpf" "$work/ebpf"; cmp "$work/unit" "$work/units/everyup-ebpf.service"; test -x "$work/obi"; test ! -e "$work/obi.new"
+  touch "$work/observing"
+done
+
+case="the app moved to another port, and another service took the old one"
+auto app-2 billing Billing $all; grep -qF 'namespace: "app-2", open_ports: "8082"' "$config"
+ports 8080 42 8082 42 8081 43
+auto app-1 shop Shop $all; grep -qF 'namespace: "app-1", open_ports: "8080,8082"' "$config"
+if grep -q app-2 "$config"; then echo "kept a port that is not its own"; exit 1; fi
+ports 8080 42 8080 43
+if auto app-2 billing Billing $all; then exit 1; fi; grep -q 'both listen on port 8080' "$work/out"
+
+case="the same service under a new app"; ports 8080 42 8081 43
+auto app-2 billing Billing $all; auto app-3 shop Shop $all
+if grep -q app-1 "$config"; then exit 1; fi; test ! -e "$work/etc/everyup-requests-app-1.yaml"; test ! -e "$work/etc/everyup-logs-app-1.yaml"
+
+case="disconnecting"
+remove() { sh "$work/install.sh" https://monitor.example.com remove "$1" > "$work/out" 2>&1; }
+if remove nope; then exit 1; fi; grep -q 'Connected services: billing shop' "$work/out"
+install https://monitor.example.com
+touch "$work/state/everyup/receiver_journald_everyup-app-3" "$work/state/everyup/exporter_otlp_http_everyup-requests-app-3_traces" "$work/state/everyup/receiver_journald_everyup-app-2"
+remove shop.service
+if grep -q app-3 "$config" "$work/etc/otelcol-contrib.conf"; then exit 1; fi; grep -q app-2 "$config"; test -f "$work/observing"
+equal "$(ls "$work/state/everyup")" receiver_journald_everyup-app-2
+remove billing
+test ! -e "$work/obi"; test ! -e "$work/ebpf"; test ! -e "$work/units/everyup-ebpf.service"; test ! -f "$work/observing"
+equal "$(options)" "\"$ours\""; test -f "$work/active"
+
+case="disconnecting the last thing on the server"; clean
+auto app-1 shop Shop traces; remove shop
+equal "$(options)" '""'; test ! -f "$work/active"; grep -q 'has nothing left to send' "$work/out"
+auto app-1 shop Shop logs; test ! -e "$work/units/everyup-ebpf.service"; test -f "$work/active"
+
+case="stops before it changes anything"; clean
+stops() { want=$1; shift; : > "$CALLS"; if auto "$@"; then echo "should have failed"; exit 1; fi; grep -q "$want" "$work/out" || { echo "want: $want"; exit 1; }; untouched; }
+export KERNEL=5.4.0-1; stops 'kernel 5.8' app-1 shop Shop $all; unset KERNEL
+echo 'MemAvailable:     900000 kB' > "$work/proc/meminfo"; stops 'needs 1000 MB' app-1 shop Shop $all
+clean; rm "$work/btf"; stops BTF app-1 shop Shop $all; : > "$work/btf"
+stops 'no systemd service' app-1 nope Shop $all
+stops 'not running' app-1 idle Shop $all
+stops Usage app-1 shop Shop traces,metrics
+stops 'install the Docker Collector' app-1 docker Shop $all
+ports 40000 42; stops 'below 32768' app-1 shop Shop $all; ports 8080 42
+echo OTEL_EXPORTER_OTLP_ENDPOINT=x > "$work/proc/42/environ"; stops 'already uses OpenTelemetry' app-1 shop Shop $all
+echo EVERYUP_APP_ID=x > "$work/proc/42/environ"; stops 'already connected to EveryUp' app-1 shop Shop $all
+clean; export BAD_CHECKSUM=1; if auto app-1 shop Shop $all; then exit 1; fi; unset BAD_CHECKSUM; test ! -e "$work/ebpf"; test ! -e "$work/etc"; test ! -e "$work/obi.new"
+
+case="RHEL 8"; clean rpm; export KERNEL=4.18.0-553.el8_10.x86_64; auto app-1 shop Shop $all; unset KERNEL
+`
+
 func TestCollectorInstaller(t *testing.T) {
 	sh, err := exec.LookPath("sh")
 	if err != nil {
@@ -478,7 +616,7 @@ func TestCollectorInstaller(t *testing.T) {
 	if kernel, err := exec.Command(sh, "-c", "uname -s").Output(); err != nil || strings.TrimSpace(string(kernel)) != "Linux" {
 		t.Skipf("Linux shell required; this one reports %q", strings.TrimSpace(string(kernel)))
 	}
-	for name, harness := range map[string]string{"collector": collectorHarness, "app": appHarness, "versions": versionsHarness} {
+	for name, harness := range map[string]string{"collector": collectorHarness, "app": appHarness, "auto": autoHarness, "versions": versionsHarness} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			script := collectorInstallScript
@@ -491,6 +629,15 @@ func TestCollectorInstaller(t *testing.T) {
 				t.Fatalf("%v\n%s", err, out)
 			}
 		})
+	}
+}
+
+// What the eBPF Observer collects and what is never stored must not depend on how the server is connected.
+func TestObserverStoresTheSameWithAndWithoutDocker(t *testing.T) {
+	const from = "otel_traces_export:"
+	docker := strings.ReplaceAll(obiConfig[strings.Index(obiConfig, from):], "\n      ", "\n")
+	if !strings.Contains(collectorInstallScript, "\n"+docker) {
+		t.Fatalf("collector_install.sh does not have this part of obiConfig:\n%s", docker)
 	}
 }
 

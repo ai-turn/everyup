@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import script from '../../../../backend/internal/api/handlers/collector_install.sh?raw';
 import powershell from '../../../../backend/internal/api/handlers/collector_install.ps1?raw';
-import { COLLECTOR_VERSION, DOCKER_RUN_COMMAND, connectServiceCommand, dockerCollectorConfig, linuxInstallCommand, updateServiceCommand, windowsInstallCommand } from './collectorCommands';
+import { COLLECTOR_VERSION, DOCKER_RUN_COMMAND, autoCollectCommand, connectServiceCommand, dockerCollectorConfig, linuxInstallCommand, updateServiceCommand, windowsInstallCommand } from './collectorCommands';
 
 describe('collector commands', () => {
   it('passes the key on standard input, never as an argument of sudo', () => {
@@ -36,6 +36,12 @@ describe('collector commands', () => {
     expect(connectServiceCommand('https://m.example.com', 'k-1', { ...app, os: 'windows', kind: 'windows' }))
       .toContain(" -ApiKey 'k-1' -App 'app-1' -ServiceName 'orders' -Language node -AppName 'it''s 주문' -Signals 'traces,logs'");
     expect(connectServiceCommand('https://m.example.com', 'k-1', { ...app, os: 'windows', kind: 'iis' })).toContain(" -PoolName 'orders' ");
+  });
+
+  it('collects from a systemd service without touching the app', () => {
+    const command = autoCollectCommand('https://m.example.com/', 'k-1', { appId: 'app-1', appName: "it's 주문", target: 'orders', signals: ['traces', 'logs'] });
+    expect(command).toMatch(/sh -s -- 'https:\/\/m\.example\.com' auto app-1 'orders' 'it'\\''s 주문' traces,logs$/);
+    expect(command.slice(command.indexOf('sudo'))).not.toContain('k-1');
   });
 
   it('gives a PM2 app its settings on standard input, in ASCII and quoted for each shell', () => {

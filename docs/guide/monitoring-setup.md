@@ -117,12 +117,13 @@ Docker 밖에서 실행되는 앱은 API 요청·로그·메트릭을 OpenTeleme
 ### 앱 연결하기 {#connect-app}
 
 1. **앱 연결**을 누르고 앱 이름을 입력한 뒤 연결 방법과 받을 데이터를 선택합니다. 처음에는 API 요청, 로그, 메트릭이 모두 선택되어 있습니다.
+   앱을 수정하거나 재시작할 수 없다면 [**자동 수집**](#auto-collect)을 선택하세요.
 2. 앱이 있는 서버의 운영체제와 **실행 방법**을 선택하고 화면에 나오는 순서대로 진행합니다. systemd 서비스, Windows 서비스, IIS, PM2로
    실행하는 앱은 서비스 이름이나 PM2 앱 이름을 입력하고 설치 명령을 한 번 실행하면 됩니다. API Key는 이 창을 닫으면 다시 볼 수 없습니다.
 3. 앱에 요청을 한 번 보내고 **수신 확인**에서 상태를 확인합니다. 로그와 API 요청은 몇 초 뒤에, 메트릭은 1분쯤 뒤에 **수집 중**으로 바뀝니다.
 
-![앱 연결 대화 상자. 앱 이름 입력란, 연결 방법 선택(Node.js, Python, Java, .NET, Go, 이미 OpenTelemetry 사용 중, 로그 파일 · 시스템 로그), 모두 켜진 API 요청·로그·메트릭 선택, API Key는 한 번만 표시된다는 안내와 연결 버튼이 있습니다.](/images/monitoring-setup-connect-light.webp){.only-light width=672 height=462}
-![앱 연결 대화 상자. 앱 이름 입력란, 연결 방법 선택(Node.js, Python, Java, .NET, Go, 이미 OpenTelemetry 사용 중, 로그 파일 · 시스템 로그), 모두 켜진 API 요청·로그·메트릭 선택, API Key는 한 번만 표시된다는 안내와 연결 버튼이 있습니다.](/images/monitoring-setup-connect-dark.webp){.only-dark width=672 height=462}
+![앱 연결 대화 상자. 앱 이름 입력란, 연결 방법 선택(Node.js, Python, Java, .NET, Go, 자동 수집, 이미 OpenTelemetry 사용 중, 로그 파일 · 시스템 로그), 모두 켜진 API 요청·로그·메트릭 선택, API Key는 한 번만 표시된다는 안내와 연결 버튼이 있습니다.](/images/monitoring-setup-connect-light.webp){.only-light width=672 height=500}
+![앱 연결 대화 상자. 앱 이름 입력란, 연결 방법 선택(Node.js, Python, Java, .NET, Go, 자동 수집, 이미 OpenTelemetry 사용 중, 로그 파일 · 시스템 로그), 모두 켜진 API 요청·로그·메트릭 선택, API Key는 한 번만 표시된다는 안내와 연결 버튼이 있습니다.](/images/monitoring-setup-connect-dark.webp){.only-dark width=672 height=500}
 
 같은 서버에는 이름이 같은 앱을 둘 수 없습니다(대소문자와 앞뒤 공백은 구분하지 않습니다). 이미 있는 이름을 입력하면 그 앱의 페이지로
 가는 링크와, 아직 받지 않는 데이터를 연결하는 버튼이 나옵니다. 다른 서버에 있는 앱이라면 그 앱 페이지에서 **다른 서버로 옮기기**로
@@ -168,7 +169,7 @@ PM2에서는 앱의 `node_args`에 위 파일을 읽는 옵션을 더하고 `pm2
 
 ### 앱 연결 끊기 {#app-remove}
 
-앱 이름 대신 서비스 이름이나 응용 프로그램 풀 이름을 넣어 앱이 있는 서버에서 실행하세요. 앱을 한 번 재시작하고, 더 이상 데이터를 보내지 않습니다.
+언어를 선택해 연결한 앱을 끊는 방법입니다. 앱 이름 대신 서비스 이름이나 응용 프로그램 풀 이름을 넣어 앱이 있는 서버에서 실행하세요. 앱을 한 번 재시작하고, 더 이상 데이터를 보내지 않습니다.
 
 ```bash
 sudo rm /etc/everyup/apps/<서비스 이름>.env /etc/systemd/system/<서비스 이름>.service.d/zz-everyup.conf
@@ -196,6 +197,52 @@ Windows에서는 PowerShell에서 실행합니다.
 
 이 서버의 앱을 모두 끊었다면 `/opt/everyup`, `C:\Program Files\EveryUp`, `~/.pm2/everyup` 폴더도 지울 수 있습니다.
 [프로그램 버전](./versions)을 보내는 서버라면 `/opt/everyup/versions.sh`와 `C:\Program Files\EveryUp\versions`는 남겨 두세요.
+
+### 앱을 고치지 않고 연결하기 {#auto-collect}
+
+앱의 코드나 설정을 바꿀 수 없거나 지금 재시작할 수 없다면 연결 방법에서 **자동 수집**을 선택하세요. Linux의 systemd 서비스라면 Go를
+포함해 언어와 관계없이 연결할 수 있습니다. 서비스 이름을 입력하고 앱이 있는 서버에서 설치 명령을 한 번 실행하면 됩니다. 앱은 재시작하지 않습니다.
+
+| 데이터 | 내용 |
+| --- | --- |
+| API 요청 | 메서드, 경로, 상태 코드, 응답 시간. 앱이 호출한 다른 API와 데이터베이스는 **트레이스** 탭에 나옵니다. |
+| 로그 | 이 서비스의 systemd 로그. 앱이 화면(stdout, stderr)에 출력한 내용도 포함됩니다. |
+
+메트릭, 쿼리 문자열, 헤더, 바디는 받지 않습니다. 이 데이터가 필요하면 연결 방법에서 앱의 언어를 선택하세요. 앱 사이의 호출이 하나의 트레이스로
+이어지지 않을 수도 있습니다.
+
+- **필요한 것**: amd64·arm64 서버, Linux 커널 5.8 이상(RHEL 계열은 RHEL 8 이상)과 BTF(`/sys/kernel/btf/vmlinux`), 사용 가능한 메모리 1000MB 이상(`free -m`의
+  `available` 값), `sudo` 권한. 조건이 맞지 않으면 명령이 아무것도 바꾸지 않고 이유를 표시합니다.
+- **테스트한 배포판**: Ubuntu 22.04, Ubuntu 24.04, AlmaLinux 8, AlmaLinux 9
+- **설치하는 것**: OpenTelemetry Collector와, 요청을 관찰하는 eBPF Observer(`everyup-ebpf` 서비스). 앱이 여러 개여도 서버에 하나씩만 설치합니다.
+- **앱이 여는 포트로 앱을 구분합니다.** 앱의 포트를 바꿨다면 명령을 다시 실행하세요. 32768 이상의 포트만 여는 앱은 연결할 수 없습니다.
+- 앱을 더 연결하거나 연결을 끊으면 이 방법으로 연결한 다른 앱의 요청도 10초쯤 빠집니다. 앱을 재시작한 직후 몇 초의 요청도 빠질 수 있습니다.
+- 이미 OpenTelemetry나 다른 추적 도구를 쓰는 앱은 연결하지 않습니다.
+- 앱이 HTTPS를 직접 처리한다면 [HTTPS 요청의 제약](./ebpf-observer#notes)을 확인하세요. 컨테이너로 실행하는 앱은
+  [Docker Collector](./quickstart#docker)로 연결하세요.
+- 서버의 메모리가 모자라면 eBPF Observer가 먼저 종료됩니다. 하지만 eBPF Observer가 쓰던 메모리(약 250MB)는 1초쯤 뒤에 반환되므로, 그 사이에
+  메모리를 많이 요청한 프로그램도 종료될 수 있습니다. eBPF Observer는 사용 가능한 메모리가 500MB 이상이 되면 다시 시작하지만,
+  이런 일이 되풀이되면 꺼진 채로 둡니다. 메모리를 확보한 뒤 설치 명령을 다시 실행하거나 `sudo systemctl restart everyup-ebpf`로 켜세요.
+
+::: warning 여러 사람이 로그인하는 서버에서 Node.js 앱을 실행한다면
+eBPF Observer는 Node.js 앱에 붙을 때 앱의 디버거 포트(`127.0.0.1:9229`)를 잠깐 엽니다. 그 순간 같은 서버에 로그인한 다른 사용자가 이 포트에 접속하면
+앱의 권한으로 코드를 실행할 수 있습니다. 믿을 수 없는 사용자가 있는 서버라면 앱을 연결하기 전에 이 동작을 끄세요. 끄면 요청은 그대로 수집하지만,
+Node.js 앱이 호출한 API와 데이터베이스가 그 요청의 트레이스에 이어지지 않을 수 있습니다.
+
+```bash
+sudo mkdir -p /etc/systemd/system/everyup-ebpf.service.d
+printf '[Service]\nEnvironment=OTEL_EBPF_NODEJS_ENABLED=false\n' | sudo tee /etc/systemd/system/everyup-ebpf.service.d/override.conf
+sudo systemctl daemon-reload
+```
+
+이미 연결한 앱이 있다면 `sudo systemctl restart everyup-ebpf`도 실행하세요.
+:::
+
+연결을 끊으려면 앱이 있는 서버에서 실행하세요. 주소에는 EveryUp 주소를 씁니다. 다른 앱은 계속 수집하고, 마지막 앱을 끊으면 eBPF Observer도 삭제됩니다.
+
+```bash
+curl -fsSL 'https://monitor.example.com/api/v1/collector/install.sh' | sudo sh -s -- 'https://monitor.example.com' remove '<서비스 이름>'
+```
 
 ### 환경 변수를 넣는 곳 {#env-places}
 
@@ -283,7 +330,7 @@ sudo rpm -U otelcol-contrib_0.167.0_linux_amd64.rpm    # RHEL, Rocky, AlmaLinux
 EveryUp을 업그레이드한 뒤 **인프라** 탭에서 API Key를 다시 발급받아 새 명령을 실행하면, Collector도 새 EveryUp에 맞는 버전으로 업그레이드됩니다.
 다른 설정과 함께 쓰는 Collector는 직접 업그레이드하세요.
 
-EveryUp 설정만 있는 Collector는 패키지를 제거하면 됩니다.
+EveryUp 설정만 있는 Collector는 패키지를 제거하면 됩니다. [자동 수집](#auto-collect)으로 연결한 앱이 있다면 먼저 연결을 끊으세요.
 
 ```bash
 sudo dpkg -P otelcol-contrib    # Ubuntu, Debian

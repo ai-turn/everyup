@@ -84,6 +84,11 @@ export function connectServiceCommand(baseUrl: string, apiKey: string, app: AppS
     : windowsCommand(baseUrl, `-ApiKey '${apiKey}' -App '${app.appId}' ${app.kind === 'iis' ? '-PoolName' : '-ServiceName'} ${powershellQuote(app.target)} -Language ${app.language} -AppName ${powershellQuote(app.appName)} -Signals '${signals}'`);
 }
 
+/** 앱을 고치거나 다시 시작하지 않고 서버에서 systemd 서비스의 API 요청과 로그를 받는다. */
+export function autoCollectCommand(baseUrl: string, apiKey: string, app: { appId: string; appName: string; target: string; signals: readonly string[] }): string {
+  return linuxCommand(baseUrl, apiKey, `auto ${app.appId} ${shellQuote(app.target)} ${shellQuote(app.appName)} ${app.signals.join(',')}`);
+}
+
 /** 이미 연결한 서비스가 보낼 데이터를 바꾼다. 서비스는 서버에 남긴 앱 ID로 찾으므로 이름을 다시 묻지 않고, 키도 서버에 있는 것을 그대로 쓴다. */
 export function updateServiceCommand(baseUrl: string, app: { os: 'unix' | 'windows'; pm2?: boolean; appId: string; signals: readonly string[] }): string {
   const url = quotable(baseUrl);

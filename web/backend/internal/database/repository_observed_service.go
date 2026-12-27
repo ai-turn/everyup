@@ -214,13 +214,15 @@ func (r *ObservedServiceRepository) SetApiExcludePaths(id string, paths []string
 	})
 }
 
+// RotateKey replaces the key. Where a Collector on the server sends the data, the old key is remembered: what it
+// still sends waits there for the new install command instead of being lost.
 func (r *ObservedServiceRepository) RotateKey(id, apiKeyHash, apiKeyMasked string) error {
 	now := time.Now()
 	return Transaction(func(tx *sql.Tx) error {
 		if _, err := tx.Exec(`INSERT OR IGNORE INTO reissued_api_keys(api_key_hash, observed_service_id)
 			SELECT c.api_key_hash, o.id FROM observed_services o
 			JOIN direct_telemetry_connections c ON c.observed_service_id = o.id
-			WHERE o.id = ? AND o.setup = ?`, id, models.AppSetupServerLogs); err != nil {
+			WHERE o.id = ? AND o.setup IN (?, ?)`, id, models.AppSetupServerLogs, models.AppSetupAuto); err != nil {
 			return err
 		}
 		result, err := tx.Exec(`UPDATE direct_telemetry_connections

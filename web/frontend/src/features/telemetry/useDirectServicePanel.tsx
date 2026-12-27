@@ -5,8 +5,9 @@ import { api, type ObservedService, type ObservedServiceSetup, type TelemetrySig
 import { getErrorMessage } from '../../utils/errors';
 import { readLatest, TargetGoneError } from '../../utils/readLatest';
 import { RotatedTelemetryKeyDialog } from './components/RotatedTelemetryKeyDialog';
-import { SERVER_LOGS, languageSetup } from './appSetups';
-import { serviceRemoval, signalLabel } from './signals';
+import { collectorSignals, languageSetup } from './appSetups';
+import { topicParticle } from '../incidents/ackText';
+import { serviceRemoval, signalLabel, signalList } from './signals';
 import { Trash2 } from 'lucide-react';
 
 type ConfirmAction = 'rotate' | 'revoke' | 'delete' | null;
@@ -118,9 +119,10 @@ export function useDirectServicePanel(service: ObservedService, signal: Telemetr
   // 확인 창의 문구는 다시 읽은 앱으로 정한다.
   const confirmRemoval = removalTarget ? serviceRemoval(removalTarget, signal) : removal;
   // 제목은 대상 이름을, 버튼은 동사 + 대상을 말한다(DESIGN §4.1). 한 동작은 화면마다 같은 이름이다(`API Key 재발급`, §2.7).
+  const byCollector = signalList(collectorSignals(service.setup).filter(item => service.signals.includes(item)));
   const confirmCopy = {
     // 재발급은 지금 키를 바로 폐기해 새 키를 넣을 때까지 수집이 끊긴다. 연결 추가처럼 파란 확정이면 그 차이가 읽히지 않았다(디자인 점검 K).
-    rotate: { title: `${service.name}의 API Key를 재발급할까요?`, message: service.setup === SERVER_LOGS ? '기존 API Key는 바로 폐기됩니다. 새 설치 명령을 실행할 때까지 이 앱의 로그는 서버에 보관되고, 실행하면 이어서 수집됩니다.' : `기존 API Key는 바로 폐기됩니다. ${languageSetup(service.setup) ? '다음 화면의 명령이나 환경 변수로 앱에 새 API Key를 넣을' : '이 앱의 모든 OpenTelemetry exporter에 새 API Key를 넣을'} 때까지 수집이 중단됩니다.`, label: 'API Key 재발급', variant: 'danger' as const },
+    rotate: { title: `${service.name}의 API Key를 재발급할까요?`, message: byCollector ? `기존 API Key는 바로 폐기됩니다. 새 설치 명령을 실행할 때까지 이 앱의 ${byCollector}${topicParticle(byCollector)} 서버에 보관되고, 실행하면 이어서 수집됩니다.` : `기존 API Key는 바로 폐기됩니다. ${languageSetup(service.setup) ? '다음 화면의 명령이나 환경 변수로 앱에 새 API Key를 넣을' : '이 앱의 모든 OpenTelemetry exporter에 새 API Key를 넣을'} 때까지 수집이 중단됩니다.`, label: 'API Key 재발급', variant: 'danger' as const },
     // 키는 앱 단위다. 연결을 중지하면 이 탭의 신호만이 아니라 앱의 모든 신호가 막힌다.
     revoke: { title: `${service.name} 연결을 중지할까요?`, message: '이 앱이 보내는 모든 데이터의 수집이 바로 중단됩니다. 저장된 데이터는 그대로 남습니다.', label: '연결 중지', variant: 'danger' as const },
     delete: { title: confirmRemoval.title, message: confirmRemoval.message, label: confirmRemoval.button, variant: 'danger' as const },

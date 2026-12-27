@@ -51,6 +51,7 @@ Docker Collector는 20분마다, 인프라를 연결한 서버는 50분마다 �
 - **패키지 목록이 없는 이미지**: 실행 파일 하나만 넣어 만든 이미지입니다. 이미지의 이름과 태그는 나옵니다.
 - **실행한 뒤 컨테이너 안에서 바꾼 패키지**: 이미지가 같으면 다시 읽지 않습니다. 이미지를 새로 만들어 배포하면 반영됩니다.
 - **중지된 컨테이너**와 Docker Collector·eBPF Observer 자신입니다.
+- [자동 수집](./monitoring-setup#auto-collect)으로 연결한 **앱의 언어 실행 환경**입니다.
 - **Docker Collector도 인프라 연결도 없는 서버**와, Docker로 실행한 OpenTelemetry Collector만 있는 서버의 운영체제와 패키지입니다.
 
 ## 직접 입력 {#manual}

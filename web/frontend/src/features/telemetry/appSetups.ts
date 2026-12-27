@@ -26,8 +26,10 @@ export interface AppSetup {
   steps: SetupStep[];
   /** 서비스나 PM2로 실행하는 앱은 명령 하나로 연결한다. IIS는 .NET만, PM2는 Node.js만 연결한다. */
   services?: Record<SetupOs, readonly ServiceKind[]>;
-  /** 이 방법으로 받을 수 있는 데이터가 정해져 있으면 고르지 않는다. */
+  /** 이 방법으로 받을 수 있는 데이터가 정해져 있다. 하나뿐이면 고르지 않는다. */
   only?: readonly TelemetrySignal[];
+  /** 이 선택지를 골랐을 때 바로 아래에 보이는 말: 이름만으로 알 수 없는 조건이나 다른 선택지. */
+  about?: string;
   /** 로그가 아직 오지 않았을 때 `로그` 줄 옆에 보인다: 어떤 로거의 로그가 오는지. */
   logHint?: string;
 }
@@ -115,8 +117,21 @@ func main() {
 	log.Print(http.ListenAndServe(":8080", otelhttp.NewHandler(mux, "http")))
 }`;
 
+/** 서버의 Collector가 읽는 로그는 명령을 실행하기 전의 것을 보내지 않는다. */
+export const COLLECTED_FROM_NOW = '명령을 실행한 뒤에 기록된 로그부터 수집합니다.';
+
 /** 이 방법으로 연결한 앱은 백엔드가 기억한다(`ObservedService.setup`): 환경 변수 대신 설치 명령을 안내한다. */
 export const SERVER_LOGS = 'server-logs';
+
+/** 앱을 고치지 않고 서버의 eBPF Observer가 API 요청을, Collector가 로그를 보낸다. Linux의 systemd 서비스만 연결한다. */
+export const AUTO_SETUP: AppSetup = {
+  key: 'auto', label: '자동 수집', steps: [], only: ['traces', 'logs'],
+  about: 'Linux의 systemd 서비스를 언어와 관계없이 연결합니다. 앱을 수정하거나 재시작하지 않습니다. 서버에 사용 가능한 메모리가 1000MB 이상 있어야 합니다.',
+  logHint: COLLECTED_FROM_NOW,
+};
+
+/** 앱이 아니라 서버의 Collector가 보내는 데이터. 이 데이터의 안내는 환경 변수가 아니라 설치 명령을 말한다. */
+export const collectorSignals = (key?: string): readonly TelemetrySignal[] => APP_SETUPS.find(setup => setup.key === key)?.only ?? [];
 
 /** 앱을 실행하는 방법. 서비스와 PM2는 명령 하나로 연결하고, 터미널에서 직접 시작하는 앱은 환경 변수를 넣는다. */
 export type RunMethod = ServiceKind | 'terminal';
@@ -206,6 +221,7 @@ export const APP_SETUPS: readonly AppSetup[] = [
   },
   {
     key: 'go', label: 'Go', services: SERVICES,
+    about: 'Go는 앱의 코드를 수정해야 합니다. Linux의 systemd 서비스는 자동 수집을 선택하면 코드를 수정하지 않고 연결할 수 있습니다.',
     code: [
       install('go get go.opentelemetry.io/contrib/exporters/autoexport go.opentelemetry.io/contrib/bridges/otelslog go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp'),
       {
@@ -220,6 +236,7 @@ export const APP_SETUPS: readonly AppSetup[] = [
     ],
     logHint: 'otelslog로 만든 logger의 로그를 수집합니다. fmt.Println으로 출력한 내용은 수집하지 않습니다.',
   },
+  AUTO_SETUP,
   {
     key: 'otel', label: '이미 OpenTelemetry 사용 중',
     steps: [{ kind: 'env', note: '앱의 환경 변수에 넣고 앱을 재시작하세요.', keepExisting: true }],

@@ -140,7 +140,8 @@ func normalizeAgentBaseURL(value string) (string, error) {
 // Docker, which is why the service mounts the Docker socket.
 //
 // The last two sections keep the protocols and attributes EveryUp stores: query strings, user agents, the
-// cloud account and instance the server belongs to, and the like stay out.
+// cloud account and instance the server belongs to, and the like stay out. collector_install.sh has the same two
+// for servers without Docker.
 const obiConfig = `      discovery:
         instrument:
           - exe_path: "*"
@@ -158,6 +159,8 @@ const obiConfig = `      discovery:
         exclude_otel_instrumented_services: true
       otel_traces_export:
         instrumentations: [http, grpc, sql, redis, kafka, mqtt, mongo, couchbase, memcached]
+        # By default OBI holds requests for 15 seconds before it sends them.
+        batch_timeout: 1s
       attributes:
         select:
           resource:
@@ -243,6 +246,8 @@ func buildAgentCompose(baseURL, agentName, apiKey string, profile models.AgentPr
     pid: "host"
     # OBI can take 20 seconds to detach. When it outlives a restart of Docker, Docker does not start it again.
     stop_grace_period: 60s
+    # When the server runs out of memory, the kernel ends OBI before any app.
+    oom_score_adj: 1000
     # On cgroup v1 OBI recognizes the containers of other processes only from a cgroup namespace of its own.
     cgroup: private
     # OBI writes to the memory of Go apps unless the kernel is locked down. It takes an empty file as locked down.

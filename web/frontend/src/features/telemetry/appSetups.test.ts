@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { APP_SETUPS, checkCommand, envText, languageSetup, runMethods, serviceNameError } from './appSetups';
+import { APP_SETUPS, checkCommand, collectorSignals, envText, languageSetup, runMethods, serviceNameError } from './appSetups';
 
 const value = { name: 'orders-api', endpoint: 'https://monitor.example.com/api/v1/otlp', apiKey: 'test-key', signals: ['traces', 'logs', 'metrics'] };
 
@@ -44,6 +44,10 @@ it('offers only the ways to run an app that work for its language and system', (
   expect(methods('dotnet', 'windows')).toEqual(['windows', 'iis', 'terminal']);
   expect(methods('otel', 'unix')).toEqual(['terminal']);
   expect([languageSetup('java')?.label, languageSetup('server-logs'), languageSetup(undefined)]).toEqual(['Java', undefined, undefined]);
+});
+
+it('knows which data of an app the Collector on its server sends', () => {
+  expect(['auto', 'server-logs', 'go', undefined].map(collectorSignals)).toEqual([['traces', 'logs'], ['logs'], [], []]);
 });
 
 it('takes a systemd unit name but leaves Windows names, which may have spaces, to the server', () => {

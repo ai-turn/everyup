@@ -107,8 +107,8 @@ export function TelemetryReceiptStatus({ path, expected, hints, note, heading, s
   since?: string;
   /** 명령으로 연결한 앱이나 서버에서 확인할 것. 없으면 환경 변수를 직접 넣은 앱이고, 프로토콜도 말한다. */
   questions?: string[];
-  /** 서버의 OpenTelemetry Collector가 보내는 연결(서버 로그, 인프라)이다. */
-  collector?: boolean;
+  /** 앱이 아니라 서버의 OpenTelemetry Collector가 보내는 데이터. 인프라는 모두(true)다. */
+  collector?: boolean | readonly string[];
   check?: CheckContext;
   /** 기다리던 데이터의 첫 수신. 데이터마다 한 번이다. */
   onReceived?: () => void;
@@ -127,8 +127,7 @@ export function TelemetryReceiptStatus({ path, expected, hints, note, heading, s
     seen.current = received;
   }, [data, received, onReceived]);
 
-  // 서버 로그로 연결한 앱도 로그가 아닌 데이터는 앱이 보낸다.
-  const fromCollector = (signal: string) => collector && (signal === 'logs' || expected[0] === 'infrastructure');
+  const fromCollector = (signal: string) => typeof collector === 'boolean' ? collector : collector.includes(signal);
   const rejections = data?.rejections ?? [];
   const notes = Object.fromEntries(rejections.map(({ signal, reason, at }) => {
     const copy = REJECTION_COPY[reason];

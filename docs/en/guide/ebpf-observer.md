@@ -22,8 +22,8 @@ and app containers stay unchanged.
   elevated Observer is kept separate from the regular Docker Collector. Remove it if that
   is not acceptable for your host; everything else keeps working.
 - The Observer attaches only to programs in containers. It reads the Docker socket to find out which programs those are.
-  To see the API requests of an app that runs directly on the server,
-  [connect the app through OpenTelemetry](./monitoring-setup#direct-otel).
+  To see the API requests of a systemd service that runs directly on the server,
+  connect it with [automatic collection](./monitoring-setup#auto-collect).
 - By default, the Observer does not collect query strings, headers, or bodies. If you need headers or bodies, use
   [app-side OpenTelemetry](./otel-instrumentation).
 - A container that has just started or restarted may miss the requests of its first few seconds, until the Observer

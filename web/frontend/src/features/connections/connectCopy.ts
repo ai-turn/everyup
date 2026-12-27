@@ -67,6 +67,7 @@ export const DOCKER_CAPABILITY_NAME = {
  */
 export const APPLY_SCOPE = {
   directAttach: { summary: '이 앱만 · 앱 재시작 필요', detail: '이 앱에만 적용됩니다. 기존 API Key를 그대로 쓰고, 앱 설정에서 이 데이터의 전송을 켠 뒤 앱을 재시작하세요.' },
+  autoAttach: { summary: '이 앱만 · 변경 명령 1회 실행', detail: '이 앱에만 적용됩니다. 앱이 있는 서버에서 변경 명령을 한 번 실행하세요. API Key는 그대로이고 앱은 재시작하지 않아도 됩니다.' },
   infrastructure: { summary: '이 서버만 · OpenTelemetry Collector 실행 필요', detail: '이 서버에만 적용됩니다. 서버에서 OpenTelemetry Collector를 실행해 CPU, 메모리, 디스크, 네트워크를 수집합니다. 필요한 API Key와 설정 파일은 연결하면 표시됩니다. 앱은 재시작하지 않아도 됩니다.' },
   docker: { summary: 'Docker 호스트 전체 · 설치 명령 1회 실행', detail: '이 Docker 호스트 전체에 적용됩니다. 서버에서 설치 명령을 한 번 실행하면 되고, 앱은 수정하지 않아도 됩니다.' },
   dockerCapability: { summary: '이 서버의 Docker Collector · 적용 명령 1회 실행', detail: '이 서버의 Docker Collector에 적용됩니다. 서버에서 적용 명령을 한 번 실행하세요. ID, API Key, 수집한 데이터는 유지되고 앱은 재시작하지 않아도 됩니다.' },

@@ -18,7 +18,7 @@ Docker Collector를 설치할 때 **API 요청**을 선택하면 `everyup-ebpf` 
   Docker Collector와 별도의 컨테이너로 실행됩니다. 호스트에서 허용할 수 없다면 제거하세요. 나머지
   기능은 그대로 동작합니다.
 - Observer는 컨테이너의 프로그램에만 붙습니다. 어느 프로그램이 컨테이너에서 실행 중인지 알아내기 위해 Docker 소켓을 읽습니다.
-  서버에서 직접 실행하는 앱의 API 요청을 보려면 [앱에 OpenTelemetry를 직접 연결](./monitoring-setup#direct-otel)하세요.
+  서버에서 직접 실행하는 systemd 서비스의 API 요청을 보려면 [자동 수집](./monitoring-setup#auto-collect)으로 연결하세요.
 - 기본 설정의 Observer는 쿼리 문자열, 헤더, 바디를 수집하지 않습니다. 헤더와 바디가 필요하면
   [앱에 OpenTelemetry를 연결](./otel-instrumentation)하세요.
 - 새로 시작하거나 재시작한 컨테이너는 Observer가 찾아내기 전까지 처음 몇 초의 요청이 빠질 수 있습니다.

@@ -7,6 +7,7 @@ import { getErrorMessage } from '../../../utils/errors';
 import { ApplyScope } from '../../connections/ApplyScope';
 import { APPLY_SCOPE, SIGNAL_TARGET, connectAction, connectView } from '../../connections/connectCopy';
 import { addSignals } from '../addSignals';
+import { AUTO_SETUP } from '../appSetups';
 import { AttachedSignals } from './AttachedSignals';
 import { SetupDialog } from './SetupDialog';
 
@@ -40,7 +41,7 @@ export function AttachSignalDialog({ app, signal, onClose, onIssued, onDone }: {
         ? <AttachedSignals app={attached} signals={[signal]} onChanged={setAttached} onDone={onDone} doneLabel={connectView(target)} />
         : <form onSubmit={submit}>
           <div className="modal-body space-y-item p-6">
-            <ApplyScope scope={APPLY_SCOPE.directAttach} />
+            <ApplyScope scope={app.setup === AUTO_SETUP.key && AUTO_SETUP.only?.includes(signal) ? APPLY_SCOPE.autoAttach : APPLY_SCOPE.directAttach} />
             <p className="type-body text-text"><span className="type-label">대상 앱</span> · {app.name}</p>
           </div>
           <div className="flex justify-end gap-2 border-t border-border px-6 py-4">

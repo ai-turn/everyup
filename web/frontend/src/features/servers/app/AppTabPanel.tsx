@@ -12,7 +12,7 @@ import { api, type UptimeMonitor } from '../../../services/api';
 import { monitorIncidents } from '../../api-requests/requestInsights';
 import { REJECTION_COPY } from '../../services/rejectionCopy';
 import { AppReceipts } from '../../telemetry/components/AppReceipts';
-import { SERVER_LOGS, SERVICE_QUESTIONS, languageSetup } from '../../telemetry/appSetups';
+import { AUTO_SETUP, SERVICE_QUESTIONS, collectorSignals, languageSetup } from '../../telemetry/appSetups';
 import { SERVER_LOG_RECEIPTS } from '../../telemetry/serverLogs';
 import { lastReceipt } from '../../telemetry/signals';
 import { ConnectPrompt } from '../components/ConnectPrompt';
@@ -68,17 +68,18 @@ export function AppTabPanel({ tab, app, range, token: refreshToken, traceId, onR
   const status = useAppSetupStatus(app.id, token);
   // 이 탭의 데이터를 한 번도 받지 못했다. lastSeenAt은 다른 데이터로도 갱신되므로 수신 기록을 모를 때만 쓴다.
   const awaiting = app.isActive && (status ? !lastReceipt(status.signals, signal) : !app.lastSeenAt);
-  // 로그를 앱이 아니라 서버의 Collector가 보내는 앱이다.
-  const serverLogs = tab === 'logs' && app.setup === SERVER_LOGS;
-  const receipts = awaiting ? <AppReceipts app={app} {...(serverLogs ? SERVER_LOG_RECEIPTS : languageSetup(app.setup) && { questions: ['설치 명령을 실행하거나 환경 변수를 넣고 앱을 재시작했나요?', ...SERVICE_QUESTIONS.slice(1)] })} since={app.createdAt} onReceived={onReceived} onEnabled={() => void onChanged()} /> : undefined;
-  const waiting = awaiting ? <AwaitingData lost={serverLogs ? '설치 명령을' : languageSetup(app.setup) ? '설치 명령이나 환경 변수를' : '환경 변수를'} onRotateKey={onRotateKey} receipts={receipts} /> : undefined;
+  // 이 탭의 데이터를 앱이 아니라 서버의 Collector가 보내는 앱이다.
+  const byCollector = collectorSignals(app.setup).includes(signal);
+  const collectorReceipts = app.setup === AUTO_SETUP.key ? { logHint: AUTO_SETUP.logHint, questions: SERVICE_QUESTIONS, collector: AUTO_SETUP.only } : SERVER_LOG_RECEIPTS;
+  const receipts = awaiting ? <AppReceipts app={app} {...(byCollector ? collectorReceipts : languageSetup(app.setup) && { questions: ['설치 명령을 실행하거나 환경 변수를 넣고 앱을 재시작했나요?', ...SERVICE_QUESTIONS.slice(1)] })} since={app.createdAt} onReceived={onReceived} onEnabled={() => void onChanged()} /> : undefined;
+  const waiting = awaiting ? <AwaitingData lost={byCollector ? '설치 명령을' : languageSetup(app.setup) ? '설치 명령이나 환경 변수를' : '환경 변수를'} onRotateKey={onRotateKey} receipts={receipts} /> : undefined;
   // 받던 데이터를 거절하기 시작했다(설정을 바꿨거나 연결을 중지했다). 아직 받은 적이 없으면 수신 확인이 말한다.
   const refused = awaiting ? undefined : status?.rejections.find((item) => item.signal === signal);
 
   return <>
     {refused && <div role="status" className="mb-heading flex items-start gap-2 surface-sunken px-4 py-3 type-body text-text">
       <TriangleAlert className="icon-lead text-attn-text" />
-      <p className="min-w-0 wrap-anywhere"><span className="type-label">{REJECTION_COPY[refused.reason].title}</span> <span className="text-text-muted">{REJECTION_COPY[refused.reason].action(signal, serverLogs)}</span></p>
+      <p className="min-w-0 wrap-anywhere"><span className="type-label">{REJECTION_COPY[refused.reason].title}</span> <span className="text-text-muted">{REJECTION_COPY[refused.reason].action(signal, byCollector)}</span></p>
     </div>}
     {tab === 'logs' ? <DirectServiceLogsTab incidents={monitorIncidents(app.serverId, monitors)} observedServiceId={app.id} refreshKey={token} range={range} traceId={traceId} emptyState={waiting} />
       : tab === 'traces' ? <AppTraces app={app} range={range} token={token} />
