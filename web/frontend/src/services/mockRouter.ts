@@ -14,6 +14,7 @@ import { ApiError } from '../utils/errors';
 import { mockChannels } from '../mocks/alerts/channels.mock';
 import { getDemoScenario, type MockScenario } from '../mocks/demoScenario';
 import { mockActiveMaintenance, mockMaintenanceRoute } from '../mocks/maintenance';
+import { mockVersionsRoute } from '../mocks/versions';
 import { additionalAgents, additionalDockerServices, additionalObservedServices, additionalInfrastructure, additionalMonitors } from '../mocks/demoTargets';
 import { createServiceTelemetry, telemetryTraces, telemetryQuantiles, type DemoTelemetry } from '../mocks/serviceTelemetry';
 
@@ -1808,6 +1809,10 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
   // 점검 시간(환경 설정 › 점검 시간)과 모니터의 점검 회차.
   if (endpoint.startsWith('/maintenance-windows') || /^\/services\/[^/]+\/maintenance(?:\?|$)/.test(endpoint)) {
     return mockMaintenanceRoute(endpoint, method, body, [...scenarioServers(scenario), ...scenarioDockerServers(scenario)], scenarioMonitors(scenario)) as T;
+  }
+  if (/^\/versions(?:[/?]|$)/.test(endpoint)) {
+    return mockVersionsRoute(endpoint, method, body, { servers: [...scenarioServers(scenario), ...scenarioDockerServers(scenario)].sort((a, b) => a.name.localeCompare(b.name)),
+      containers: scenarioServices(scenario), apps: scenarioObservedServices(scenario), empty: scenario === 'empty' }) as T;
   }
   // 같은 호스트 제안의 `아님`(ADR 0012). 백엔드처럼 모든 사용자에게 같다(데모에서는 이 창 안에서만).
   if (endpoint === '/same-host-dismissals') {

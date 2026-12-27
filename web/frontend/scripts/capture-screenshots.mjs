@@ -252,6 +252,7 @@ const GUIDE_SHOTS = [
   // Quick Start: 서버 추가 밀기 패널(목록 옆에 열린다)
   { name: 'server-add-panel', url: '/servers/new', clip: 'shell', width: 1280, maxHeight: 620 },
   { name: 'maintenance-windows', url: '/settings/maintenance', clip: 'content' },
+  { name: 'versions', url: '/versions', clip: 'content', maxHeight: 620 },
   { name: 'users-roles', url: '/settings/users', clip: 'content' },
   { name: 'api-tokens', url: '/settings/api-tokens', clip: 'content', maxHeight: 560 },
   { name: 'audit-log', url: '/settings/audit', clip: 'content', maxHeight: 620 },

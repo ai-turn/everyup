@@ -6,6 +6,7 @@ import { observedServicesApi } from './observedServices';
 import { serversApi } from './servers';
 import { maintenanceApi } from './maintenance';
 import { usersApi } from './users';
+import { versionsApi } from './versions';
 import { apiTokensApi } from './apiTokens';
 import { incidentsApi } from './incidents';
 
@@ -24,6 +25,7 @@ export const api = {
   ...observedServicesApi,
   ...serversApi,
   ...maintenanceApi,
+  ...versionsApi,
   ...usersApi,
   ...apiTokensApi,
   ...incidentsApi,
@@ -151,6 +153,7 @@ export type {
   MaintenanceWindow,
   MonitorMaintenance,
 } from './maintenance';
+export type { ManualVersionInput, VersionList, VersionPlace, VersionRow } from './versions';
 export type { MergeInfrastructure, SameHostDismissal, Server, ServerInput, ServerUpdate } from './servers';
 export type {
   TelemetrySignal,
