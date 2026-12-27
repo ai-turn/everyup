@@ -161,6 +161,12 @@ const obiConfig = `      discovery:
         instrumentations: [http, grpc, sql, redis, kafka, mqtt, mongo, couchbase, memcached]
         # By default OBI holds requests for 15 seconds before it sends them.
         batch_timeout: 1s
+      ebpf:
+        # Most of OBI's memory is maps whose size is set at its start. Each step below 0 halves them.
+        maps_config:
+          global_scale_factor: -2
+        # The event buffer shrinks as well. At the default of 500, OBI would wait for more than fits in it.
+        wakeup_len: 100
       attributes:
         select:
           resource:
@@ -370,7 +376,7 @@ if [ "$ebpf" = supported ] && [ ! -r /sys/kernel/btf/vmlinux ]; then
   ebpf_reason="It needs a kernel with BTF (/sys/kernel/btf/vmlinux). This server runs $kernel without it."
 fi
 # An Observer that is already installed is part of what the server uses, so replacing it needs no more.
-ebpf_memory=600
+ebpf_memory=400
 if [ "$ebpf" = supported ] && [ -z "$(docker ps -aq --filter label=com.docker.compose.service=everyup-ebpf)" ]; then
   available=$(awk '/^MemAvailable:/ { print int($2 / 1024) }' /proc/meminfo)
   if [ "${available:-$ebpf_memory}" -lt "$ebpf_memory" ]; then

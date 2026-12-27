@@ -47,7 +47,7 @@ services:
   # Discovers processes in Docker containers automatically. No app port
   # list, app image change, or app restart is required. The Docker collector stays
   # unprivileged; only this isolated observer receives the eBPF permissions.
-  # Requires Linux kernel 5.8+ (RHEL 8+) with BTF and 600 MB of available memory. Remove this service on an
+  # Requires Linux kernel 5.8+ (RHEL 8+) with BTF and 400 MB of available memory. Remove this service on an
   # unsupported host; container health, logs, events, and host metrics keep working.
   everyup-ebpf:
     image: otel/ebpf-instrument:v1.0.1

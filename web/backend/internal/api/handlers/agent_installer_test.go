@@ -185,6 +185,16 @@ func TestBuildAgentComposeKeepsObserverOffTheCollectorAndDocker(t *testing.T) {
 	if !strings.Contains(compose, "          - open_ports: \"1-65535\"\n            container_name: \"*\"\n") {
 		t.Fatal("the observer does not look at processes again when a port opens")
 	}
+	// Smaller maps with the default wakeup_len lose requests from 200 a second on. Both kinds of server need the pair.
+	server, err := os.ReadFile("collector_install.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, config := range map[string]string{"Docker": compose, "Linux": string(server)} {
+		if !strings.Contains(config, "global_scale_factor: -2\n") || !strings.Contains(config, "wakeup_len: 100\n") {
+			t.Fatalf("%s: the map size and wakeup_len belong together", name)
+		}
+	}
 	// Without it, running the installer again leaves the observer on its old configuration.
 	if !strings.Contains(compose, "    labels:\n      everyup.obi-config: \"") {
 		t.Fatal("the observer service does not change with its configuration")
