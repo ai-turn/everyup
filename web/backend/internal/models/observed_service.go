@@ -18,6 +18,15 @@ type AppSetup string
 // install command and has no environment variables.
 const AppSetupServerLogs AppSetup = "server-logs"
 
+// The languages: these apps can be connected with one command where they run as a service.
+const (
+	AppSetupNode   AppSetup = "node"
+	AppSetupPython AppSetup = "python"
+	AppSetupJava   AppSetup = "java"
+	AppSetupDotnet AppSetup = "dotnet"
+	AppSetupGo     AppSetup = "go"
+)
+
 // ObservedService is an application or workload that can receive telemetry
 // without an Agent. Agent-discovered services continue to use AgentService
 // until their identity migration is completed.

@@ -97,7 +97,7 @@ function NothingArrived({ questions, signal, check }: { questions?: string[]; si
  * 직접 연결(앱, OpenTelemetry Collector)의 수신 확인. 무엇이 왔는지, 거절했다면 이유와 할 일, 2분이 지나도 오지 않으면 확인할 것을 보인다.
  * 누가 보냈는지 모르는 거절(키가 틀리거나 없음)은 이 앱에서 온 것이 하나도 없을 때만 보인다. 서버가 관리자에게만 보낸다.
  */
-export function TelemetryReceiptStatus({ path, expected, hints, note, heading, since, questions, check = {}, onReceived, enableAction }: {
+export function TelemetryReceiptStatus({ path, expected, hints, note, heading, since, questions, collector = false, check = {}, onReceived, enableAction }: {
   path: string;
   expected: string[];
   hints?: Record<string, string>;
@@ -105,8 +105,10 @@ export function TelemetryReceiptStatus({ path, expected, hints, note, heading, s
   heading?: 'h3' | 'h4' | null;
   /** 기다리기 시작한 시각(앱을 만든 시각). 없으면 화면을 연 때다. */
   since?: string;
-  /** 서버의 OpenTelemetry Collector가 보내는 연결(서버 로그, 인프라)에서 확인할 것. 없으면 앱이 보내는 연결이고, 환경 변수와 프로토콜을 말한다. */
+  /** 명령으로 연결한 앱이나 서버에서 확인할 것. 없으면 환경 변수를 직접 넣은 앱이고, 프로토콜도 말한다. */
   questions?: string[];
+  /** 서버의 OpenTelemetry Collector가 보내는 연결(서버 로그, 인프라)이다. */
+  collector?: boolean;
   check?: CheckContext;
   /** 기다리던 데이터의 첫 수신. 데이터마다 한 번이다. */
   onReceived?: () => void;
@@ -126,7 +128,7 @@ export function TelemetryReceiptStatus({ path, expected, hints, note, heading, s
   }, [data, received, onReceived]);
 
   // 서버 로그로 연결한 앱도 로그가 아닌 데이터는 앱이 보낸다.
-  const fromCollector = (signal: string) => Boolean(questions) && (signal === 'logs' || expected[0] === 'infrastructure');
+  const fromCollector = (signal: string) => collector && (signal === 'logs' || expected[0] === 'infrastructure');
   const rejections = data?.rejections ?? [];
   const notes = Object.fromEntries(rejections.map(({ signal, reason, at }) => {
     const copy = REJECTION_COPY[reason];
@@ -138,7 +140,7 @@ export function TelemetryReceiptStatus({ path, expected, hints, note, heading, s
   return <ReceiptPanel signals={data?.signals ?? []} expected={expected} error={error} note={note} heading={heading} hints={hints} notes={notes}>
     {extra.length > 0 && <ul className="space-y-label type-body">{extra.map(signal => <li key={signal} className="space-y-intra"><p className="text-text">{labels[signal] ?? signal}</p>{notes[signal]}</li>)}</ul>}
     {strangers.length > 0 && <ul className="space-y-label type-body">{strangers.map(({ source, reason, at }) => <li key={source}>
-      <Problem at={at} title={`${source}에서 보낸 데이터를 거부했습니다`}>{questions && reason === 'missing_key' ? COLLECTOR_MISSING_KEY : UNIDENTIFIED_COPY[reason]}</Problem>
+      <Problem at={at} title={`${source}에서 보낸 데이터를 거부했습니다`}>{collector && reason === 'missing_key' ? COLLECTOR_MISSING_KEY : UNIDENTIFIED_COPY[reason]}</Problem>
     </li>)}</ul>}
     {data && late && nothing && rejections.length === 0 && <NothingArrived questions={questions} signal={expected[0] === 'infrastructure' ? 'metrics' : expected[0]} check={check} />}
   </ReceiptPanel>;

@@ -98,6 +98,7 @@ export function InfrastructureCollectorSetupResult({
         path={`/infrastructure-resources/${setup.id}/setup-status`}
         expected={['infrastructure']}
         note={installer ? '명령이 끝나면 30초 안에 첫 메트릭이 들어옵니다. 수신 여부는 5초마다 자동으로 확인합니다.' : 'OpenTelemetry Collector를 실행하면 30초 안에 첫 메트릭이 들어옵니다. 수신 여부는 5초마다 자동으로 확인합니다.'}
+        collector
         questions={installer ? INSTALL_QUESTIONS : ['실행 명령이 오류 없이 끝났나요?', 'everyup-collector 컨테이너가 실행 중인가요?', '연결할 서버에서 EveryUp 주소에 접속할 수 있나요?']}
         check={{ endpoint: address.endpoint, apiKey: setup.apiKey, os: mode === 'windows' ? 'windows' : 'unix' }}
       />

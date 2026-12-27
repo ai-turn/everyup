@@ -249,7 +249,7 @@ const VALUE_LABEL: Record<string, Record<string, string>> = {
   keywordMode: { contains: '포함', absent: '미포함' },
   scheduleType: { interval: '일정 간격', cron: 'Cron 식' },
   adapter: { 'everyup-agent': 'Docker Collector', 'otel-collector': 'OpenTelemetry Collector' },
-  setup: { 'server-logs': '로그 파일 · 시스템 로그' },
+  setup: { 'server-logs': '로그 파일 · 시스템 로그', node: 'Node.js', python: 'Python', java: 'Java', dotnet: '.NET', go: 'Go' },
   // 상태 페이지(v1.5.0)의 옛 기록
   theme: { visitor: '방문자 설정', light: '라이트', 'dark': '다크' },
 };

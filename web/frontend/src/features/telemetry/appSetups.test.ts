@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { APP_SETUPS, checkCommand, envText } from './appSetups';
+import { APP_SETUPS, checkCommand, envText, languageSetup, runMethods, serviceNameError } from './appSetups';
 
 const value = { name: 'orders-api', endpoint: 'https://monitor.example.com/api/v1/otlp', apiKey: 'test-key', signals: ['traces', 'logs', 'metrics'] };
 
@@ -34,6 +34,21 @@ it('checks the address with the real curl on Windows', () => {
   expect(checkCommand({ endpoint: value.endpoint, apiKey: 'test-key', signal: 'logs', os: 'windows' })).toBe(
     "curl.exe -i -X POST -H 'Authorization: Bearer test-key' https://monitor.example.com/api/v1/otlp/v1/logs");
   expect(checkCommand({ endpoint: value.endpoint, signal: 'logs', os: 'unix' })).toMatch(/^curl -i .*<API Key>/);
+});
+
+it('offers only the ways to run an app that work for its language and system', () => {
+  const methods = (key: string, os: 'unix' | 'windows') => runMethods(APP_SETUPS.find(setup => setup.key === key)!, os).map(item => item.value);
+  expect(methods('node', 'unix')).toEqual(['systemd', 'terminal']);
+  expect(methods('node', 'windows')).toEqual(['windows', 'terminal']);
+  expect(methods('dotnet', 'windows')).toEqual(['windows', 'iis', 'terminal']);
+  expect(methods('otel', 'unix')).toEqual(['terminal']);
+  expect([languageSetup('java')?.label, languageSetup('server-logs'), languageSetup(undefined)]).toEqual(['Java', undefined, undefined]);
+});
+
+it('takes a systemd unit name but leaves Windows names, which may have spaces, to the server', () => {
+  for (const name of ['orders-api', 'app@1.service']) expect(serviceNameError(name, 'systemd')).toBeUndefined();
+  for (const name of ['orders api', '-x', '/etc/x']) expect(serviceNameError(name, 'systemd')).toBeDefined();
+  expect(serviceNameError('Orders API', 'windows')).toBeUndefined();
 });
 
 it('asks for the environment in every setup of an app', () => {

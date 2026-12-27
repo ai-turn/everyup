@@ -47,7 +47,7 @@ export function AppConnectDialog({ serverId, serverName, apps, onOpenInstrumenta
         : result.kind === 'created'
           ? result.setup.key === SERVER_LOGS
             ? <ServerLogSteps app={result.app} onAppChanged={update} onDone={key.guard(open)} doneLabel="앱 보기" onKeyCopied={key.markCopied} />
-            : <AppSetupSteps app={result.app} setup={result.setup} onAppChanged={update} onDone={key.guard(open)} onKeyCopied={key.markCopied} />
+            : <AppSetupSteps app={result.app} setup={result.setup} onAppChanged={update} onDone={key.guard(open)} doneLabel="앱 보기" onKeyCopied={key.markCopied} />
           : <AttachedSignals app={result.app} signals={result.signals} onChanged={update} onDone={open} doneLabel="앱 보기" />}</div>
     </SetupDialog>
   );
