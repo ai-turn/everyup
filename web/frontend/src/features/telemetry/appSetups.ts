@@ -55,6 +55,7 @@ import (
 	"go.opentelemetry.io/contrib/exporters/autoexport"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/log/global"
+	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/sdk/log"
 	"go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/trace"
@@ -77,6 +78,7 @@ func setupOTel(ctx context.Context) (stop func(), err error) {
 	mp := metric.NewMeterProvider(metric.WithReader(metrics))
 	batch := log.NewBatchProcessor(logs)
 	lp := log.NewLoggerProvider(log.WithProcessor(batch))
+	otel.SetTextMapPropagator(propagation.TraceContext{})
 	otel.SetTracerProvider(tp)
 	otel.SetMeterProvider(mp)
 	global.SetLoggerProvider(lp)
