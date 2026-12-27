@@ -579,9 +579,10 @@ check_not_instrumented() {
     node)
       script=$(tr '\0' '\n' <"$proc_dir/$app_pid/cmdline" | sed 1d | grep -v '^-' | head -n 1)
       case "$script" in /*) ;; *) script=$folder/$script ;; esac
-      if [ -f "$script" ]; then folder=$(dirname "$script"); fi
+      # A package that starts the app, such as next or nest, has the app's code where it runs.
+      case "$script" in */node_modules/*) ;; *) if [ -f "$script" ]; then folder=$(dirname "$script"); fi ;; esac
       check_sentry "$folder"
-      pattern="@opentelemetry/(sdk-|auto-instrumentations-node)|['\"](dd-trace|newrelic|elastic-apm-node|skywalking-backend-js|pinpoint-node-agent|whatap)['\"/]"
+      pattern="@opentelemetry/(sdk-|auto-instrumentations-node)|@vercel/otel|['\"](dd-trace|newrelic|elastic-apm-node|skywalking-backend-js|pinpoint-node-agent|whatap)['\"/]"
       ;;
     python) pattern="opentelemetry\.sdk|(import|from) +(ddtrace|newrelic|elasticapm|scout_apm|whatap)|['\"]elasticapm\." ;;
     java)

@@ -279,7 +279,14 @@ foreach ($case in @{ Slow = 250; Pids = { 7 }; Works = $true; Within = 280 }, @{
     }
 }
 # The worker of a pool loads .NET Framework for a site without .NET as well.
-Add-Type 'namespace EveryUp { public static class ProcessReader { public static string[] Modules(int id) { return new[] { @"C:\Windows\clr.dll" }; } } }'
+Add-Type 'namespace EveryUp { public static class ProcessReader { public static string[] Modules(int id) { return new[] { @"C:\Windows\clr.dll" }; } public static string Folder(int id) { return @"C:\shop\"; } } }'
+# Next.js and NestJS start from a package. The app's own code is where it runs.
+Test-Installer 'an app that a package starts' {} {
+    $env:windir = 'C:\Windows'
+    $start = Join-Path $installDir 'node_modules/next/start.js'
+    New-Item -Force $start | Out-Null
+    (Get-AppFolder @{ Language = 'node' } @{ ProcessId = 7; Name = 'node.exe'; CommandLine = "node `"$start`" start" }) -eq 'C:\shop'
+}
 foreach ($case in @{ File = 'index.html'; Runs = $false }, @{ File = 'default.aspx'; Runs = $true }) {
     Test-Installer "a site with $($case.File)" {} {
         $folder = Join-Path $installDir 'site'
