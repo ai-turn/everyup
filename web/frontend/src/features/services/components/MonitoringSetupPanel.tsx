@@ -35,7 +35,7 @@ const capabilityReasons: Record<string, string> = {
   unsupported_kernel: 'Linux 커널 5.8 이상이 필요합니다(RHEL 계열은 RHEL 8 이상). 대신 컨테이너의 상세 수집을 설정하거나 앱에 OpenTelemetry를 연결하세요. 나머지 수집은 계속됩니다.',
   btf_missing: '커널에 BTF 정보가 없어 사용할 수 없습니다. 대신 컨테이너의 상세 수집을 설정하거나 앱에 OpenTelemetry를 연결하세요. 나머지 수집은 계속됩니다.',
   docker_required: '컨테이너 상태 수집을 함께 켜야 합니다',
-  observer_not_installed: "eBPF Observer가 설치되지 않았습니다. 사용 가능한 메모리를 600MB 이상 확보한 뒤 '다시 설치'에서 받은 명령을 실행하세요. 나머지 수집은 계속됩니다.",
+  observer_not_installed: "eBPF Observer가 설치되지 않았습니다. 사용 가능한 메모리를 400MB 이상 확보한 뒤 '다시 설치'에서 받은 명령을 실행하세요. 나머지 수집은 계속됩니다.",
   observer_not_running: 'eBPF Observer가 실행 중이 아닙니다. 서버에서 docker logs everyup-ebpf로 원인을 확인하세요.',
   automatic_tracing_unavailable: '먼저 API 요청 자동 수집이 동작해야 합니다',
   not_enabled: '선택 기능이 꺼져 있습니다. API 요청 수집은 계속됩니다.',

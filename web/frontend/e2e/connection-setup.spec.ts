@@ -229,7 +229,7 @@ test('a systemd service is connected without changing or restarting the app', as
   await connect.getByRole('button', { name: 'Go', exact: true }).click();
   await expect(connect.getByText('자동 수집을 선택하면', { exact: false })).toBeVisible();
   await connect.getByRole('button', { name: '자동 수집', exact: true }).click();
-  await expect(connect.getByText('1000MB', { exact: false })).toBeVisible();
+  await expect(connect.getByText('600MB', { exact: false })).toBeVisible();
   await expect(connect.getByRole('checkbox', { name: '메트릭', exact: true })).toHaveCount(0);
   await expect(connect.getByRole('checkbox', { checked: true })).toHaveCount(2);
   await connect.getByRole('checkbox', { name: 'API 요청', exact: true }).uncheck();
