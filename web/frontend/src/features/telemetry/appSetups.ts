@@ -13,7 +13,7 @@ export const forOs = (text: string | PerOs, os: SetupOs) => typeof text === 'str
 /** 연결 화면의 한 단계. `수신 확인`은 모든 선택지의 마지막 단계라 목록에 적지 않는다. */
 export type SetupStep =
   /** 복사해 실행하거나 붙여 넣는 글. files가 둘이면 파일 이름마다 한 상자다. */
-  | { kind: 'code'; title: string; blocks: { label: string; text: string | PerOs }[]; note?: string }
+  | { kind: 'code'; title: string; blocks: { label: string; text: string | PerOs }[]; note?: string | PerOs }
   /** 이름·주소·형식·키. 바닥의 `환경 변수 복사`가 같은 값을 복사한다. */
   | { kind: 'env'; note: string | PerOs; keepExisting?: boolean };
 
@@ -38,7 +38,7 @@ const SERVICES: AppSetup['services'] = { unix: ['systemd'], windows: ['windows']
 
 const NEW_ENV: SetupStep = { kind: 'env', note: { unix: '앱 폴더의 .env 파일에 넣으세요.', windows: '앱을 실행할 PowerShell 창에 붙여 넣으세요.' } };
 
-const install = (text: string | PerOs): SetupStep => ({ kind: 'code', title: '설치', blocks: [{ label: '설치 명령', text }] });
+const install = (text: string | PerOs, note?: string | PerOs): SetupStep => ({ kind: 'code', title: '설치', blocks: [{ label: '설치 명령', text }], note });
 /** Linux·macOS는 .env를 읽은 셸에서, Windows는 환경 변수를 붙여 넣은 창에서 시작한다. */
 const run = (command: string | PerOs, note?: string): SetupStep => ({
   kind: 'code', title: '실행', blocks: [{ label: '실행 명령', text: { unix: `set -a; . ./.env; set +a\n${forOs(command, 'unix')}`, windows: forOs(command, 'windows') } }], note,
@@ -46,7 +46,8 @@ const run = (command: string | PerOs, note?: string): SetupStep => ({
 
 const JAVA_AGENT = 'https://github.com/open-telemetry/opentelemetry-java-instrumentation/releases/latest/download/opentelemetry-javaagent.jar';
 
-const DOTNET_AGENT = 'https://github.com/open-telemetry/opentelemetry-dotnet-instrumentation/releases/latest/download';
+/** .NET 8·9를 지원하는 마지막 판. 다음 판부터는 .NET 10 이상만 지원하고, 이 판은 .NET 11을 지원하지 않는다. */
+const DOTNET_AGENT = 'https://github.com/open-telemetry/opentelemetry-dotnet-instrumentation/releases/download/v1.19.1';
 
 const GO_SETUP = `package main
 
@@ -187,9 +188,9 @@ export const APP_SETUPS: readonly AppSetup[] = [
     key: 'dotnet', label: '.NET', services: { unix: ['systemd'], windows: ['windows', 'iis'] },
     steps: [
       install({
-        unix: `curl -fsSL ${DOTNET_AGENT}/otel-dotnet-auto-install.sh | bash`,
+        unix: `curl -fsSL ${DOTNET_AGENT}/otel-dotnet-auto-install.sh | SKIP_RELEASE_VERIFICATION=true bash`,
         windows: `curl.exe -LO ${DOTNET_AGENT}/OpenTelemetry.DotNet.Auto.psm1\nImport-Module .\\OpenTelemetry.DotNet.Auto.psm1\nInstall-OpenTelemetryCore -SkipReleaseVerification`,
-      }),
+      }, { unix: '.NET 11 앱은 v1.19.1을 v1.21.0으로 바꾸세요.', windows: '관리자 권한으로 연 PowerShell에서 실행하세요. .NET 11 앱은 v1.19.1을 v1.21.0으로 바꾸세요.' }),
       NEW_ENV,
       run({
         unix: '. ~/.otel-dotnet-auto/instrument.sh\ndotnet app.dll',

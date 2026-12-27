@@ -168,7 +168,7 @@ everything and shows why. OpenTelemetry is downloaded from the internet.
 | .NET | .NET 8 or later, .NET Framework 4.6.2 or later. Self-contained apps are not supported. |
 
 - You do not need to run the command again after deploying a new version of the app. Run it again after changing the
-  version of Node.js or Python itself. If you closed the dialog, **API Key 재발급** (Reissue API Key) gives you the
+  version of Node.js, Python, or .NET itself. If you closed the dialog, **API Key 재발급** (Reissue API Key) gives you the
   command again.
 - The versions of the packages a Python app already has do not change. Packages in the EveryUp folder are used only when
   the app does not have them.

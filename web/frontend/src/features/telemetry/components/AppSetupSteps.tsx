@@ -56,7 +56,7 @@ export function AppSetupSteps({ app, setup, onAppChanged, onDone, doneLabel, onK
   const addressField = (!address.saved || !address.valid) && <ConnectionAddressField address={address} hint="앱이 접속할 EveryUp 주소입니다. 앱이 있는 서버에서 접속할 수 있는 주소를 입력하세요." />;
   const step = (item: SetupStep) => {
     if (item.kind === 'code') return <div className="space-y-heading">
-      {item.note && <p className="type-body text-text-muted">{item.note}</p>}
+      {item.note && <p className="type-body text-text-muted">{forOs(item.note, os)}</p>}
       {item.blocks.map(block => <div key={block.label} className="space-y-label">
         {item.blocks.length > 1 && <p className="font-mono type-caption text-text-muted">{block.label}</p>}
         <SecretBox value={forOs(block.text, os)} label={block.label} toastMessage={`${block.label} 복사됨`} />
