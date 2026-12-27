@@ -123,6 +123,13 @@ send() {
   curl -sS --fail --retry 3 --max-time 120 -K "$settings" -H 'Content-Type: text/plain' --data-binary "@$work/list" -o /dev/null
 }
 
+# put <file> <mode>: writes standard input. A file made here gets the folder's SELinux label; one that is copied from
+# the temporary folder can keep its own, and then systemd may not read it.
+put() {
+  cat >"$1"
+  chmod "$2" "$1"
+}
+
 files() { printf '%s\n' "$program" "$settings" "$units_dir/$name.service" "$units_dir/$name.timer"; }
 
 install_timer() {
@@ -137,10 +144,9 @@ install_timer() {
   changed=true
   # Everyone may look into these folders, and only root can change them.
   install -d -m 755 "${program%/*}" "${settings%/*}"
-  install -m 755 "$0" "$program"
-  printf '# Written by the EveryUp install command. It holds the API key.\nurl = "%s/api/v1/inventory"\nheader = "Authorization: Bearer %s"\n' "$base_url" "$key" >"$work/settings"
-  install -m 600 "$work/settings" "$settings"
-  cat >"$work/service" <<UNIT
+  put "$program" 755 <"$0"
+  printf '# Written by the EveryUp install command. It holds the API key.\nurl = "%s/api/v1/inventory"\nheader = "Authorization: Bearer %s"\n' "$base_url" "$key" | put "$settings" 600
+  put "$units_dir/$name.service" 644 <<UNIT
 # Written by the EveryUp install command.
 [Unit]
 Description=Send the versions of installed programs to EveryUp
@@ -161,7 +167,7 @@ ProtectSystem=full
 ProtectHome=read-only
 UNIT
   # Less than an hour, so that an update shows within one.
-  cat >"$work/timer" <<UNIT
+  put "$units_dir/$name.timer" 644 <<UNIT
 # Written by the EveryUp install command.
 [Unit]
 Description=Send the versions of installed programs to EveryUp
@@ -173,8 +179,6 @@ OnUnitActiveSec=50min
 [Install]
 WantedBy=timers.target
 UNIT
-  install -m 644 "$work/service" "$units_dir/$name.service"
-  install -m 644 "$work/timer" "$units_dir/$name.timer"
   systemctl daemon-reload
   since=$(date +%s)
   if ! systemctl start "$name.service"; then
