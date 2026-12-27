@@ -30,6 +30,7 @@ item() { printf '%s\t%s\t%s\n' "$1" "$2" "$3"; }
 list_system() (
   set +u
   for file in "$root/etc/os-release" "$root/usr/lib/os-release"; do
+    # shellcheck disable=SC1090,SC2153 # it sets NAME, ID and VERSION
     if [ -r "$file" ]; then . "$file"; break; fi
   done
   # VERSION has the point release that VERSION_ID leaves out, except on Debian.

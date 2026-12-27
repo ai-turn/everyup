@@ -39,7 +39,7 @@ own page. Overview and alerts cover both paths per server.
 | Infrastructure | Host CPU, memory, disk, and network trends | [Connect infrastructure through an OpenTelemetry Collector](./monitoring-setup#direct-otel) or enable the Docker Collector's infrastructure collection |
 | Container state | Discovered containers, their running state and check results | Enable the Docker Collector's container state collection |
 | Notifications | Rules, channels, delivery results | [Add a notification channel](./notifications). The **서버 데이터 수신 끊김** (No data from server) and **컨테이너 장애** (Container down) rules are on from the start. |
-| Versions | Versions of the programs your servers, containers and apps use | [A Docker Collector or an app's OpenTelemetry connection](./versions#collected). Enter other versions by hand. |
+| Versions | Versions of the programs your servers, containers and apps use | [A Docker Collector, an infrastructure connection, or an app's OpenTelemetry connection](./versions#collected). Enter other versions by hand. |
 
 Compare API request trends with last week when historical data exists. Containers also
 show deployment and restart events. **p95 response time** means 95% of measured requests finished within

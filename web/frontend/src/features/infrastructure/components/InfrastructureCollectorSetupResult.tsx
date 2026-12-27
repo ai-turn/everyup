@@ -61,7 +61,7 @@ export function InfrastructureCollectorSetupResult({
         <SegmentedControl options={RUN_MODES} value={mode} onChange={setMode} ariaLabel="OpenTelemetry Collector 실행 방법" />
         <p className="type-body text-text-muted">
           {installer
-            ? `${installer.how} OpenTelemetry Collector를 설치하고, 서버를 다시 시작해도 계속 실행되게 합니다.`
+            ? `${installer.how} OpenTelemetry Collector를 설치하고, 서버를 다시 시작해도 계속 실행되게 합니다. 서버에 설치된 프로그램의 버전도 함께 수집합니다.`
             : 'Docker가 있는 Linux 서버에 아래 설정을 otelcol-contrib.yaml로 저장하고, 같은 폴더에서 실행 명령을 실행하세요. 호스트의 /를 읽기 전용으로 마운트해 컨테이너가 아닌 호스트를 측정합니다.'}
         </p>
       </div>

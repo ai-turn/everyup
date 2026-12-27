@@ -31,10 +31,10 @@ test('a search also finds packages, and an empty result says what it cannot know
   const silent = page.getByRole('list', { name: '버전을 보내지 않아 확인할 수 없는 서버' });
   await expect(silent.getByRole('listitem')).toHaveCount(3);
   await page.getByRole('button', { name: /곳 더 보기$/ }).click();
-  await silent.getByRole('link', { name: 'edge-host-01' }).click();
-  await expect(page).toHaveURL(/\/servers\/server_mock_edge_host_01$/);
+  await silent.getByRole('link', { name: 'Mail relay' }).click();
+  await expect(page).toHaveURL(/\/servers\/server_mock_mail_relay$/);
   await page.getByRole('link', { name: '버전 보기' }).click();
-  await expect(page).toHaveURL(/\/versions\?server=server_mock_edge_host_01$/);
+  await expect(page).toHaveURL(/\/versions\?server=server_mock_mail_relay$/);
 });
 
 test('an admin enters, changes and deletes a version by hand', async ({ page }) => {
