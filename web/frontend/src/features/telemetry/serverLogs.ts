@@ -1,4 +1,5 @@
 import { INSTALL_QUESTIONS, type LogSources } from '../infrastructure/collectorCommands';
+import { COLLECTED_FROM_NOW, SERVER_LOGS, collectorSignals } from './appSetups';
 
 export type LogOs = 'linux' | 'windows';
 export type LogKind = LogSources['kind'];
@@ -14,9 +15,9 @@ export const LOG_ENCODINGS = [{ value: 'utf-8', label: 'UTF-8' }, { value: 'euc-
 
 /** 서버 로그로 연결한 앱의 수신 확인에 보일 말. */
 export const SERVER_LOG_RECEIPTS = {
-  logHint: '명령을 실행한 뒤에 기록된 로그부터 수집합니다.',
+  logHint: COLLECTED_FROM_NOW,
   questions: INSTALL_QUESTIONS,
-  collector: true,
+  collector: collectorSignals(SERVER_LOGS),
 };
 
 /** 한 줄에 하나씩 적은 이름. */

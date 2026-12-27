@@ -43,7 +43,8 @@ export function AppConnectForm({ serverId, serverName, apps, onOpenInstrumentati
   const signalsRef = useRef<HTMLDivElement>(null);
 
   const setup = APP_SETUPS.find(item => item.key === setupKey) ?? APP_SETUPS[0];
-  const wanted = setup.only ?? signals;
+  const offered = setup.only ?? APP_SIGNALS;
+  const wanted = offered.length === 1 ? offered : offered.filter(signal => signals.includes(signal));
 
   const existing = name.trim() ? apps.find(app => sameName(app.name, name)) : undefined;
   const missing = existing?.isActive ? APP_SIGNALS.filter(signal => !existing.signals.includes(signal)) : [];
@@ -102,13 +103,13 @@ export function AppConnectForm({ serverId, serverName, apps, onOpenInstrumentati
           </div>
         </div>
 
-        <Field label="연결 방법">
+        <Field label="연결 방법" hint={setup.about}>
           <SegmentedControl options={APP_SETUPS.map(({ key, label }) => ({ value: key, label }))} value={setupKey} onChange={setSetupKey} size="md" ariaLabel="연결 방법" />
         </Field>
 
-        {!setup.only && <Field label="받을 데이터" error={signalError}>
+        {offered.length > 1 && <Field label="받을 데이터" error={signalError}>
           <div ref={signalsRef} role="group" aria-label="받을 데이터" className="flex flex-wrap gap-x-6">
-            {APP_SIGNALS.map(signal => <label key={signal} className="flex min-h-11 cursor-pointer items-center gap-2 type-body text-text sm:min-h-8">
+            {offered.map(signal => <label key={signal} className="flex min-h-11 cursor-pointer items-center gap-2 type-body text-text sm:min-h-8">
               <input type="checkbox" className="h-4 w-4 shrink-0 cursor-pointer accent-accent" checked={signals.includes(signal)}
                 onChange={event => { setSignalError(undefined); setSignals(current => APP_SIGNALS.filter(item => item === signal ? event.target.checked : current.includes(item))); }} />
               {signalLabel(signal)}

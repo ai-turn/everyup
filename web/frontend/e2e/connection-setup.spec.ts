@@ -221,6 +221,55 @@ test('an app connected through server logs gets the same steps when its key is r
   await expect(reissued).toHaveCount(0);
 });
 
+test('a systemd service is connected without changing or restarting the app', async ({ page }) => {
+  await page.goto(LOGS_TAB);
+  await page.getByRole('button', { name: '앱 연결', exact: true }).click();
+  const connect = page.getByRole('dialog', { name: '앱 연결' });
+  await connect.getByLabel('앱 이름').fill('billing');
+  await connect.getByRole('button', { name: 'Go', exact: true }).click();
+  await expect(connect.getByText('자동 수집을 선택하면', { exact: false })).toBeVisible();
+  await connect.getByRole('button', { name: '자동 수집', exact: true }).click();
+  await expect(connect.getByText('1000MB', { exact: false })).toBeVisible();
+  await expect(connect.getByRole('checkbox', { name: '메트릭', exact: true })).toHaveCount(0);
+  await expect(connect.getByRole('checkbox', { checked: true })).toHaveCount(2);
+  await connect.getByRole('checkbox', { name: 'API 요청', exact: true }).uncheck();
+  await connect.getByRole('button', { name: '연결', exact: true }).click();
+  await expect(connect.getByLabel('서비스 이름')).toBeFocused();
+  await expect(connect.getByText('앱은 재시작하지 않습니다.', { exact: false })).toBeVisible();
+  await expect(connect.getByRole('button', { name: 'Windows', exact: true })).toHaveCount(0);
+  await connect.getByLabel('서비스 이름').fill('billing');
+  await expect(connect.getByRole('group', { name: '설치 명령', exact: true })).toContainText(/sudo sh -s -- '\S+' auto \S+ 'billing' 'billing' logs$/);
+  await copySecret(connect.getByRole('button', { name: '설치 명령 복사', exact: true }));
+  await connect.getByRole('button', { name: '앱 보기', exact: true }).click();
+  await expect(connect).toHaveCount(0);
+
+  await page.getByRole('tabpanel').getByRole('button', { name: 'API Key 재발급', exact: true }).click();
+  const confirm = page.getByRole('dialog', { name: /재발급할까요/ });
+  await expect(confirm).toContainText('이 앱의 로그는 서버에 보관되고');
+  await confirm.getByRole('button', { name: 'API Key 재발급', exact: true }).click();
+  const reissued = page.getByRole('dialog', { name: 'API Key 재발급', exact: true });
+  await reissued.getByLabel('서비스 이름').fill('billing');
+  await expect(reissued.getByRole('group', { name: '설치 명령', exact: true })).toContainText(/ auto \S+ 'billing' /);
+  await copySecret(reissued.getByRole('button', { name: '설치 명령 복사', exact: true }));
+  await reissued.getByRole('button', { name: '완료', exact: true }).click();
+  await expect(reissued).toHaveCount(0);
+
+  // API 요청은 서버의 명령으로 더하고, 메트릭은 앱에 설정해야 한다.
+  await page.getByRole('tab', { name: /^API 요청/ }).click();
+  await page.getByRole('button', { name: 'API 요청 연결', exact: true }).first().click();
+  const attach = page.getByRole('dialog', { name: 'API 요청 연결' });
+  await expect(attach.getByText('이 앱만 · 변경 명령 1회 실행')).toBeVisible();
+  await attach.getByRole('button', { name: '연결', exact: true }).click();
+  await expect(attach.getByRole('group', { name: '변경 명령' })).toContainText(/^curl .* signals \S+ traces,logs/);
+  await attach.getByRole('button', { name: 'API 요청 보기', exact: true }).click();
+  await page.getByRole('tab', { name: /^메트릭/ }).click();
+  await page.getByRole('button', { name: '메트릭 연결', exact: true }).first().click();
+  const metrics = page.getByRole('dialog', { name: '메트릭 연결' });
+  await metrics.getByRole('button', { name: '연결', exact: true }).click();
+  await expect(metrics.getByText('앱에 OpenTelemetry를 설정해야 들어옵니다.', { exact: false })).toBeVisible();
+  await expect(metrics.getByRole('group', { name: '변경 명령' })).toHaveCount(0);
+});
+
 // Docker Collector는 서버에 속한다(ADR 0012). 그 서버의 연결 대화 상자는 같은 서버 안의 일로 안내한다(연결 진입점 D1-A).
 test('the connection dialogs of a Docker server point at its own Docker Collector', async ({ page }) => {
   // staging-api의 Docker Collector는 기본 수집(컨테이너 상태, 로그)이라 인프라와 API 요청을 모으지 않는다.

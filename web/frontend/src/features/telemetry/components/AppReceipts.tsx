@@ -15,7 +15,7 @@ export function AppReceipts({ app, signals = app.signals, logHint, questions, co
   signals?: string[];
   logHint?: string;
   questions?: string[];
-  collector?: boolean;
+  collector?: readonly string[];
   heading?: 'h3' | 'h4' | null;
   since?: string;
   check?: CheckContext;

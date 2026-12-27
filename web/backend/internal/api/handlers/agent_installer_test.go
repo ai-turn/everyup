@@ -199,7 +199,7 @@ func TestBuildAgentComposeKeepsObserverOffTheServersOwnPrograms(t *testing.T) {
 	if strings.Contains(observer, "containers_only") || strings.Count(observer, "            container_name: \"*\"\n") != 2 {
 		t.Fatal("the observer selects processes that Docker does not know")
 	}
-	for _, expected := range []string{"    cgroup: private\n", "    stop_grace_period: 60s\n", "      - /var/run/docker.sock:/var/run/docker.sock:ro\n"} {
+	for _, expected := range []string{"    cgroup: private\n", "    stop_grace_period: 60s\n", "    oom_score_adj: 1000\n", "      - /var/run/docker.sock:/var/run/docker.sock:ro\n"} {
 		if !strings.Contains(observer, expected) {
 			t.Fatalf("the observer cannot tell containers apart without %q", expected)
 		}

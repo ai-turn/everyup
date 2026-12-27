@@ -12,6 +12,7 @@ import (
 	"github.com/aiturn/everyup/internal/models"
 	"github.com/aiturn/everyup/internal/rejection"
 	collectorlogspb "go.opentelemetry.io/proto/otlp/collector/logs/v1"
+	collectortracepb "go.opentelemetry.io/proto/otlp/collector/trace/v1"
 	collectormetricspb "go.opentelemetry.io/proto/otlp/collector/metrics/v1"
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
@@ -231,6 +232,11 @@ func TestReissuedKeyOfServerLogsAsksTheCollectorToWait(t *testing.T) {
 		t.Helper()
 		_, result := ts.doRequest(t, "POST", "/api/v1/observed-services/"+id+"/rotate-key", nil, auth...)
 		return decodeApp(t, result)
+	}
+	outside := mustCreateApp(t, ts, auth, map[string]interface{}{"name": "shop", "signals": []string{"traces", "logs"}, "setup": "auto"})
+	rotate(outside.ID)
+	if status := postOTLPStatus(t, ts, "/api/v1/otlp/v1/traces", outside.ApiKey, &collectortracepb.ExportTraceServiceRequest{}); status != 503 {
+		t.Fatalf("requests with a key from before: %d, want 503", status)
 	}
 	app := mustCreateApp(t, ts, auth, map[string]interface{}{"name": "nginx", "signals": []string{"logs"}, "setup": "server-logs"})
 	path := "/api/v1/observed-services/" + app.ID
