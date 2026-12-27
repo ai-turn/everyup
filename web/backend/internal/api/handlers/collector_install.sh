@@ -1004,6 +1004,16 @@ change_signals() {
   done
 }
 
+# The 버전 screen's list has a script and a timer of its own (collector_versions.sh), which undoes itself when
+# it fails. The metrics arrive either way.
+send_versions() {
+  if curl -fsSL --retry 2 -o "$work/versions.sh" "$base_url/api/v1/collector/versions.sh" &&
+    printf '%s\n' "$EVERYUP_API_KEY" | sh "$work/versions.sh" install "$base_url"; then
+    return
+  fi
+  say "The versions of installed programs could not be sent. Everything else works. Run this command again to retry."
+}
+
 # Runs on every exit, including Ctrl+C: a half-made change never stays.
 # shellcheck disable=SC2329 # called by the traps in main
 finish() {
@@ -1102,6 +1112,7 @@ main() {
     die "The Collector did not stay running, so the change was not applied."
   fi
   changed=false
+  if [ -z "$app" ]; then send_versions; fi
 
   say ""
   if [ -n "$app" ]; then

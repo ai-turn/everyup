@@ -44,6 +44,13 @@ func TestMainPrograms(t *testing.T) {
 			"in\tdb\nimage\tubuntu\t24.04\npackage\tredis-server\t5:7.0.15-1\nin\tmon\nimage\tgrafana/grafana\t11.2.0\nunread\tpackages\t\n",
 			[]string{"db redis-server 5:7.0.15-1", "mon grafana/grafana 11.2.0"},
 		},
+		"a Windows server": {
+			"os\tWindows Server 2022 Standard\t10.0.20348.4405\nprogram\tiis\t10.0\nprogram\tsqlserver\t16.0.4215.2\nprogram\tdotnet-framework\t4.8.04161\n" +
+				"program\tnginx\t\npackage\tEclipse Temurin JDK with Hotspot 21.0.9+10 (x64)\t21.0.9.10\npackage\tPostgreSQL 17 \t17.7-1\n" +
+				"package\tPython 3.13.11 (64-bit)\t3.13.11150.0\npackage\tPython 3.13.11 Core Interpreter (64-bit)\t3.13.11150.0\npackage\t7-Zip\t\n",
+			[]string{"Windows Server 2022 Standard 10.0.20348.4405", "Eclipse Temurin JDK with Hotspot 21.0.9+10 (x64) 21.0.9.10", "PostgreSQL 17 17.7-1",
+				"Python 3.13.11 (64-bit) 3.13.11150.0", ".NET Framework 4.8.04161", "IIS 10.0", "nginx 알 수 없음", "SQL Server 16.0.4215.2"},
+		},
 		"versions written in other ways": {
 			"in\ta\nprogram\tcaddy\tv2.8.4\nin\tb\nprogram\tjava\tjdk-21.0.5+11\nin\tc\nprogram\taspnet\t8.0.1\nprogram\tdotnet\t8.0.1\n",
 			[]string{"a Caddy 2.8.4", "b Java 21.0.5+11", "c .NET 8.0.1", "c .NET 8.0.1"},

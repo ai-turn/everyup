@@ -410,6 +410,17 @@ function Restore-Collector($Previous) {
     Write-Host 'The change was undone and the service is off, as before.'
 }
 
+# The list of installed programs has a script and a scheduled task of its own (collector_versions.ps1), which undoes
+# itself when it fails. The metrics arrive either way.
+function Install-VersionList {
+    try {
+        $text = Invoke-RestMethod "$Url/api/v1/collector/versions.ps1"
+        & ([scriptblock]::Create($text)) -Install $text -Url $Url -ApiKey $ApiKey
+    }
+    catch { Write-Host "The versions of installed programs could not be sent: $($_.Exception.Message)`
+Everything else works. Run this command again to retry." }
+}
+
 function Install-Collector {
     if ($Url -notmatch '^https?://[][A-Za-z0-9._~:/%-]+$') { throw "The EveryUp address must start with http:// or https:// and have no special characters: $Url" }
     if ($ApiKey -notmatch '^[A-Za-z0-9._-]+$') { throw 'The API key is missing. Copy the whole command from EveryUp and paste it again.' }
@@ -458,6 +469,7 @@ function Install-Collector {
     # Runs on Ctrl+C too: a half-made change never stays.
     finally { if (-not $done) { Restore-Collector $previous } }
 
+    if (-not $App) { Install-VersionList }
     Write-Host ''
     if ($App) { Write-Host "Done. New log lines go to $Url and keep doing so after a restart." }
     else { Write-Host "Done. This server now reports to $Url and keeps doing so after a restart." }

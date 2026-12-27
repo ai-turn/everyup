@@ -44,6 +44,7 @@ cat > /dev/null
 S
 stub curl <<'S'
 [ -z "${OFFLINE:-}" ] || exit 6
+case "$*" in *versions.sh) while [ "$1" != -o ]; do shift; done; echo '[ -z "${NO_VERSIONS:-}" ] && echo "$* $(cat)" > "$WORK/versions"' > "$2" ;; esac
 S
 # The package: installing it writes the example config and the default options, unless a file is already there.
 cat > "$work/bin/install-package" <<'S'
@@ -102,12 +103,17 @@ for format in deb rpm; do
   grep -qF 'Authorization: "Bearer everyup_test"' "$work/etc/everyup.yaml"
   grep -q 'level: none' "$work/etc/everyup.yaml"
   equal "$(stat -c %a "$work/etc/everyup.yaml")" 640
+  equal "$(cat "$work/versions")" "install https://monitor.example.com everyup_test"
   if grep -q everyup_test "$CALLS" "$work/out"; then echo "the key leaked into a command line or the output"; exit 1; fi
 
   case="$format: second run"; cp -r "$work/etc" "$work/first"; : > "$CALLS"
   install https://monitor.example.com/
   diff -r "$work/first" "$work/etc"; rm -r "$work/first"
-  if grep -q '^curl' "$CALLS"; then echo "downloaded again"; exit 1; fi
+  if grep -q '^curl.*opentelemetry' "$CALLS"; then echo "downloaded again"; exit 1; fi
+
+  case="$format: the list of programs cannot be sent"
+  NO_VERSIONS=1 install https://monitor.example.com/
+  grep -q 'could not be sent' "$work/out"; grep -q '^Done' "$work/out"; test -f "$work/active"
 
   case="$format: a Collector already in use"; reset $format
   install-package; echo mine > "$work/etc/config.yaml"; echo 0.150.0 > "$work/package"; touch "$work/active"
@@ -216,6 +222,82 @@ refused logs app-1 nope; grep -q 'no systemd service named nope' "$work/out"
 refused logs app-1 logs/app.log; grep -q 'full file path' "$work/out"
 refused logs app-1; grep -q 'Usage' "$work/out"
 if grep -q '^curl' "$CALLS"; then echo "installed before checking"; exit 1; fi
+`
+
+// versionsHarness runs the script that lists the server's programs, with a temporary root and real processes.
+const versionsHarness = `set -eu
+work=$(mktemp -d)
+trap 'code=$?; kill $pids 2>/dev/null || true; [ $code = 0 ] || { echo "failed in case: $case"; cat "$work/out" "$work/sent"; }; rm -rf "$work"' EXIT
+case=setup pids=
+export WORK="$work" CALLS="$work/calls"
+mkdir -p "$work/bin" "$work/root/etc/systemd/system" "$work/root/opt" "$work/srv/tomcat"; : > "$work/out"; : > "$work/sent"; : > "$CALLS"
+cat > "$work/versions.sh" <<'EVERYUP_SCRIPT'
+__SCRIPT__
+EVERYUP_SCRIPT
+sed -i "s|^root=.*|root=$work/root|; s|PATH=/usr/sbin|PATH=$work/bin:/usr/sbin|" "$work/versions.sh"
+stub() { { echo '#!/bin/sh'; echo 'printf "%s\n" "${0##*/} $*" >> "$CALLS"'; cat; } > "$work/bin/$1"; chmod +x "$work/bin/$1"; }
+stub setpriv <<'S'
+shift 3
+exec "$@"
+S
+stub dpkg-query <<'S'
+case "$1" in
+  -W) printf 'installed\tpackage\tlibssl3\t3.0.13-0ubuntu3.6\topenssl\nconfig-files\tpackage\tgone\t1.0\tgone\n' ;;
+  *) case "$2" in */packaged/*) ;; *) exit 1 ;; esac ;;
+esac
+S
+stub rpm <<'S'
+exit 1
+S
+stub curl <<'S'
+[ -z "${REFUSED:-}" ] || { echo "error: 401" >&2; exit 22; }
+while [ "$1" != -K ]; do shift; done; cp "$2" "$WORK/settings"
+while [ "$1" != --data-binary ]; do shift; done; cp "${2#@}" "$WORK/sent"
+S
+stub systemctl <<'S'
+case "$1" in start) $(sed -n 's/^ExecStart=//p' "$WORK/root/etc/systemd/system/$2") ;; esac
+S
+stub journalctl </dev/null
+printf 'NAME="Ubuntu"\nID=ubuntu\nVERSION="24.04.3 LTS (Noble)"\nVERSION_ID="24.04"\n' > "$work/root/etc/os-release"
+
+# A real process under the name of a program; what is written after the program is what its file says.
+runs() {
+  mkdir -p "$(dirname "$work/srv/$1")"; cp "$(readlink -f /bin/sh)" "$work/srv/$1"; printf '\n%s\n' "$2" >> "$work/srv/$1"
+  # It waits for a line that never comes: a sleep of its own would outlive the test.
+  "$work/srv/$1" -c 'read -r line' < "$work/wait" & pids="$pids $!"
+}
+mkfifo "$work/wait"; exec 9<> "$work/wait"
+runs nginx/sbin/nginx nginx/1.27.5
+runs packaged/nginx nginx/1.24.0
+runs node/bin/node 'https://nodejs.org/download/release/v22.21.1/node-v22.21.1-headers.tar.gz'
+runs apache/bin/httpd Apache/2.4.66
+runs jdk/bin/java ''
+printf 'IMPLEMENTOR="x"\nJAVA_VERSION="21.0.9"\nJAVA_RUNTIME_VERSION="21.0.9+10-LTS"\n' > "$work/srv/jdk/release"
+runs old/jre/bin/java ''
+sent() { grep -qxF "$(printf "$1")" "$work/sent" || { echo "missing: $1"; exit 1; }; }
+install() { echo everyup_test | sh "$work/versions.sh" install https://monitor.example.com > "$work/out" 2>&1; }
+
+case="install"; install
+sent 'os\tUbuntu\t24.04.3'; sent "kernel\tLinux kernel\t$(uname -r)"
+sent 'package\tlibssl3\t3.0.13-0ubuntu3.6\topenssl'
+sent 'program\tnginx\t1.27.5'; sent 'program\tnode\t22.21.1'; sent 'program\thttpd\t2.4.66'
+sent 'program\tjava\t21.0.9+10-LTS'; sent 'program\tjava\t'
+if grep -q 'gone\|1\.24\.0' "$work/sent"; then echo "listed a removed or packaged program"; exit 1; fi
+grep -qxF 'url = "https://monitor.example.com/api/v1/inventory"' "$work/settings"
+grep -qxF 'header = "Authorization: Bearer everyup_test"' "$work/settings"
+[ "$(stat -c %a "$work/root/etc/everyup/versions.conf")" = 600 ]
+grep -q '^systemctl enable --quiet everyup-versions.timer$' "$CALLS"
+if grep -q everyup_test "$CALLS" "$work/out" "$work/root/opt/everyup/versions.sh"; then echo "the key leaked"; exit 1; fi
+
+case="a second run that fails keeps the first"; cp -r "$work/root" "$work/before"; : > "$CALLS"
+if REFUSED=1 install; then exit 1; fi
+diff -r "$work/before" "$work/root"
+if grep -q '^systemctl disable' "$CALLS"; then exit 1; fi
+
+case="a first run that fails leaves nothing"; rm -r "$work/root/etc/everyup" "$work/root/opt/everyup" "$work"/root/etc/systemd/system/*
+if REFUSED=1 install; then exit 1; fi
+grep -q 'could not be sent' "$work/out"
+[ "$(cd "$work/root" && find . | sort | tr '\n' ' ')" = ". ./etc ./etc/os-release ./etc/systemd ./etc/systemd/system ./opt " ]
 `
 
 // appHarness does the same for the commands that connect an app of a systemd service. The process of the
@@ -396,11 +478,15 @@ func TestCollectorInstaller(t *testing.T) {
 	if kernel, err := exec.Command(sh, "-c", "uname -s").Output(); err != nil || strings.TrimSpace(string(kernel)) != "Linux" {
 		t.Skipf("Linux shell required; this one reports %q", strings.TrimSpace(string(kernel)))
 	}
-	for name, harness := range map[string]string{"collector": collectorHarness, "app": appHarness} {
+	for name, harness := range map[string]string{"collector": collectorHarness, "app": appHarness, "versions": versionsHarness} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
+			script := collectorInstallScript
+			if name == "versions" {
+				script = collectorVersionsScript
+			}
 			cmd := exec.Command(sh, "-s")
-			cmd.Stdin = strings.NewReader(strings.Replace(harness, "__SCRIPT__", collectorInstallScript, 1))
+			cmd.Stdin = strings.NewReader(strings.Replace(harness, "__SCRIPT__", script, 1))
 			if out, err := cmd.CombinedOutput(); err != nil {
 				t.Fatalf("%v\n%s", err, out)
 			}
