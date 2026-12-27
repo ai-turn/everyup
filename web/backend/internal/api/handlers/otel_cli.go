@@ -362,11 +362,14 @@ ensure_agent_resources() {
   if ! docker volume inspect "$instrumentation_volume" >/dev/null 2>&1; then
     docker volume create "$instrumentation_volume" >/dev/null || return 1
   fi
+  # Whole folders are swapped, never written into: files an earlier release left behind would win over the new
+  # ones, and a running Java app of another project keeps its jar open.
   say "Preparing the EveryUp Java and Node instrumentation bundle..."
   docker run --rm --user 0:0 --entrypoint /bin/sh \
     -v "$instrumentation_volume:/bundle" \
     "$agent_image" \
-    -c 'test -d /opt/everyup/instrumentation && cp -a /opt/everyup/instrumentation/. /bundle/' || return 1
+    -c 'set -e; rm -rf /bundle/.new; cp -a /opt/everyup/instrumentation /bundle/.new
+      for name in node java; do rm -rf "/bundle/$name"; mv "/bundle/.new/$name" "/bundle/$name"; done; rm -rf /bundle/.new' || return 1
 }
 
 up_targets() {

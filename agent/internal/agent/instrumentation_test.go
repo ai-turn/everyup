@@ -41,9 +41,22 @@ func TestCopyTree(t *testing.T) {
 		}
 	}
 
-	// Re-copy overwrites without error (agent restarts).
+	// A new release puts new files in place, so an app that has the old ones open (here: a link) keeps them.
+	const jar = "java/opentelemetry-javaagent.jar"
+	open := filepath.Join(t.TempDir(), "open.jar")
+	if err := os.Link(filepath.Join(dst, jar), open); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, jar), []byte("new-jar"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := copyTree(src, dst); err != nil {
 		t.Fatalf("re-copy: %v", err)
+	}
+	for path, want := range map[string]string{filepath.Join(dst, jar): "new-jar", open: "jar-bytes"} {
+		if got, err := os.ReadFile(path); err != nil || string(got) != want {
+			t.Fatalf("%s = %q, %v, want %q", path, got, err, want)
+		}
 	}
 }
 
