@@ -18,6 +18,10 @@ type AppSetup string
 // install command and has no environment variables.
 const AppSetupServerLogs AppSetup = "server-logs"
 
+// AppSetupAuto is an app whose requests and journal are collected from outside, on a Linux server without
+// Docker. Like AppSetupServerLogs, a Collector on the server sends them with an install command's key.
+const AppSetupAuto AppSetup = "auto"
+
 // The languages: these apps can be connected with one command where they run as a service.
 const (
 	AppSetupNode   AppSetup = "node"

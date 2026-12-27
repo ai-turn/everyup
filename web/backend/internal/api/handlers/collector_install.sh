@@ -11,6 +11,10 @@
 # Collector: it makes a running service send its own data (traces,logs,metrics) and restarts it once. With
 # "signals <app-id> <data types>" it changes what that service sends.
 #
+# With "auto <app-id> <systemd service> <app name> <data types>" it collects a service's requests (traces) from
+# outside with eBPF, and its journal (logs). The service is not changed or restarted. "remove <systemd service>"
+# ends that.
+#
 # The key arrives on standard input in front of this script, never as an argument, so it does not end
 # up in sudo logs or the process list. Running the command again gives the same result.
 set -eu
@@ -51,6 +55,12 @@ groups_added=
 work=
 stage=
 mode=infrastructure
+# Apps whose requests are collected from outside: config.yml, and in apps/ one file per app with the lines
+# service, app name and ports.
+observer=everyup-ebpf
+observer_dir=/etc/everyup/ebpf
+observer_program=/usr/local/bin/everyup-obi
+btf_file=/sys/kernel/btf/vmlinux
 proc_dir=/proc
 cgroup_dir=/sys/fs/cgroup
 changed=false
@@ -70,9 +80,9 @@ check_input() {
   esac
   # Both values are written into YAML, where the Collector also expands $.
   case "$base_url" in *[!][A-Za-z0-9._~:/%-]*) die "The EveryUp address has characters that are not allowed: $base_url" ;; esac
-  if [ "$mode" != signals ]; then case "${EVERYUP_API_KEY:-}" in
+  case "$mode" in signals | remove) ;; *) case "${EVERYUP_API_KEY:-}" in
     '' | *[!A-Za-z0-9._-]*) die "The API key is missing. Copy the whole command from EveryUp and paste it again." ;;
-  esac; fi
+  esac ;; esac
   case "$app" in *[!A-Za-z0-9-]*) die "The app ID has characters that are not allowed: $app" ;; esac
 }
 
@@ -267,16 +277,8 @@ yaml_string() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/''/g; s/\\$/\$\$/g"
 # whole file again. The place in a file is synced to disk on
 # every write, or up to 30 seconds of lines would be sent twice. The journal's place is saved for every
 # line, which is too often to sync. A state file that is damaged anyway is replaced, not fatal.
-write_logs() {
-  files="" units="" receivers="" storage=file_storage/everyup-journal
-  for source; do
-    if is_file "$source"; then files="$files
-      - $(yaml_string "$source")
-      - $(yaml_string "$source{.,-}[0-9]*")"; else units="$units
-      - $(yaml_string "$source")"; fi
-  done
-  {
-    cat <<YAML
+storage_yaml() {
+  cat <<YAML
 # Written by the EveryUp install command. Running the command again replaces this file.
 extensions:
   file_storage/everyup:
@@ -286,8 +288,20 @@ extensions:
   file_storage/everyup-journal:
     directory: $state_dir
     recreate: true
-receivers:
 YAML
+}
+
+write_logs() {
+  files="" units="" receivers="" storage=file_storage/everyup-journal
+  for source; do
+    if is_file "$source"; then files="$files
+      - $(yaml_string "$source")
+      - $(yaml_string "$source{.,-}[0-9]*")"; else units="$units
+      - $(yaml_string "$source")"; fi
+  done
+  {
+    storage_yaml
+    echo receivers:
     if [ -n "$files" ]; then
       storage=file_storage/everyup
       receivers=file_log/everyup-$app
@@ -581,7 +595,8 @@ check_not_instrumented() {
       case "$script" in /*) ;; *) script=$folder/$script ;; esac
       # A package that starts the app, such as next or nest, has the app's code where it runs.
       case "$script" in */node_modules/*) ;; *) if [ -f "$script" ]; then folder=$(dirname "$script"); fi ;; esac
-      check_sentry "$folder"
+      # Nothing is added to the app when its requests are collected from outside.
+      if [ "$mode" != auto ]; then check_sentry "$folder"; fi
       pattern="@opentelemetry/(sdk-|auto-instrumentations-node)|@vercel/otel|['\"](dd-trace|newrelic|elastic-apm-node|skywalking-backend-js|pinpoint-node-agent|whatap)['\"/]"
       ;;
     python) pattern="opentelemetry\.sdk|(import|from) +(ddtrace|newrelic|elasticapm|scout_apm|whatap)|['\"]elasticapm\." ;;
@@ -596,7 +611,7 @@ check_not_instrumented() {
       if grep '/OpenTelemetry\.dll' "$proc_dir/$app_pid/maps" | grep -vq " $agents_dir/"; then uses_tracing "OpenTelemetry.dll is among its libraries"; fi
       return
       ;;
-    go) return ;;
+    *) return ;;
   esac
   # Not EveryUp's own folder, nor hidden ones, except where Next.js and Nuxt (.next, .output) keep built apps.
   ours=
@@ -944,7 +959,7 @@ find_unit() {
   drop_in=$units_dir/$unit.d/zz-everyup.conf
   systemctl is-active --quiet "$unit" || die "$name is not running. Start it, check that it works, and run this command again."
   for pid in $(service_processes); do if grep -aq '^PM2 v.*God Daemon' "$proc_dir/$pid/cmdline" 2>/dev/null; then runs_pm2; fi; done
-  if ! find_app; then
+  if [ "$mode" != auto ] && ! find_app; then
     if [ -n "$other_language" ]; then die "$name runs $(language_name "$other_language"), not $(language_name "$language"). Choose $(language_name "$other_language") in EveryUp. Nothing was changed."; fi
     die "$name does not run a $(language_name "$language") app. Check the service name and the language in EveryUp. Nothing was changed."
   fi
@@ -1004,6 +1019,385 @@ change_signals() {
   done
 }
 
+# ---- Apps whose requests are collected from outside, with eBPF ----
+#
+# OBI (OpenTelemetry eBPF Instrumentation) attaches to the processes that listen on an app's ports and hands their
+# requests to the Collector on this server, which sends every app's under its own key. OBI has no rule for systemd
+# services, and two apps can have the same command line, but never the same port. The app's ID travels in
+# service.namespace: an app with OTEL_SERVICE_NAME of its own keeps that name.
+
+observer_version=1.0.1
+observer_endpoint=127.0.0.1:14318
+# OBI takes about 250 MB. The rest is room to spare: most of it is kernel memory, which comes back a second after the
+# server ended OBI for lack of memory. A program that needs it sooner is ended as well.
+observer_memory=1000
+observer_unit=$units_dir/$observer.service
+observer_changed=false
+observer_was_active=false
+
+observer_active() { systemctl is-active --quiet "$observer"; }
+
+# The kernels are those of the Docker install command (agent_installer.go).
+check_observer_host() {
+  kernel=$(uname -r)
+  major=${kernel%%.*}
+  minor=${kernel#*.}
+  minor=${minor%%[!0-9]*}
+  case "$kernel" in
+    4.18.*.el8*) ;; # RHEL 8 has the eBPF features it needs backported.
+    *) if [ "$major" -lt 5 ] || { [ "$major" -eq 5 ] && [ "${minor:-0}" -lt 8 ]; }; then
+      die "Collecting requests without changing the app needs Linux kernel 5.8 or newer (RHEL 8 or newer on RHEL-family servers). This server runs $kernel. Choose the app's language in EveryUp instead. Nothing was changed."
+    fi ;;
+  esac
+  [ -r "$btf_file" ] || die "Collecting requests without changing the app needs a kernel with BTF ($btf_file). This server runs $kernel without it. Choose the app's language in EveryUp instead. Nothing was changed."
+  # One that runs already is part of what the server uses.
+  if observer_active; then return; fi
+  available=$(awk '/^MemAvailable:/ { print int($2 / 1024) }' "$proc_dir/meminfo")
+  [ "${available:-$observer_memory}" -ge "$observer_memory" ] ||
+    die "Collecting requests without changing the app needs $observer_memory MB of available memory, and this server has $available MB. Choose the app's language in EveryUp instead, or run this command again once there is enough. Nothing was changed."
+}
+
+# OBI leaves out an app that sends OpenTelemetry itself, so nothing would arrive.
+check_untraced() {
+  checked=" "
+  for candidate in $(service_processes); do
+    if environment_of "$candidate" | grep -q '^EVERYUP_APP_ID='; then
+      die "$name is already connected to EveryUp with OpenTelemetry (see $env_file). Disconnect it first, or its requests would arrive twice. Nothing was changed."
+    fi
+    language=$(process_language "$candidate")
+    case "$checked" in *" ${language:-other} "*) continue ;; esac
+    checked="$checked${language:-other} "
+    app_pid=$candidate
+    check_not_instrumented
+    # Many Go programs contain the exporter and never use it.
+    if [ "$language" = go ] && grep -aq 'go\.opentelemetry\.io/otel/exporters/otlp' "$proc_dir/$candidate/exe"; then
+      say "Note: $name contains OpenTelemetry. If it already sends its own requests with it, EveryUp does not receive them this way."
+    fi
+  done
+}
+
+record_line() { sed -n "$1p" "$observer_dir/apps/$2"; }
+connected_ids() { if [ -d "$observer_dir/apps" ]; then ls "$observer_dir/apps"; fi; }
+
+# The ports of $ports that another app was connected with.
+ports_shared_with() { printf '%s\n%s\n' "$ports" "$(record_line 3 "$1")" | tr , '\n' | sed '/^$/d' | sort | uniq -d; }
+
+# Everything that can be wrong is found here, before anything on the server changes.
+prepare_auto() {
+  case "$2" in '' | *[[:cntrl:]]*) die "The app name is missing or has characters that are not allowed." ;; esac
+  case ",$3," in *,metrics,*) die "$usage" ;; esac
+  check_signals "$3"
+  app_name=$2
+  find_unit "$1"
+  case "$name" in docker | containerd | podman) die "$name runs containers. To collect their requests, install the Docker Collector (Docker Collector 설치) in EveryUp. Nothing was changed." ;; esac
+  ports=
+  case ",$signals," in *,traces,*) ;; *) return 0 ;; esac
+  check_observer_host
+  check_untraced
+  # OBI also looks at the local port of outgoing connections, so a port in that range would match other programs.
+  ports=$(listening_ports | paste -sd, -)
+  [ -n "$ports" ] || die "$name does not listen on a port below ${limit:-32768}, so there are no requests to collect. If it is still starting, wait until it answers requests and run this command again. Ports from there up are also given to outgoing connections, so an app cannot be told apart by one. Nothing was changed."
+  for id in $(connected_ids); do
+    if [ "$id" = "$app" ] || [ "$(record_line 1 "$id")" = "$name" ]; then continue; fi
+    for port in $(ports_shared_with "$id"); do
+      if (unit=$(record_line 1 "$id").service && listening_ports) | grep -qx "$port"; then
+        die "$name and $(record_line 1 "$id") both listen on port $port, so their requests cannot be told apart. Nothing was changed."
+      fi
+    done
+  done
+  if ! [ -x "$observer_program" ] || ! grep -qx "# OBI $observer_version" "$observer_unit" 2>/dev/null; then
+    case "$arch" in
+      amd64) observer_checksum=4c2fdc99a876106b25820d710da4729b6143656f22590c3874cf38ecb16a6715 ;;
+      arm64) observer_checksum=caa4553aaaa2308ece0d3bdecbf2ba85cdd1a940f68ecd757f7c29f09afd0d87 ;;
+    esac
+    say "Downloading OpenTelemetry eBPF Instrumentation (about 60 MB)..."
+    download "https://github.com/open-telemetry/opentelemetry-ebpf-instrumentation/releases/download/v$observer_version/obi-v$observer_version-linux-$arch.tar.gz" "$observer_checksum"
+    # Next to its place and not in /tmp, which can be in memory. SELinux takes the label from the folder too.
+    stage=$observer_program.new
+    tar xzOf "$work/download" obi >"$stage" || die "Could not unpack the downloaded file. Nothing was changed."
+    chmod 755 "$stage"
+  fi
+}
+
+# An app that was connected with "auto" already: everything but the data types is on this server.
+prepare_auto_again() {
+  EVERYUP_API_KEY=$(sed -n 's/^ *Authorization: "Bearer \(.*\)"$/\1/p' "$conf_dir/everyup-requests-$app.yaml" "$conf_dir/everyup-logs-$app.yaml" 2>/dev/null | head -n 1)
+  prepare_auto "$(record_line 1 "$app")" "$(record_line 2 "$app")" "$1"
+}
+
+forget_app() { rm -f "$observer_dir/apps/$1" "$conf_dir/everyup-requests-$1.yaml" "$conf_dir/everyup-logs-$1.yaml"; }
+
+# The app's requests, its ports among the others, and nothing left of an earlier connection of this service.
+write_auto() {
+  mkdir -p "$observer_dir/apps"
+  for id in $(connected_ids); do
+    [ "$id" != "$app" ] || continue
+    if [ "$(record_line 1 "$id")" = "$name" ]; then
+      forget_app "$id"
+      continue
+    fi
+    # Ports that the other app used to have.
+    for port in $(ports_shared_with "$id"); do
+      left=$(record_line 3 "$id" | tr , '\n' | grep -vx "$port" | paste -sd, -) || true
+      sed -i "3s/.*/$left/" "$observer_dir/apps/$id"
+    done
+  done
+  printf '%s\n' "$name" "$app_name" "$ports" >"$observer_dir/apps/$app"
+  requests=$conf_dir/everyup-requests-$app.yaml
+  if [ -z "$ports" ]; then
+    rm -f "$requests"
+    return
+  fi
+  {
+    storage_yaml
+    # OBI cannot remove the query string of an address the app called.
+    cat <<YAML
+receivers:
+  otlp/everyup:
+    protocols:
+      http:
+        endpoint: $observer_endpoint
+processors:
+  filter/everyup-$app:
+    error_mode: ignore
+    traces:
+      span: ['resource.attributes["service.namespace"] != "$app"']
+  transform/everyup-$app:
+    error_mode: ignore
+    trace_statements:
+      - replace_pattern(span.attributes["url.full"], "\\\\?.*", "")
+      - $(yaml_string "set(resource.attributes[\"service.name\"], \"$(printf '%s' "$app_name" | sed 's/[\\"]/\\&/g')\")")
+      - delete_key(resource.attributes, "service.namespace")
+exporters:
+  otlp_http/everyup-requests-$app:
+    endpoint: "$base_url/api/v1/otlp"
+    headers:
+      Authorization: "Bearer $EVERYUP_API_KEY"
+    # While EveryUp is unreachable, up to 100 MB of requests wait on disk.
+    retry_on_failure:
+      max_elapsed_time: 0
+    sending_queue:
+      storage: file_storage/everyup-journal
+      sizer: bytes
+      queue_size: 100000000
+      batch:
+        flush_timeout: 1s
+        sizer: bytes
+        min_size: 1000000
+        max_size: 3000000
+service:
+  extensions: [file_storage/everyup, file_storage/everyup-journal]
+  pipelines:
+    traces/everyup-$app:
+      receivers: [otlp/everyup]
+      processors: [filter/everyup-$app, transform/everyup-$app]
+      exporters: [otlp_http/everyup-requests-$app]
+YAML
+    own_metrics_off
+  } >"$requests"
+  protect "$requests"
+}
+
+# Containers are left out: one that listens on the same port number inside would count as the app, and the Docker
+# Collector sends them already. The reasons for the other exclusions, and for what is not stored, are at obiConfig
+# in agent_installer.go. From otel_traces_export on, both are the same.
+write_observer_config() {
+  cat <<'YAML'
+# Written by the EveryUp install command.
+discovery:
+  instrument:
+YAML
+  for id in $(connected_ids); do
+    if [ -n "$(record_line 3 "$id")" ]; then
+      printf "    - {name: '%s', namespace: \"%s\", open_ports: \"%s\"}\n" "$(record_line 1 "$id")" "$id" "$(record_line 3 "$id")"
+    fi
+  done
+  cat <<'YAML'
+  exclude_instrument:
+    - exe_path: "*/systemd"
+    - exe_path: "*containerd*"
+    - exe_path: "*/dockerd"
+    - exe_path: "*/docker-proxy"
+    - exe_path: "*/runc"
+    - exe_path: "*"
+      containers_only: true
+  exclude_otel_instrumented_services: true
+otel_traces_export:
+  instrumentations: [http, grpc, sql, redis, kafka, mqtt, mongo, couchbase, memcached]
+  # By default OBI holds requests for 15 seconds before it sends them.
+  batch_timeout: 1s
+attributes:
+  select:
+    resource:
+      exclude: ["cloud.*", "azure.*", "aws.*", "gcp.*", "host.id", "host.type", "host.image.*"]
+    traces:
+      exclude:
+        - url.query
+        - user_agent.original
+        - network.peer.address
+        - network.peer.port
+        - network.protocol.version
+        - http.request.method_original
+        - db.query.summary
+        - dns.question.name
+YAML
+}
+
+# When the server runs out of memory, the kernel ends OBI before any app. If that keeps happening, OBI stays off
+# until the next boot or install command.
+#
+# OBI writes to the memory of Go apps unless the kernel is locked down. It takes an empty file as locked down.
+# A server without memory to spare for OBI hardly responds for minutes while it starts, so it waits: 500 MB are what OBI
+# takes and as much again.
+write_observer_unit() {
+  cat <<UNIT
+# Written by the EveryUp install command.
+# OBI $observer_version
+[Unit]
+Description=EveryUp eBPF Observer (OpenTelemetry eBPF Instrumentation)
+After=network.target $service.service
+StartLimitIntervalSec=1800
+StartLimitBurst=4
+
+[Service]
+ExecStart=/bin/sh -c 'until grep -Eq "^MemAvailable: +([5-9][0-9]{5}|[0-9]{7,}) kB" /proc/meminfo; do [ -n "\$\$said" ] || echo "Waiting for 500 MB of available memory"; said=1; sleep 10; done; exec $observer_program'
+Environment=OTEL_EBPF_CONFIG_PATH=$observer_dir/config.yml
+Environment=OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://$observer_endpoint/v1/traces
+Environment=OTEL_EXPORTER_OTLP_TRACES_PROTOCOL=http/protobuf
+Environment=OTEL_RESOURCE_ATTRIBUTES=everyup.source=ebpf
+TemporaryFileSystem=/sys/kernel/security
+BindReadOnlyPaths=/dev/null:/sys/kernel/security/lockdown
+OOMScoreAdjust=1000
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+}
+
+save_observer() {
+  if [ -d "$observer_dir" ]; then cp -a "$observer_dir" "$work/observer"; fi
+  if [ -f "$observer_unit" ]; then cp -p "$observer_unit" "$work/observer.service"; fi
+  if observer_active; then observer_was_active=true; fi
+}
+
+remove_observer() {
+  systemctl disable --now --quiet "$observer" 2>/dev/null || true
+  rm -f "$observer_unit" "$observer_program"
+  systemctl daemon-reload
+  systemctl reset-failed "$observer" 2>/dev/null || true
+}
+
+observer_failed() {
+  journalctl -u "$observer" --since "$since" -n 20 --no-pager -o cat >&2 || true
+  die "$1"
+}
+
+# OBI logs a program once, with the first process that runs it. Later ones share the program's inode.
+observer_log() { journalctl -u "$observer" --since "$since" --no-pager -o cat 2>/dev/null; }
+
+observer_sees_app() {
+  for candidate in $(service_processes); do
+    printf ' pid=%s \n ino=%s \n' "$candidate" "$(stat -Lc %i "$proc_dir/$candidate/exe" 2>/dev/null)"
+  done >"$work/pids"
+  observer_log | grep 'instrumenting process' | grep -qFf "$work/pids"
+}
+
+# Restarts OBI only when something changed for it: for some seconds it misses the requests of every app.
+apply_observer() {
+  write_observer_config >"$work/config.yml"
+  if ! grep -q open_ports "$work/config.yml"; then
+    if [ -f "$observer_unit" ]; then
+      observer_changed=true
+      remove_observer
+      rm -f "$observer_dir/config.yml"
+    fi
+    return 0
+  fi
+  write_observer_unit >"$work/observer.new"
+  if [ -z "$stage" ] && observer_active && cmp -s "$work/config.yml" "$observer_dir/config.yml" && cmp -s "$work/observer.new" "$observer_unit"; then return 0; fi
+  observer_changed=true
+  if [ -n "$stage" ]; then
+    if [ -f "$observer_program" ]; then mv "$observer_program" "$observer_program.old"; fi
+    mv "$stage" "$observer_program"
+  fi
+  cat "$work/config.yml" >"$observer_dir/config.yml"
+  (umask 022 && cat "$work/observer.new" >"$observer_unit")
+  systemctl daemon-reload
+  systemctl reset-failed "$observer" 2>/dev/null || true
+  since=$(date '+%Y-%m-%d %H:%M:%S')
+  say "Starting the eBPF Observer..."
+  if ! { systemctl enable --quiet "$observer" && systemctl restart "$observer"; }; then observer_failed "The eBPF Observer did not start. See its message above."; fi
+}
+
+# Until OBI has attached to the app, "connected" would be a guess. It names a program before it is done with it, and does
+# not say when it is: that is when its log has been quiet for a while.
+wait_for_observer() {
+  if [ "$observer_changed" = false ] || [ -z "$ports" ]; then return 0; fi
+  waited=0
+  until observer_sees_app; do
+    waited=$((waited + 1))
+    if [ "$waited" -gt 90 ] || ! observer_active; then observer_failed "The eBPF Observer could not attach to $name. Its last log lines are above."; fi
+    sleep 1
+  done
+  lines=
+  while [ "$waited" -le 90 ] && [ "$lines" != "$(observer_log | wc -l)" ]; do
+    lines=$(observer_log | wc -l)
+    waited=$((waited + 8))
+    sleep 8
+  done
+}
+
+disconnect() {
+  name=${1%.service}
+  app=
+  for id in $(connected_ids); do if [ "$(record_line 1 "$id")" = "$name" ]; then app=$id; fi; done
+  [ -n "$app" ] || die "$name is not connected this way on this server. Connected services: $(for id in $(connected_ids); do record_line 1 "$id"; done | paste -sd' ' - | sed 's/^$/none/')"
+  save_previous
+  save_observer
+  ports=
+  changed=true
+  forget_app "$app"
+  options=$(other_options)
+  for file in "$conf_dir"/everyup*.yaml; do if [ -f "$file" ]; then options="$options --config=$file"; fi; done
+  write_options "${options# }"
+  if [ -z "$options" ]; then
+    systemctl disable --now --quiet "$service"
+  elif ! { validate && start_service; }; then
+    die "The Collector did not start without $name, so it is still connected. See: journalctl -u $service"
+  fi
+  apply_observer
+  changed=false
+  # Or a later connection of the same app would send every log line since now.
+  rm -f "$state_dir"/*"everyup-$app"* "$state_dir"/*"everyup-requests-$app"* "$observer_program.old"
+  say ""
+  say "Done. $name is no longer collected. The app was not restarted."
+  if [ ! -f "$observer_unit" ]; then
+    say "No other app needs the eBPF Observer, so it was removed."
+    rm -rf "$observer_dir"
+  fi
+  if [ -z "$options" ]; then say "The Collector ($service) has nothing left to send and is off. You can remove its package."; fi
+}
+
+# shellcheck disable=SC2329 # called by finish
+restore_auto() {
+  rm -rf "$observer_dir"
+  if [ -d "$work/observer" ]; then cp -a "$work/observer" "$observer_dir"; fi
+  if [ "$observer_changed" = true ]; then
+    if [ -f "$observer_program.old" ]; then mv "$observer_program.old" "$observer_program"; fi
+    if [ -f "$work/observer.service" ]; then
+      cp -p "$work/observer.service" "$observer_unit"
+      systemctl daemon-reload
+      systemctl reset-failed "$observer" 2>/dev/null || true
+      if [ "$observer_was_active" = true ]; then systemctl restart "$observer" || true; else systemctl stop "$observer" || true; fi
+    else
+      remove_observer
+    fi
+  fi
+  restore_previous
+}
+
 # Runs on every exit, including Ctrl+C: a half-made change never stays.
 # shellcheck disable=SC2329 # called by the traps in main
 finish() {
@@ -1016,20 +1410,25 @@ finish() {
 }
 
 main() {
-  usage="Usage: install.sh <everyup-url> [logs <app-id> <file or systemd service>... | app <app-id> <language> <systemd service> <app name> <data types> | signals <app-id> <data types>]"
+  usage="Usage: install.sh <everyup-url> [logs <app-id> <file or systemd service>... | app <app-id> <language> <systemd service> <app name> <data types> | signals <app-id> <data types> | auto <app-id> <systemd service> <app name> <data types> | remove <systemd service>]"
   [ "$#" -ge 1 ] || die "$usage"
   base_url=${1%/}
   if [ "$#" -gt 1 ]; then
     mode=$2
     case "$mode $#" in
       "logs 3") die "$usage" ;;
-      logs\ [1-9]* | "app 7" | "signals 4") [ -n "$3" ] || die "$usage" ;;
+      logs\ [1-9]* | "app 7" | "signals 4" | "auto 6" | "remove 3") [ -n "$3" ] || die "$usage" ;;
       *) die "$usage" ;;
     esac
     app=$3
     target=$conf_dir/everyup-logs-$app.yaml
     folder_rules=$tmpfiles_dir/everyup-logs-$app.conf
     shift 3
+    if [ "$mode" = remove ]; then
+      set -- "$app"
+      app=
+      folder_rules=
+    fi
   fi
   check_input
   check_host
@@ -1046,12 +1445,28 @@ main() {
       return
       ;;
     signals)
-      undo=restore_app
-      change_signals "$@"
+      if [ ! -f "$observer_dir/apps/$app" ]; then
+        undo=restore_app
+        change_signals "$@"
+        return
+      fi
+      mode=auto
+      prepare_auto_again "$@"
+      ;;
+    auto) prepare_auto "$@" ;;
+    remove)
+      undo=restore_auto
+      disconnect "$@"
       return
       ;;
   esac
   save_previous
+  if [ "$mode" = auto ]; then
+    undo=restore_auto
+    save_observer
+    # From here on, the sources are those of the logs.
+    case ",$signals," in *,logs,*) set -- "$name" ;; *) set -- ;; esac
+  fi
 
   installed=$(package_version)
   if [ -z "$installed" ]; then
@@ -1083,7 +1498,8 @@ main() {
     for source; do allow_reading "$source"; done
     keep_reading "$@"
     install -d -m 700 -o "$service" -g "$service" "${state_dir%/*}" "$state_dir"
-    write_logs "$@"
+    if [ "$#" -gt 0 ]; then write_logs "$@"; else rm -f "$target"; fi
+    if [ "$mode" = auto ]; then write_auto; fi
     # The list of extensions is the one thing the Collector replaces instead of merging.
     case " $others " in "  " | *" $merge_lists "*) ;; *) options="$others $merge_lists" ;; esac
   else
@@ -1101,10 +1517,20 @@ main() {
     journalctl -u "$service" -n 20 --no-pager -o cat >&2 || true
     die "The Collector did not stay running, so the change was not applied."
   fi
+  if [ "$mode" = auto ]; then
+    apply_observer
+    wait_for_observer
+  fi
   changed=false
 
   say ""
-  if [ -n "$app" ]; then
+  if [ "$mode" = auto ]; then
+    rm -f "$observer_program.old"
+    say "Done. $name now sends its ${ports:+requests (port $ports)}${ports:+${1:+ and }}${1:+logs} to $base_url and keeps doing so after a reboot. The app was not restarted."
+    if [ -n "$ports" ]; then say "If the app moves to another port, run this command again."; fi
+    say "To disconnect it: curl -fsSL '$base_url/api/v1/collector/install.sh' | sudo sh -s -- '$base_url' remove '$name'"
+    return
+  elif [ -n "$app" ]; then
     say "Done. New log lines go to $base_url and keep doing so after a reboot."
   else
     say "Done. This server now reports to $base_url and keeps doing so after a reboot."
