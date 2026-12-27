@@ -407,6 +407,25 @@ func TestHealth(t *testing.T) {
 	}
 }
 
+func TestHealth_UnreadableDatabase(t *testing.T) {
+	ts := setupTestServer(t)
+	if _, err := database.DB.Exec("ALTER TABLE services RENAME TO services_away"); err != nil {
+		t.Fatal(err)
+	}
+	resp, err := ts.App.Test(httptest.NewRequest("GET", "/api/v1/health", nil), -1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusServiceUnavailable || !strings.Contains(string(body), `"status":"unhealthy"`) {
+		t.Errorf("got %d %s, want 503 and unhealthy", resp.StatusCode, body)
+	}
+	if strings.Contains(string(body), "no such table") {
+		t.Errorf("the public answer carries the database error: %s", body)
+	}
+}
+
 // ??? Notification Channel Tests ????????????????????????????????????
 
 func TestNotificationChannel_CRUD(t *testing.T) {
