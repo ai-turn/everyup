@@ -195,6 +195,7 @@ Windows에서는 PowerShell에서 실행합니다.
 ```
 
 이 서버의 앱을 모두 끊었다면 `/opt/everyup`, `C:\Program Files\EveryUp`, `~/.pm2/everyup` 폴더도 지울 수 있습니다.
+[프로그램 버전](./versions)을 보내는 서버라면 `/opt/everyup/versions.sh`와 `C:\Program Files\EveryUp\versions`는 남겨 두세요.
 
 ### 환경 변수를 넣는 곳 {#env-places}
 
@@ -254,7 +255,7 @@ Docker를 쓰지 않는 서버도 명령 하나로 연결할 수 있습니다. *
    API Key가 든 설정(`/etc/everyup/versions.conf`)은 root만 바꿀 수 있습니다. 이 단계가 실패해도 인프라 연결은 유지됩니다.
 
 - **필요한 것**: systemd를 쓰는 Linux, `sudo` 권한, `curl`, 그리고 이 서버에서 EveryUp 주소로 접속할 수 있는 네트워크. 인바운드 포트는 열지 않아도 됩니다.
-- **테스트한 배포판**: Ubuntu 24.04, AlmaLinux 9
+- **테스트한 배포판**: Ubuntu 24.04, AlmaLinux 8·9
 - **이미 `otelcol-contrib`를 쓰는 서버**: 기존 설정과 버전은 바꾸지 않고 EveryUp 설정만 추가합니다. 설치된 버전이 0.167.0보다 오래되어 설정을 읽지
   못하면 아무것도 바꾸지 않고 멈춥니다. 이때는 패키지를 업그레이드한 뒤 다시 실행하세요.
 - **실패한 경우**: 전에 쓰던 설정으로 되돌리고 이유를 표시합니다. 명령은 여러 번 실행해도 됩니다.
@@ -348,6 +349,7 @@ Remove-Item -Recurse 'C:\Program Files\OpenTelemetry Collector'
 ```powershell
 Unregister-ScheduledTask -TaskName 'EveryUp versions' -Confirm:$false
 Remove-Item -Recurse 'C:\Program Files\EveryUp\versions'
+if (-not (Get-ChildItem 'C:\Program Files\EveryUp')) { Remove-Item 'C:\Program Files\EveryUp' }
 ```
 
 ## 서버 로그 연결 {#server-logs}

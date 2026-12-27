@@ -216,7 +216,8 @@ On Windows, run this in PowerShell.
 ```
 
 After disconnecting every app on the server, you can also delete the `/opt/everyup`, `C:\Program Files\EveryUp`, or
-`~/.pm2/everyup` folder.
+`~/.pm2/everyup` folder. If the server sends [program versions](./versions), keep `/opt/everyup/versions.sh` and
+`C:\Program Files\EveryUp\versions`.
 
 ### Where to put the environment variables {#env-places}
 
@@ -282,7 +283,7 @@ The command does the following:
    infrastructure connection stays.
 
 - **Requirements**: Linux with systemd, `sudo`, `curl`, and network access from this server to the EveryUp address. No inbound port is opened.
-- **Tested distributions**: Ubuntu 24.04, AlmaLinux 9
+- **Tested distributions**: Ubuntu 24.04, AlmaLinux 8 and 9
 - **Servers that already run `otelcol-contrib`**: your settings and version stay as they are, and only EveryUp's settings are added. If the installed
   version is older than 0.167.0 and cannot read them, the command stops without changing anything. Upgrade the package and run it again.
 - **If it fails**: the previous settings are restored and the reason is shown. You can run the command more than once.
@@ -377,6 +378,7 @@ The scheduled task that sends [program versions](./versions) is removed separate
 ```powershell
 Unregister-ScheduledTask -TaskName 'EveryUp versions' -Confirm:$false
 Remove-Item -Recurse 'C:\Program Files\EveryUp\versions'
+if (-not (Get-ChildItem 'C:\Program Files\EveryUp')) { Remove-Item 'C:\Program Files\EveryUp' }
 ```
 
 ## Connect server logs {#server-logs}
