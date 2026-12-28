@@ -17,6 +17,10 @@ test('an old address looks up its target, keeps the query and hash, and replaces
   await page.goto(`./logs/observed_mock_checkout?at=${encodeURIComponent(new Date(Date.now() - 600_000).toISOString())}&level=error`);
   await expect(page).toHaveURL(/\/apps\/observed_mock_checkout\?tab=logs&level=error&range=1h$/);
   await expect(page.getByRole('group', { name: '레벨 필터' }).locator('[aria-pressed=true]')).not.toHaveText('전체');
+  // Docker Collector 전체에 건 API 요청 규칙의 알림은 옛 주소를 거치지 않는다. 숫자인 `at`은 차트에서 고른 구간이라 남는다.
+  await page.goto(`./servers/server_mock_edge_host_01/api?at=${encodeURIComponent(new Date(Date.now() - 600_000).toISOString())}`);
+  await expect(page).toHaveURL(/\/servers\/server_mock_edge_host_01\/api\?range=1h$/);
+  await expect(page.getByRole('button', { name: '1시간', exact: true })).toHaveAttribute('aria-pressed', 'true');
   // 옛 `Docker 연결`은 Docker 환경 목록을 거쳐 Docker Collector 설치를 고른 서버 추가로 연다.
   await page.goto('./environments?connect=docker');
   await expect(page).toHaveURL(/\/servers\/new\?connection=docker$/);

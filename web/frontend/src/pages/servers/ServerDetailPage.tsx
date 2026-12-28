@@ -18,6 +18,7 @@ import { ServerUptimeTab } from '../../features/servers/components/ServerUptimeT
 import { DeleteServerDialog, ServerSettingsDialog } from '../../features/servers/components/ServerSettingsDialog';
 import { SERVER_CAPABILITIES, SERVERS_PATH, appPath, serverPath, serversListPath, type ServerCapability } from '../../features/servers/serverPaths';
 import { capabilityLabel, capabilityTargets, capabilityUnverified, dockerCollects, type ServerCapabilityTabProps, type ServerRow } from '../../features/servers/serverStatus';
+import { alertRange } from '../../features/incidents/incidentRange';
 import { environmentState } from '../../features/services/environmentState';
 import { setupGuide } from '../../features/services/setupGuide';
 import { useSetupStatus } from '../../features/services/useSetupStatus';
@@ -65,6 +66,12 @@ export function ServerDetailPage() {
   useEffect(() => {
     if (invalidCapability) navigate(serverPath(serverId), { replace: true });
   }, [invalidCapability, serverId, navigate]);
+
+  // Docker Collector 전체에 건 API 요청 규칙의 알림은 옛 주소를 거치지 않고 이 탭으로 바로 온다.
+  const linked = alertRange(location.search);
+  useEffect(() => {
+    if (linked !== location.search) navigate(`${location.pathname}${linked}${location.hash}`, { replace: true });
+  }, [linked, location, navigate]);
 
   // 키를 빠르게 연달아 누르면 다음 키가 새 주소로 다시 그려지기 전에 온다. 아직 그려지지 않은 키보드 이동을 기억한다.
   const pendingKeyboard = useRef<string | null>(null);

@@ -143,16 +143,26 @@ func targetLink(n Notification) string {
 			path = "/uptime/" + url.PathEscape(n.ServiceID)
 		}
 	case n.App != "":
-		path = AppPath(n.AlertType, n.App)
+		query := url.Values{}
 		if n.AlertType == AlertTypeLog {
-			// The screen turns the time into the shortest range that still holds the log (alertRange.ts).
-			query := url.Values{"level": {strings.ToLower(n.LogLevel)}, "at": {n.Time.UTC().Format(time.RFC3339)}}.Encode()
-			path += map[bool]string{true: "&", false: "?"}[strings.Contains(path, "?")] + query
+			query.Set("level", strings.ToLower(n.LogLevel))
 		}
+		path = atTime(AppPath(n.AlertType, n.App), n.Time, query)
 	case n.AlertType == AlertTypeApiRequest && n.ServerID != "":
-		path = ServerRequestsPath(n.ServerID)
+		path = atTime(ServerRequestsPath(n.ServerID), n.Time, url.Values{})
 	}
 	return strings.TrimRight(cfg.Server.PublicURL, "/") + path
+}
+
+// atTime adds when the alert was sent. The screen turns it into the shortest range that still holds that
+// moment (alertRange in incidentRange.ts), so the link works hours later too.
+func atTime(path string, at time.Time, query url.Values) string {
+	query.Set("at", at.UTC().Format(time.RFC3339))
+	sep := "?"
+	if strings.Contains(path, "?") {
+		sep = "&"
+	}
+	return path + sep + query.Encode()
 }
 
 // ServerRequestsPath is the API requests of a whole server, for a rule on all of its containers.
