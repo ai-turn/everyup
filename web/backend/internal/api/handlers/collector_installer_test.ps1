@@ -26,7 +26,7 @@ function Test-Installer([string] $Name, [scriptblock] $Arrange, [scriptblock] $A
     }
     function Write-ProtectedFile($Path, $Text) { [IO.File]::WriteAllText($Path, $Text) }
     function Initialize-StateDirectory { 'C:\state' }
-    function Get-WinEvent([string] $ListLog) { if ($ListLog -eq 'Application') { 'Application' } }
+    function Get-WinEvent([string] $ListLog) { if ($ListLog -ne 'Nope') { $ListLog } }
     function Get-ConfigError { if ($state.Reject) { 'line 3: bad' } }
     function Test-CollectorStart { $state.Calls += 'restart'; -not $state.Crash }
     function Get-StartError { 'port in use' }
@@ -129,6 +129,19 @@ Test-Installer 'logs keep the extensions of their own configuration' { Set-Runni
     Install-Collector
     $state.Service.PathName -eq "`"C:\c\otelcol-contrib.exe`" --config=C:\a.yaml --feature-gates=confmap.enableMergeAppendOption $ownLogs"
 } -Logs @{ App = 'app-1'; EventLog = 'Application' }
+Test-Installer 'a new event log starts at the connection, and a second run keeps the time' {
+    $logsFile = Join-Path $installDir 'everyup-logs-app-1.yaml'
+    $line = "query: '<QueryList><Query Id=`"0`"><Select Path=`"{0}`">*[System[TimeCreated[@SystemTime&gt;=`"{1}`"]]]</Select></Query></QueryList>'"
+    Install-Collector
+    $first = Get-Setting 'everyup-logs-app-1.yaml'
+    Write-ProtectedFile $logsFile ($first -replace '(Path="Application">.*gt;=")[^"]+', '${1}2026-01-02T03:04:05Z')
+} {
+    $first -match 'gt;="([^"]+\.000Z)"' -and [Math]::Abs(([DateTime]::UtcNow - [DateTime]::Parse($Matches[1]).ToUniversalTime()).TotalMinutes) -lt 5
+    $text = Get-Setting 'everyup-logs-app-1.yaml'
+    $text.Contains(($line -f 'Application', '2026-01-02T03:04:05Z'))
+    $text.Contains(($line -f 'A &amp; B&apos;s/$$1', [regex]::Match($first, 'B&apos;s.*gt;="([^"]+)').Groups[1].Value))
+    ($text -split 'start_at: beginning').Count -eq 3
+} -Logs @{ App = 'app-1'; EventLog = 'Application', 'A & B''s/$1' }
 foreach ($case in @(
         @{ Logs = @{ LogFile = 'app.log' }; Says = 'full path' }
         @{ Logs = @{ EventLog = 'Nope' }; Says = 'no event log named Nope' }
@@ -151,7 +164,6 @@ if ($env:OS -eq 'Windows_NT') {
         "$($state.Calls)" -eq 'install restart'
         $text = Get-Setting 'everyup-logs-app-1.yaml'
         $text.Contains("include: ['$folder\utf8.log', '$folder\utf8.log{.,-}[0-9]*', '$folder\it''s `$`$1.log', '$folder\it''s `$`$1.log{.,-}[0-9]*']")
-        $text.Contains("channel: 'Application'")
         $text.Contains('receivers: [file_log/everyup-app-1, windows_event_log/everyup-app-1-Application]')
         $text.Contains('level: none')
         -not (Test-Path (Join-Path $installDir 'everyup.yaml'))
