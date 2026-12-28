@@ -248,10 +248,12 @@ EveryUp에서 보기: https://monitor.example.com/incidents/b-7
 | --- | --- |
 | Infrastructure and API request rules (error rate, p95 and p99 response time) | The outage: since when, the cause, and the alerts sent, with the infrastructure or API request trend |
 | Uptime rules | The monitor |
-| Recovery of an uptime **체크 실패** (Check failure) rule | The outage that ended |
+| Recovery of an uptime **체크 실패** (Check failure) rule | The outage that ended, with the [before and after comparison](#acknowledge), the response time, and the alerts sent |
 | Container outage | The container |
-| Log | The app's logs, filtered to the level that alerted. Opened within 24 hours, the range is one that includes the log. |
+| Log | The app's logs, filtered to the level that alerted |
 | API status code, metric | The app's API requests or metrics |
+
+Opened within 24 hours, log, API status code, and metric alerts use a time range that includes the moment of the alert.
 
 ## Managing channels
 
@@ -384,11 +386,15 @@ from where, the acknowledgement notice, and the recovery, one line each in time 
 
 The lower half of the card, **장애 전후 비교** (Before and after the outage), shows how the same server's API error rate,
 error logs, CPU, and memory changed once the checks began to fail. Only the data you have connected appears, and with
-several apps it shows the one that got worst. Select a name to open that data for the same period.
+several apps it shows the one that got worst. Select a name to open that data for the same period. For an outage more
+than 24 hours ago, only the values are shown.
+
+Once the outage has ended, select it in the monitor's **장애 이력** (Outage history) to open the same comparison and its record.
 
 - It compares the time before the last successful check with the same length of time after the first failed one. An outage
   opens only after enough failures in a row, so the first failure can be earlier than the start time on the card.
 - Values appear two minutes after the first failure. For an outage longer than an hour, the first hour is compared.
+  An outage that ends within two minutes is not compared.
 - The values changed around the same time; that alone does not make any of them the cause.
 
 ![The Checkout API uptime monitor during an outage. The 확인 처리 (Acknowledge) button is to the right of the title, and the card below shows, side by side, the 6-minute duration and start time, the cause, the alert sent to Ops Telegram and #incidents Slack, and that no one is on it. The lower half compares the API error rate, error logs, CPU, and memory before and after the outage began.](/images/guide/incident-ack-light.webp){.only-light width=969 height=379}

@@ -81,7 +81,7 @@ export interface IncidentCompare {
 }
 
 export const incidentsApi = {
-  getIncidentCompare: (id: number) => request<IncidentCompare>(`/incidents/${id}/compare`),
+  getIncidentCompare: (id: number | string) => request<IncidentCompare>(`/incidents/${id}/compare`),
   getIncidentEvents: (id: string) => request<IncidentEvent[]>(`/incidents/${encodeURIComponent(id)}/timeline`),
   getIncident: (id: string) => request<IncidentView>(`/incidents/${encodeURIComponent(id)}`),
   ackIncident: (id: string, source: Acknowledgement['source'] = 'screen') =>

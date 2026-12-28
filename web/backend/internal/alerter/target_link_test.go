@@ -55,23 +55,23 @@ func TestTargetLink_PerAlertKind(t *testing.T) {
 	}
 	send := func(n Notification) func() { return func() { m.DispatchToChannels(n, nil) } }
 	window := func(r models.AlertRule) func() {
-		return send(Notification{AlertType: AlertTypeApiRequest, App: RuleApp(&r), ServerKey: "agent-a"})
+		return send(Notification{AlertType: AlertTypeApiRequest, App: RuleApp(&r), ServerKey: "agent-a", Time: now})
 	}
 	for _, tc := range []struct {
 		name, want string
 		send       func()
 	}{
 		{"app log", "/logs/app-a?at=TIME&level=error", log("app-a", "", "app-a")},
-		{"app request", "/api/app-a", request("app-a", "", "app-a")},
-		{"app metric", "/metrics/app-a", metric("app-a", "", "app-a")},
+		{"app request", "/api/app-a?at=TIME", request("app-a", "", "app-a")},
+		{"app metric", "/metrics/app-a?at=TIME", metric("app-a", "", "app-a")},
 		{"container log", "/services/agent-a/shop:web?tab=logs&at=TIME&level=error", log("", "agent-a", "web")},
-		{"container request", "/services/agent-a/shop:web?tab=requests", request("", "agent-a", "web")},
-		{"container metric", "/services/agent-a/shop:web?tab=metrics", metric("", "agent-a", "web")},
+		{"container request", "/services/agent-a/shop:web?tab=requests&at=TIME", request("", "agent-a", "web")},
+		{"container metric", "/services/agent-a/shop:web?tab=metrics&at=TIME", metric("", "agent-a", "web")},
 		{"unknown container", "/alerts?tab=history", log("", "agent-a", "gone")},
 		{"unknown app", "/alerts?tab=history", log("legacy", "", "legacy")},
-		{"error rate of an app", "/api/app-a", window(models.AlertRule{ServiceID: str("app-a")})},
-		{"error rate of a container", "/services/agent-a/shop:web?tab=requests", window(models.AlertRule{AgentID: str("agent-a"), ServiceKey: str("shop:web")})},
-		{"error rate of a whole Collector", "/servers/srv-a/api", window(models.AlertRule{AgentID: str("agent-a")})},
+		{"error rate of an app", "/api/app-a?at=TIME", window(models.AlertRule{ServiceID: str("app-a")})},
+		{"error rate of a container", "/services/agent-a/shop:web?tab=requests&at=TIME", window(models.AlertRule{AgentID: str("agent-a"), ServiceKey: str("shop:web")})},
+		{"error rate of a whole Collector", "/servers/srv-a/api?at=TIME", window(models.AlertRule{AgentID: str("agent-a")})},
 		{"resource", "/infrastructure/host-a", send(Notification{AlertType: AlertTypeResource, HostID: "host-a"})},
 		{"breach of this server itself", "/incidents/b-3", send(Notification{AlertType: AlertTypeResource, HostID: webHostID, AckID: "b-3"})},
 		{"monitor outage", "/uptime/mon-a", send(Notification{AlertType: AlertTypeEndpoint, ServiceID: "mon-a", AckID: "4"})},

@@ -58,8 +58,8 @@ func (r *IncidentRepository) Compare(a *Acked, serverID string, now time.Time, k
 	}
 	out.NormalUntil, out.FailedFrom = &normalUntil, &failedFrom
 	end := now.Add(-compareLag)
-	if a.ResolvedAt != nil && a.ResolvedAt.Before(end) {
-		end = *a.ResolvedAt
+	if a.ResolvedAt != nil {
+		end = *a.ResolvedAt // The length of an outage that ended is final at once: its screen asks only once.
 	}
 	length := min(end.Sub(failedFrom), normalUntil.Sub(normalSince), compareMax).Truncate(time.Minute)
 	if length < compareMin || serverID == "" {

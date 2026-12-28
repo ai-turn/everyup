@@ -28,10 +28,11 @@ it('comparedLogs picks the largest rise, else the whole server', () => {
 });
 
 it('comparedSpan names both sides with their real, equal length', () => {
-  const span = (normalUntil: string | null, failedFrom: string | null, seconds: number) =>
-    comparedSpan({ normalUntil, failedFrom, seconds, requests: [], logs: [], cpu: null, memory: null, failed: [] });
+  const span = (normalUntil: string | null, failedFrom: string | null, seconds: number, ended = false) =>
+    comparedSpan({ normalUntil, failedFrom, seconds, requests: [], logs: [], cpu: null, memory: null, failed: [] }, ended);
   expect(span('2026-12-28T10:00:00Z', '2026-12-28T10:05:00Z', 480)).toBe('직전 8분 → 첫 실패 후 8분');
   expect(span('2026-12-27T10:00:00Z', '2026-12-28T10:30:00Z', 3600)).toBe('마지막 정상 전 1시간 → 첫 실패 후 1시간');
   expect(span('2026-12-28T10:00:00Z', '2026-12-28T10:01:00Z', 0)).toBe('첫 실패 2분 뒤부터 비교');
+  expect(span('2026-12-28T10:00:00Z', '2026-12-28T10:01:00Z', 0, true)).toBe('2분 안에 끝나 비교하지 않음');
   expect(span(null, null, 0)).toBe('비교할 정상 구간 없음');
 });

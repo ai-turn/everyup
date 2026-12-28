@@ -1,13 +1,15 @@
 import { TimeRangePicker } from '../../components/common/TimeRangePicker';
 import type { ChartIncident } from '../../components/charts/incidentSpans';
 import { incidentRange } from '../../features/incidents/incidentRange';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { CircleAlert, LoaderCircle } from 'lucide-react';
 import { ButtonLink, DetailMeta, EmptyState, LoadErrorBanner, PageHeader, StatusLight, withRange, type GlobalTimeRange } from '../../components/common';
 import { STATUS_TEXT } from '../../components/common/statusTone';
 import { serverPath } from '../../features/servers/serverPaths';
+import { IncidentCompareRow } from '../../features/incidents/IncidentCompareRow';
+import { partialFailureMessage, useServers } from '../../features/servers/useServers';
 import { AckControl } from '../../features/incidents/AckControl';
 import { IncidentTimeline } from '../../features/incidents/IncidentTimeline';
 import { AgentServiceRequestTrends, DirectServiceRequestTrends } from '../../features/api-requests/ServiceRequestTrends';
@@ -111,6 +113,7 @@ function IncidentAckView({ id, ack }: { id: string; ack: boolean }) {
   // 대상이 곧 서버(호스트의 자원 규칙)면 서버 행을 두지 않는다. 같은 이름이 제목과 속성에 두 번 나온다.
   const server = incident.serverId && incident.serverName && incident.serverName !== incident.targetName
     ? { label: '서버', value: <Link to={serverPath(incident.serverId)} className="link-underline">{incident.serverName}</Link> } : null;
+  const Body = incident.kind === 'outage' && !open && incident.serverId ? EndedOutageBody : IncidentBody;
   return (
     <div className="page-stack">
       <PageHeader
@@ -136,9 +139,9 @@ function IncidentAckView({ id, ack }: { id: string; ack: boolean }) {
         </>}
       />
       {/* 알림 링크로 온 사람이 이 화면에서 언제부터 어떻게 나빠졌는지 본다: 모니터 상세와 같은 순서(이번 장애의 기록 → 추세)와 같은 컴포넌트다.
-          업타임 장애는 응답 시간(장애 구간 띠), 자원 규칙 위반은 그 호스트의 인프라 추세, API 요청 규칙은 그 앱의 요청 추이와 오류 유형이다.
+          업타임 장애는 응답 시간(장애 구간 띠)이고 끝났으면 그 앞에 장애 전후 비교가 있다. 자원 규칙 위반은 그 호스트의 인프라 추세, API 요청 규칙은 그 앱의 요청 추이와 오류 유형이다.
           Docker Collector 전체가 대상인 API 요청 규칙은 앱이 하나가 아니라 기록만 둔다. */}
-      <div className="space-y-section">
+      <Body incident={incident}>
         {incident.kind === 'outage'
           ? <MonitorResponseTimeChart monitorId={incident.targetId} range={chartRange} onRangeChange={setRange} incidents={[{
               source: 'uptime', targetName: incident.targetName, targetPath: incident.targetPath, startedAt: incident.startedAt, endedAt: incident.resolvedAt, active: open,
@@ -154,9 +157,27 @@ function IncidentAckView({ id, ack }: { id: string; ack: boolean }) {
           label: breachLabel(incident.metric), tone: startTone === 'warn' ? 'attn' : 'crit',
         }} />}
         <IncidentTimeline incidentId={incident.id} reloadKey={incident.ack?.at ?? ''} startTone={startTone} hideRule={incident.kind === 'breach'} />
-      </div>
+      </Body>
     </div>
   );
+}
+
+const IncidentBody = ({ children }: { incident: IncidentView; children: ReactNode }) => <div className="space-y-section">{children}</div>;
+
+/**
+ * 끝난 업타임 장애의 본문: 모니터 화면의 장애 카드와 같은 장애 전후 비교가 추세보다 먼저다. 서버가 무엇을 연결했는지 알아야 칸이 정해지므로
+ * 모니터 화면처럼 서버를 불러온 뒤에 본문을 그린다. 먼저 그리면 연결한 데이터가 없는 서버에서 카드가 사라지며 아래가 밀렸다.
+ */
+function EndedOutageBody({ incident, children }: { incident: IncidentView; children: ReactNode }) {
+  const { rows, loaded, loading, error, failed, reload } = useServers({ logSummary: false, includeDocker: true });
+  if (!loaded && !error) return <div role="status" className="flex h-64 items-center justify-center gap-3 text-text-muted"><LoaderCircle size={20} className="animate-spin motion-reduce:animate-none" />불러오는 중…</div>;
+  const row = rows.find(({ server }) => server.id === incident.serverId);
+  return <IncidentBody incident={incident}>
+    {(error || failed.length > 0) && <LoadErrorBanner title={error ? '장애 전후 비교를 불러오지 못했습니다' : '일부 정보를 불러오지 못했습니다'} message={error ?? partialFailureMessage(failed)}
+      onRetry={() => void reload()} retrying={loading} />}
+    {row && <section aria-label="장애 전후 비교" data-layout-card className="@container surface-card p-4 empty:hidden sm:p-5"><IncidentCompareRow row={row} incidentId={incident.id} startedAt={incident.startedAt} ended /></section>}
+    {children}
+  </IncidentBody>;
 }
 
 function targetLabel({ kind, targetPath }: IncidentView): string {

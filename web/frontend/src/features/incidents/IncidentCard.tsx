@@ -48,7 +48,7 @@ export function IncidentCard({ durationSec, startedAt, cause, cells, action, com
           </div>
         </dl>
         {action}
-        {compare && <div className="border-t border-border pt-heading @2xl:col-span-2 @2xl:grid @2xl:grid-cols-subgrid">{compare}</div>}
+        {compare && <div className="border-t border-border pt-heading empty:hidden @2xl:col-span-2 @2xl:grid @2xl:grid-cols-subgrid">{compare}</div>}
       </div>
       {children}
     </section>

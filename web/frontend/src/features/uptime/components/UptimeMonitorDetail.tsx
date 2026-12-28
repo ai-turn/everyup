@@ -1,11 +1,13 @@
 import { ackDetail, ackNote } from '../../incidents/ackText';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'react-hot-toast';
+import { Link } from 'react-router-dom';
 import { Button, ButtonLink, ConfirmDialog, EmptyState, FOLD_ABOVE, HEAD_CELL, HIDE_BELOW, LoadErrorBanner, NowBlock, OverflowMenu, STATUS_GROUP, SegmentedControl, StatCard, StatusLight, Tooltip, Truncate, type GlobalTimeRange, type OverflowMenuItem, type StatusMark, type StatusTone } from '../../../components/common';
 import { useAutoRefresh } from '../../../hooks/useAutoRefresh';
 import { useHeldToken } from '../../../hooks/useHeldToken';
 import { api, type Acknowledgement, type AlertRule, type MonitorMaintenance, type TimelineIncident, type UptimeMonitor, type UptimeMonitorInput, type UptimeMonitorMetric } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
+import { tableRowLinkHandlers } from '../../../utils/tableRowLink';
 import { readLatest, TargetGoneError } from '../../../utils/readLatest';
 import { formatDate, formatDuration, formatFullDateTime, formatTableTime, hasDatedTimes } from '../../../utils/incidentFormat';
 import { alertRulesPath, thresholdRules } from '../../alerts/alertTarget';
@@ -81,6 +83,8 @@ function historyRows(incidents: TimelineIncident[], failures: UptimeMonitorMetri
 const ROW_LIGHT = (row: HistoryRow): [StatusTone, string, StatusMark?] =>
   row.kind === 'maintenance' ? ['idle', row.active ? '점검 중' : '점검', 'maintenance']
     : row.kind === 'failure' ? ['warn', '실패한 체크'] : row.active ? ['error', '장애 진행 중'] : ['healthy', '장애 복구'];
+// 장애 행은 그 장애의 화면으로 간다. 확인 처리한 진행 중 장애의 화면은 이 모니터라(IncidentAckPage) 갈 곳이 없다(일시정지한 모니터의 행).
+const incidentPath = ({ incident }: HistoryRow) => incident?.id !== undefined && !(incident.active && incident.ack) ? `/incidents/${incident.id}` : undefined;
 const durationText = (row: HistoryRow) => row.durationSec !== undefined ? formatDuration(row.durationSec) : row.kind === 'maintenance' && row.active ? '진행 중' : '-';
 
 // 페이지의 맨 아래 구역. 90일 띠에서 날짜를 고르면 그날 이력만 남는다. 장애 카드가 말하는 진행 중 장애(current)는 rows에 없다.
@@ -136,8 +140,10 @@ function OutageHistory({ rows, current, selectedDate, onClearDate, onRetry, retr
             <tbody>
               {shown.map((row) => {
                 const [tone, label, mark] = ROW_LIGHT(row);
+                const to = incidentPath(row);
                 return (
-                  <tr key={row.key} className="border-t border-border align-top">
+                  <tr key={row.key} {...(to ? tableRowLinkHandlers : {})}
+                    className={`border-t border-border align-top transition-colors ${to ? 'table-row-link hover:bg-surface-hover' : ''}`}>
                     <td className="px-4 cell"><StatusLight tone={tone} mark={mark} label={label} /></td>
                     <Tooltip content={formatFullDateTime(row.at)}><td className="px-4 cell tabular-nums text-text">
                       {formatTableTime(row.at, dated)}
@@ -152,7 +158,7 @@ function OutageHistory({ rows, current, selectedDate, onClearDate, onRetry, retr
                       </td>
                     ) : (
                       <td className="px-4 cell wrap-anywhere text-text-muted">
-                        {row.detail
+                        {to ? <Link to={to} data-row-link className="text-text">{row.message || '원인 기록 없음'}</Link> : row.detail
                           ? <Tooltip content={withRawError(row.message, row.detail)} focusable><span>{row.message || '-'}</span></Tooltip>
                           : row.message || '-'}
                       </td>

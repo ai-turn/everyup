@@ -17,7 +17,7 @@ test('a down monitor says how long, since when and why once: in the outage card'
   // 갱신 시각과 차트 축도 `분`을 쓰므로 지속 시간은 글자로 정확히 찾는다.
   const main = page.getByRole('main');
   await expect(main.getByText(/(^|· )6분(째|$)/)).toHaveCount(2);
-  const started = (await card(page).getByText(/^\d{2}:\d{2}:\d{2}부터$/).innerText()).replace('부터', '');
+  const started = (await card(page).getByText(/\d{2}:\d{2}:\d{2}부터$/).innerText()).match(/\d{2}:\d{2}:\d{2}/)![0];
   await expect(main.getByText(started.slice(0, 5) + ' 시작')).toHaveCount(0);
   await expect(main.getByText(started)).toHaveCount(1);
   await expect(main.getByText(/시간 초과: 5000ms/)).toHaveCount(1);

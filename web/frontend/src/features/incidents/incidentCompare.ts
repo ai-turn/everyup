@@ -44,9 +44,9 @@ export function comparedLogs<T extends Split>(sources: T[]): Compared<T> {
  * 무엇과 무엇을 견주는지. 마지막 정상 체크와 첫 실패 체크가 멀면(주기가 긴 모니터, 하트비트) 앞의 값은 장애 `직전`이 아니다.
  * 윗줄의 `장애 지속`은 연속 실패가 기준을 채운 때부터라 여기서는 `장애`가 아니라 `첫 실패`부터라고 쓴다.
  */
-export function comparedSpan({ normalUntil, failedFrom, seconds }: IncidentCompare): string {
+export function comparedSpan({ normalUntil, failedFrom, seconds }: IncidentCompare, ended = false): string {
   if (!normalUntil || !failedFrom) return '비교할 정상 구간 없음';
-  if (!seconds) return '첫 실패 2분 뒤부터 비교';
+  if (!seconds) return ended ? '2분 안에 끝나 비교하지 않음' : '첫 실패 2분 뒤부터 비교';
   const length = formatDuration(seconds);
   return `${Date.parse(failedFrom) - Date.parse(normalUntil) > 600_000 ? '마지막 정상 전' : '직전'} ${length} → 첫 실패 후 ${length}`;
 }

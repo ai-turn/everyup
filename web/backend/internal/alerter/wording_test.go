@@ -74,7 +74,7 @@ func TestChannels_SayTheSame(t *testing.T) {
 			"✅", green, "[복구] docker-host / orders-api", "오류율이 정상으로 돌아왔습니다(1.2%)", "5% 초과\n지속 시간: 12분", "https://up.example.com/incidents/b-7", ""},
 		{"error rate of a whole Collector", Notification{AlertType: AlertTypeApiRequest, ServiceName: "docker-host", ServerID: "s1", ServerName: "docker-host", Severity: "critical",
 			Message: requestSentence("error_rate", 12, 5*time.Minute, false), Criterion: errorRate},
-			"🔴", red, "[심각] docker-host", "최근 5분의 오류율이 12.0%입니다", "5% 초과", "https://up.example.com/servers/s1/api", ""},
+			"🔴", red, "[심각] docker-host", "최근 5분의 오류율이 12.0%입니다", "5% 초과", "https://up.example.com/servers/s1/api?at=2026-12-25T02%3A20%3A03Z", ""},
 		{"latency", Notification{AlertType: AlertTypeApiRequest, ServiceName: "orders-api", Severity: "warning",
 			Message: requestSentence("latency_p95", 820, 5*time.Minute, false), Criterion: rule("request", "latency_p95", "gte", 800, 5)},
 			"🟡", yellow, "[경고] orders-api", "최근 5분의 응답 시간 p95가 820ms입니다", "800ms 이상", history, ""},
