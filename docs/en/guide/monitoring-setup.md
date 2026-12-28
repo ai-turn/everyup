@@ -464,7 +464,7 @@ before and the [infrastructure connection](#linux-server) as they are.
   read, so with `compress` in `logrotate`, use `delaycompress` too. With `copytruncate`, lines written at the moment the file is emptied can be missing.
 - **Reboots and power cuts**: the Collector starts with the server and continues where it stopped. For systemd logs, the last lines of a service
   that stops later than the Collector during a shutdown can be missing. After a sudden power cut, a few seconds of file logs from just before
-  the cut and just after the restart can be missing, and some of the last systemd logs can arrive twice.
+  the cut and just after the restart can be missing, and some of the last systemd logs or Windows events can arrive twice.
 
 ### Read access on Linux {#server-logs-permission}
 
