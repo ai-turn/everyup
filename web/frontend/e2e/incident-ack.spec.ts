@@ -16,12 +16,20 @@ test('a down monitor says how long, since when and why once: in the outage card'
   // 이어진 시간은 카드와 차트의 이름표에만, 시작 시각과 원인은 카드에만 있다(2026-12-25: 한 화면에 네 번까지 나왔다).
   // 갱신 시각과 차트 축도 `분`을 쓰므로 지속 시간은 글자로 정확히 찾는다.
   const main = page.getByRole('main');
-  await expect(main.getByText(/(^|\D)6분(째|$)/)).toHaveCount(2);
+  await expect(main.getByText(/(^|· )6분(째|$)/)).toHaveCount(2);
   const started = (await card(page).getByText(/^\d{2}:\d{2}:\d{2}부터$/).innerText()).replace('부터', '');
   await expect(main.getByText(started.slice(0, 5) + ' 시작')).toHaveCount(0);
   await expect(main.getByText(started)).toHaveCount(1);
   await expect(main.getByText(/시간 초과: 5000ms/)).toHaveCount(1);
   await expect(main.getByText('이번 장애 외에는 90일 동안 기록이 없습니다', { exact: true })).toBeVisible();
+  // 아래 줄은 장애로 판정한 때가 아니라 첫 실패 체크의 앞뒤를 같은 길이로 견주고, 칸은 윗줄의 원인·알림과 같은 자리에서 시작한다.
+  await expect(card(page).getByText(/^직전 (\d+)분 → 첫 실패 후 \1분$/)).toBeVisible();
+  await expect(card(page).locator('dd').filter({ hasText: /^\d+\.\d% → \d+\.\d%$/ })).toHaveCount(3);
+  const left = async (label: string) => (await card(page).locator('dt', { hasText: label }).boundingBox())!.x;
+  expect(await left('API 오류율')).toBe(await left('원인'));
+  expect(await left('CPU')).toBe(await left('알림'));
+  await card(page).getByRole('link', { name: '오류 로그' }).click();
+  await expect(page).toHaveURL(/range=1h&level=error$/);
 });
 
 test('one monitor header action acknowledges the outage and focuses the withdrawal action', async ({ page }) => {

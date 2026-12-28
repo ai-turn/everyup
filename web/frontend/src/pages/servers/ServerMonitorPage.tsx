@@ -4,6 +4,7 @@ import { toast } from 'react-hot-toast';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
 import { LoadErrorBanner, parseTimeRange, type GlobalTimeRange } from '../../components/common';
+import { IncidentCompareRow } from '../../features/incidents/IncidentCompareRow';
 import { MoveTargetDialog } from '../../features/servers/components/MoveTargetDialog';
 import { monitorPath, serverPath } from '../../features/servers/serverPaths';
 import type { ServerRow } from '../../features/servers/serverStatus';
@@ -116,6 +117,7 @@ function MonitorPage({ row, monitorId, stale, refresh, refreshToken, autoRefresh
       <UptimeMonitorDetail monitorId={monitorId} crumbs={[{ label: row.server.name, to: serverPath(serverId) }]} back={back}
         refresh={refresh} range={range} onRangeChange={setRange} notice={banner} onDeleted={deleted} onChanged={onChanged}
         refreshToken={refreshToken} autoRefresh={autoRefresh}
+        compare={(incident, reloadKey) => <IncidentCompareRow row={row} incidentId={incident.id} startedAt={incident.startedAt} reloadKey={reloadKey} />}
         menuItems={[{ label: '다른 서버로 옮기기', icon: ArrowRight, onSelect: () => startMove(monitorId) }]} />
       {moving && <MoveTargetDialog kind="monitor" targetName={moving.name} currentServerId={serverId} onClose={closeMove} onMove={move} />}
     </div>

@@ -382,8 +382,17 @@ the last alert sent, and who is on it. Channels that could not be reached are li
 **기록 N건 보기** (Show N records) for the full record: the start, each alert sent (channels and rule, plus channels that failed), repeat n, who acknowledged and
 from where, the acknowledgement notice, and the recovery, one line each in time order. There is nothing to set up.
 
-![The Checkout API uptime monitor during an outage. The 확인 처리 (Acknowledge) button is to the right of the title, and the card below shows, side by side, the 6-minute duration and start time, the cause, the alert sent to Ops Telegram and #incidents Slack, and that no one is on it.](/images/guide/incident-ack-light.webp){.only-light width=969 height=260}
-![The Checkout API uptime monitor during an outage. The 확인 처리 (Acknowledge) button is to the right of the title, and the card below shows, side by side, the 6-minute duration and start time, the cause, the alert sent to Ops Telegram and #incidents Slack, and that no one is on it.](/images/guide/incident-ack-dark.webp){.only-dark width=969 height=260}
+The lower half of the card, **장애 전후 비교** (Before and after the outage), shows how the same server's API error rate,
+error logs, CPU, and memory changed once the checks began to fail. Only the data you have connected appears, and with
+several apps it shows the one that got worst. Select a name to open that data for the same period.
+
+- It compares the time before the last successful check with the same length of time after the first failed one. An outage
+  opens only after enough failures in a row, so the first failure can be earlier than the start time on the card.
+- Values appear two minutes after the first failure. For an outage longer than an hour, the first hour is compared.
+- The values changed around the same time; that alone does not make any of them the cause.
+
+![The Checkout API uptime monitor during an outage. The 확인 처리 (Acknowledge) button is to the right of the title, and the card below shows, side by side, the 6-minute duration and start time, the cause, the alert sent to Ops Telegram and #incidents Slack, and that no one is on it. The lower half compares the API error rate, error logs, CPU, and memory before and after the outage began.](/images/guide/incident-ack-light.webp){.only-light width=969 height=379}
+![The Checkout API uptime monitor during an outage. The 확인 처리 (Acknowledge) button is to the right of the title, and the card below shows, side by side, the 6-minute duration and start time, the cause, the alert sent to Ops Telegram and #incidents Slack, and that no one is on it. The lower half compares the API error rate, error logs, CPU, and memory before and after the outage began.](/images/guide/incident-ack-dark.webp){.only-dark width=969 height=379}
 
 - **Read-only accounts can acknowledge** ([Users and roles](./users-roles)).
   An acknowledgement made with an API token is recorded as `토큰 <name>` (token &lt;name&gt;).

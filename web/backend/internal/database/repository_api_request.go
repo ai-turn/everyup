@@ -573,11 +573,13 @@ const (
 		SELECT o.id, COUNT(*), SUM(r.is_error)
 		FROM observed_services o CROSS JOIN api_requests r
 		  ON r.service_id = o.id AND r.is_error IN (0, 1) AND r.created_at >= ? AND r.created_at <= ?
+		WHERE ?3 = '' OR o.server_id = ?3
 		GROUP BY o.id`
 	agentRequestCountsSQL = `
 		SELECT r.agent_id, COALESCE(r.service_name, ''), COUNT(*), SUM(r.is_error)
 		FROM agents a CROSS JOIN api_requests r
 		  ON r.agent_id = a.id AND r.created_at >= ? AND r.created_at <= ?
+		WHERE ?3 = '' OR a.server_id = ?3
 		GROUP BY r.agent_id, r.service_name`
 )
 
@@ -585,8 +587,8 @@ const (
 // container and Docker Collector that received requests in [from, to]. Targets
 // without requests are left out. A container is matched to its requests by name,
 // like the per-container endpoints; the Collector total also counts requests of
-// containers that are no longer listed.
-func (r *ApiRequestRepository) WindowCounts(from, to time.Time) ([]models.ApiRequestCount, error) {
+// containers that are no longer listed. A non-empty serverID keeps that server's targets.
+func (r *ApiRequestRepository) WindowCounts(from, to time.Time, serverID string) ([]models.ApiRequestCount, error) {
 	// Stored times are compared as text, so the bounds must be UTC like the rows.
 	from, to = from.UTC(), to.UTC()
 	out := []models.ApiRequestCount{}
@@ -604,7 +606,7 @@ func (r *ApiRequestRepository) WindowCounts(from, to time.Time) ([]models.ApiReq
 		return rows.Err()
 	}
 
-	if err := each(appRequestCountsSQL, []interface{}{from, to}, func(rows *sql.Rows) error {
+	if err := each(appRequestCountsSQL, []interface{}{from, to, serverID}, func(rows *sql.Rows) error {
 		var c models.ApiRequestCount
 		err := rows.Scan(&c.ServiceID, &c.Count, &c.ErrorCount)
 		out = append(out, c)
@@ -616,7 +618,7 @@ func (r *ApiRequestRepository) WindowCounts(from, to time.Time) ([]models.ApiReq
 	type container struct{ agentID, name string }
 	byName := map[container]models.ApiRequestCount{}
 	totals := map[string]int{} // agent ID -> index in out
-	if err := each(agentRequestCountsSQL, []interface{}{from, to}, func(rows *sql.Rows) error {
+	if err := each(agentRequestCountsSQL, []interface{}{from, to, serverID}, func(rows *sql.Rows) error {
 		var name string
 		var c models.ApiRequestCount
 		if err := rows.Scan(&c.AgentID, &name, &c.Count, &c.ErrorCount); err != nil {
