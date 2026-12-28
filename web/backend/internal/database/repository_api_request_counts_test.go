@@ -19,7 +19,7 @@ func openCountsDB(t *testing.T) {
 
 func countsPlan(t *testing.T, query string) string {
 	t.Helper()
-	rows, err := DB.Query("EXPLAIN QUERY PLAN "+query, "a", "b")
+	rows, err := DB.Query("EXPLAIN QUERY PLAN "+query, "a", "b", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +86,7 @@ func TestWindowCountsTiming(t *testing.T) {
 		t.Helper()
 		for i := 0; i < 5; i++ {
 			to := time.Now()
-			counts, err := NewApiRequestRepository().WindowCounts(to.Add(-10*time.Minute), to)
+			counts, err := NewApiRequestRepository().WindowCounts(to.Add(-10*time.Minute), to, "")
 			if err != nil {
 				t.Fatal(err)
 			}

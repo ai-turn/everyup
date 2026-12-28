@@ -8,6 +8,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 
 	"github.com/aiturn/everyup/internal/alerter"
+	"github.com/aiturn/everyup/internal/config"
 	"github.com/aiturn/everyup/internal/database"
 	"github.com/aiturn/everyup/internal/models"
 )
@@ -112,6 +113,25 @@ func (h *IncidentHandler) Get(c *fiber.Ctx) error {
 		return err
 	}
 	return c.JSON(fiber.Map{"success": true, "data": h.view(a)})
+}
+
+// Compare sets the server right before an uptime outage against the same time from the first failed check
+// (GET /incidents/:id/compare). Rule breaches have no checks to find that moment by.
+func (h *IncidentHandler) Compare(c *fiber.Ctx) error {
+	a, err := h.load(c)
+	if a == nil {
+		return err
+	}
+	if a.Breach {
+		return fail(c, fiber.StatusBadRequest, ErrCodeInvalidRequest, "only an uptime outage can be compared")
+	}
+	serverID, _ := h.repo.ServerOf(a.TargetID)
+	keep := config.Get().Retention
+	out, err := h.repo.Compare(a, serverID, time.Now(), time.Duration(keep.ApiRequestsDays)*24*time.Hour, config.GetRetentionDuration(keep.Logs))
+	if err != nil {
+		return internalError(c, ErrCodeDatabase, err)
+	}
+	return c.JSON(fiber.Map{"success": true, "data": out})
 }
 
 // Ack acknowledges an open outage or breach (POST /incidents/:id/ack, body {"source":"link"}

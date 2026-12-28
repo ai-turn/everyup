@@ -115,7 +115,7 @@ func (h *ObservedServiceHandler) GetRequestCounts(c *fiber.Ctx) error {
 	defer cache.Unlock()
 	if cache.counts == nil || time.Since(cache.at) >= requestCountsReuse ||
 		window.From.Sub(cache.from).Abs() >= requestCountsReuse || window.To.Sub(cache.to).Abs() >= requestCountsReuse {
-		counts, err := h.reqRepo.WindowCounts(window.From, window.To)
+		counts, err := h.reqRepo.WindowCounts(window.From, window.To, "")
 		if err != nil {
 			return internalError(c, ErrCodeDatabase, err)
 		}
