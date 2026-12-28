@@ -77,90 +77,92 @@ func (r *OtelMetricRepository) CreateBatch(metrics []models.OtelMetric) (int, er
 }
 
 // ListNames returns the distinct metrics matching the filter scope, newest
-// first, for the metric picker. last_at reads the bare created_at column of
-// each group's newest row: the modernc driver only maps DATETIME to time.Time
-// when the value traces back to the declared column type — MAX(created_at)
-// strips that (see repository_notification.go).
+// first, for the metric picker. It steps through the health indexes from one metric to the next and
+// reads only its newest points, so it does not matter how many are stored.
 func (r *OtelMetricRepository) ListNames(f *models.OtelMetricFilter) ([]models.OtelMetricName, error) {
 	where, args := otelMetricScope(f)
-	rows, err := DB.Query(`SELECT metric_name, metric_type, unit, created_at, last_received, description FROM (
- SELECT metric_name, metric_type, unit, created_at, description,
- MAX(received_at) OVER (PARTITION BY metric_name, metric_type, unit) AS last_received,
- ROW_NUMBER() OVER (PARTITION BY metric_name, metric_type, unit ORDER BY created_at DESC, id DESC) AS rank
- FROM otel_metrics WHERE `+where+`
- ) WHERE rank = 1 ORDER BY created_at DESC`, args...)
+	next, err := Reader.Prepare(`SELECT metric_name, metric_type, unit FROM otel_metrics WHERE ` + where + `
+		AND (metric_name, metric_type, unit) > (?, ?, ?) ORDER BY metric_name, metric_type, unit LIMIT 1`)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer next.Close()
+	points, err := Reader.Prepare(`SELECT created_at, received_at, description FROM otel_metrics WHERE ` + where + `
+		AND metric_name = ? AND metric_type = ? AND unit = ? ORDER BY created_at DESC, id DESC LIMIT 100`)
+	if err != nil {
+		return nil, err
+	}
+	defer points.Close()
 
 	var names []models.OtelMetricName
-	for rows.Next() {
-		var n models.OtelMetricName
-		var received int64
-		if err := rows.Scan(&n.MetricName, &n.MetricType, &n.Unit, &n.LastAt, &received, &n.Description); err != nil {
+	for n := (models.OtelMetricName{}); ; {
+		key := append(args[:len(args):len(args)], n.MetricName, n.MetricType, n.Unit)
+		n = models.OtelMetricName{}
+		if err := next.QueryRow(key...).Scan(&n.MetricName, &n.MetricType, &n.Unit); err == sql.ErrNoRows {
+			break
+		} else if err != nil {
 			return nil, err
 		}
-		n.LastReceivedAt = receiptTime(received)
+		if err := readNewest(points, append(args[:len(args):len(args)], n.MetricName, n.MetricType, n.Unit), &n); err != nil {
+			return nil, err
+		}
 		names = append(names, n)
 	}
-	return names, rows.Err()
+	sort.SliceStable(names, func(i, j int) bool { return names[i].LastAt.After(names[j].LastAt) })
+	return names, nil
 }
 
-// ListNamesByObservedService returns the complete retained catalog, including
-// metrics not received in the last 15 minutes. Values and attribute series are
-// deliberately omitted; they do not describe how many metrics a service has.
-func (r *OtelMetricRepository) ListNamesByObservedService() ([]models.ObservedServiceMetricName, error) {
-	rows, err := DB.Query(`SELECT service_id, metric_name, metric_type, unit, created_at, last_received, description FROM (
- SELECT m.service_id, m.metric_name, m.metric_type, m.unit, m.created_at, m.description,
- MAX(m.received_at) OVER (PARTITION BY m.service_id, m.metric_name, m.metric_type, m.unit) AS last_received,
- ROW_NUMBER() OVER (PARTITION BY m.service_id, m.metric_name, m.metric_type, m.unit ORDER BY m.created_at DESC, m.id DESC) AS rank
- FROM otel_metrics m JOIN observed_services target ON target.id = m.service_id WHERE m.agent_id = ''
- ) WHERE rank = 1 ORDER BY service_id, metric_name, metric_type, unit`)
+// readNewest fills n from its newest points. The last one to arrive need not be the newest.
+func readNewest(points *sql.Stmt, args []any, n *models.OtelMetricName) error {
+	rows, err := points.Query(args...)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	var last int64
+	for rows.Next() {
+		var at time.Time
+		var received int64
+		var description string
+		if err := rows.Scan(&at, &received, &description); err != nil {
+			return err
+		}
+		if n.LastAt.IsZero() {
+			n.LastAt, n.Description = at, description
+		}
+		last = max(last, received)
+	}
+	n.LastReceivedAt = receiptTime(last)
+	return rows.Err()
+}
+
+// MetricSource is a direct app (ServiceID) or a Docker container (the rest) that has sent metrics.
+type MetricSource struct {
+	ServiceID string
+	AgentID   string
+	Key       string
+	Name      string
+}
+
+// ListMetricSources returns the apps and containers with at least one retained metric. Container metrics
+// are stored by agent and OTLP service.name, which is the agent service name.
+func (r *OtelMetricRepository) ListMetricSources() ([]MetricSource, error) {
+	rows, err := Reader.Query(`SELECT id, '' AS agent_id, '' AS key, '' FROM observed_services o
+			WHERE EXISTS (SELECT 1 FROM otel_metrics m WHERE m.service_id = o.id)
+		UNION ALL SELECT '', s.agent_id, s.key, s.name FROM agent_services s
+			WHERE EXISTS (SELECT 1 FROM otel_metrics m WHERE m.agent_id = s.agent_id AND m.service_name = s.name)
+		ORDER BY agent_id, key, id`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-
-	names := make([]models.ObservedServiceMetricName, 0)
+	var out []MetricSource
 	for rows.Next() {
-		var n models.ObservedServiceMetricName
-		var received int64
-		if err := rows.Scan(&n.ServiceID, &n.MetricName, &n.MetricType, &n.Unit, &n.LastAt, &received, &n.Description); err != nil {
+		var source MetricSource
+		if err := rows.Scan(&source.ServiceID, &source.AgentID, &source.Key, &source.Name); err != nil {
 			return nil, err
 		}
-		n.LastReceivedAt = receiptTime(received)
-		names = append(names, n)
-	}
-	return names, rows.Err()
-}
-
-// AgentMetricService is a Docker container (agent service) that has sent metrics.
-type AgentMetricService struct {
-	AgentID string
-	Key     string
-	Name    string
-}
-
-// ListAgentMetricServices returns the agent services with at least one retained
-// metric. Container metrics are stored by agent and OTLP service.name, which is
-// the agent service name. The rows are read fully before the caller runs more
-// queries (one connection).
-func (r *OtelMetricRepository) ListAgentMetricServices() ([]AgentMetricService, error) {
-	rows, err := DB.Query(`SELECT s.agent_id, s.key, s.name FROM agent_services s
- WHERE EXISTS (SELECT 1 FROM otel_metrics m WHERE m.agent_id = s.agent_id AND m.service_name = s.name)
- ORDER BY s.agent_id, s.key`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := make([]AgentMetricService, 0)
-	for rows.Next() {
-		var svc AgentMetricService
-		if err := rows.Scan(&svc.AgentID, &svc.Key, &svc.Name); err != nil {
-			return nil, err
-		}
-		out = append(out, svc)
+		out = append(out, source)
 	}
 	return out, rows.Err()
 }
@@ -181,7 +183,7 @@ func (r *OtelMetricRepository) listPoints(f *models.OtelMetricFilter, limit int)
 	args = append(args, limit)
 
 	// Newest N points selected, then re-sorted ascending for the chart.
-	rows, err := DB.Query(`
+	rows, err := Reader.Query(`
 		SELECT * FROM (
 			SELECT id, service_id, agent_id, service_name, metric_name, metric_type, unit,
 				attributes, value, count, total, time_unix_nano, created_at, temporality, start_time_unix_nano, is_monotonic, stream_key, stream_label, received_at, description, resource, scope,
@@ -238,7 +240,7 @@ func (r *OtelMetricRepository) listPoints(f *models.OtelMetricFilter, limit int)
 // attribute series collapses to whichever series holds the newest id; a glance
 // card doesn't need per-series aggregation.
 func (r *OtelMetricRepository) LatestValuesByService(agentID string, since time.Time) ([]models.OtelServiceMetric, error) {
-	rows, err := DB.Query(`
+	rows, err := Reader.Query(`
 		SELECT service_name, metric_name, metric_type, unit, value
 		FROM otel_metrics
 		WHERE id IN (
@@ -267,7 +269,7 @@ func (r *OtelMetricRepository) LatestValuesByService(agentID string, since time.
 // every direct Observed Service since the cutoff. Legacy service_id rows are
 // excluded by joining observed_services.
 func (r *OtelMetricRepository) LatestValuesByObservedService(since time.Time) ([]models.OtelServiceMetric, error) {
-	rows, err := DB.Query(`
+	rows, err := Reader.Query(`
 		SELECT m.service_id, m.service_name, m.metric_name, m.metric_type, m.unit, m.value
 		FROM otel_metrics m
 		WHERE m.id IN (
@@ -326,7 +328,7 @@ func (r *OtelMetricRepository) HistogramQuantiles(f *models.OtelMetricFilter) (*
 	where, args = metricSeriesScope(where, args, f.Series)
 	where += " AND metric_type = 'histogram' AND bucket_bounds != ''"
 
-	rows, err := DB.Query(`
+	rows, err := Reader.Query(`
 		SELECT unit, attributes, stream_key, bucket_bounds, bucket_counts, temporality, exemplars, start_time_unix_nano
 		FROM otel_metrics
 		WHERE `+where+`

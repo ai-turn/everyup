@@ -47,10 +47,9 @@ type ApiRequestStatBucket struct {
 	Timed    int `json:"timed"` // requests contributing to percentiles
 }
 
-// ApiRequestStats never returns a partial series as a complete time window.
+// ApiRequestStats is the request volume, errors and percentiles over a window.
 type ApiRequestStats struct {
-	Buckets   []ApiRequestStatBucket `json:"buckets"`
-	Truncated bool                   `json:"truncated"`
+	Buckets []ApiRequestStatBucket `json:"buckets"`
 }
 
 // ApiRequestStatusSummary aggregates status-code classes over a window plus
@@ -106,10 +105,9 @@ type ApiEndpointStat struct {
 	Series []ApiEndpointPoint `json:"series,omitempty"`
 }
 
-// ApiEndpointStats never returns a partial table as a complete window.
+// ApiEndpointStats is every endpoint of a window.
 type ApiEndpointStats struct {
 	Endpoints []ApiEndpointStat `json:"endpoints"`
-	Truncated bool              `json:"truncated"`
 }
 
 // ApiRequestErrorGroup is one "same failure" bucket: an endpoint failing with the
@@ -132,10 +130,9 @@ type ApiRequestErrorPoint struct {
 	Count int       `json:"count"`
 }
 
-// ApiRequestErrorGroups never returns a partial list as a complete window.
+// ApiRequestErrorGroups is every kind of failure in a window.
 type ApiRequestErrorGroups struct {
-	Groups    []ApiRequestErrorGroup `json:"groups"`
-	Truncated bool                   `json:"truncated"`
+	Groups []ApiRequestErrorGroup `json:"groups"`
 }
 
 // ApiRequestFilter holds query parameters for listing captured requests.

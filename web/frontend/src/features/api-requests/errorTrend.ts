@@ -47,10 +47,10 @@ export function errorTrend(buckets: ApiRequestStatBucket[], { recent, judged, at
 export interface TrendSource { id: string; fetch: (params: ReturnType<typeof trendQuery>) => Promise<ApiRequestStats> }
 
 /**
- * 고른 출처의 구간. `refreshKey`가 올라도 10분 단위 창이 그대로면 다시 조회하지 않는다. 요청이 너무 많아 서버가 세지 못했으면(`truncated`) `buckets`가 null이다.
+ * 고른 출처의 구간. `refreshKey`가 올라도 10분 단위 창이 그대로면 다시 조회하지 않는다.
  */
 export function useTrendBuckets(source: TrendSource | undefined, refreshKey: number) {
-  const [data, setData] = useState<{ id: string; buckets: ApiRequestStatBucket[] | null }>();
+  const [data, setData] = useState<{ id: string; buckets: ApiRequestStatBucket[] }>();
   const [failed, setFailed] = useState<string>();
   const [attempt, setAttempt] = useState(0);
   const loaded = useRef('');
@@ -60,10 +60,10 @@ export function useTrendBuckets(source: TrendSource | undefined, refreshKey: num
     const key = `${source.id}|${query.to}`;
     if (loaded.current === key) return;
     let alive = true;
-    source.fetch(query).then(({ buckets, truncated }) => {
+    source.fetch(query).then(({ buckets }) => {
       if (!alive) return;
       loaded.current = key;
-      setData({ id: source.id, buckets: truncated ? null : buckets });
+      setData({ id: source.id, buckets });
       setFailed(undefined);
     }, () => { if (alive) setFailed(source.id); });
     return () => { alive = false; };

@@ -53,9 +53,17 @@ func (r *OtelMetricRepository) MetricHealth(f *models.OtelMetricFilter, rules []
 	for i := range result.Metrics {
 		result.Metrics[i].Conflicting = variants[result.Metrics[i].MetricName] > 1
 	}
+	if len(names) == 0 {
+		return result, nil
+	}
 	where, args := otelMetricScope(f)
+	// Naming the metrics lets the index go straight to the fresh points of each.
+	where += " AND metric_name IN (?" + strings.Repeat(", ?", len(variants)-1) + ")"
+	for name := range variants {
+		args = append(args, name)
+	}
 	args = append(args, now.Add(-5*time.Minute), now)
-	rows, err := DB.Query(`SELECT metric_name, metric_type, unit, value FROM (
+	rows, err := Reader.Query(`SELECT metric_name, metric_type, unit, value FROM (
 		SELECT metric_name, metric_type, unit, value,
 		ROW_NUMBER() OVER (PARTITION BY metric_name, metric_type, unit, stream_key, `+metricAttributesSQL+` ORDER BY created_at DESC, id DESC) AS rank
 		FROM otel_metrics WHERE `+where+` AND created_at >= ? AND created_at <= ?

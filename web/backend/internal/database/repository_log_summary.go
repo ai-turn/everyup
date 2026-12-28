@@ -117,10 +117,11 @@ func newLogServiceKey(serviceID, agentID, serviceName string) logServiceKey {
 // serverID keeps that server's log services: its apps (direct connections) and
 // the containers of its Docker Collector, so a Docker server's overview does not
 // read "no logs" while its containers are logging.
-// ponytail: one pass over the window's error/warn rows per call; pre-aggregate at ingest if error volume makes it slow.
 func (r *LogRepository) Summary(from time.Time, bucketMins int, serverID string) ([]models.LogServiceSummary, error) {
-	bucketDur := time.Duration(bucketMins) * time.Minute
-	hourAgo := time.Now().Add(-time.Hour)
+	bucketDur := bucketLength(bucketMins, 60)
+	from = from.UTC()
+	now := time.Now().UTC()
+	hourAgo := now.Add(-time.Hour)
 
 	type newest struct {
 		id int64
@@ -146,7 +147,7 @@ func (r *LogRepository) Summary(from time.Time, bucketMins int, serverID string)
 	}
 
 	logsWhere, receiptsWhere := "", ""
-	logsArgs, receiptsArgs := []interface{}{from}, []interface{}{}
+	logsArgs, receiptsArgs := []interface{}{}, []interface{}{}
 	if serverID != "" {
 		logsWhere = ` AND ((COALESCE(agent_id, '') = '' AND service_id IN (SELECT id FROM observed_services WHERE server_id = ?))
 			OR agent_id IN (SELECT id FROM agents WHERE server_id = ?))`
@@ -156,52 +157,74 @@ func (r *LogRepository) Summary(from time.Time, bucketMins int, serverID string)
 		receiptsArgs = append(receiptsArgs, serverID, serverID)
 	}
 
-	rows, err := DB.Query(`
-		SELECT id, COALESCE(service_id, ''), COALESCE(agent_id, ''), COALESCE(service_name, ''), level, created_at
-		FROM logs
-		WHERE level IN ('error', 'warn') AND created_at >= ?`+logsWhere, logsArgs...)
-	if err != nil {
-		return nil, err
+	// Each bucket is one query over idx_logs_problems, side by side.
+	type problems struct {
+		serviceID, agentID, serviceName string
+		level                           models.LogLevel
+		count, lastHour                 int
+		newest                          newest
 	}
-	for rows.Next() {
-		var id int64
-		var serviceID, agentID, serviceName string
-		var level models.LogLevel
-		var createdAt time.Time
-		if err := rows.Scan(&id, &serviceID, &agentID, &serviceName, &level, &createdAt); err != nil {
-			rows.Close()
-			return nil, err
+	first := from.Truncate(bucketDur)
+	found := make([][]problems, int(max(now.Sub(first), 0)/bucketDur)+1)
+	if err := InParallel(len(found), func(i int) error {
+		start := first.Add(time.Duration(i) * bucketDur)
+		args := []interface{}{hourAgo, start, from}
+		until := ""
+		if i < len(found)-1 { // the last bucket also takes what a sender dated later than now
+			until = " AND created_at < ?"
+			args = append(args, start.Add(bucketDur))
 		}
-		s := get(newLogServiceKey(serviceID, agentID, serviceName), serviceName)
-		t := createdAt.Truncate(bucketDur)
-		b := s.buckets[t]
-		if b == nil {
-			b = &models.LogHistogramBucket{Time: t}
-			s.buckets[t] = b
+		// With a single MAX() SQLite takes the bare id from that row.
+		rows, err := Reader.Query(`
+			SELECT COALESCE(service_id, ''), COALESCE(agent_id, ''), COALESCE(service_name, ''), level,
+				COUNT(*), SUM(created_at >= ?), MAX(created_at), id
+			FROM logs
+			WHERE level IN ('error', 'warn') AND created_at >= ? AND created_at >= ?`+until+logsWhere+`
+			GROUP BY 1, 2, 3, 4`, append(args, logsArgs...)...)
+		if err != nil {
+			return err
 		}
-		if level == models.LogLevelError {
-			s.summary.Error++
-			b.Error++
-			if !createdAt.Before(hourAgo) {
-				s.summary.ErrorLastHour++
+		defer rows.Close()
+		for rows.Next() {
+			var p problems
+			var at string
+			if err := rows.Scan(&p.serviceID, &p.agentID, &p.serviceName, &p.level, &p.count, &p.lastHour, &at, &p.newest.id); err != nil {
+				return err
 			}
-		} else {
-			s.summary.Warn++
-			b.Warn++
+			if p.newest.at, err = parseStoredTime(at); err != nil {
+				return err
+			}
+			found[i] = append(found[i], p)
 		}
-		if createdAt.After(s.newest[level].at) {
-			s.newest[level] = newest{id: id, at: createdAt}
-		}
-	}
-	err = rows.Err()
-	rows.Close()
-	if err != nil {
+		return rows.Err()
+	}); err != nil {
 		return nil, err
+	}
+	for i := range found {
+		t := first.Add(time.Duration(i) * bucketDur)
+		for _, p := range found[i] {
+			s := get(newLogServiceKey(p.serviceID, p.agentID, p.serviceName), p.serviceName)
+			b := s.buckets[t]
+			if b == nil {
+				b = &models.LogHistogramBucket{Time: t}
+				s.buckets[t] = b
+			}
+			addLogLevel(b, p.level, p.count)
+			if p.level == models.LogLevelError {
+				s.summary.Error += p.count
+				s.summary.ErrorLastHour += p.lastHour
+			} else {
+				s.summary.Warn += p.count
+			}
+			if p.newest.at.After(s.newest[p.level].at) {
+				s.newest[p.level] = p.newest
+			}
+		}
 	}
 
 	// Receipts are server receive times per service, kept past log retention, so
 	// a service that went quiet still reports when it last sent anything.
-	rows, err = DB.Query(`
+	rows, err := DB.Query(`
 		SELECT owner_kind, owner_id, service_name, last_received_ms
 		FROM signal_receipts
 		WHERE signal = 'logs' AND owner_kind IN ('agent', 'direct')`+receiptsWhere, receiptsArgs...)
@@ -299,6 +322,7 @@ func (r *LogRepository) Summary(from time.Time, bucketMins int, serverID string)
 // fingerprints already mask the variable parts.
 func (r *LogRepository) Patterns(from time.Time, agentID, serverID string, limit int) ([]models.LogPattern, error) {
 	serverWhere := ""
+	from = from.UTC()
 	args := []interface{}{from, agentID}
 	if serverID != "" {
 		serverWhere = ` AND service_id IN (SELECT id FROM observed_services WHERE server_id = ?)`
@@ -306,11 +330,12 @@ func (r *LogRepository) Patterns(from time.Time, agentID, serverID string, limit
 	}
 	args = append(args, limit)
 	// With a single MAX() aggregate SQLite takes the bare columns from that row,
-	// so created_at and message are the newest occurrence's. The bare created_at
+	// so id and created_at are the newest occurrence's. The bare created_at
 	// also keeps its DATETIME type — the driver returns MAX(created_at) as text.
-	rows, err := DB.Query(`
+	// The message is read below: here idx_logs_problems has everything.
+	rows, err := Reader.Query(`
 		SELECT fingerprint, level, COALESCE(service_id, ''), COALESCE(agent_id, ''), COALESCE(service_name, ''),
-			COUNT(*) AS n, MAX(created_at), created_at, message
+			COUNT(*) AS n, MAX(created_at), created_at, id
 		FROM logs
 		WHERE level IN ('error', 'warn') AND created_at >= ? AND fingerprint != '' AND COALESCE(agent_id, '') = ?`+serverWhere+`
 		GROUP BY fingerprint
@@ -320,15 +345,18 @@ func (r *LogRepository) Patterns(from time.Time, agentID, serverID string, limit
 		return nil, err
 	}
 	patterns := []models.LogPattern{}
+	var ids []int64
 	for rows.Next() {
 		var p models.LogPattern
 		var newest interface{}
+		var id int64
 		if err := rows.Scan(&p.Fingerprint, &p.Level, &p.ServiceID, &p.AgentID, &p.ServiceName,
-			&p.Count, &newest, &p.LastSeen, &p.Message); err != nil {
+			&p.Count, &newest, &p.LastSeen, &id); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		patterns = append(patterns, p)
+		ids = append(ids, id)
 	}
 	err = rows.Err()
 	rows.Close()
@@ -339,8 +367,11 @@ func (r *LogRepository) Patterns(from time.Time, agentID, serverID string, limit
 	// First seen looks past the window, so a pattern that started inside it is
 	// new. idx_logs_fingerprint_time makes each lookup a single index probe.
 	for i := range patterns {
-		if err := DB.QueryRow(`SELECT created_at FROM logs WHERE fingerprint = ? ORDER BY created_at LIMIT 1`,
+		if err := Reader.QueryRow(`SELECT created_at FROM logs WHERE fingerprint = ? ORDER BY created_at LIMIT 1`,
 			patterns[i].Fingerprint).Scan(&patterns[i].FirstSeen); err != nil {
+			return nil, err
+		}
+		if err := Reader.QueryRow(`SELECT message FROM logs WHERE id = ?`, ids[i]).Scan(&patterns[i].Message); err != nil {
 			return nil, err
 		}
 	}

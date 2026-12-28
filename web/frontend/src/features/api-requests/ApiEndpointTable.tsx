@@ -70,9 +70,6 @@ export function ApiEndpointTable({ source, window, series, bucketMins, refreshKe
   if (result.error) {
     return frame(null, <LoadErrorBanner inline title="Endpoint 요약을 불러오지 못했습니다" message={result.error} retryLabel="Endpoint 다시 불러오기" onRetry={() => setRetryKey(key => key + 1)} />);
   }
-  if (result.data?.truncated) {
-    return frame(null, <p className="type-body text-text-muted">조회 기간의 요청이 너무 많아 Endpoint 요약을 표시하지 못했습니다. 기간을 줄이세요.</p>);
-  }
   if (rows.length === 0) return scoped ? frame(null, <p className="type-body text-text-muted">이 구간에 요청 없음</p>) : null; // 아래 요청 목록의 빈 상태가 설명한다
 
   const isSelected = (row: ApiEndpointStat) => row.method === selected?.method && row.path === selected?.path;

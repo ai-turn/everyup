@@ -97,39 +97,3 @@ func TestMigrateV54_RekeysErrorFingerprintsOnce(t *testing.T) {
 		t.Errorf("second run rewrote fingerprint to %q", got)
 	}
 }
-
-// A service with more rows than the histogram reads must lose its oldest
-// buckets, not its newest — an empty right edge reads as logs having stopped.
-func TestLogRepo_HistogramKeepsNewestPastCap(t *testing.T) {
-	openTestDB(t)
-	old := time.Now().Add(-3 * time.Hour).Truncate(time.Hour)
-	if _, err := database.DB.Exec(`
-		WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n WHERE x < 100000)
-		INSERT INTO logs (agent_id, service_name, level, message, source, created_at)
-		SELECT 'agent-x', 'api', 'info', 'tick', 'otlp', ? FROM n`, old); err != nil {
-		t.Fatalf("seed old rows: %v", err)
-	}
-	recent := time.Now().Truncate(time.Hour)
-	if err := database.NewLogRepository().Create(&models.Log{
-		AgentID: "agent-x", ServiceName: "api", Level: models.LogLevelError, Message: "latest", CreatedAt: recent,
-	}); err != nil {
-		t.Fatal(err)
-	}
-
-	buckets, err := database.NewLogRepository().Histogram(models.LogFilter{AgentID: "agent-x", ServiceName: "api"}, 60)
-	if err != nil {
-		t.Fatalf("Histogram: %v", err)
-	}
-	if len(buckets) == 0 {
-		t.Fatal("no buckets")
-	}
-	last := buckets[len(buckets)-1]
-	if !last.Time.Equal(recent) || last.Error != 1 {
-		t.Fatalf("last bucket = %+v, want the newest row's bucket %s with 1 error", last, recent)
-	}
-	for i := 1; i < len(buckets); i++ {
-		if !buckets[i-1].Time.Before(buckets[i].Time) {
-			t.Fatalf("buckets out of order: %s then %s", buckets[i-1].Time, buckets[i].Time)
-		}
-	}
-}

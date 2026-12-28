@@ -91,7 +91,7 @@ func metricSeriesScope(where string, args []interface{}, series []string) (strin
 // selected series. A high-volume series cannot hide the existence of another.
 func (r *OtelMetricRepository) Query(f *models.OtelMetricFilter) (*models.OtelMetricQueryResult, error) {
 	where, args := metricQueryScope(f)
-	rows, err := DB.Query(`SELECT DISTINCT `+metricSeriesIDSQL+` AS signature, `+metricAttributesSQL+`, stream_key, stream_label FROM otel_metrics WHERE `+where+` ORDER BY signature LIMIT ?`, append(args, MetricSeriesLimit+1)...)
+	rows, err := Reader.Query(`SELECT DISTINCT `+metricSeriesIDSQL+` AS signature, `+metricAttributesSQL+`, stream_key, stream_label FROM otel_metrics WHERE `+where+` ORDER BY signature LIMIT ?`, append(args, MetricSeriesLimit+1)...)
 	if err != nil {
 		return nil, err
 	}

@@ -73,9 +73,6 @@ func TestApiRequestRepo_ErrorGroups(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ErrorGroups: %v", err)
 	}
-	if result.Truncated {
-		t.Fatal("must not be truncated")
-	}
 	got := make([]string, 0, len(result.Groups))
 	for _, g := range result.Groups {
 		got = append(got, g.Method+" "+g.Path+" "+g.Message)

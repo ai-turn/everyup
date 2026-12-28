@@ -437,7 +437,7 @@ func TestApiRequestRepo_ListFilterExtended(t *testing.T) {
 			`,
 				"svc-fromto", "req-"+row.path, "GET", row.path, row.path,
 				200, 10, "127.0.0.1",
-				0, row.createdAt,
+				0, row.createdAt.UTC(),
 			)
 			if err != nil {
 				t.Fatalf("INSERT %s: %v", row.path, err)

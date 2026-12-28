@@ -11,9 +11,9 @@ func TestPercentile(t *testing.T) {
 		{nil, 50, 0},
 		{[]int{10}, 50, 10},
 		{[]int{10}, 95, 10},
-		{[]int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10}, 50, 5},   // ceil(0.5*10)=5 -> sorted[4]=5
-		{[]int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10}, 95, 10},  // ceil(0.95*10)=10 -> sorted[9]=10
-		{[]int{5, 1, 3, 2, 4}, 50, 3},                    // unsorted input
+		{[]int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10}, 50, 5},  // ceil(0.5*10)=5 -> sorted[4]=5
+		{[]int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10}, 95, 10}, // ceil(0.95*10)=10 -> sorted[9]=10
+		{[]int{5, 1, 3, 2, 4}, 50, 3},                  // unsorted input
 	}
 	for _, tc := range cases {
 		if got := percentile(tc.vals, tc.p); got != tc.want {

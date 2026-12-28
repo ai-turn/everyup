@@ -683,7 +683,6 @@ function mockBucketStart(endpoint: string, fallbackMins: number) {
 // Derive chart buckets from the same requests shown in the detail list.
 function mockRequestStats(endpoint: string) {
   const rows = endpointRequests(endpoint);
-  if (rows.length > 100000) return { buckets: [], truncated: true };
   const { width } = mockBucketStart(endpoint, 5);
   const grouped = new Map<number, ApiRequest[]>();
   for (const row of rows) {
@@ -699,7 +698,7 @@ function mockRequestStats(endpoint: string) {
     const [p50, p95, p99] = [percentile(0.5), percentile(0.95), percentile(0.99)];
     return { time: new Date(start).toISOString(), count, errorCount, ...statusClassCounts(batch), p50, p95, p99, timed: values.length };
   });
-  return { buckets, truncated: false };
+  return { buckets };
 }
 
 // 쌓은 막대의 분류별 건수. 백엔드 countRequest와 같다.
@@ -726,7 +725,7 @@ function mockRequestErrors(endpoint: string) {
       series: [...series.entries()].sort(([a], [b]) => a - b).map(([time, count]) => ({ time: new Date(time).toISOString(), count })),
     };
   }).sort((a, b) => Number(b.statusCode >= 500) - Number(a.statusCode >= 500) || b.count - a.count || b.lastAt.localeCompare(a.lastAt));
-  return { groups: out, truncated: false };
+  return { groups: out };
 }
 
 // Use the service's own logs for its volume histogram — filtered like the list,
@@ -1236,7 +1235,7 @@ function mockRequestEndpoints(endpoint: string) {
     method: rows[0].method, path: rows[0].pathTemplate || rows[0].path, count: rows.length, ...mockLatency(rows),
     ...series(rows),
   })).sort((a, b) => b.errorCount - a.errorCount || b.p95 - a.p95 || b.count - a.count);
-  return { endpoints, truncated: false };
+  return { endpoints };
 }
 
 // 방금 추가해 아직 수신하지 않은 Collector — 백엔드처럼 info는 NO_DATA, 이력은 빈 배열이다.

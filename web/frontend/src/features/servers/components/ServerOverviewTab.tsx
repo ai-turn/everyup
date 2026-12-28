@@ -57,9 +57,8 @@ function dockerSource(id: string): [agentId: string, serviceKey?: string] {
 }
 
 /** API 카드: 수치와, 같은 출처의 6시간 추세. 오류율이면 0부터 기준(20%)과 최댓값 중 큰 쪽까지, 건수면 0부터 4건 이상까지다. */
-function apiCard(requests: RecentRequests, buckets: ApiRequestStatBucket[] | null | undefined, to: string, from?: string, since?: string): MetricCard {
+function apiCard(requests: RecentRequests, buckets: ApiRequestStatBucket[] | undefined, to: string, from?: string, since?: string): MetricCard {
   const card = { ...apiCell(requests, from), to };
-  if (buckets === null) return { ...card, noTrend: '요청이 많아 추이를 표시하지 않습니다' };
   if (requests.state !== 'ready' || !buckets) return card;
   const { few, points } = errorTrend(buckets, requests, since ? Date.parse(since) : 0);
   if (points.length === 0) return card;

@@ -58,7 +58,7 @@ func (r *SpanRepository) CreateBatch(spans []models.Span) (int, error) {
 			result, err := stmt.Exec(
 				span.ServiceID, span.AgentID, span.ServiceName, span.TraceID, span.SpanID, span.ParentSpanID,
 				span.Name, span.Kind, span.StartUnixNano, span.EndUnixNano, span.DurationMs,
-				span.StatusCode, span.StatusMessage, span.Attributes, span.Events, span.Links, span.Resource, span.CreatedAt,
+				span.StatusCode, span.StatusMessage, span.Attributes, span.Events, span.Links, span.Resource, span.CreatedAt.UTC(),
 			)
 			if err != nil {
 				return err
@@ -121,7 +121,7 @@ func (r *SpanRepository) GetByTraceID(traceID string) ([]models.Span, error) {
 // DeleteOlderThan removes spans older than the cutoff. Captured request and
 // response body events live on spans, so this is the body-capture retention path.
 func (r *SpanRepository) DeleteOlderThan(ctx context.Context, cutoff time.Time) (int64, error) {
-	return deleteBefore(ctx, "spans", "created_at", cutoff)
+	return deleteBefore(ctx, "spans", "created_at", cutoff.UTC())
 }
 
 // ListTraces collapses stored spans into one row per trace so traces can be
@@ -138,12 +138,13 @@ func (r *SpanRepository) ListTraces(f *models.TraceFilter) ([]models.TraceSummar
 	}
 	if !f.From.IsZero() {
 		where += " AND created_at >= ?"
-		args = append(args, f.From)
+		args = append(args, f.From.UTC())
 	}
 	if !f.To.IsZero() {
 		where += " AND created_at <= ?"
-		args = append(args, f.To)
+		args = append(args, f.To.UTC())
 	}
+	scope := len(args)
 
 	// Aggregates, so these narrow groups rather than rows.
 	having := ""
@@ -171,9 +172,35 @@ func (r *SpanRepository) ListTraces(f *models.TraceFilter) ([]models.TraceSummar
 	}
 	args = append(args, limit)
 
+	// Grouping a day of a busy app takes seconds, and the newest traces are among the last minutes. So look
+	// at a short stretch first and widen it until the page is full of traces that started within it: every
+	// other trace started earlier. A span's created_at is its start.
+	if !f.SortBySlowest {
+		end := f.To
+		if end.IsZero() {
+			end = time.Now()
+		}
+		for back := 2 * time.Minute; back < 7*24*time.Hour && end.Add(-back).After(f.From); back *= 4 {
+			since := end.Add(-back).UTC()
+			recent := append(append(args[:scope:scope], args[:scope]...), since)
+			traces, err := listTraces(" INDEXED BY idx_spans_trace WHERE "+where+" AND trace_id IN (SELECT trace_id FROM spans WHERE "+where+" AND created_at >= ?)"+
+				" GROUP BY trace_id"+having+order, append(recent, args[scope:]...))
+			if err != nil {
+				return nil, err
+			}
+			if len(traces) == limit && !traces[limit-1].StartTime.Before(since) {
+				return traces, nil
+			}
+		}
+	}
+	return listTraces(" WHERE "+where+" GROUP BY trace_id"+having+order, args)
+}
+
+// listTraces reads the traces that selection, which follows FROM spans, groups. Its last argument is the limit.
+func listTraces(selection string, args []any) ([]models.TraceSummary, error) {
 	// The bare name/kind/service_name columns pair with MIN(start_unix_nano),
 	// so they describe the trace's earliest span (SQLite min/max bare columns).
-	rows, err := DB.Query(`
+	rows, err := Reader.Query(`
 		SELECT trace_id,
 			name,
 			kind,
@@ -182,9 +209,7 @@ func (r *SpanRepository) ListTraces(f *models.TraceFilter) ([]models.TraceSummar
 			MAX(end_unix_nano) AS end_nano,
 			COUNT(*),
 			SUM(CASE WHEN status_code = 'ERROR' THEN 1 ELSE 0 END)
-		FROM spans
-		WHERE `+where+`
-		GROUP BY trace_id`+having+order+`
+		FROM spans`+selection+`
 		LIMIT ?
 	`, args...)
 	if err != nil {
@@ -221,7 +246,7 @@ func (r *SpanRepository) StripBodyCaptures(ctx context.Context, cutoff time.Time
 		rows, err := tx.Query(
 			`SELECT id, events FROM spans
 			 WHERE id >= ? AND id < ? AND created_at < ? AND CAST(events AS TEXT) LIKE '%body_masked%'
-			 ORDER BY id LIMIT ?`, from, to, cutoff, retentionBatch)
+			 ORDER BY id LIMIT ?`, from, to, cutoff.UTC(), retentionBatch)
 		if err != nil {
 			return 0, from, err
 		}

@@ -53,7 +53,7 @@ func insertLog(db logExecer, l *models.Log) error {
 			trace_id, span_id, severity_number, observed_at, resource, attributes
 		)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-	`, l.ServiceID, l.AgentID, l.ServiceName, l.Level, l.Message, l.Metadata, l.Source, l.Fingerprint, l.CreatedAt,
+	`, l.ServiceID, l.AgentID, l.ServiceName, l.Level, l.Message, l.Metadata, l.Source, l.Fingerprint, l.CreatedAt.UTC(),
 		l.TraceID, l.SpanID, l.SeverityNumber, l.ObservedAt, l.Resource, l.Attributes)
 	if err != nil {
 		return err
@@ -66,84 +66,23 @@ func insertLog(db logExecer, l *models.Log) error {
 
 // GetAll returns logs with optional filters
 func (r *LogRepository) GetAll(filter models.LogFilter) ([]models.Log, int, error) {
-	// Build query — JOIN services to include the legacy service name. Agent-ingested
-	// logs carry their own service_name column; legacy ones resolve it via the join.
-	baseWhere := " FROM logs l LEFT JOIN services s ON s.id = l.service_id WHERE 1=1"
-	query := `SELECT l.id, l.service_id, l.agent_id, COALESCE(NULLIF(l.service_name, ''), s.name, l.service_id, ''), l.level,
-		l.message, l.metadata, l.source, l.fingerprint, l.trace_id, l.span_id,
-		l.severity_number, l.observed_at, l.resource, l.attributes, l.created_at` + baseWhere
-	countQuery := "SELECT COUNT(*)" + baseWhere
-	args := []interface{}{}
-
-	if filter.ServiceID != "" {
-		query += " AND l.service_id = ?"
-		countQuery += " AND l.service_id = ?"
-		args = append(args, filter.ServiceID)
-	}
-	if filter.AgentID != "" {
-		query += " AND l.agent_id = ?"
-		countQuery += " AND l.agent_id = ?"
-		args = append(args, filter.AgentID)
-	}
-	if filter.ServiceName != "" {
-		query += " AND COALESCE(NULLIF(l.service_name, ''), s.name) = ?"
-		countQuery += " AND COALESCE(NULLIF(l.service_name, ''), s.name) = ?"
-		args = append(args, filter.ServiceName)
-	}
-	if filter.Level != "" {
-		query += " AND l.level = ?"
-		countQuery += " AND l.level = ?"
-		args = append(args, filter.Level)
-	}
-	if filter.Search != "" {
-		query += " AND l.message LIKE ?"
-		countQuery += " AND l.message LIKE ?"
-		args = append(args, "%"+filter.Search+"%")
-	}
-	if path, ok := attributePath(filter.AttrKey); ok {
-		query += attributeClause
-		countQuery += attributeClause
-		args = append(args, path, filter.AttrValue)
-	}
-	if filter.TraceID != "" {
-		query += " AND l.trace_id = ?"
-		countQuery += " AND l.trace_id = ?"
-		args = append(args, filter.TraceID)
-	}
-	if filter.Fingerprint != "" {
-		query += " AND l.fingerprint = ?"
-		countQuery += " AND l.fingerprint = ?"
-		args = append(args, filter.Fingerprint)
-	}
-	if !filter.From.IsZero() {
-		query += " AND l.created_at >= ?"
-		countQuery += " AND l.created_at >= ?"
-		args = append(args, filter.From)
-	}
-	if !filter.To.IsZero() {
-		query += " AND l.created_at <= ?"
-		countQuery += " AND l.created_at <= ?"
-		args = append(args, filter.To)
-	}
-
-	// Get total count
-	var total int
-	if err := DB.QueryRow(countQuery, args...).Scan(&total); err != nil {
+	where, args := logScope(filter, true).where()
+	total, where, args, offset, err := pageWindow("logs", where, args, filter.From, filter.To, filter.Offset, filter.Limit)
+	if err != nil || total == 0 {
 		return nil, 0, err
 	}
-
-	// Add pagination
-	query += " ORDER BY l.created_at DESC"
-	if filter.Limit > 0 {
-		query += " LIMIT ?"
-		args = append(args, filter.Limit)
+	limit := filter.Limit
+	if limit <= 0 {
+		limit = -1 // no limit
 	}
-	if filter.Offset > 0 {
-		query += " OFFSET ?"
-		args = append(args, filter.Offset)
-	}
+	// Older logs have no service_name of their own; theirs is the name of the service they belong to.
+	query := `SELECT id, service_id, agent_id, COALESCE(NULLIF(service_name, ''), (SELECT name FROM services WHERE id = logs.service_id), service_id, ''), level,
+		message, metadata, source, fingerprint, trace_id, span_id,
+		severity_number, observed_at, resource, attributes, created_at
+		FROM logs WHERE ` + where + ` ORDER BY created_at DESC LIMIT ? OFFSET ?`
+	args = append(args, limit, offset)
 
-	rows, err := DB.Query(query, args...)
+	rows, err := Reader.Query(query, args...)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -196,106 +135,67 @@ func (r *LogRepository) GetAll(filter models.LogFilter) ([]models.Log, int, erro
 		}
 		logs = append(logs, l)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	rows.Close() // the next query may need the same connection
 	if err := attachLinkedRequests(logs); err != nil {
 		return nil, 0, err
 	}
 	return logs, total, nil
 }
 
-// Histogram buckets per-level log counts over the filter window for the volume
-// chart. Rows are bucketed in Go (same pattern as ApiRequestRepository.RequestStats)
-// to stay independent of the driver's datetime storage format.
-func (r *LogRepository) Histogram(filter models.LogFilter, bucketMins int) ([]models.LogHistogramBucket, error) {
-	if bucketMins <= 0 {
-		bucketMins = 10
-	}
-	query := "SELECT l.level, l.created_at FROM logs l LEFT JOIN services s ON s.id = l.service_id WHERE 1=1"
-	args := []interface{}{}
-	if filter.ServiceID != "" {
-		query += " AND l.service_id = ?"
-		args = append(args, filter.ServiceID)
+// logScope is whose logs the filter asks for, with its other conditions except the time as the narrowing.
+func logScope(filter models.LogFilter, withLevel bool) trafficScope {
+	scope := trafficScope{source: "logs", serviceID: filter.ServiceID, agentID: filter.AgentID}
+	narrow := func(clause string, args ...any) {
+		scope.narrow += clause
+		scope.narrowArgs = append(scope.narrowArgs, args...)
 	}
 	if filter.AgentID != "" {
-		query += " AND l.agent_id = ?"
-		args = append(args, filter.AgentID)
+		scope.serviceName = filter.ServiceName
+	} else if filter.ServiceName != "" {
+		narrow(` AND (service_name = ? OR (COALESCE(service_name, '') = '' AND service_id IN (SELECT id FROM services WHERE name = ?)))`,
+			filter.ServiceName, filter.ServiceName)
 	}
-	if filter.ServiceName != "" {
-		query += " AND COALESCE(NULLIF(l.service_name, ''), s.name) = ?"
-		args = append(args, filter.ServiceName)
-	}
-	if filter.Level != "" {
-		query += " AND l.level = ?"
-		args = append(args, filter.Level)
+	if withLevel && filter.Level != "" {
+		narrow(" AND level = ?", filter.Level)
 	}
 	if filter.Search != "" {
-		query += " AND l.message LIKE ?"
-		args = append(args, "%"+filter.Search+"%")
+		narrow(" AND message LIKE ?", "%"+filter.Search+"%")
 	}
 	if path, ok := attributePath(filter.AttrKey); ok {
-		query += attributeClause
-		args = append(args, path, filter.AttrValue)
+		narrow(attributeClause, path, filter.AttrValue)
+	}
+	if filter.TraceID != "" {
+		narrow(" AND trace_id = ?", filter.TraceID)
 	}
 	if filter.Fingerprint != "" {
-		query += " AND l.fingerprint = ?"
-		args = append(args, filter.Fingerprint)
+		narrow(" AND fingerprint = ?", filter.Fingerprint)
 	}
-	if !filter.From.IsZero() {
-		query += " AND l.created_at >= ?"
-		args = append(args, filter.From)
-	}
-	if !filter.To.IsZero() {
-		query += " AND l.created_at <= ?"
-		args = append(args, filter.To)
-	}
-	// Past the cap the oldest buckets go missing, never the newest — an empty
-	// right edge would read as logs having stopped.
-	const maxRows = 100000
-	args = append(args, maxRows)
-	rows, err := DB.Query(query+" ORDER BY l.created_at DESC LIMIT ?", args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
+	return scope
+}
 
-	bucketDur := time.Duration(bucketMins) * time.Minute
-	ordered := make([]time.Time, 0)
-	buckets := make(map[time.Time]*models.LogHistogramBucket)
-	for rows.Next() {
-		var level string
-		var createdAt time.Time
-		if err := rows.Scan(&level, &createdAt); err != nil {
-			return nil, err
+// Histogram buckets per-level log counts over the filter window for the volume chart.
+func (r *LogRepository) Histogram(filter models.LogFilter, bucketMins int) ([]models.LogHistogramBucket, error) {
+	out := []models.LogHistogramBucket{}
+	// Kept slots hold every level, so one level is picked from them instead of counted again.
+	err := walkTraffic(logScope(filter, false), filter.From, filter.To, bucketLength(bucketMins, 10), countLogs, func(at time.Time, pieces []logPiece) {
+		b := models.LogHistogramBucket{Time: at}
+		total := 0
+		for _, piece := range pieces {
+			for level, n := range piece {
+				if filter.Level == "" || level == filter.Level {
+					addLogLevel(&b, level, n)
+					total += n
+				}
+			}
 		}
-		t := createdAt.Truncate(bucketDur)
-		b := buckets[t]
-		if b == nil {
-			b = &models.LogHistogramBucket{Time: t}
-			buckets[t] = b
-			ordered = append(ordered, t)
+		if total > 0 {
+			out = append(out, b)
 		}
-		switch level {
-		case "error":
-			b.Error++
-		case "warn":
-			b.Warn++
-		case "debug":
-			b.Debug++
-		case "trace":
-			b.Trace++
-		default: // info + unknown levels
-			b.Info++
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-
-	// Rows came newest first; the chart reads buckets oldest first.
-	out := make([]models.LogHistogramBucket, 0, len(ordered))
-	for i := len(ordered) - 1; i >= 0; i-- {
-		out = append(out, *buckets[ordered[i]])
-	}
-	return out, nil
+	})
+	return out, err
 }
 
 // attachLinkedRequests decorates logs with the earliest api_request matching
@@ -405,7 +305,7 @@ func attachLinkedRequests(logs []models.Log) error {
 // attributeClause matches one stored attribute. The value is compared as text
 // so a numeric attribute (http.status_code=500) matches the string the caller
 // sends; a row with no attributes yields NULL and drops out, as it should.
-const attributeClause = ` AND CAST(json_extract(l.attributes, ?) AS TEXT) = ?`
+const attributeClause = ` AND CAST(json_extract(attributes, ?) AS TEXT) = ?`
 
 // attributePath builds the JSON path for one attribute key. Keys are dotted
 // (http.route), so the segment must be quoted or SQLite reads it as a nested
@@ -473,5 +373,9 @@ func (r *LogRepository) GetByTraceID(traceID string) ([]models.Log, error) {
 
 // DeleteOld deletes logs older than the specified duration
 func (r *LogRepository) DeleteOld(ctx context.Context, retention time.Duration) (int64, error) {
-	return deleteBefore(ctx, "logs", "created_at", time.Now().Add(-retention))
+	cutoff := time.Now().UTC().Add(-retention)
+	if err := deleteSlotsBefore("logs", cutoff); err != nil {
+		return 0, err
+	}
+	return deleteBefore(ctx, "logs", "created_at", cutoff)
 }

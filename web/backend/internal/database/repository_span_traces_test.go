@@ -44,6 +44,29 @@ func TestSpanRepo_ListTraces(t *testing.T) {
 		t.Fatalf("CreateBatch: %v", err)
 	}
 
+	t.Run("a full page holds the newest traces, each with all its spans", func(t *testing.T) {
+		long := []models.Span{
+			span("t-long", "l1", "", "import", "INTERNAL", "OK", 0, 900000, now.Add(-15*time.Minute)),
+			span("t-long", "l2", "l1", "write", "CLIENT", "OK", 0, 10, now.Add(-30*time.Second)),
+			span("t-short", "l3", "", "ping", "INTERNAL", "OK", 0, 10, now.Add(-time.Minute)),
+		}
+		for i := range long {
+			long[i].AgentID = "agent-long"
+		}
+		if _, err := repo.CreateBatch(long); err != nil {
+			t.Fatal(err)
+		}
+		for limit, want := range map[int]string{1: "t-short", 2: "t-long"} {
+			traces, err := repo.ListTraces(&models.TraceFilter{AgentID: "agent-long", ServiceName: "api", From: now.Add(-24 * time.Hour), Limit: limit})
+			if err != nil || len(traces) != limit || traces[limit-1].TraceID != want {
+				t.Fatalf("limit %d: %+v, %v", limit, traces, err)
+			}
+			if want == "t-long" && (traces[1].SpanCount != 2 || traces[1].Name != "import") {
+				t.Errorf("long trace = %+v", traces[1])
+			}
+		}
+	})
+
 	scope := func() *models.TraceFilter {
 		return &models.TraceFilter{AgentID: "agent-x", ServiceName: "api"}
 	}
