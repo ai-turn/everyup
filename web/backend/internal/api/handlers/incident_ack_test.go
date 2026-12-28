@@ -140,6 +140,10 @@ func TestIncidentAck_Breach(t *testing.T) {
 	if v.Kind != "breach" || v.TargetPath != "/infrastructure/host-1" || v.Rule != "cpu" || v.Metric != "cpu" || v.Ack == nil {
 		t.Fatalf("breach view = %+v", v)
 	}
+	// It has no checks to compare the server around.
+	if resp, _ := ts.doRequest(t, "GET", "/api/v1/incidents/b-"+strconv.FormatInt(b.ID, 10)+"/compare", nil, authHeader(kim)...); resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("breach compare = %d", resp.StatusCode)
+	}
 	// The same breach stays open (and acknowledged) while it keeps breaching.
 	again, _ := database.NewIncidentRepository().OpenBreach("r-cpu", "host-1", "web-01", "CPU 96%", time.Now())
 	if again.ID != b.ID || again.Ack == nil {
@@ -147,7 +151,7 @@ func TestIncidentAck_Breach(t *testing.T) {
 	}
 }
 
-// The comparison is for uptime outages. Without checks before the outage there is nothing to compare.
+// Without checks before the outage there is nothing to compare.
 func TestIncidentCompare(t *testing.T) {
 	ts := setupTestServer(t)
 	_, kim := createUser(t, "kim@example.com", models.RoleViewer, "viewerpass1")
@@ -163,13 +167,6 @@ func TestIncidentCompare(t *testing.T) {
 	var got models.IncidentCompare
 	if err := json.Unmarshal(res.Data, &got); resp.StatusCode != http.StatusOK || err != nil || got.NormalUntil != nil || got.Seconds != 0 {
 		t.Fatalf("outage = %d %s %v", resp.StatusCode, res.Data, err)
-	}
-	b, err := repo.OpenBreach("r-cpu", "host-1", "web-01", "CPU 95%", time.Now())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if resp, _ := ts.doRequest(t, "GET", "/api/v1/incidents/b-"+strconv.FormatInt(b.ID, 10)+"/compare", nil, authHeader(kim)...); resp.StatusCode != http.StatusBadRequest {
-		t.Fatalf("breach = %d", resp.StatusCode)
 	}
 }
 
