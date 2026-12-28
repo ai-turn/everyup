@@ -97,7 +97,7 @@ func TestNoReport_AlertsOnceAndRecovers(t *testing.T) {
 
 	f.report()
 	f.want("reported again", silentA, backA)
-	if !f.sent[1].Recovered || openBreaches(t) != 0 || ruleFiringSince(t, "preset-no-report") != nil {
+	if !f.sent[1].Recovered || f.sent[1].AckID != f.sent[0].AckID || f.sent[1].StartedAt.IsZero() || openBreaches(t) != 0 || ruleFiringSince(t, "preset-no-report") != nil {
 		t.Errorf("recovery %+v, open breaches %d", f.sent[1], openBreaches(t))
 	}
 	f.pass(5 * time.Minute)
@@ -277,6 +277,15 @@ func TestContainerDown_AlertsOnceAndRecovers(t *testing.T) {
 	f.want("restarted while down", webDown)
 	f.sync("web", "", 1)
 	f.want("up", webDown, webUp)
+
+	// The recovery counts from when the container went down, not from the alert.
+	f.sync("web", "Exited (137) 1 minute ago", 1)
+	down := f.at
+	f.sync("web", "Exited (137) 1 minute ago", 5)
+	f.sync("web", "", 1)
+	if n := f.sent[len(f.sent)-1]; !n.Recovered || !n.StartedAt.Equal(down) {
+		t.Errorf("recovery %+v, want it to start at %v", n, down)
+	}
 }
 
 func TestContainerDown_LeavesOutWhatIsNotAnOutage(t *testing.T) {

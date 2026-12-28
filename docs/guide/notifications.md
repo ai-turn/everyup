@@ -171,7 +171,8 @@ URL과 헤더 값은 암호화해 저장하고, 목록과 수정 화면에서는
 | `target` | 알림 대상. `type`은 `service`, `host`, `system` 중 하나. |
 | `metric`·`value`·`threshold` | 값을 비교하는 규칙일 때 비교한 값의 종류, 현재 값, 기준 값 |
 | `logLevel`·`metadata` | 로그·API 요청 알림의 레벨과 추가 정보 |
-| `url` | EveryUp에서 대상을 여는 주소. [`EVERYUP_PUBLIC_URL`](./quickstart#public-url)을 설정했을 때만 들어갑니다. |
+| `startedAt` | 복구 알림에만 들어가는, 문제가 시작된 시각. `time`과의 차이가 이어진 시간입니다. |
+| `url` | EveryUp에서 [장애나 대상을 여는 주소](#message-links). [`EVERYUP_PUBLIC_URL`](./quickstart#public-url)을 설정했을 때만 들어갑니다. |
 | `ackUrl` | 이 장애를 [확인 처리](#acknowledge)하는 주소(로그인 필요). 확인 처리할 장애가 있고 `EVERYUP_PUBLIC_URL`을 설정했을 때만 들어갑니다. |
 | `note` | `최초`, `반복 2/6`, `확인 알림`처럼 [반복 알림](#repeat)에서 몇 번째 발송인지 |
 
@@ -218,8 +219,20 @@ URL과 헤더 값은 암호화해 저장하고, 목록과 수정 화면에서는
 
 기준: 5% 초과
 시각: 2026-12-25 11:20:03 KST
-EveryUp에서 보기: https://monitor.example.com/api/orders-api
+EveryUp에서 보기: https://monitor.example.com/incidents/b-7
 확인 처리: https://monitor.example.com/incidents/b-7?ack=1
+```
+
+복구되면 얼마나 이어졌는지를 함께 알립니다.
+
+```
+[복구] docker-host / orders-api
+오류율이 정상으로 돌아왔습니다(1.2%)
+
+기준: 5% 초과
+지속 시간: 12분
+시각: 2026-12-25 11:32:03 KST
+EveryUp에서 보기: https://monitor.example.com/incidents/b-7
 ```
 
 - 제목의 괄호에는 `심각`, `경고`, `정보`, `복구`, `error 로그`, `warn 로그` 중 하나가, 그 뒤에는 화면과 같은 `서버 이름 / 대상 이름`이 옵니다.
@@ -227,6 +240,17 @@ EveryUp에서 보기: https://monitor.example.com/api/orders-api
 - 링크는 [`EVERYUP_PUBLIC_URL`](./quickstart#public-url)을 설정했을 때 들어갑니다. **확인 처리**는 [확인 처리할 장애](#acknowledge)가 있을 때만 붙습니다.
 - 긴 로그는 채널의 글자 수 제한에 맞춰 자르고 끝에 `…`를 붙입니다. 이메일과 [Webhook](#webhook-payload)에는 전체가 들어갑니다.
 - 로그의 추가 정보(metadata)는 Webhook에만 들어갑니다.
+
+### EveryUp에서 보기 {#message-links}
+
+| 알림 | 열리는 화면 |
+| --- | --- |
+| 인프라·API 요청 규칙(오류율, 응답 시간 p95·p99) | 그 장애. 시작 시각, 원인, 보낸 알림과 함께 인프라 추세나 API 요청 추이가 보입니다. |
+| 업타임 규칙 | 그 모니터 |
+| 업타임 **체크 실패** 규칙의 복구 | 끝난 장애 |
+| 컨테이너 장애 | 그 컨테이너 |
+| 로그 | 알린 레벨만 거른 그 앱의 로그. 24시간 안에 열면 그 로그가 들어가는 기간으로 열립니다. |
+| API 상태 코드, 메트릭 | 그 앱의 API 요청이나 메트릭 |
 
 ## 채널 관리
 
@@ -358,7 +382,7 @@ Docker Collector나 OpenTelemetry Collector의 마지막 데이터를 받은 뒤
 
 [`EVERYUP_PUBLIC_URL`](./quickstart#public-url)을 설정했다면 확인 처리할 장애가 있는 알림(Slack, Telegram, Discord,
 Webhook의 `ackUrl`, 이메일, ntfy의 버튼)에 **확인 처리** 링크가 붙습니다. 링크는 `<공개 주소>/incidents/<번호>?ack=1`이고
-**로그인이 필요합니다.** 로그인돼 있으면 바로 확인 처리되고 모니터 화면으로 가며, 로그인 전이거나 세션이 끝났으면
+**로그인이 필요합니다.** 로그인돼 있으면 바로 확인 처리되고 모니터 화면(인프라·API 요청 규칙은 장애 화면)으로 가며, 로그인 전이거나 세션이 끝났으면
 로그인한 뒤 같은 링크로 돌아와 확인 처리됩니다. 링크에는 장애 번호만 들어 있고 토큰이나 서명은 없으므로,
 메시지가 밖으로 전달돼도 EveryUp 계정 없이는 확인 처리할 수 없습니다.
 

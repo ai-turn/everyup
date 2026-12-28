@@ -49,6 +49,44 @@ func TestServiceRuleEvaluator_TCPUsesCheckResult(t *testing.T) {
 	}
 }
 
+// A monitor's recovery leads to the outage it ended and counts from its start. The outage may open after
+// the rule alerted, and one that was over before the alert is another one.
+func TestRecoveryNamesItsOutage(t *testing.T) {
+	maintenanceFixture(t)
+	monitor := "mon-a"
+	if err := database.NewAlertRuleRepository().Create(&models.AlertRule{
+		ID: "r-down", Name: "down", Type: models.AlertRuleTypeService, ServiceID: &monitor,
+		Metric: models.AlertMetricHTTPStatus, Duration: 1, Severity: models.AlertSeverityCritical, IsEnabled: true,
+		CreatedAt: time.Now(), UpdatedAt: time.Now(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var sent []Notification
+	e := NewServiceRuleEvaluator(NewManager())
+	e.dispatch = func(n Notification, _ []string) { sent = append(sent, n) }
+	check := func(ok bool) { e.Evaluate(time.Now(), monitor, monitor, 0, 1, ok, nil, "") }
+	incidents := database.NewIncidentRepository()
+
+	check(false)
+	started := time.Now().Add(time.Second)
+	if _, err := incidents.Open(&models.Incident{ServiceID: monitor, Type: models.IncidentTypeDown, StartedAt: started}); err != nil {
+		t.Fatal(err)
+	}
+	if err := incidents.Resolve(monitor); err != nil { // the recorder closes it before the rules are judged
+		t.Fatal(err)
+	}
+	check(true)
+	if n := sent[1]; n.AckID == "" || !n.StartedAt.Equal(started) {
+		t.Fatalf("recovery: outage %q since %v, want since %v", n.AckID, n.StartedAt, started)
+	}
+
+	check(false)
+	check(true)
+	if n := sent[3]; n.AckID != "" || !n.StartedAt.Equal(sent[2].Time) {
+		t.Fatalf("recovery without an outage: %q since %v, want %v", n.AckID, n.StartedAt, sent[2].Time)
+	}
+}
+
 // {value} in a check failure rule's own message is the status code, or why the check failed when there
 // was none. The notification keeps the number either way.
 func TestCheckFailureMessageValue(t *testing.T) {

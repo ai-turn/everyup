@@ -58,7 +58,7 @@ func recordSilentBreach(ruleID, targetID, targetName, message string, open bool,
 	if open {
 		_, err = repo.OpenBreach(ruleID, targetID, targetName, message, now)
 	} else {
-		err = repo.ResolveBreach(ruleID, targetID, now)
+		_, err = repo.ResolveBreach(ruleID, targetID, now)
 	}
 	if err != nil {
 		log.Printf("[Maintenance] record breach %s/%s: %v", ruleID, targetID, err)

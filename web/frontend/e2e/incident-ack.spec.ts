@@ -89,6 +89,11 @@ test('the alert link page shows how it went wrong: the record and the trend', as
   await expect(page.getByRole('main').getByText(/메모리 80% 초과/)).toHaveCount(1);
   await page.getByRole('button', { name: '24시간', exact: true }).click();
   await expect(page.getByRole('button', { name: '24시간', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  // API 요청 규칙 위반은 그 앱의 요청 추이와 오류 유형이고, 오류 유형은 그 오류로 거른 요청을 연다.
+  await page.goto('./incidents/b-2');
+  await expect(page.locator('[data-chart-label]').getByText(/기준 초과 · /).first()).toBeVisible();
+  await page.getByRole('table', { name: /오류 유형/ }).getByRole('button').first().click();
+  await expect(page).toHaveURL(/\/apps\/observed_mock_orders\?tab=requests&range=1h&.*status=/);
 });
 
 test('a firing rule and its delivery link to the target and the incident', async ({ page }) => {

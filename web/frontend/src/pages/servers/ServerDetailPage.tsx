@@ -1,7 +1,7 @@
 import { tabIssue } from '../../features/servers/tabIssue';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ButtonLink, EmptyState, LoadErrorBanner, Tabs, tabId, tabPanelId, type TabItem } from '../../components/common';
+import { ButtonLink, EmptyState, LoadErrorBanner, Tabs, parseTimeRange, tabId, tabPanelId, withRange, type TabItem } from '../../components/common';
 import { useBreadcrumb } from '../../contexts/BreadcrumbContext';
 import { DockerContainersPanel } from '../../features/docker/DockerContainersPanel';
 import { useDockerActions } from '../../features/docker/useDockerActions';
@@ -204,7 +204,10 @@ export function ServerDetailPage() {
   // 탭을 바꾸면 주소가 바뀌어 뒤로 가기로 돌아올 수 있다. 선택된 탭을 다시 누르면 그 탭의 첫 화면이다.
   // 화살표 키로 연달아 옮기면 기록 하나를 덮어써서, 뒤로 가기 한 번이면 키보드 탐색을 시작한 탭으로 돌아간다.
   const open = (tab: ServerTab, source?: 'keyboard') => {
-    const next = tab === 'overview' ? serverPath(row.server.id) : serverPath(row.server.id, tab);
+    const path = tab === 'overview' ? serverPath(row.server.id) : serverPath(row.server.id, tab);
+    // 고른 기간은 탭을 옮겨도 남는다. 기간이 없는 탭(개요, 컨테이너, 업타임)은 읽지 않고 주소에만 둔다.
+    const range = tab === active ? undefined : parseTimeRange(new URLSearchParams(location.search).get('range'));
+    const next = range ? withRange(path, range) : path;
     // 쿼리가 있거나 대상 화면이면 같은 탭을 눌러도 쿼리 없는 첫 화면으로 간다(설계 6.4절).
     if (next === (pendingKeyboard.current ?? `${location.pathname}${location.search}`)) return;
     const keyboard = source === 'keyboard';

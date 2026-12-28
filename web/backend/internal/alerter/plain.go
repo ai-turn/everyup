@@ -93,7 +93,30 @@ func plainLines(n Notification) [][2]string {
 	if n.Criterion != "" {
 		rows = append(rows, [2]string{"기준", n.Criterion})
 	}
+	if n.Recovered && !n.StartedAt.IsZero() {
+		rows = append(rows, [2]string{"지속 시간", lasted(n.Time.Sub(n.StartedAt))})
+	}
 	return append(rows, [2]string{"시각", n.Time.In(models.KST).Format("2006-01-02 15:04:05 MST")})
+}
+
+// lasted reads as the screens do (web/frontend utils/incidentFormat.ts formatDuration): two units at most.
+func lasted(d time.Duration) string {
+	units := []struct {
+		size time.Duration
+		name string
+	}{{24 * time.Hour, "일"}, {time.Hour, "시간"}, {time.Minute, "분"}, {time.Second, "초"}}
+	d = max(d, 0).Round(time.Second)
+	for i, u := range units[:3] {
+		if d < u.size {
+			continue
+		}
+		text := fmt.Sprintf("%d%s", d/u.size, u.name)
+		if next := units[i+1]; next.size >= time.Minute && d%u.size >= next.size {
+			text += fmt.Sprintf(" %d%s", d%u.size/next.size, next.name)
+		}
+		return text
+	}
+	return fmt.Sprintf("%d초", d/time.Second)
 }
 
 // plainLinks is the label/URL pairs after the rows.

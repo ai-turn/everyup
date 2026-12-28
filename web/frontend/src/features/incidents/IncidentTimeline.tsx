@@ -29,7 +29,7 @@ export function IncidentEventList({ events, startTone }: { events: IncidentEvent
         );
       })}
       {/* 복구된 장애(알림 링크로 늦게 연 규칙 위반)는 마지막 줄이 복구다. */}
-      {events[events.length - 1]?.kind !== 'recovered' && <li className="type-caption text-text-faint">진행 중</li>}
+      {!events.some(({ kind }) => kind === 'recovered') && <li className="type-caption text-text-faint">진행 중</li>}
     </ol>
   );
 }

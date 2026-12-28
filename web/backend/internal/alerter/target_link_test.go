@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -53,24 +55,27 @@ func TestTargetLink_PerAlertKind(t *testing.T) {
 	}
 	send := func(n Notification) func() { return func() { m.DispatchToChannels(n, nil) } }
 	window := func(r models.AlertRule) func() {
-		return send(Notification{AlertType: AlertTypeApiRequest, App: RuleApp(&r)})
+		return send(Notification{AlertType: AlertTypeApiRequest, App: RuleApp(&r), ServerKey: "agent-a"})
 	}
 	for _, tc := range []struct {
 		name, want string
 		send       func()
 	}{
-		{"app log", "/logs/app-a", log("app-a", "", "app-a")},
+		{"app log", "/logs/app-a?at=TIME&level=error", log("app-a", "", "app-a")},
 		{"app request", "/api/app-a", request("app-a", "", "app-a")},
 		{"app metric", "/metrics/app-a", metric("app-a", "", "app-a")},
-		{"container log", "/services/agent-a/shop:web?tab=logs", log("", "agent-a", "web")},
+		{"container log", "/services/agent-a/shop:web?tab=logs&at=TIME&level=error", log("", "agent-a", "web")},
 		{"container request", "/services/agent-a/shop:web?tab=requests", request("", "agent-a", "web")},
 		{"container metric", "/services/agent-a/shop:web?tab=metrics", metric("", "agent-a", "web")},
 		{"unknown container", "/alerts?tab=history", log("", "agent-a", "gone")},
 		{"unknown app", "/alerts?tab=history", log("legacy", "", "legacy")},
 		{"error rate of an app", "/api/app-a", window(models.AlertRule{ServiceID: str("app-a")})},
 		{"error rate of a container", "/services/agent-a/shop:web?tab=requests", window(models.AlertRule{AgentID: str("agent-a"), ServiceKey: str("shop:web")})},
-		{"error rate of a whole Collector", "/alerts?tab=history", window(models.AlertRule{AgentID: str("agent-a")})},
+		{"error rate of a whole Collector", "/servers/srv-a/api", window(models.AlertRule{AgentID: str("agent-a")})},
 		{"resource", "/infrastructure/host-a", send(Notification{AlertType: AlertTypeResource, HostID: "host-a"})},
+		{"breach of this server itself", "/incidents/b-3", send(Notification{AlertType: AlertTypeResource, HostID: webHostID, AckID: "b-3"})},
+		{"monitor outage", "/uptime/mon-a", send(Notification{AlertType: AlertTypeEndpoint, ServiceID: "mon-a", AckID: "4"})},
+		{"monitor recovery", "/incidents/4", send(Notification{AlertType: AlertTypeEndpoint, ServiceID: "mon-a", AckID: "4", Recovered: true})},
 		{"monitor", "/uptime/mon-a", send(Notification{AlertType: AlertTypeEndpoint, ServiceID: "mon-a"})},
 		{"container down", "/services/agent-a/shop:web", send(Notification{AlertType: AlertTypeEndpoint, ServiceID: "agent-a/shop:web"})},
 		{"startup", "/alerts?tab=history", send(Notification{AlertType: AlertTypeSystem})},
@@ -78,6 +83,12 @@ func TestTargetLink_PerAlertKind(t *testing.T) {
 		tc.send()
 		select {
 		case got := <-links:
+			if u, err := url.Parse(got); err == nil && u.Query().Has("at") {
+				if at, err := time.Parse(time.RFC3339, u.Query().Get("at")); err != nil || time.Since(at) > time.Minute {
+					t.Errorf("%s: at = %q", tc.name, u.Query().Get("at"))
+				}
+				got = strings.Replace(got, "at="+url.QueryEscape(u.Query().Get("at")), "at=TIME", 1)
+			}
 			if got != "https://up.example.com"+tc.want {
 				t.Errorf("%s: %s, want %s", tc.name, got, tc.want)
 			}

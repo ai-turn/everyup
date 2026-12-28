@@ -72,6 +72,9 @@ func (h *IncidentHandler) view(a *database.Acked) incidentView {
 		}
 	}
 	v.ServerID, v.ServerName = h.repo.ServerOf(serverKey)
+	if v.TargetPath == alerter.HistoryPath && serverKey != a.TargetID && v.ServerID != "" {
+		v.TargetPath = alerter.ServerRequestsPath(v.ServerID) // a request rule on a whole Docker Collector
+	}
 	return v
 }
 

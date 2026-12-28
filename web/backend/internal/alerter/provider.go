@@ -129,6 +129,10 @@ func targetLink(n Notification) string {
 	}
 	path := HistoryPath
 	switch {
+	case strings.HasPrefix(n.AckID, "b-") || n.AckID != "" && n.Recovered:
+		// The outage's own screen says since when, why and what was sent. A monitor that is still down
+		// shows the same on its page.
+		path = "/incidents/" + url.PathEscape(n.AckID)
 	case n.AlertType == AlertTypeResource && n.HostID != "":
 		path = "/infrastructure/" + url.PathEscape(n.HostID)
 	case n.AlertType == AlertTypeEndpoint && n.ServiceID != "":
@@ -140,8 +144,20 @@ func targetLink(n Notification) string {
 		}
 	case n.App != "":
 		path = AppPath(n.AlertType, n.App)
+		if n.AlertType == AlertTypeLog {
+			// The screen turns the time into the shortest range that still holds the log (alertRange.ts).
+			query := url.Values{"level": {strings.ToLower(n.LogLevel)}, "at": {n.Time.UTC().Format(time.RFC3339)}}.Encode()
+			path += map[bool]string{true: "&", false: "?"}[strings.Contains(path, "?")] + query
+		}
+	case n.AlertType == AlertTypeApiRequest && n.ServerID != "":
+		path = ServerRequestsPath(n.ServerID)
 	}
 	return strings.TrimRight(cfg.Server.PublicURL, "/") + path
+}
+
+// ServerRequestsPath is the API requests of a whole server, for a rule on all of its containers.
+func ServerRequestsPath(serverID string) string {
+	return "/servers/" + url.PathEscape(serverID) + "/api"
 }
 
 // HistoryPath is where an alert without a known target leads.
@@ -205,7 +221,7 @@ func RuleApp(rule *models.AlertRule) string {
 // no token or signature, so a forwarded message lets nobody acknowledge without an account.
 func ackLink(n Notification) string {
 	cfg := config.Get()
-	if n.AckID == "" || n.Recovered || cfg == nil || cfg.Server.PublicURL == "" {
+	if n.AckID == "" || n.Recovered || n.Acknowledged || cfg == nil || cfg.Server.PublicURL == "" {
 		return ""
 	}
 	return strings.TrimRight(cfg.Server.PublicURL, "/") + "/incidents/" + url.PathEscape(n.AckID) + "?ack=1"
@@ -224,8 +240,8 @@ type Notification struct {
 	App string
 	// ServerKey is what ServerOf looks up when neither HostID nor ServiceID belongs to the server.
 	ServerKey string
-	// ServerName goes before the target's name in the title. The manager fills it in.
-	ServerName string
+	// ServerName goes before the target's name in the title. The manager fills in both.
+	ServerID, ServerName string
 	// Criterion is the rule's condition as every channel shows it (plain.go).
 	Criterion string
 
@@ -250,8 +266,12 @@ type Notification struct {
 	Recovered bool
 
 	// AckID is the outage ("12") or rule breach ("b-5") the alert belongs to. The message then
-	// carries a 확인 처리 link to /incidents/<AckID>?ack=1. Empty: nothing to acknowledge.
+	// carries a 확인 처리 link to /incidents/<AckID>?ack=1, unless it is over or acknowledged.
+	// Empty: the alert has no outage.
 	AckID string
+	// StartedAt is when the problem began; a recovery says how long it lasted. Zero when that is
+	// not known or means nothing (a certificate).
+	StartedAt time.Time
 	// Acknowledged marks the one-time "<name>이 확인했습니다" notice (webhook status "acknowledged").
 	Acknowledged bool
 	// Repeat marks a repeat of an alert that was sent before (repeat.go).

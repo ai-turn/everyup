@@ -13,6 +13,10 @@ test('an old address looks up its target, keeps the query and hash, and replaces
   await expect(page.getByRole('heading', { level: 1, name: 'checkout-api' })).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(/\/servers$/);
+  // 로그 알림의 링크는 알린 레벨과, 알린 시각이 들어가는 가장 짧은 기간으로 연다.
+  await page.goto(`./logs/observed_mock_checkout?at=${encodeURIComponent(new Date(Date.now() - 600_000).toISOString())}&level=error`);
+  await expect(page).toHaveURL(/\/apps\/observed_mock_checkout\?tab=logs&level=error&range=1h$/);
+  await expect(page.getByRole('group', { name: '레벨 필터' }).locator('[aria-pressed=true]')).not.toHaveText('전체');
   // 옛 `Docker 연결`은 Docker 환경 목록을 거쳐 Docker Collector 설치를 고른 서버 추가로 연다.
   await page.goto('./environments?connect=docker');
   await expect(page).toHaveURL(/\/servers\/new\?connection=docker$/);

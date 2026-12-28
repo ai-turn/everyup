@@ -109,8 +109,17 @@ func (r *IncidentRepository) Unacknowledge(id int64, breach bool) error {
 
 // OpenForService is the monitor's open outage (nil when it is up). Alerts link to it.
 func (r *IncidentRepository) OpenForService(serviceID string) (*Acked, error) {
+	return r.newestOutage(serviceID, " AND resolved_at IS NULL")
+}
+
+// LastForService is the monitor's latest outage, open or over (nil when it never had one).
+func (r *IncidentRepository) LastForService(serviceID string) (*Acked, error) {
+	return r.newestOutage(serviceID, "")
+}
+
+func (r *IncidentRepository) newestOutage(serviceID, condition string) (*Acked, error) {
 	var id int64
-	err := DB.QueryRow(`SELECT id FROM incidents WHERE service_id = ? AND resolved_at IS NULL ORDER BY started_at DESC LIMIT 1`, serviceID).Scan(&id)
+	err := DB.QueryRow(`SELECT id FROM incidents WHERE service_id = ?`+condition+` ORDER BY started_at DESC LIMIT 1`, serviceID).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -138,10 +147,17 @@ func (r *IncidentRepository) OpenBreach(ruleID, targetID, targetName, message st
 	return r.GetAcked(id, true)
 }
 
-// ResolveBreach closes a rule's open breach on a target when it recovers.
-func (r *IncidentRepository) ResolveBreach(ruleID, targetID string, now time.Time) error {
-	_, err := DB.Exec(`UPDATE alert_breaches SET resolved_at = ? WHERE rule_id = ? AND target_id = ? AND resolved_at IS NULL`, now, ruleID, targetID)
-	return err
+// ResolveBreach closes a rule's open breach on a target when it recovers and returns it (nil when none was open).
+func (r *IncidentRepository) ResolveBreach(ruleID, targetID string, now time.Time) (*Acked, error) {
+	var id int64
+	err := DB.QueryRow(`UPDATE alert_breaches SET resolved_at = ? WHERE rule_id = ? AND target_id = ? AND resolved_at IS NULL RETURNING id`, now, ruleID, targetID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return r.GetAcked(id, true)
 }
 
 // ResolveUntrackedBreaches closes the open breaches no evaluator takes up again after a start: those without a

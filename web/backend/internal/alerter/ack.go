@@ -49,8 +49,11 @@ func ParseAckLinkID(s string) (id int64, breach bool, ok bool) {
 func gateBreach(n *Notification, targetID string) bool {
 	repo := database.NewIncidentRepository()
 	if n.Recovered {
-		if err := repo.ResolveBreach(n.RuleID, targetID, n.Time); err != nil {
+		b, err := repo.ResolveBreach(n.RuleID, targetID, n.Time)
+		if err != nil {
 			log.Printf("[Ack] resolve breach %s/%s: %v", n.RuleID, targetID, err)
+		} else if b != nil {
+			n.AckID, n.StartedAt = AckLinkID(b), b.StartedAt
 		}
 		return true
 	}
@@ -79,7 +82,6 @@ func ackNotice(base Notification, actor, note string, at time.Time) Notification
 	n.Severity = string(models.AlertSeverityInfo)
 	n.Note = note
 	n.Acknowledged = true
-	n.AckID = ""
 	n.Time = at
 	return n
 }
@@ -109,6 +111,7 @@ func (e *ServiceRuleEvaluator) Acknowledged(a *database.Acked, actor string) {
 		if alertType == AlertTypeResource {
 			base = Notification{RuleID: rule.ID, AlertType: alertType, HostID: a.TargetID, HostName: a.TargetName}
 		}
+		base.AckID = AckLinkID(a)
 		e.dispatch(ackNotice(base, actor, NoteAcknowledged, now), rule.ChannelIDs)
 		return
 	}
@@ -132,6 +135,7 @@ func (e *ServiceRuleEvaluator) Acknowledged(a *database.Acked, actor string) {
 			continue
 		}
 		o := ackNote{f: *f, note: NoteAcknowledged, repeating: f.repeat && f.stopped == ""}
+		o.f.n.AckID = AckLinkID(a)
 		if o.repeating {
 			o.note = stopNote(actor+" 님의 확인 처리로 반복 알림 중지", f)
 		}

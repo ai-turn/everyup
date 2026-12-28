@@ -190,6 +190,11 @@ func (e *ServiceRuleEvaluator) evaluateRule(
 			if f := recoveredFiring; f != nil && f.repeat && f.stopped == "" {
 				n.Note = stopNote("복구되어 반복 알림 중지", f)
 			}
+			if f := recoveredFiring; f != nil && rule.Metric != models.AlertMetricCertDaysLeft {
+				if n.StartedAt = f.n.StartedAt; n.StartedAt.IsZero() {
+					n.StartedAt = f.since
+				}
+			}
 			toDispatch = &n
 		}
 	}
@@ -223,6 +228,9 @@ func (e *ServiceRuleEvaluator) evaluateRule(
 			}
 			e.track(ruleKey, *toDispatch, rule.ChannelIDs, rule.RepeatMax, rule.RepeatInterval > 0, acked)
 		}
+		if toDispatch.Recovered && rule.Metric == models.AlertMetricHTTPStatus {
+			linkRecovery(toDispatch)
+		}
 		e.dispatch(*toDispatch, rule.ChannelIDs)
 	}
 
@@ -230,9 +238,13 @@ func (e *ServiceRuleEvaluator) evaluateRule(
 }
 
 // linkOutage gives an uptime monitor's alert the 확인 처리 link of its open outage and reports
-// whether that outage is already acknowledged. Docker services ("agent/key") have no outages.
+// whether that outage is already acknowledged. Docker services ("agent/key") have no outages, only
+// the time they went down.
 func (e *ServiceRuleEvaluator) linkOutage(n *Notification) (acked bool) {
-	if strings.Contains(n.ServiceID, "/") {
+	if agentID, key, ok := strings.Cut(n.ServiceID, "/"); ok {
+		if since, _, wasUp, err := e.agents.OutageAfterHealthy(agentID, key); err == nil && wasUp {
+			n.StartedAt = since
+		}
 		return false
 	}
 	open, err := database.NewIncidentRepository().OpenForService(n.ServiceID)
@@ -241,6 +253,17 @@ func (e *ServiceRuleEvaluator) linkOutage(n *Notification) (acked bool) {
 	}
 	n.AckID = AckLinkID(open)
 	return open.Ack != nil
+}
+
+// linkRecovery gives a monitor's recovery the outage that has just ended. A rule that counts fewer
+// failures than the outage threshold can alert and recover without one; the last outage is then older
+// than the alert.
+func linkRecovery(n *Notification) {
+	last, err := database.NewIncidentRepository().LastForService(n.ServiceID)
+	if err != nil || last == nil || last.ResolvedAt != nil && last.ResolvedAt.Before(n.StartedAt) {
+		return
+	}
+	n.AckID, n.StartedAt = AckLinkID(last), last.StartedAt
 }
 
 // EvaluateAgent checks enabled service rules for an agent service after a sync.
