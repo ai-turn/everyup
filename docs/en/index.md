@@ -16,8 +16,8 @@ hero:
 # 히어로 제목 위의 릴리스 소식 한 줄 (HomeNews.vue). 릴리스할 때 고친다.
 news:
   label: New version
-  text: v1.12.1 · Fixed missing systemd service logs right after a Linux server reboots
-  link: https://github.com/ai-turn/everyup/releases/tag/v1.12.1
+  text: v1.13.0 · Open an outage straight from its alert and compare before and after
+  link: https://github.com/ai-turn/everyup/releases/tag/v1.13.0
 
 carousel:
   - title: Overview
