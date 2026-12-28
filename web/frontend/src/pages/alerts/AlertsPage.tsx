@@ -6,6 +6,7 @@ import { getErrorMessage } from '../../utils/errors';
 import { api, type NotificationChannel, type AlertRule, type NotificationChannelHealth } from '../../services/api';
 import { AlertsDesktopView } from '../../features/alerts/components/AlertsDesktopView';
 import { AlertsMobileView } from '../../features/alerts/components/AlertsMobileView';
+import { useIsAdmin } from '../../contexts/AuthContext';
 import { useIsMobile } from '../../hooks/useMediaQuery';
 import { ConfirmDialog } from '../../components/common';
 import { alertTargetInitial, parseAlertTarget } from '../../features/alerts/alertTarget';
@@ -45,6 +46,7 @@ export function AlertsPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useLiveSearchParams();
   const isMobile = useIsMobile();
+  const isAdmin = useIsAdmin();
   const alertTarget = useMemo(() => parseAlertTarget(searchParams), [searchParams]);
 
   const [activeTab, setActiveTab] = useState<TabType>(() => parseTabParam(searchParams.get('tab')));
@@ -119,16 +121,19 @@ export function AlertsPage() {
   // 연 뒤에는 URL에서 지워 새로고침해도 다시 열리지 않게 한다. 대상(target…)은 목록 필터로 남긴다.
   useEffect(() => {
     if (searchParams.get('new') !== 'metric') return;
-    const initial: AlertRuleFormInitial = { ruleCategory: 'metric', metricName: searchParams.get('metricName') ?? '' };
-    if (isMobile) { setMobileRuleInitial({ ...alertTargetInitial(alertTarget), ...initial }); setMobileRuleFormOpen(true); }
-    else setRuleAddRequest({ initial });
+    // 읽기 전용 계정은 폼을 열지 않고 규칙 목록만 본다.
+    if (isAdmin) {
+      const initial: AlertRuleFormInitial = { ruleCategory: 'metric', metricName: searchParams.get('metricName') ?? '' };
+      if (isMobile) { setMobileRuleInitial({ ...alertTargetInitial(alertTarget), ...initial }); setMobileRuleFormOpen(true); }
+      else setRuleAddRequest({ initial });
+    }
     setSearchParams((next) => {
       next.delete('new');
       next.delete('metricName');
       next.set('tab', 'rules');
       return next;
     }, { replace: true });
-  }, [searchParams, setSearchParams, isMobile, alertTarget]);
+  }, [searchParams, setSearchParams, isMobile, isAdmin, alertTarget]);
 
   const clearTarget = () => setSearchParams((next) => {
     for (const key of ['target', 'serviceId', 'agentId', 'serviceKey', 'resourceId']) next.delete(key);

@@ -165,13 +165,15 @@ function useChannelFormPanel(onSaved: () => void, channels: NotificationChannel[
   // 주소의 채널은 상태로 옮기지 않고 그대로 연다(닫을 때 주소에서 지운다).
   const [params, setParams] = useLiveSearchParams();
   const editId = params.get('edit');
-  const urlChannel = editId && channels ? channels.find(channel => channel.id === editId) : undefined;
+  // 읽기 전용 계정은 폼을 열지 않고 채널 목록만 본다.
+  const isAdmin = useIsAdmin();
+  const urlChannel = isAdmin && editId && channels ? channels.find(channel => channel.id === editId) : undefined;
   const clearEdit = () => setParams(prev => { const next = new URLSearchParams(prev); next.delete('edit'); return next; }, { replace: true });
   useEffect(() => {
     if (!editId || !channels || urlChannel) return;
-    if (!channelsFailed) toast.error('채널을 찾을 수 없습니다. 이미 삭제되었을 수 있습니다.');
+    if (isAdmin && !channelsFailed) toast.error('채널을 찾을 수 없습니다. 이미 삭제되었을 수 있습니다.');
     setParams(prev => { const next = new URLSearchParams(prev); next.delete('edit'); return next; }, { replace: true });
-  }, [editId, channels, urlChannel, channelsFailed, setParams]);
+  }, [editId, channels, urlChannel, channelsFailed, isAdmin, setParams]);
 
   const open = (channel?: NotificationChannel) => {
     setTarget(channel);

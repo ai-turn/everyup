@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, ButtonLink, ContainerName, EmptyState, IconButton, LoadErrorBanner, SearchInput, StatusLight, TimeRangePicker, type GlobalTimeRange } from '../../components/common';
+import { AdminOnly } from '../../contexts/AuthContext';
 import { Skeleton } from '../../components/skeleton';
 import { SharedTimeCursor } from '../../components/charts/SharedTimeCursor';
 import { metricDisplayUnit, metricValueFormatter } from '../../components/charts';
@@ -108,7 +109,7 @@ export function MetricsBoard({ targets, range, refreshKey }: CommonProps & { tar
           }
         }}>{name}{value && <> <span className="tabular-nums">{value} <span className="text-text-muted">(기준 {threshold})</span></span></>}</a>
       ))}
-      {unsetTarget && unsetMetric && <Link className="link-underline" to={alertRuleNewPath(alertTargetOf(unsetTarget.source), { category: 'metric', metricName: unsetMetric.metricName })}>알림 규칙 추가</Link>}
+      {unsetTarget && unsetMetric && <AdminOnly><Link className="link-underline" to={alertRuleNewPath(alertTargetOf(unsetTarget.source), { category: 'metric', metricName: unsetMetric.metricName })}>알림 규칙 추가</Link></AdminOnly>}
       {summary.stopped > 0 && <span>수신 끊김 {summary.stopped}개</span>}
       {summary.recovered > 0 && <span>최근 {Number.parseInt(range)}시간 동안 복구 {summary.recovered}개</span>}
       {headline.rest && <span>{headline.rest}</span>}
@@ -234,7 +235,7 @@ function MetricDetail({ metrics, targetName, alertTarget, chart, onOpen, range }
           {/* 보드와 같은 기간(주소의 range). 바꾸면 뒤의 보드도 같은 기간으로 바뀐다. */}
           <TimeRangePicker size="sm" value={range} onChange={next => query.update({ range: next }, true)} />
           {/* 이 메트릭과 대상을 채운 규칙 폼을 연다. 임계값은 비워 두고 사용자가 정한다. */}
-          {opened && <ButtonLink variant="secondary" size="sm" collapseLabel to={alertRuleNewPath(alertTarget, { category: 'metric', metricName: opened.metricName })}><Bell />알림 규칙 추가</ButtonLink>}
+          {opened && <AdminOnly><ButtonLink variant="secondary" size="sm" collapseLabel to={alertRuleNewPath(alertTarget, { category: 'metric', metricName: opened.metricName })}><Bell />알림 규칙 추가</ButtonLink></AdminOnly>}
           <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={close} />
         </div>
       </div>
