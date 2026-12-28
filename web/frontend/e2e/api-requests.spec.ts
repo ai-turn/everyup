@@ -18,7 +18,6 @@ interface ApiState {
   failErrors?: boolean;
   failRequests?: boolean;
   failStats?: boolean;
-  truncated?: boolean;
   requests?: ApiRequest[];
   received?: boolean;
   /** 로그는 받았다(lastSeenAt과 로그 수신 기록이 있다). 트레이스 수신은 received가 따로 정한다. */
@@ -74,12 +73,12 @@ async function mockApi(page: Page, state: ApiState) {
       ? { count2xx: 2, count3xx: 0, count4xx: 1, count5xx: 1, countOther: 0, errorCount: 2, p95: 20, timed: 4 }
       : { count2xx: 0, count3xx: 0, count4xx: 0, count5xx: 0, countOther: 0, errorCount: 0, p95: 0, timed: 0 };
     // 버킷은 지금이 든 10분 슬롯 하나다(키보드로 고르면 마지막 구간).
-    else if (path.endsWith('/request-stats')) data = { buckets: state.requests?.length && Date.parse(url.searchParams.get('to') ?? '') > Date.now() - 86_400_000 ? [{ time: new Date(BUCKET_START).toISOString(), count: 4, errorCount: 2, count2xx: 2, count3xx: 0, count4xx: 1, count5xx: 1, p50: 20, p95: 20, p99: 20, timed: 4 }] : [], truncated: state.truncated ?? false };
-    else if (path.endsWith('/request-errors')) data = { truncated: false, groups: state.requests?.length ? [
+    else if (path.endsWith('/request-stats')) data = { buckets: state.requests?.length && Date.parse(url.searchParams.get('to') ?? '') > Date.now() - 86_400_000 ? [{ time: new Date(BUCKET_START).toISOString(), count: 4, errorCount: 2, count2xx: 2, count3xx: 0, count4xx: 1, count5xx: 1, p50: 20, p95: 20, p99: 20, timed: 4 }] : [] };
+    else if (path.endsWith('/request-errors')) data = { groups: state.requests?.length ? [
       { method: 'GET', path: '/orders/:id', statusCode: 500, message: 'upstream unavailable', count: 1, firstAt: new Date(BUCKET_START).toISOString(), lastAt: new Date(BUCKET_START).toISOString(), series: [{ time: new Date(BUCKET_START).toISOString(), count: 1 }] },
       { method: 'GET', path: '/orders/:id', statusCode: 404, message: 'order not found', count: 1, firstAt: new Date(BUCKET_START).toISOString(), lastAt: new Date(BUCKET_START).toISOString(), series: [{ time: new Date(BUCKET_START).toISOString(), count: 1 }] },
     ] : [] };
-    else if (path.endsWith('/request-endpoints')) data = { truncated: false, endpoints: [
+    else if (path.endsWith('/request-endpoints')) data = { endpoints: [
       { method: 'GET', path: '/orders/:id', count: 35, errorCount: 2, p50: 20, p95: 20, p99: 20, timed: 34 },
       { method: 'POST', path: '/orders', count: 1, errorCount: 0, p50: 9, p95: 9, p99: 9, timed: 1 },
     ] };
@@ -108,13 +107,6 @@ async function mockApi(page: Page, state: ApiState) {
     await route.fulfill({ json: { success: true, data } });
   });
 }
-
-test('limited statistics do not display a partial period as a complete chart', async ({ page }) => {
-  await mockApi(page, { truncated: true, queries: [] });
-  await page.goto('./servers/server-1/api/api-test');
-  await expect(page.getByText('조회 기간의 요청이 너무 많아 추이를 표시하지 못했습니다', { exact: true })).toBeVisible();
-  await expect(page.getByRole('group', { name: /^요청 추이/ })).toHaveCount(0);
-});
 
 test('request failures remain distinct from zero results', async ({ page }) => {
   const state: ApiState = { failRequests: true, received: true, queries: [] };

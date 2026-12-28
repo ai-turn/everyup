@@ -35,7 +35,6 @@ test('demo telemetry stays inside its service and summaries match the rows', () 
     const status = mockRouter<ApiRequestStatusSummary>(`${base}/request-status-summary`);
     expect(status.count2xx + status.count3xx + status.count4xx + status.count5xx + status.countOther).toBe(requests.total);
     const stats = mockRouter<ApiRequestStats>(`${base}/request-stats`);
-    expect(stats.truncated).toBe(false);
     expect(stats.buckets.reduce((count, bucket) => count + bucket.count, 0)).toBe(requests.total);
     expect(stats.buckets.reduce((count, bucket) => count + bucket.errorCount, 0)).toBe(requests.data.filter(row => row.isError).length);
     const traces = mockRouter<TraceSummary[]>(`${base}/traces`);

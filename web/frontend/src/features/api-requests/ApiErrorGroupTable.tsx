@@ -75,9 +75,6 @@ export function ApiErrorGroupTable({ source, window, series, bucketMins, refresh
   if (result.error) {
     return frame(null, <LoadErrorBanner inline title="오류 유형을 불러오지 못했습니다" message={result.error} retryLabel="오류 유형 다시 불러오기" onRetry={() => setRetryKey(key => key + 1)} />);
   }
-  if (result.data?.truncated) {
-    return frame(null, <p className="type-body text-text-muted">조회 기간의 요청이 너무 많아 오류 유형을 표시하지 못했습니다. 기간을 줄이세요.</p>);
-  }
   if (rows.length === 0) return frame(null, <p className="type-body text-text-muted">{scoped ? '이 구간에 오류 없음' : '이 기간에 오류 없음'}</p>);
 
   const isSelected = (row: ApiRequestErrorGroup) => selected !== undefined && groupKey(row) === groupKey(selected);

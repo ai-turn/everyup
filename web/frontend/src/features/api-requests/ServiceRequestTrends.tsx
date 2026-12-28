@@ -124,7 +124,6 @@ function ServiceRequestTrends({
   const [deploys, setDeploys] = useState<AgentEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [truncated, setTruncated] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
   const fallbackWindow = useRequestWindow(range, refreshKey);
   const window = controlledWindow ?? fallbackWindow;
@@ -158,17 +157,14 @@ function ServiceRequestTrends({
         from: new Date(Date.parse(from) - WEEK_MS).toISOString(),
         to: new Date(Date.parse(to) - WEEK_MS).toISOString(),
         bucketMins,
-      }).then(result => { if (active) setPrevBuckets(result.truncated ? [] : result.buckets); }, () => { if (active) setPrevBuckets([]); });
+      }).then(result => { if (active) setPrevBuckets(result.buckets); }, () => { if (active) setPrevBuckets([]); });
       // Deploy markers: "did this start before or after the rollout?" Agent sources only.
       if (sourceKind === 'agent') {
         api.getAgentDeploys(agentId, { from, key: serviceKey }).then(d => { if (active) setDeploys(d ?? []); }, () => { if (active) setDeploys([]); });
       }
       try {
         const result = await current;
-        if (active) {
-          setBuckets(result.buckets);
-          setTruncated(result.truncated);
-        }
+        if (active) setBuckets(result.buckets);
       } catch (error) {
         if (active) setError(getErrorMessage(error));
       } finally {
@@ -231,12 +227,6 @@ function ServiceRequestTrends({
   if (error) {
     return <div className="page-stack">{nowLine}<ChartCard as="h2" title={title}><LoadErrorBanner inline title="요청 추이를 불러오지 못했습니다" message={error}
       onRetry={() => { setLoading(true); setRetryKey(key => key + 1); }} /></ChartCard></div>;
-  }
-  if (truncated) {
-    return <div className="page-stack">{nowLine}<ChartCard as="h2" title={title}><LoadErrorBanner inline role="status" title="조회 기간의 요청이 너무 많아 추이를 표시하지 못했습니다"
-      message="기간을 줄이세요.">
-      {!controlledRange && <TimeRangePicker value={range} onChange={setLocalRange} />}
-    </LoadErrorBanner></ChartCard></div>;
   }
   if (buckets.length === 0) {
     // 자기 기간 선택을 가진 차트(Docker 전체 추이)는 비어도 선택을 남긴다. 선택이 차트와 함께 사라져 6시간이 비면 넓혀 볼 길이 없었다.

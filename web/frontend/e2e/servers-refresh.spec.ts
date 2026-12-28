@@ -66,8 +66,8 @@ async function mockServer(page: Page, options: {
           : path === '/observed-services/a1/revoke-key' ? state.app
           : path === '/observed-services/a1/rotate-key' ? { ...state.app, apiKey: 'evup_rotated_app_key' }
           : path === '/infrastructure-resources/r1/rotate-key' ? { ...state.infrastructure, apiKey: 'evup_rotated_infra_key' }
-            : path.endsWith('/request-stats') ? { buckets: [], truncated: false }
-              : path.endsWith('/request-endpoints') ? { endpoints: [], truncated: false }
+            : path.endsWith('/request-stats') ? { buckets: [] }
+              : path.endsWith('/request-endpoints') ? { endpoints: [] }
                 : path.endsWith('/request-status-summary') ? { count2xx: 0, count3xx: 0, count4xx: 0, count5xx: 0, countOther: 0 }
                   : path.endsWith('/requests') || path.endsWith('/logs') ? { data: [], total: 0 }
                     : path.endsWith('/log-filter') ? { levels: ['error', 'warn', 'info'] }

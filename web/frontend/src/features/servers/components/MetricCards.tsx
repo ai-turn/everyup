@@ -9,8 +9,6 @@ export interface MetricCard extends MetricCell {
   trend?: SparkTrend;
   /** 선의 뜻을 글로 쓴 것(`최고 79.4%`). 선은 장식이라 화면 낭독기는 이것을 읽는다. */
   peak?: string;
-  /** 선을 그리지 않는 까닭(요청이 너무 많음). */
-  noTrend?: string;
 }
 
 /*
@@ -38,14 +36,14 @@ export function MetricCards({ cards, error }: { cards: MetricCard[]; error?: { o
   return (
     <section aria-label="주요 지표" className="@container flex flex-col gap-label">
       <div className={`grid grid-cols-1 gap-tile ${COLUMNS[cards.length]}`}>
-        {cards.map(({ key, to, label, value, status, trend, peak, noTrend, ...cell }, index) => {
+        {cards.map(({ key, to, label, value, status, trend, peak, ...cell }, index) => {
           const wide = wideOf(cards.length, index);
           return (
             <div key={key} data-layout-card className={`card-interactive relative row-span-4 grid min-w-0 grid-rows-subgrid gap-y-0 surface-card p-4 sm:p-5 ${wide.card}`}>
               <Stat rows {...cell} status={status} label={<Link to={to} className={CARD_LINK}>{label}</Link>}
                 value={status?.tone === 'warn' ? <span className="text-attn-text">{value}</span> : value} />
               <div className={`pointer-events-none mt-title min-w-0 ${wide.plot}`}>
-                {trend ? <Sparkline trend={trend} /> : <div className={`${TREND_HEIGHT} content-center type-caption text-text-faint`}>{noTrend}</div>}
+                {trend ? <Sparkline trend={trend} /> : <div className={TREND_HEIGHT} />}
                 {peak && <span className="sr-only">최근 6시간 {peak}</span>}
               </div>
             </div>

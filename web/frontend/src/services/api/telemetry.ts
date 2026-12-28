@@ -144,7 +144,6 @@ export interface ApiRequestStatBucket {
 
 export interface ApiRequestStats {
   buckets: ApiRequestStatBucket[];
-  truncated: boolean;
 }
 
 export interface ApiRequestStatusSummary {
@@ -211,11 +210,9 @@ export interface ApiRequestErrorGroup {
 
 export interface ApiRequestErrorGroups {
   groups: ApiRequestErrorGroup[];
-  truncated: boolean;
 }
 
-// Problem first (errors, then p95). Truncated = too many rows to aggregate, no partial table.
+// Problem first (errors, then p95).
 export interface ApiEndpointStats {
   endpoints: ApiEndpointStat[];
-  truncated: boolean;
 }
