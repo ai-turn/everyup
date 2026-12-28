@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react';
+import { lineDot, lineDots, tierStyle } from './chartTheme';
 
 const SparklineChart = lazy(() => import('./SparklineChart'));
 
@@ -22,11 +23,31 @@ export const TREND_HEIGHT = 'h-16';
  * 축 없는 추세선. `values`는 값만 있고 시각이 없는 표 칸(32px)이라 시간 위치가 중요한 자리에는 쓰지 않는다. `trend`는 시간축에 놓는다(64px).
  * null은 값이 없는 칸이라 선이 끊긴다. 장식이라 화면 낭독기에는 숨긴다: 뜻은 부르는 쪽이 글로 쓴다.
  */
-export function Sparkline(props: SparklineProps) {
+export function Sparkline({ values, trend }: SparklineProps) {
+  if (!trend) return <ValueLine values={values} />;
   // 자리를 먼저 잡아 두어 차트가 도착해도 행 높이가 흔들리지 않는다.
   return (
-    <Suspense fallback={<div className={`${props.trend ? TREND_HEIGHT : 'h-8'} w-full`} aria-hidden="true" />}>
-      <SparklineChart {...props} />
+    <Suspense fallback={<div className={`${TREND_HEIGHT} w-full`} aria-hidden="true" />}>
+      <SparklineChart {...trend} />
     </Suspense>
+  );
+}
+
+// 표 칸의 크기(128px 열에서 좌우 16px을 뺀 폭). 점이 끝에 걸려 잘리지 않게 오른쪽과 위아래를 비운다.
+const CELL = { width: 96, height: 32, right: 3, y: 4 };
+
+/** 표 칸의 추세선. 행마다 하나씩 200개까지 놓이므로 recharts를 쓰지 않는다: 표를 펼칠 때 1초 동안 화면이 멈췄다. */
+function ValueLine({ values }: { values: (number | null)[] }) {
+  const { color, width } = tierStyle(1);
+  const max = Math.max(...values.map((value) => value ?? 0)) || 1;
+  const x = (i: number) => i / Math.max(1, values.length - 1) * (CELL.width - CELL.right);
+  const y = (value: number) => CELL.height - CELL.y - value / max * (CELL.height - 2 * CELL.y);
+  const line = values.map((value, i) => value === null ? '' : `${i > 0 && values[i - 1] !== null ? 'L' : 'M'}${x(i).toFixed(1)} ${y(value).toFixed(1)}`).join('');
+  const dot = lineDot(color, values, { stub: true, last: true });
+  return (
+    <svg viewBox={`0 0 ${CELL.width} ${CELL.height}`} className="h-8 w-full" aria-hidden="true">
+      <path d={line} fill="none" stroke={color} strokeWidth={width} strokeLinejoin="round" strokeLinecap="round" />
+      {lineDots(values).map((kind, index) => kind && dot({ cx: x(index), cy: y(values[index] ?? 0), index }))}
+    </svg>
   );
 }
