@@ -1160,13 +1160,18 @@ prepare_auto_again() {
 
 forget_app() { rm -f "$observer_dir/apps/$1" "$conf_dir/everyup-requests-$1.yaml" "$conf_dir/everyup-logs-$1.yaml"; }
 
+# Or a later connection of the same app would send every log line since now.
+forget_state() { rm -f "$state_dir"/*"everyup-$1"* "$state_dir"/*"everyup-requests-$1"*; }
+
 # The app's requests, its ports among the others, and nothing left of an earlier connection of this service.
 write_auto() {
+  replaced=
   mkdir -p "$observer_dir/apps"
   for id in $(connected_ids); do
     [ "$id" != "$app" ] || continue
     if [ "$(record_line 1 "$id")" = "$name" ]; then
       forget_app "$id"
+      replaced="$replaced $id"
       continue
     fi
     # Ports that the other app used to have.
@@ -1408,8 +1413,8 @@ disconnect() {
   fi
   apply_observer
   changed=false
-  # Or a later connection of the same app would send every log line since now.
-  rm -f "$state_dir"/*"everyup-$app"* "$state_dir"/*"everyup-requests-$app"* "$observer_program.old"
+  forget_state "$app"
+  rm -f "$observer_program.old"
   say ""
   say "Done. $name is no longer collected. The app was not restarted."
   if [ ! -f "$observer_unit" ]; then
@@ -1569,6 +1574,9 @@ main() {
   say ""
   if [ "$mode" = auto ]; then
     rm -f "$observer_program.old"
+    for id in $replaced; do forget_state "$id"; done
+    # Logs that are turned off, too.
+    if [ "$#" = 0 ]; then rm -f "$state_dir"/*"everyup-$app"*; fi
     say "Done. $name now sends its ${ports:+requests (port $ports)}${ports:+${1:+ and }}${1:+logs} to $base_url and keeps doing so after a reboot. The app was not restarted."
     if [ -n "$ports" ]; then say "If the app moves to another port, run this command again."; fi
     say "To disconnect it: curl -fsSL '$base_url/api/v1/collector/install.sh' | sudo sh -s -- '$base_url' remove '$name'"
