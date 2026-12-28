@@ -780,23 +780,19 @@ func (h *AgentHandler) GetAgentRequestStats(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{"success": true, "data": stats})
 }
 
-// requestWindowFilter builds an ApiRequestFilter from optional from/to query params.
+// requestWindowFilter adds the optional from/to query params to a filter, and seriesFrom/seriesTo: the
+// window of the per-bucket trends when only a part of it is counted.
 func requestWindowFilter(c *fiber.Ctx, base models.ApiRequestFilter) *models.ApiRequestFilter {
-	if from := c.Query("from"); from != "" {
-		if t, err := time.Parse(time.RFC3339, from); err == nil {
-			base.From = t
-		}
-	}
-	if to := c.Query("to"); to != "" {
-		if t, err := time.Parse(time.RFC3339, to); err == nil {
-			base.To = t
+	for name, at := range map[string]*time.Time{"from": &base.From, "to": &base.To, "seriesFrom": &base.SeriesFrom, "seriesTo": &base.SeriesTo} {
+		if t, err := time.Parse(time.RFC3339, c.Query(name)); err == nil {
+			*at = t
 		}
 	}
 	return &base
 }
 
-// GetAgentRequestStatusSummary returns the status-class distribution + top 5xx
-// endpoint across all of an agent's services. GET /agents/:agentId/request-status-summary
+// GetAgentRequestStatusSummary returns the status-class distribution
+// across all of an agent's services. GET /agents/:agentId/request-status-summary
 func (h *AgentHandler) GetAgentRequestStatusSummary(c *fiber.Ctx) error {
 	filter := requestWindowFilter(c, models.ApiRequestFilter{AgentID: c.Params("agentId")})
 	summary, err := h.reqRepo.StatusSummary(filter)

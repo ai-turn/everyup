@@ -698,7 +698,4 @@ func TestApiRequestRepo_StatusSummary(t *testing.T) {
 	if sum.Count2xx != 2 || sum.Count3xx != 1 || sum.Count4xx != 1 || sum.Count5xx != 3 {
 		t.Errorf("class counts = 2xx:%d 3xx:%d 4xx:%d 5xx:%d, want 2/1/1/3", sum.Count2xx, sum.Count3xx, sum.Count4xx, sum.Count5xx)
 	}
-	if sum.Top5xxMethod != "POST" || sum.Top5xxPath != "/pay" || sum.Top5xxCount != 2 {
-		t.Errorf("top 5xx = %s %s ×%d, want POST /pay ×2", sum.Top5xxMethod, sum.Top5xxPath, sum.Top5xxCount)
-	}
 }
