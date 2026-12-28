@@ -73,9 +73,9 @@ func TestWebhookProvider_SendsStablePayload(t *testing.T) {
 	}
 
 	recovered := testAlert
-	recovered.Recovered, recovered.Severity = true, "info"
+	recovered.Recovered, recovered.Severity, recovered.StartedAt = true, "info", testAlert.Time.Add(-time.Minute)
 	p.Send(recovered)
-	if got.Status != "resolved" || got.Title != "[복구] api-server" {
+	if got.StartedAt == nil || !got.StartedAt.Equal(recovered.StartedAt) || got.Status != "resolved" || got.Title != "[복구] api-server" {
 		t.Fatalf("recovery payload = %+v", got)
 	}
 

@@ -88,7 +88,7 @@ func TestRepeat_StopsOnAck(t *testing.T) {
 		t.Fatalf("sends = %d, want first + repeat + notice", len(*sent))
 	}
 	notice := (*sent)[2]
-	if notice.Message != "박지호 님이 장애를 확인 처리했습니다" || notice.AckID != "" || notice.Note != "박지호 님의 확인 처리로 반복 알림 중지 (1회 발송)" || buildWebhookPayload(notice).Status != "acknowledged" {
+	if notice.Message != "박지호 님이 장애를 확인 처리했습니다" || notice.AckID == "" || buildWebhookPayload(notice).AckURL != "" || notice.Note != "박지호 님의 확인 처리로 반복 알림 중지 (1회 발송)" || buildWebhookPayload(notice).Status != "acknowledged" {
 		t.Fatalf("notice = %q note=%q", notice.Message, notice.Note)
 	}
 	e.repeatDue(start.Add(30 * time.Minute))
@@ -176,6 +176,9 @@ func TestGateBreach(t *testing.T) {
 	}
 	rec := Notification{RuleID: "r-cpu", Recovered: true, Time: time.Now()}
 	gateBreach(&rec, "host-1")
+	if rec.AckID != n.AckID || !rec.StartedAt.Equal(n.Time) {
+		t.Fatalf("recovery of %s: %s since %v, want %v", n.AckID, rec.AckID, rec.StartedAt, n.Time)
+	}
 	fresh := Notification{RuleID: "r-cpu", HostName: "web-01", Time: time.Now()}
 	if !gateBreach(&fresh, "host-1") || fresh.AckID == n.AckID {
 		t.Fatalf("breach after recovery: %+v", fresh)

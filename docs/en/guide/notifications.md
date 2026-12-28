@@ -170,7 +170,8 @@ While `version` is `1`, field names and meanings do not change. Fields may be ad
 | `target` | What the alert is about. `type` is `service`, `host`, or `system`. |
 | `metric`, `value`, `threshold` | Metric name, current value, and threshold for metric rules |
 | `logLevel`, `metadata` | Level and extra details for log and API request alerts |
-| `url` | The EveryUp page for the target. Present only when [`EVERYUP_PUBLIC_URL`](./quickstart#public-url) is set. |
+| `startedAt` | Recoveries only: when the problem began. `time` minus this is how long it lasted. |
+| `url` | The EveryUp page for the [outage or the target](#message-links). Present only when [`EVERYUP_PUBLIC_URL`](./quickstart#public-url) is set. |
 | `ackUrl` | The page that [acknowledges](#acknowledge) this outage (login required). Present only when there is something to acknowledge and `EVERYUP_PUBLIC_URL` is set. |
 | `note` | Which send this is in a [repeat](#repeat) series: `최초` (first), `반복 2/6` (repeat 2 of 6), `확인 알림` (acknowledgement notice) |
 
@@ -217,17 +218,40 @@ Alerts carry the same title, sentence, criterion, time, and links in every chann
 
 기준: 5% 초과
 시각: 2026-12-25 11:20:03 KST
-EveryUp에서 보기: https://monitor.example.com/api/orders-api
+EveryUp에서 보기: https://monitor.example.com/incidents/b-7
 확인 처리: https://monitor.example.com/incidents/b-7?ack=1
 ```
 
 This one reads: “[Critical] docker-host / orders-api. The error rate over the last 5 minutes is 12.0%. Criterion: over 5%.”
+
+A recovery also says how long it lasted (`지속 시간`, here 12 minutes):
+
+```
+[복구] docker-host / orders-api
+오류율이 정상으로 돌아왔습니다(1.2%)
+
+기준: 5% 초과
+지속 시간: 12분
+시각: 2026-12-25 11:32:03 KST
+EveryUp에서 보기: https://monitor.example.com/incidents/b-7
+```
 
 - The title starts with `심각` (critical), `경고` (warning), `정보` (info), `복구` (recovered), `error 로그` or `warn 로그` (error or warn log), followed by `server / target` as on the screens.
 - A rule's own **알림 메시지** (Alert message) replaces the sentence only. You can use the variables listed under the field. In a **체크 실패** (Check failure) rule, `{value}` is the status code, or the failure reason when there was no response.
 - The links **EveryUp에서 보기** (Open in EveryUp) and **확인 처리** (Acknowledge) need [`EVERYUP_PUBLIC_URL`](./quickstart#public-url). The second one appears only when there is an [outage to acknowledge](#acknowledge).
 - A long log is cut to the length the channel accepts and ends with `…`. Email and the [webhook](#webhook-payload) carry all of it.
 - A log's metadata goes to the webhook only.
+
+### Open in EveryUp {#message-links}
+
+| Alert | Opens |
+| --- | --- |
+| Infrastructure and API request rules (error rate, p95 and p99 response time) | The outage: since when, the cause, and the alerts sent, with the infrastructure or API request trend |
+| Uptime rules | The monitor |
+| Recovery of an uptime **체크 실패** (Check failure) rule | The outage that ended |
+| Container outage | The container |
+| Log | The app's logs, filtered to the level that alerted. Opened within 24 hours, the range is one that includes the log. |
+| API status code, metric | The app's API requests or metrics |
 
 ## Managing channels
 
@@ -371,7 +395,7 @@ from where, the acknowledgement notice, and the recovery, one line each in time 
 
 When [`EVERYUP_PUBLIC_URL`](./quickstart#public-url) is set, alerts about something that can be acknowledged carry a
 **확인 처리** (Acknowledge) link: in Slack, Telegram, Discord, email, as an ntfy button, and as `ackUrl` in webhooks. The link is
-`<public address>/incidents/<id>?ack=1` and **requires a login**. Signed in, one click acknowledges and opens the monitor;
+`<public address>/incidents/<id>?ack=1` and **requires a login**. Signed in, one click acknowledges and opens the monitor (the outage page for infrastructure and API request rules);
 signed out or with an expired session, you sign in and land back on the same link, which then acknowledges. The link
 holds only the outage number, no token or signature, so a forwarded message lets nobody acknowledge without an EveryUp account.
 

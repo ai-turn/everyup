@@ -251,7 +251,7 @@ func withServer(n Notification) Notification {
 		key = n.ServiceID
 	}
 	if key != "" {
-		_, n.ServerName = serverOf(key)
+		n.ServerID, n.ServerName = serverOf(key)
 	}
 	return n
 }
