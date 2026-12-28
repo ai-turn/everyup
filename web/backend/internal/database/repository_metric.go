@@ -318,18 +318,21 @@ func (r *MetricRepository) GetRecentResponseTimesBatch(limit int) (map[string][]
 	if limit <= 0 {
 		limit = 24
 	}
-	rows, err := DB.Query(`
-		SELECT service_id, response_time
-		FROM metrics
-		WHERE checked_at >= datetime('now', '-7 days') AND status = 'success' AND response_time > 0
-		ORDER BY service_id, checked_at DESC
-	`)
+	rows, err := Reader.Query(`
+		SELECT m.service_id, m.response_time
+		FROM services s
+		JOIN metrics m ON m.id IN (
+			SELECT id FROM metrics
+			WHERE service_id = s.id AND checked_at >= datetime('now', '-7 days') AND status = 'success' AND response_time > 0
+			ORDER BY checked_at DESC LIMIT ?
+		)
+		ORDER BY m.service_id, m.checked_at
+	`, limit)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	counts := map[string]int{}
 	result := map[string][]int{}
 	for rows.Next() {
 		var sid string
@@ -337,20 +340,9 @@ func (r *MetricRepository) GetRecentResponseTimesBatch(limit int) (map[string][]
 		if err := rows.Scan(&sid, &rt); err != nil {
 			return nil, err
 		}
-		if counts[sid] < limit {
-			result[sid] = append(result[sid], rt)
-			counts[sid]++
-		}
+		result[sid] = append(result[sid], rt)
 	}
-
-	// Reverse each slice so it goes oldest→newest for sparkline rendering
-	for sid, v := range result {
-		for i, j := 0, len(v)-1; i < j; i, j = i+1, j-1 {
-			v[i], v[j] = v[j], v[i]
-		}
-		result[sid] = v
-	}
-	return result, nil
+	return result, rows.Err()
 }
 
 // GetKpiSummary returns aggregate KPI statistics for uptime monitors (non-log type).

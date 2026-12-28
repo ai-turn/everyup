@@ -54,49 +54,34 @@ func (h *ObservedServiceHandler) GetServiceMetrics(c *fiber.Ctx) error {
 }
 
 func (h *ObservedServiceHandler) GetMetricCatalog(c *fiber.Ctx) error {
-	names, err := h.metricRepo.ListNamesByObservedService()
+	sources, err := h.metricRepo.ListMetricSources()
 	if err != nil {
 		return internalError(c, ErrCodeDatabase, err)
 	}
-	// The list must flag the same metrics the detail's 확인 필요 does, so each
-	// service goes through the same health scan.
-	// ponytail: one scan per service; a single grouped query if services reach hundreds.
+	// The list must flag the same metrics the detail's 확인 필요 does, so each app and container goes
+	// through the same health scan with its own rules.
 	now := time.Now().UTC()
-	out := make([]models.ObservedServiceMetricName, 0, len(names))
-	for i, name := range names {
-		if i > 0 && names[i-1].ServiceID == name.ServiceID {
-			continue
-		}
-		rules, err := database.NewAlertRuleRepository().GetEnabledOtelMetricRules(name.ServiceID, "", "")
+	found := make([][]models.ObservedServiceMetricName, len(sources))
+	if err := database.InParallel(len(sources), func(i int) error {
+		source := sources[i]
+		rules, err := database.NewAlertRuleRepository().GetEnabledOtelMetricRules(source.ServiceID, source.AgentID, source.Name)
 		if err != nil {
-			return internalError(c, ErrCodeDatabase, err)
+			return err
 		}
-		health, err := h.metricRepo.MetricHealth(&models.OtelMetricFilter{ServiceID: name.ServiceID}, rules, now)
+		health, err := h.metricRepo.MetricHealth(&models.OtelMetricFilter{ServiceID: source.ServiceID, AgentID: source.AgentID, ServiceName: source.Name}, rules, now)
 		if err != nil {
-			return internalError(c, ErrCodeDatabase, err)
+			return err
 		}
 		for _, metric := range health.Metrics {
-			out = append(out, models.ObservedServiceMetricName{ServiceID: name.ServiceID, OtelMetricName: metric})
+			found[i] = append(found[i], models.ObservedServiceMetricName{ServiceID: source.ServiceID, AgentID: source.AgentID, ServiceKey: source.Key, OtelMetricName: metric})
 		}
-	}
-	// Docker containers go through the same scan with their own rule scope, so a
-	// Docker server's metrics tab is flagged like a direct app's.
-	containers, err := h.metricRepo.ListAgentMetricServices()
-	if err != nil {
+		return nil
+	}); err != nil {
 		return internalError(c, ErrCodeDatabase, err)
 	}
-	for _, container := range containers {
-		rules, err := database.NewAlertRuleRepository().GetEnabledOtelMetricRules("", container.AgentID, container.Name)
-		if err != nil {
-			return internalError(c, ErrCodeDatabase, err)
-		}
-		health, err := h.metricRepo.MetricHealth(&models.OtelMetricFilter{AgentID: container.AgentID, ServiceName: container.Name}, rules, now)
-		if err != nil {
-			return internalError(c, ErrCodeDatabase, err)
-		}
-		for _, metric := range health.Metrics {
-			out = append(out, models.ObservedServiceMetricName{AgentID: container.AgentID, ServiceKey: container.Key, OtelMetricName: metric})
-		}
+	out := []models.ObservedServiceMetricName{}
+	for _, metrics := range found {
+		out = append(out, metrics...)
 	}
 	return c.JSON(fiber.Map{"success": true, "data": out})
 }
