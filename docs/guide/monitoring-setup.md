@@ -283,6 +283,9 @@ EveryUp은 OTLP/HTTP의 **protobuf**만 받습니다. JSON으로 보낸 요청�
 코드에서 exporter를 직접 만든다면 `@opentelemetry/exporter-trace-otlp-http`가 아니라 `@opentelemetry/exporter-trace-otlp-proto`처럼
 `-proto`로 끝나는 패키지를 쓰세요. `-http` 패키지는 `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`를 지정해도 JSON을 보냅니다.
 
+**재부팅과 정전**: 앱은 EveryUp에 접속할 수 없으면 몇 초에서 수십 초 동안만 다시 시도하고 그 데이터를 버립니다. 서버가 켜지면서 네트워크보다 앱이 먼저 시작하거나,
+정전 전의 연결이 방화벽 같은 네트워크 장비에 남아 있으면 처음 몇 초의 요청과 로그가 빠질 수 있습니다. 접속할 수 있게 되면 앱을 다시 시작하지 않아도 이어서 들어옵니다.
+
 ### 기존 전송 대상도 유지하려면 {#keep-existing}
 
 이미 OpenTelemetry를 사용하고 있고 기존 전송 대상도 유지하려면 OpenTelemetry Collector에 EveryUp용 exporter를
@@ -425,6 +428,8 @@ if (-not (Get-ChildItem 'C:\Program Files\EveryUp')) { Remove-Item 'C:\Program F
   `app.log-20270101`처럼 이름 뒤에 번호나 날짜가 붙은 파일도 끝까지 읽습니다. EveryUp에 접속할 수 없는 동안의 로그는 서버에 보관했다가 다시 보냅니다.
   Collector가 꺼진 동안 교체되면서 압축된 파일은 읽지 못하므로, `logrotate`에 `compress`를 사용하면 `delaycompress`도 함께 설정하세요. `copytruncate`를
   사용하면 파일을 비우는 순간에 기록된 로그가 빠질 수 있습니다.
+- **Windows 이벤트**: Collector가 직접 남긴 이벤트는 수집하지 않습니다. 서버의 [이벤트 뷰어나 명령](#windows-server)으로 확인하세요. Windows가 메시지를 찾지 못하는
+  이벤트는 이벤트에 담긴 값만 표시합니다.
 - **재부팅과 정전**: 서버가 켜지면 Collector도 자동으로 시작해 이어서 읽습니다. 다만 systemd 로그는 서버가 종료되는 동안 Collector보다 늦게 꺼진 서비스의
   마지막 로그가 빠질 수 있습니다. 서버가 갑자기 꺼지면 꺼지기 직전과 다시 켜진 직후 몇 초의 파일 로그가 빠지거나,
   꺼지기 직전의 systemd 로그나 Windows 이벤트 일부가 두 번 들어올 수 있습니다.
