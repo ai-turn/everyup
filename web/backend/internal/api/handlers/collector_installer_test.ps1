@@ -140,7 +140,8 @@ Test-Installer 'a new event log starts at the connection, and a second run keeps
     $text = Get-Setting 'everyup-logs-app-1.yaml'
     $text.Contains(($line -f 'Application', '2026-01-02T03:04:05Z'))
     $text.Contains(($line -f 'A &amp; B&apos;s/$$1', [regex]::Match($first, 'B&apos;s.*gt;="([^"]+)').Groups[1].Value))
-    ($text -split 'start_at: beginning').Count -eq 3
+    ($text -split 'start_at: beginning').Count -eq 3 -and
+    ($text -split 'exclude_providers: \[otelcol-contrib\]').Count -eq 3 -and $text.Contains('string(body.event_data[#])), "\n"))')
 } -Logs @{ App = 'app-1'; EventLog = 'Application', 'A & B''s/$1' }
 foreach ($case in @(
         @{ Logs = @{ LogFile = 'app.log' }; Says = 'full path' }
