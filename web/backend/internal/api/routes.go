@@ -269,9 +269,8 @@ func SetupRoutes(app *fiber.App, scheduler *checker.Scheduler, collectorMgr *col
 	local.Post("/agents", agentHandler.Create)
 	local.Delete("/agents/:agentId", agentHandler.Delete)
 	local.Get("/agents", agentHandler.GetAll)
-	// /agents/services/all and /agents/overview must be registered before /:agentId routes to avoid param shadowing
+	// /agents/services/all must be registered before /:agentId routes to avoid param shadowing
 	local.Get("/agents/services/all", agentHandler.GetAllServicesFlat)
-	local.Get("/agents/overview", agentHandler.GetOverview)
 	local.Get("/agents/:agentId/key", agentHandler.GetKey)
 	local.Post("/agents/:agentId/rotate-key", agentHandler.RotateKey)
 	local.Post("/agents/:agentId/join-code", agentHandler.IssueJoinCode)

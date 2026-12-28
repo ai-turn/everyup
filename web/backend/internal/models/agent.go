@@ -105,28 +105,6 @@ type AgentIncident struct {
 	Active      bool       `json:"active"`
 }
 
-// AgentOverview is the per-project KPI rollup for the home project cards —
-// one row per agent so the list renders without N+1 fetches.
-type AgentOverview struct {
-	AgentID         string   `json:"agentId"`
-	UptimePct       *float64 `json:"uptimePct"` // 30d weighted, nil when no checks yet
-	ActiveIncidents int      `json:"activeIncidents"`
-	Requests24h     int      `json:"requests24h"`
-	P95Ms           *int     `json:"p95Ms"` // latest timed bucket, nil when no latency data
-	// Services carries the same rollup per service so the environment list can
-	// fill its tree rows with the columns the environment row uses.
-	Services []ServiceOverview `json:"services"`
-}
-
-// ServiceOverview is AgentOverview's per-service slice (no incident count:
-// the service row's own health already says whether it is down).
-type ServiceOverview struct {
-	Key         string   `json:"key"`
-	UptimePct   *float64 `json:"uptimePct"`
-	Requests24h int      `json:"requests24h"`
-	P95Ms       *int     `json:"p95Ms"`
-}
-
 type Agent struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
