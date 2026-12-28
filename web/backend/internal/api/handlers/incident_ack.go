@@ -126,8 +126,11 @@ func (h *IncidentHandler) Compare(c *fiber.Ctx) error {
 		return fail(c, fiber.StatusBadRequest, ErrCodeInvalidRequest, "only an uptime outage can be compared")
 	}
 	serverID, _ := h.repo.ServerOf(a.TargetID)
-	keep := config.Get().Retention
-	out, err := h.repo.Compare(a, serverID, time.Now(), time.Duration(keep.ApiRequestsDays)*24*time.Hour, config.GetRetentionDuration(keep.Logs))
+	var keep config.RetentionConfig
+	if cfg := config.Get(); cfg != nil {
+		keep = cfg.Retention
+	}
+	out, err := h.repo.Compare(a, serverID, time.Now(), time.Duration(orDefault(keep.ApiRequestsDays, 14))*24*time.Hour, config.GetRetentionDuration(keep.Logs))
 	if err != nil {
 		return internalError(c, ErrCodeDatabase, err)
 	}

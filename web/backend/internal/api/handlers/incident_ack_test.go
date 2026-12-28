@@ -147,6 +147,32 @@ func TestIncidentAck_Breach(t *testing.T) {
 	}
 }
 
+// The comparison is for uptime outages. Without checks before the outage there is nothing to compare.
+func TestIncidentCompare(t *testing.T) {
+	ts := setupTestServer(t)
+	_, kim := createUser(t, "kim@example.com", models.RoleViewer, "viewerpass1")
+	repo := database.NewIncidentRepository()
+	outage := &models.Incident{ServiceID: "mon-1", Type: models.IncidentTypeDown, StartedAt: time.Now()}
+	if err := database.NewServiceRepository().Create(&models.Service{ID: "mon-1", Name: "결제 API", Type: models.ServiceTypeHTTP, Interval: 60, CreatedAt: time.Now(), UpdatedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.Create(outage); err != nil {
+		t.Fatal(err)
+	}
+	resp, res := ts.doRequest(t, "GET", "/api/v1/incidents/"+strconv.FormatInt(outage.ID, 10)+"/compare", nil, authHeader(kim)...)
+	var got models.IncidentCompare
+	if err := json.Unmarshal(res.Data, &got); resp.StatusCode != http.StatusOK || err != nil || got.NormalUntil != nil || got.Seconds != 0 {
+		t.Fatalf("outage = %d %s %v", resp.StatusCode, res.Data, err)
+	}
+	b, err := repo.OpenBreach("r-cpu", "host-1", "web-01", "CPU 95%", time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp, _ := ts.doRequest(t, "GET", "/api/v1/incidents/b-"+strconv.FormatInt(b.ID, 10)+"/compare", nil, authHeader(kim)...); resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("breach = %d", resp.StatusCode)
+	}
+}
+
 // A request rule breach links to the requests of the rule's app.
 func TestIncident_RequestBreachLinksToApp(t *testing.T) {
 	ts := setupTestServer(t)
