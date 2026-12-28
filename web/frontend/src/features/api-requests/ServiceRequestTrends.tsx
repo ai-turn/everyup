@@ -49,6 +49,8 @@ const WEEK_MS = 7 * 24 * 3600_000;
 /** 응답 시간 단은 공용 시간 눈금까지 포함한다. */
 const LINE_HEIGHT = 120;
 const ERROR_HEIGHT = 76;
+/** 세 단(요청·오류율·응답 시간)을 모두 그린 높이. 불러오는 동안 같은 높이를 잡아 아래 표가 밀리지 않는다. */
+const PANES_HEIGHT = 414;
 const PANE_TITLE_CLASS = 'mb-intra type-label-sm text-text-muted';
 /** 요청 수 축의 최소 상한(건). 1건이 플롯을 꽉 채운 막대가 되어 큰 사건처럼 보였다(표의 `TrendCells` minScale과 같은 생각). */
 const MIN_COUNT_SCALE = 4;
@@ -222,7 +224,7 @@ function ServiceRequestTrends({
   const nowLine = <RecentRequestStrip fetchSummary={fetchSummary} refreshKey={refreshKey} />;
   const title = '요청 추이';
   if (loading) {
-    return <div className="page-stack">{nowLine}<ChartCard as="h2" title={title}><ChartSkeleton /></ChartCard></div>;
+    return <div className="page-stack">{nowLine}<ChartCard as="h2" title={title}><ChartSkeleton height={PANES_HEIGHT} /></ChartCard></div>;
   }
   if (error) {
     return <div className="page-stack">{nowLine}<ChartCard as="h2" title={title}><LoadErrorBanner inline title="요청 추이를 불러오지 못했습니다" message={error}

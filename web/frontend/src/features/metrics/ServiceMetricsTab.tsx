@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, ButtonLink, ContainerName, EmptyState, IconButton, LoadErrorBanner, SearchInput, StatusLight, TimeRangePicker, type GlobalTimeRange } from '../../components/common';
+import { AdminOnly } from '../../contexts/AuthContext';
 import { Skeleton } from '../../components/skeleton';
 import { SharedTimeCursor } from '../../components/charts/SharedTimeCursor';
 import { metricDisplayUnit, metricValueFormatter } from '../../components/charts';
@@ -80,7 +81,9 @@ export function MetricsBoard({ targets, range, refreshKey }: CommonProps & { tar
       return { ...entry, value: withUnit(format(lead.value * factor), unit), threshold: withUnit(format(rule.threshold * factor), unit) };
     },
       { loading: state.loading, error: state.error, listed: !!state.health, now: state.health ? Date.parse(state.health.checkedAt) : undefined }, state.health ? visible.length : undefined);
-    return [target.id, { state, alertTarget, rulesOf, reads, statuses, visible, report }];
+    // 기준이 있는 메트릭은 표본을 읽어야 순위(복구)를 안다. 모르는 채 그리면 차트가 놓인 뒤에 자리를 바꿨다.
+    const ordering = rules === undefined || metrics.some(meta => { const read = reads.get(metricIdentity(meta))!; return !meta.breached && rulesOf(meta).length > 0 && read.pending && !read.data; });
+    return [target.id, { state, alertTarget, rulesOf, reads, statuses, visible, report, ordering }];
   }));
   const live = Object.fromEntries(targets.map(t => [t.id, boards[t.id].report]));
   const summary = boardSummary(targets, live);
@@ -91,6 +94,8 @@ export function MetricsBoard({ targets, range, refreshKey }: CommonProps & { tar
   const unsetTarget = summary.count === summary.unset && targets.find(target => boards[target.id].state.health?.metrics.some(meta => !meta.conflicting));
   const unsetMetric = unsetTarget ? boards[unsetTarget.id].state.health?.metrics.find(meta => !meta.conflicting) : undefined;
   return <SharedTimeCursor key={range}><div className="space-y-group" data-metrics-board>
+    {/* 상태 한 줄의 자리. 첫 목록이 온 뒤에 줄이 생기면 차트가 밀려 내려간다. */}
+    {summary.count === 0 && targets.some(target => boards[target.id].state.loading && !boards[target.id].state.health) && <Skeleton className="h-5 w-72 max-w-full" />}
     {summary.count > 0 && <p className="flex flex-wrap items-baseline gap-x-4 gap-y-intra type-body text-text-muted">
       <strong role="status" className={`inline-flex items-center gap-pair type-label ${HEADLINE_TONE[headline.tone]}`}>
         {headline.tone !== 'neutral' && <StatusShape tone={headline.tone === 'attn' ? 'warn' : 'healthy'} size={8} />}
@@ -108,7 +113,7 @@ export function MetricsBoard({ targets, range, refreshKey }: CommonProps & { tar
           }
         }}>{name}{value && <> <span className="tabular-nums">{value} <span className="text-text-muted">(기준 {threshold})</span></span></>}</a>
       ))}
-      {unsetTarget && unsetMetric && <Link className="link-underline" to={alertRuleNewPath(alertTargetOf(unsetTarget.source), { category: 'metric', metricName: unsetMetric.metricName })}>알림 규칙 추가</Link>}
+      {unsetTarget && unsetMetric && <AdminOnly><Link className="link-underline" to={alertRuleNewPath(alertTargetOf(unsetTarget.source), { category: 'metric', metricName: unsetMetric.metricName })}>알림 규칙 추가</Link></AdminOnly>}
       {summary.stopped > 0 && <span>수신 끊김 {summary.stopped}개</span>}
       {summary.recovered > 0 && <span>최근 {Number.parseInt(range)}시간 동안 복구 {summary.recovered}개</span>}
       {headline.rest && <span>{headline.rest}</span>}
@@ -133,10 +138,12 @@ function readPins(storageKey: string): string[] {
   } catch { return []; }
 }
 
-function ServiceMetricsPanel({ target, multi, detail, window, refreshKey, state, alertTarget, rulesOf, reads, statuses, visible }: {
+function ServiceMetricsPanel({ target, multi, detail, window, refreshKey, state, alertTarget, rulesOf, reads, statuses, visible, ordering }: {
   target: MetricTarget; multi: boolean; detail: boolean; window: MetricWindow; refreshKey?: number;
   state: TargetHealth; alertTarget: AlertTarget; rulesOf: (meta: OtelMetricName) => AlertRule[];
   reads: Map<string, MetricRead>; statuses: Map<string, MetricJudgement>; visible: OtelMetricName[];
+  /** 차트의 순서를 아직 모른다. 같은 격자에 자리만 둔다. */
+  ordering: boolean;
 }) {
   const { source, active = true, empty } = target;
   const noun = TARGET_NOUN[target.kind];
@@ -191,7 +198,7 @@ function ServiceMetricsPanel({ target, multi, detail, window, refreshKey, state,
     {names.length === 0 ? empty ?? <EmptyState icon={ChartLine} title="아직 수집된 메트릭이 없습니다" description="OpenTelemetry SDK가 메트릭을 보내면 여기에 표시됩니다." />
       // 검색에 맞는 메트릭이 없으면 묶음을 숨긴다. 모든 대상이 비면 보드가 빈 상태를 한 번 보인다(대상마다 같은 안내가 겹쳤다).
       : visible.length === 0 ? null
-        : <div className="metric-grid" data-sparse={visible.length <= 2 || undefined}>{names.map(meta => <div key={metricIdentity(meta)} hidden={!shown.has(meta)} className="contents">{chart(meta)}</div>)}</div>}
+        : <div className="metric-grid" data-sparse={visible.length <= 2 || undefined}>{ordering ? visible.map(meta => <div key={metricIdentity(meta)}><Skeleton className="h-89 w-full rounded-card" /></div>) : names.map(meta => <div key={metricIdentity(meta)} hidden={!shown.has(meta)} className="contents">{chart(meta)}</div>)}</div>}
     {detail && <MetricDetail metrics={names} targetName={multi ? `${target.name} · ${noun}` : undefined} alertTarget={alertTarget} chart={chart} onOpen={openMetric} range={window.range} />}
   </section>;
 }
@@ -234,7 +241,7 @@ function MetricDetail({ metrics, targetName, alertTarget, chart, onOpen, range }
           {/* 보드와 같은 기간(주소의 range). 바꾸면 뒤의 보드도 같은 기간으로 바뀐다. */}
           <TimeRangePicker size="sm" value={range} onChange={next => query.update({ range: next }, true)} />
           {/* 이 메트릭과 대상을 채운 규칙 폼을 연다. 임계값은 비워 두고 사용자가 정한다. */}
-          {opened && <ButtonLink variant="secondary" size="sm" collapseLabel to={alertRuleNewPath(alertTarget, { category: 'metric', metricName: opened.metricName })}><Bell />알림 규칙 추가</ButtonLink>}
+          {opened && <AdminOnly><ButtonLink variant="secondary" size="sm" collapseLabel to={alertRuleNewPath(alertTarget, { category: 'metric', metricName: opened.metricName })}><Bell />알림 규칙 추가</ButtonLink></AdminOnly>}
           <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={close} />
         </div>
       </div>

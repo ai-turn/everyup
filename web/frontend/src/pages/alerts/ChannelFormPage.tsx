@@ -1,24 +1,26 @@
 import { useBreadcrumb } from '../../contexts/BreadcrumbContext';
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { api, type NotificationChannel } from '../../services/api';
 import { PageHeader } from '../../components/common';
 import { ChannelForm } from '../../features/alerts/components/ChannelForm';
 import { FormActions } from '../../features/alerts/components/FormLayout';
 import { LoadingState } from '../../features/alerts/components/LoadingState';
+import { useIsAdmin } from '../../contexts/AuthContext';
 import { getErrorMessage } from '../../utils/errors';
 
 export function ChannelFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const isEdit = !!id;
+  const isAdmin = useIsAdmin();
   const [channel, setChannel] = useState<NotificationChannel | undefined>();
   const [loading, setLoading] = useState(isEdit);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    if (!id) return;
+    if (!id || !isAdmin) return;
     let cancelled = false;
     (async () => {
       try {
@@ -40,11 +42,14 @@ export function ChannelFormPage() {
       }
     })();
     return () => { cancelled = true; };
-  }, [id, navigate]);
+  }, [id, isAdmin, navigate]);
 
   const goBack = () => navigate('/alerts');
 
   useBreadcrumb([{ label: loading ? '…' : isEdit ? (channel?.name ?? '수정') : '채널 추가' }]);
+
+  // 읽기 전용 계정은 채널을 추가하거나 수정할 수 없다. 폼을 다 채운 뒤 거절하지 않게 `/servers/new`처럼 목록으로 보낸다.
+  if (!isAdmin) return <Navigate to="/alerts?tab=channels" replace />;
 
   return (
     // 본문 래퍼(MainLayout, `p-4 sm:px-6 lg:px-8`)의 여백을 그대로 쓴다. 예전에는 음수 마진으로 래퍼 여백을 되돌리고

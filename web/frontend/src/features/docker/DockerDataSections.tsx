@@ -2,7 +2,7 @@ import type { ChartIncident } from '../../components/charts/incidentSpans';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
-import { ButtonLink, ContainerName, DetailMeta, EmptyState, ListViewToggle, LoadErrorBanner, NoValue, ResourceTable, ResourceTableSkeleton, Section, StatusLight, TimeRangePicker, Tooltip, parseTimeRange, type GlobalTimeRange } from '../../components/common';
+import { ButtonLink, ContainerName, DetailMeta, EmptyState, ListSkeleton, ListViewToggle, LoadErrorBanner, NoValue, ResourceTable, ResourceTableSkeleton, Section, StatusLight, TimeRangePicker, Tooltip, parseTimeRange, type GlobalTimeRange } from '../../components/common';
 import { useInfraMetrics } from '../../hooks/useInfra';
 import { useListView } from '../../hooks/useListView';
 import { api, type AgentServiceFlat, type ApiRequestStatusSummary, type InfrastructureResource, type LogPattern, type LogServiceSummary } from '../../services/api';
@@ -16,7 +16,6 @@ import { ATTENTION_ERROR_RATE, errorRateText, fewRequestsText } from '../api-req
 import { useRequestWindow } from '../api-requests/useRequestQuery';
 import { InfraTrends } from '../infrastructure/components/InfraTrends';
 import { LogServiceOverview } from '../logs/components/LogServiceOverview';
-import { LogOverviewSkeleton } from '../logs/components/LogOverviewSkeleton';
 import { logScopeKey, withLogSummaries } from '../logs/logServiceRows';
 import { containerPath } from './dockerPaths';
 import { Bell, ChartLine, Gauge, ScrollText } from 'lucide-react';
@@ -84,7 +83,7 @@ export function DockerLogsSection({ serverId, agentId, containers, refreshKey }:
   if (containers.length === 0) return <EmptyState icon={ScrollText} title="아직 수집된 컨테이너 로그가 없습니다" description="Docker Collector가 컨테이너를 감지하면 로그가 여기에 표시됩니다." headingLevel="h2" />;
   if (!overview) {
     if (error) return <LoadErrorBanner inline title="컨테이너 로그 요약을 불러오지 못했습니다" message={error} onRetry={retry} />;
-    return <LogOverviewSkeleton label="컨테이너 로그 요약" view={view} />;
+    return <ListSkeleton label="컨테이너 로그 요약" view={view} />;
   }
   return (
     <div className="space-y-heading">

@@ -9,6 +9,7 @@ export { DetailMeta, FOLD_SUMMARY, FoldChevron, STATUS_GROUP, type DetailMetaFie
 export { ListToolbar } from './ListToolbar';
 export { FilterChips, type FilterChipOption } from './FilterChips';
 export { ListViewToggle, type ListView } from './ListViewToggle';
+export { ListSkeleton } from './ListSkeleton';
 export { ResourceTable, ResourceTableSkeleton, type ResourceColumn } from './ResourceTable';
 export { dateGroupLabel } from './tableGroups';
 export { CELL_SECONDARY, LEAD_COLUMN_FEW, useVisibleColumnCount } from './tableColumns';

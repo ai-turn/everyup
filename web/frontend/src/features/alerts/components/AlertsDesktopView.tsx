@@ -4,7 +4,7 @@ import { channelTabIssue, ruleTabIssue } from '../alertTabIssues';
 import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { formatAgo } from '../../../utils/incidentFormat';
-import { Button, IconButton, ListViewToggle, PageHeader, EmptyState, Tabs, Toggle, FOLD_ABOVE, HIDE_BELOW } from '../../../components/common';
+import { Button, IconButton, ListSkeleton, ListViewToggle, PageHeader, EmptyState, Tabs, Toggle, FOLD_ABOVE, HIDE_BELOW } from '../../../components/common';
 import { tabId, tabPanelId } from '../../../components/common/tabIds';
 import { CELL_SECONDARY } from '../../../components/common/tableColumns';
 import { useListView } from '../../../hooks/useListView';
@@ -16,7 +16,6 @@ import { ChannelForm } from './ChannelForm';
 import { FormSidePanel } from '../../../components/common/FormSidePanel';
 import { FormActions } from './FormLayout';
 import { NotificationHistoryTab } from './NotificationHistoryTab';
-import { LoadingState } from './LoadingState';
 import { HEAD_CELL, HEAD_CELL_END } from '../../../components/common/tableColumns';
 import { LoadErrorBanner } from '../../../components/common';
 import type {
@@ -165,13 +164,15 @@ function useChannelFormPanel(onSaved: () => void, channels: NotificationChannel[
   // 주소의 채널은 상태로 옮기지 않고 그대로 연다(닫을 때 주소에서 지운다).
   const [params, setParams] = useLiveSearchParams();
   const editId = params.get('edit');
-  const urlChannel = editId && channels ? channels.find(channel => channel.id === editId) : undefined;
+  // 읽기 전용 계정은 폼을 열지 않고 채널 목록만 본다.
+  const isAdmin = useIsAdmin();
+  const urlChannel = isAdmin && editId && channels ? channels.find(channel => channel.id === editId) : undefined;
   const clearEdit = () => setParams(prev => { const next = new URLSearchParams(prev); next.delete('edit'); return next; }, { replace: true });
   useEffect(() => {
     if (!editId || !channels || urlChannel) return;
-    if (!channelsFailed) toast.error('채널을 찾을 수 없습니다. 이미 삭제되었을 수 있습니다.');
+    if (isAdmin && !channelsFailed) toast.error('채널을 찾을 수 없습니다. 이미 삭제되었을 수 있습니다.');
     setParams(prev => { const next = new URLSearchParams(prev); next.delete('edit'); return next; }, { replace: true });
-  }, [editId, channels, urlChannel, channelsFailed, setParams]);
+  }, [editId, channels, urlChannel, channelsFailed, isAdmin, setParams]);
 
   const open = (channel?: NotificationChannel) => {
     setTarget(channel);
@@ -245,7 +246,7 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
   // 읽기 전용 계정에게는 추가·테스트·수정·삭제가 없다(서버가 거절한다). 스위치는 꺼진 채 켜짐·꺼짐을 보인다(DESIGN §4.11).
   const isAdmin = useIsAdmin();
 
-  if (isLoading) return <LoadingState label="알림 채널" />;
+  if (isLoading) return <ListSkeleton label="알림 채널" view={view} />;
 
   if (channels.length === 0) {
     if (failed) return null;

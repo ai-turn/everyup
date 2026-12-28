@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { BellOff } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { Button } from '../../../components/common';
@@ -9,17 +9,13 @@ import { coversOutage } from '../../alerts/alertTarget';
 
 /**
  * 장애가 나도 알리는 켜진 규칙이 없는 모니터의 상태 줄 한 마디와 켜기 버튼. 규칙이 있거나 아직 모르면 아무것도 그리지 않는다.
+ * 규칙은 화면이 처음 불러온 것을 받는다: 여기서 따로 부르면 상태 줄이 늦게 한 줄 늘어 본문이 밀렸다.
  * 켜면 이 모니터의 꺼 둔 규칙을 다시 켜고, 없으면 추가 대화 상자의 `장애가 생기면 알림`과 같은 규칙을 만든다(createMonitorDownRule).
  */
-export function OutageAlertOff({ monitor }: { monitor: UptimeMonitor }) {
-  const [rules, setRules] = useState<AlertRule[] | null>(null);
+export function OutageAlertOff({ monitor, initialRules }: { monitor: UptimeMonitor; initialRules: AlertRule[] | null }) {
+  const [rules, setRules] = useState(initialRules);
   const [saving, setSaving] = useState(false);
   const line = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    let active = true;
-    api.getAlertRules().then((rows) => { if (active) setRules(rows); }, () => { /* 규칙을 모르면 없다고 하지 않는다. */ });
-    return () => { active = false; };
-  }, []);
   const covered = (rows: AlertRule[]) => rows.some((rule) => rule.isEnabled && coversOutage(rule, monitor.id));
   if (!rules || covered(rules)) return null;
 

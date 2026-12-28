@@ -234,6 +234,6 @@ function SortableTH({ label, active, dir, onClick, className = '' }: { label: st
 
 export function SystemRuleLock() {
   return <Tooltip content={SYSTEM_RULE_HINT} focusable>
-    <span className="ms-1 inline-flex align-middle text-text-faint" aria-label="시스템 규칙"><Lock size={12} aria-hidden="true" /></span>
+    <span className="ms-1 inline-flex align-middle text-text-faint" role="img" aria-label="시스템 규칙"><Lock size={12} aria-hidden="true" /></span>
   </Tooltip>;
 }

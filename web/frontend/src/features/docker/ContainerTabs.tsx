@@ -48,10 +48,11 @@ const TABS: TabItem<DetailTab>[] = [
  * 컨테이너 개요의 `API 요청`(요청 탭 맨 위와 같은 최근 10분 띠). 요청을 받는 컨테이너에만 둔다: 지금이나 지난주 같은 10분에 요청이 있었으면
  * 받는 것으로 본다(DB·캐시 컨테이너에 `요청 없음` 구역을 두지 않는다). 조회에 실패하면 실패를 보인다.
  */
-function ContainerRequests({ recent, onOpen }: { recent: ReturnType<typeof useRecentRequests>; onOpen: () => void }) {
+function ContainerRequests({ service, recent, onOpen }: { service: AgentServiceFlat; recent: ReturnType<typeof useRecentRequests>; onOpen: () => void }) {
   // ponytail: 받는지는 최근 10분과 지난주 같은 10분으로만 본다. 드물게 받는 컨테이너는 빠질 수 있다(수집 프로필에 요청 여부가 생기면 그것으로).
   const { result } = recent;
-  if (result.state === 'loading' || (result.state === 'ready' && result.recent.count === 0 && result.baseline.errorRate === null)) return null;
+  // 불러오는 동안은 언어 런타임이 있는 컨테이너(앱)에만 자리를 둔다. 자리가 없으면 요청이 온 뒤 아래 차트가 190px 밀렸다.
+  if ((result.state === 'loading' && !service.runtime) || (result.state === 'ready' && result.recent.count === 0 && result.baseline.errorRate === null)) return null;
   return (
     <Section label="API 요청" title="API 요청"
       actions={<button type="button" onClick={onOpen} className="inline-flex min-h-11 cursor-pointer items-center type-caption text-text-muted link-underline sm:min-h-0">API 요청 보기</button>}>
@@ -74,7 +75,7 @@ function UptimeContent({ service, serverId, agentId, serviceKey, refreshKey, ran
       <AgentUptimeOverview key="uptime" agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} />,
     ]}>
       <div className="flex flex-col gap-section">
-        <ContainerRequests recent={recent} onOpen={() => onOpenTab('requests')} />
+        <ContainerRequests service={service} recent={recent} onOpen={() => onOpenTab('requests')} />
         {/* 컨테이너 상태만 확인하는 체크는 응답 시간을 재지 않는다. */}
         {service.checkType !== 'docker' && <AgentResponseTimeChart key={range} agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} incidents={outages} />}
         <div className="grid gap-x-10 gap-y-section xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">

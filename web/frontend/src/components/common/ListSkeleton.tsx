@@ -1,7 +1,8 @@
-import { ResourceTableSkeleton } from '../../../components/common';
-import { Skeleton } from '../../../components/skeleton';
+import { Skeleton } from '../skeleton/SkeletonBase';
+import { ResourceTableSkeleton } from './ResourceTable';
 
-export function LogOverviewSkeleton({ label, view }: { label: string; view: 'grid' | 'card' }) {
+/** 표·카드로 보기를 바꾸는 목록을 불러오는 동안의 자리. 고른 보기와 같은 모양이다. */
+export function ListSkeleton({ label, view }: { label: string; view: 'grid' | 'card' }) {
   if (view === 'grid') return <ResourceTableSkeleton label={label} />;
   return (
     <div role="status" aria-busy="true" className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">

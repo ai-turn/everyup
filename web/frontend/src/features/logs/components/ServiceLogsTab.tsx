@@ -573,9 +573,9 @@ function ServiceLogsPanel(props: Props) {
       {histogramFailed && (
         <LoadErrorBanner role="status" title="로그 발생량을 불러오지 못했습니다" retryLabel="로그 발생량 다시 불러오기" onRetry={fetchHistogram} />
       )}
-      {/* 첫 로드: 차트 자리를 미리 둔다. 휴대폰은 접힌 한 줄이라 두지 않는다. */}
+      {/* 첫 로드: 차트 자리를 미리 둔다. 장애가 있으면 플롯 위 이름표 줄(22px)까지다. 휴대폰은 접힌 한 줄이라 두지 않는다. */}
       {histogram.window[0] === 0 && !histogramFailed && !traceId && (
-        <div aria-hidden="true" className="max-sm:hidden"><ChartCard as="h2" title="로그 발생량" compactHeader><ChartSkeleton height={CHART_STRIP_HEIGHT} /></ChartCard></div>
+        <div aria-hidden="true" className="max-sm:hidden"><ChartCard as="h2" title="로그 발생량" compactHeader><ChartSkeleton height={CHART_STRIP_HEIGHT + (props.incidents?.length ? 22 : 0)} /></ChartCard></div>
       )}
       {histogram.buckets.length > 0 && (
         <LogVolumeHistogram
@@ -588,10 +588,10 @@ function ServiceLogsPanel(props: Props) {
         />
       )}
 
-      {/* 개수·불러오는 중을 늘 있는 한 줄(role=status)이 말한다. 줄을 상태마다 새로 끼우면 화면 낭독기가 바뀐 결과를 읽지 않았다.
+      {/* 개수·불러오는 중을 늘 있는 한 줄(role=status)이 말한다. 불러오는 동안에도 보여서 개수가 온 뒤 목록이 밀리지 않는다. 줄을 상태마다 새로 끼우면 화면 낭독기가 바뀐 결과를 읽지 않았다.
           빈 결과와 실패는 아래 빈 상태·배너가 말한다. */}
       <div className="space-y-label">
-        <p role="status" className={`type-caption tabular-nums text-text-faint ${!loading && total > 0 ? '' : 'sr-only'}`}>
+        <p role="status" className={`type-caption tabular-nums text-text-faint ${loading || total > 0 ? '' : 'sr-only'}`}>
           {loading
             ? '로그를 불러오는 중…'
             : total > 0

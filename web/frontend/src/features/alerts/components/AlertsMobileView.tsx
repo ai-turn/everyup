@@ -4,7 +4,7 @@ import { StatusShape } from '../../../components/common/StatusShape';
 import type { TabItem } from '../../../components/common/Tabs';
 import { channelTabIssue, ruleTabIssue } from '../alertTabIssues';
 import { useState, type KeyboardEvent } from 'react';
-import { Button, EmptyState, FilterChips, ListViewToggle, OverflowMenu, PageHeader, ResourceTable, SELECTED_CELL, StatusLight, Toggle } from '../../../components/common';
+import { Button, EmptyState, FilterChips, ListSkeleton, ListViewToggle, OverflowMenu, PageHeader, ResourceTable, SELECTED_CELL, StatusLight, Toggle } from '../../../components/common';
 import { tabId, tabPanelId } from '../../../components/common/tabIds';
 import { CELL_SECONDARY } from '../../../components/common/tableColumns';
 import { useListView } from '../../../hooks/useListView';
@@ -21,7 +21,6 @@ import { SystemRuleLock } from './AlertRulesList';
 import { ChannelAvatars } from './ChannelAvatars';
 import { LoadErrorBanner } from '../../../components/common';
 import { SeverityBadge } from './SeverityBadge';
-import { LoadingState } from './LoadingState';
 import { NoChannelsNotice, TargetFilterLine, TargetRulesEmpty } from './AlertRulesTab';
 import { NotificationHistoryTab } from './NotificationHistoryTab';
 import { BellOff, Funnel, ListChecks, Pencil, Plus, Send, Trash2, X } from 'lucide-react';
@@ -174,7 +173,7 @@ function MobileChannelsPanel({ channels, channelHealth, isLoading, errors, onRet
   const nameTone = (channel: NotificationChannel) => channel.isEnabled ? 'text-text' : 'text-text-muted';
 
   let body;
-  if (isLoading) body = <LoadingState label="알림 채널" />;
+  if (isLoading) body = <ListSkeleton label="알림 채널" view={view} />;
   else if (channels.length === 0) body = errors.channels ? null : (
     <EmptyState icon={BellOff} title="알림 채널이 없습니다" description="Slack, 이메일, Webhook 등으로 알림을 받을 채널을 추가하세요." headingLevel="h2">
       <AdminOnly><Button variant="secondary" onClick={onAddChannel}><Plus />채널 추가</Button></AdminOnly>
@@ -250,7 +249,7 @@ function MobileRulesPanel({ rules, channels, isLoading, alertTarget, rulesLoadin
   const nameTone = (rule: AlertRule) => rule.isEnabled ? 'text-text' : 'text-text-muted';
 
   let body;
-  if (rulesLoading) body = <LoadingState label="알림 규칙" />;
+  if (rulesLoading) body = <ListSkeleton label="알림 규칙" view={view} />;
   else if (targetRules.length > 0 && visibleRules.length === 0) body = (
     <EmptyState icon={Funnel} title="조건에 맞는 규칙이 없습니다" headingLevel="h2" action={{ label: '필터 해제', icon: X, onClick: () => { setCategory(null); setStatus(null); setParam('channel', null); } }} />
   );
