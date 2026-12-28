@@ -588,14 +588,21 @@ ports 8080 42 8080 43
 if auto app-2 billing Billing $all; then exit 1; fi; grep -q 'both listen on port 8080' "$work/out"
 
 case="the same service under a new app"; ports 8080 42 8081 43
-auto app-2 billing Billing $all; auto app-3 shop Shop $all
+state="$work/state/everyup"; saved() { touch "$state/receiver_journald_everyup-$1" "$state/exporter_otlp_http_everyup-requests-$1_traces"; }
+auto app-2 billing Billing $all; saved app-1; saved app-2
+export INVALID=1; if auto app-3 shop Shop $all; then exit 1; fi; unset INVALID; test -f "$state/receiver_journald_everyup-app-1"
+auto app-3 shop Shop $all
+equal "$(cd "$state"; ls | grep -v app-3 | xargs)" 'exporter_otlp_http_everyup-requests-app-2_traces receiver_journald_everyup-app-2'
 if grep -q app-1 "$config"; then exit 1; fi; test ! -e "$work/etc/everyup-requests-app-1.yaml"; test ! -e "$work/etc/everyup-logs-app-1.yaml"
+
+case="turning logs off"; auto app-2 billing Billing traces
+equal "$(cd "$state"; ls | grep app-2)" exporter_otlp_http_everyup-requests-app-2_traces
 
 case="disconnecting"
 remove() { sh "$work/install.sh" https://monitor.example.com remove "$1" > "$work/out" 2>&1; }
 if remove nope; then exit 1; fi; grep -q 'Connected services: billing shop' "$work/out"
 install https://monitor.example.com
-touch "$work/state/everyup/receiver_journald_everyup-app-3" "$work/state/everyup/exporter_otlp_http_everyup-requests-app-3_traces" "$work/state/everyup/receiver_journald_everyup-app-2"
+saved app-3; rm -f "$state"/*app-2*; touch "$state/receiver_journald_everyup-app-2"
 remove shop.service
 if grep -q app-3 "$config" "$work/etc/otelcol-contrib.conf"; then exit 1; fi; grep -q app-2 "$config"; test -f "$work/observing"
 equal "$(cd "$work/state/everyup"; ls | grep -v app-1)" receiver_journald_everyup-app-2

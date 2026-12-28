@@ -220,14 +220,25 @@ receivers:
 
 "@
     }
+    # Until a first event is read, the Collector has no place in the channel and would start at its end each time,
+    # without the events of a restart. So it reads from the time of the connection instead. The place is stored
+    # under the whole query: a second run keeps the time, or it would lose the place.
+    # Windows Server 2022 without updates matches no event at all if the time has no milliseconds.
+    $file = Join-Path $installDir $fileName
+    $current = if (Test-Path -LiteralPath $file) { [IO.File]::ReadAllText($file) }
     foreach ($name in $EventLog) {
+        # Escaped for XML, which leaves no quote, and $ for the Collector.
+        $path = [Security.SecurityElement]::Escape($name).Replace('$', '$$')
+        $query = "query: '<QueryList><Query Id=`"0`"><Select Path=`"$path`">*[System[TimeCreated[@SystemTime&gt;=`""
+        $since = if ($current -cmatch "$([regex]::Escape($query))([^`"]+)") { $Matches[1] } else { "$([DateTime]::UtcNow.ToString('s')).000Z" }
         # The offset is stored under this name, so it must not depend on the order of the channels.
         $id = "windows_event_log/everyup-$App-$($name -replace '[^A-Za-z0-9]', '-')"
         $receivers += $id
         # The Collector reads levels by their English names. The number in the event works in every language.
         $text += @"
   ${id}:
-    channel: $(ConvertTo-YamlString $name)
+    $query$since`"]]]</Select></Query></QueryList>'
+    start_at: beginning
     storage: file_storage/everyup-journal
     retry_on_failure:
       enabled: true

@@ -427,7 +427,7 @@ if (-not (Get-ChildItem 'C:\Program Files\EveryUp')) { Remove-Item 'C:\Program F
   사용하면 파일을 비우는 순간에 기록된 로그가 빠질 수 있습니다.
 - **재부팅과 정전**: 서버가 켜지면 Collector도 자동으로 시작해 이어서 읽습니다. 다만 systemd 로그는 서버가 종료되는 동안 Collector보다 늦게 꺼진 서비스의
   마지막 로그가 빠질 수 있습니다. 서버가 갑자기 꺼지면 꺼지기 직전과 다시 켜진 직후 몇 초의 파일 로그가 빠지거나,
-  꺼지기 직전의 systemd 로그 일부가 두 번 들어올 수 있습니다.
+  꺼지기 직전의 systemd 로그나 Windows 이벤트 일부가 두 번 들어올 수 있습니다.
 
 ### Linux의 읽기 권한 {#server-logs-permission}
 
