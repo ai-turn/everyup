@@ -129,7 +129,7 @@ function HeroPlot({ id, hero, compares, rows, curves, yAxis, spans, ends, domain
   const theme = useChartTheme();
   const kbd = useChartKeyboard(rows.length);
   const picked = kbd.index === null ? undefined : rows[kbd.index];
-  const [ref, size] = useBox<HTMLElement>();
+  const [ref, size] = useBox<HTMLDivElement>();
   if (sparse) return <ChartEmpty text={sparse} />;
   // 넓으면 오른쪽 이름표 자리에 선 끝 높이로 왼쪽 정렬해 둔다(시안). 장애로 먼저 끊긴 선은 그 자리에서 멀어 선 위에 그대로 단다.
   const wide = size.width >= GUTTER_MIN_WIDTH;
@@ -146,13 +146,13 @@ function HeroPlot({ id, hero, compares, rows, curves, yAxis, spans, ends, domain
   const tops = stackLabels(gutter.map((end) => plotHeight * (1 - (lastValue(end.points) - y0) / (y1 - y0 || 1)) - LABEL_H / 2), plotHeight, LABEL_H);
   return (
   // 방향키로 시간대를 옮긴다. recharts의 accessibilityLayer는 숫자(시간) 축에서 방향키가 먹지 않는다(useChartKeyboard).
-  <figure ref={ref} className="relative flex-1 rounded-lg" style={{ minHeight: CHART_HEIGHT }} role="group" tabIndex={0} data-plot onKeyDown={kbd.onKeyDown} onBlur={kbd.onBlur}
+  <div ref={ref} className="relative flex-1 rounded-lg" style={{ minHeight: CHART_HEIGHT }} role="group" tabIndex={0} data-plot onKeyDown={kbd.onKeyDown} onBlur={kbd.onBlur}
     aria-label={`${hero.name} 체크 응답 시간 추이. 좌우 방향키로 시간대 이동`} aria-describedby={`${id}-caption`}>
-    <figcaption id={`${id}-caption`} className="sr-only">
+    <p id={`${id}-caption`} className="sr-only">
       {caption}
       {compares.length > 0 && ` 비교: ${compares.map((monitor) => monitor.name).join(', ')}.`}
       {spans.length > 0 && ` 장애 ${spans.length}건.`}
-    </figcaption>
+    </p>
     <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
       <ComposedChart data={rows} margin={margin} accessibilityLayer={false}>
         {areaGradient(`${id}-fill`, tierStyle('hero').color)}
@@ -190,7 +190,7 @@ function HeroPlot({ id, hero, compares, rows, curves, yAxis, spans, ends, domain
     <ChartKeyboardReadout>
       {picked && `${formatTimeLabel(picked.t as number)}, ${[hero, ...compares].map((monitor, s) => `${monitor.name} ${picked[`s${s}`] === null ? '기록 없음' : ms(picked[`s${s}`]!)}`).join(', ')}`}
     </ChartKeyboardReadout>
-  </figure>
+  </div>
   );
 }
 

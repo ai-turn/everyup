@@ -437,8 +437,9 @@ function HistoryRow({ item, rules, names }: { item: SentAlert; rules: AlertRule[
       <td className={`${HIDE_BELOW['@lg']} px-4 cell`}>
         {/* 잘린 이름·보조 줄은 잘렸을 때만 힌트가 생기고 키보드로도 열린다(alerts#1). */}
         {titleLink ? <p className="type-body">{titleLink}</p> : <Truncate as="p" text={title} className="type-body text-text" />}
-        {/* 둘째 줄은 유형 대신 대상이다: 어느 서버·앱의 알림인지(유형은 유형 필터와 규칙 탭이 말한다). */}
-        <p className={`${CELL_SECONDARY} wrap-anywhere text-text-muted`}>{historyTarget(item, rules, names)}</p>
+        {/* 둘째 줄은 유형 대신 대상이다: 어느 서버·앱의 알림인지(유형은 유형 필터와 규칙 탭이 말한다).
+            위 링크와 8px 띄운다: 4px이면 두 링크의 가운데가 24px보다 가까워 손가락으로 잘못 눌렀다(WCAG 2.5.8). */}
+        <p className="mt-2 type-caption-stack wrap-anywhere text-text-muted">{historyTarget(item, rules, names)}</p>
         <p className={`${FOLD_ABOVE['@4xl']} flex flex-wrap gap-x-3 ${CELL_SECONDARY} text-text-muted`}><ChannelNames item={item} /></p>
       </td>
       <td className={`${HIDE_BELOW['@4xl']} px-4 cell`}>
@@ -467,7 +468,7 @@ function HistoryRow({ item, rules, names }: { item: SentAlert; rules: AlertRule[
         <Truncate as="p" lines={2} text={item.message} className="type-body text-text" />
         <DeliveryNote item={item} />
         <FailureReasons item={item} />
-        <p className={`${FOLD_ABOVE['@lg']} flex flex-wrap gap-x-3 ${CELL_SECONDARY} text-text-muted`}>
+        <p className={`${FOLD_ABOVE['@lg']} flex flex-wrap gap-x-3 gap-y-2 ${CELL_SECONDARY} text-text-muted`}>
           <span className="wrap-anywhere">{titleLink || title}</span>
           <span className="wrap-anywhere">{historyTarget(item, rules, names)}</span>
           <ChannelNames item={item} />
