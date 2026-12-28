@@ -275,7 +275,8 @@ async function connect() {
       OTEL_EXPORTER_OTLP_HEADERS: `Authorization=Bearer%20${apiKey}`,
       // The default also asks cloud providers for the server's details, and writes a warning to the app's log elsewhere.
       OTEL_NODE_RESOURCE_DETECTORS: 'env,host,os,process',
-    }, off),
+      // See Install-NodeAgent in collector_install.ps1.
+    }, windows ? { OTEL_EXPORTER_OTLP_TIMEOUT: '30000' } : {}, off),
   });
 }
 
