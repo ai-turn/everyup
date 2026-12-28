@@ -4,7 +4,7 @@ import { channelTabIssue, ruleTabIssue } from '../alertTabIssues';
 import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { formatAgo } from '../../../utils/incidentFormat';
-import { Button, IconButton, ListViewToggle, PageHeader, EmptyState, Tabs, Toggle, FOLD_ABOVE, HIDE_BELOW } from '../../../components/common';
+import { Button, IconButton, ListSkeleton, ListViewToggle, PageHeader, EmptyState, Tabs, Toggle, FOLD_ABOVE, HIDE_BELOW } from '../../../components/common';
 import { tabId, tabPanelId } from '../../../components/common/tabIds';
 import { CELL_SECONDARY } from '../../../components/common/tableColumns';
 import { useListView } from '../../../hooks/useListView';
@@ -16,7 +16,6 @@ import { ChannelForm } from './ChannelForm';
 import { FormSidePanel } from '../../../components/common/FormSidePanel';
 import { FormActions } from './FormLayout';
 import { NotificationHistoryTab } from './NotificationHistoryTab';
-import { LoadingState } from './LoadingState';
 import { HEAD_CELL, HEAD_CELL_END } from '../../../components/common/tableColumns';
 import { LoadErrorBanner } from '../../../components/common';
 import type {
@@ -247,7 +246,7 @@ function ChannelsTable({ channels, channelHealth, isLoading, failed, togglingIds
   // 읽기 전용 계정에게는 추가·테스트·수정·삭제가 없다(서버가 거절한다). 스위치는 꺼진 채 켜짐·꺼짐을 보인다(DESIGN §4.11).
   const isAdmin = useIsAdmin();
 
-  if (isLoading) return <LoadingState label="알림 채널" />;
+  if (isLoading) return <ListSkeleton label="알림 채널" view={view} />;
 
   if (channels.length === 0) {
     if (failed) return null;

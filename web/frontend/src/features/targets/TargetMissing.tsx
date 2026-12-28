@@ -2,7 +2,7 @@ import { ButtonLink, EmptyState } from '../../components/common';
 import { SERVERS_PATH, serverPath } from '../servers/serverPaths';
 import type { ServerRow } from '../servers/serverStatus';
 import { RefreshCwOff, SearchX } from 'lucide-react';
-import { Skeleton } from '../../components/skeleton';
+import { DetailSkeleton } from '../../components/skeleton';
 
 /** 대상마다 조사가 달라(앱이/모니터가) 문구를 통째로 받는다. */
 export interface TargetMissingCopy {
@@ -17,18 +17,13 @@ export interface TargetMissingCopy {
 /**
  * 서버의 대상(앱, 업타임 모니터) 페이지에서 대상을 아직 모르거나 찾지 못했다. 목록을 불러오지 못했으면 없다고 단정하지 않는다.
  */
-export function TargetMissing({ row, loading, error, unverified, onRetry, copy }: {
+export function TargetMissing({ row, loading, error, unverified, onRetry, copy, tabs = true }: {
   row?: ServerRow; loading: boolean; error: string | null; unverified: boolean; onRetry: () => void; copy: TargetMissingCopy;
+  /** 대상 화면에 연결 줄과 탭 줄이 없으면(업타임 모니터) false. 불러오는 동안의 자리에 쓴다. */
+  tabs?: boolean;
 }) {
   if (loading) {
-    return (
-      <div role="status" className="space-y-group">
-        <span className="sr-only">불러오는 중…</span>
-        <Skeleton className="h-8 w-48 rounded-lg" />
-        <Skeleton className="h-10 rounded-control" />
-        <Skeleton className="h-96 rounded-card" />
-      </div>
-    );
+    return <DetailSkeleton label="불러오는 중…" tabs={tabs} connection={tabs ? 'below' : undefined} />;
   }
   if (unverified || (!row && error)) {
     return <EmptyState icon={RefreshCwOff} title={copy.failed} description={error ?? copy.failedDescription} action={{ label: '다시 시도', onClick: onRetry }} headingLevel="h1" />;

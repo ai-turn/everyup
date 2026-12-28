@@ -228,7 +228,7 @@ function UptimeCard({ row, refreshToken }: { row: ServerRow; refreshToken: numbe
  * setupGuide: Docker Collector 설정 가이드. 설정이 끝나지 않았으면 개요 맨 위, 끝났으면 개요 블록 뒤(`연결할 수 있는 기능` 위)다(소유자 결정 4).
  * 자리를 옮겨도 다시 그리지 않도록 같은 목록 안에서 키로 순서만 바꾼다(펼침 상태와 설정 상태 요청이 이어진다).
  */
-export function ServerOverviewTab({ row, onConnectApp, onInstallDocker, onRetry, refreshToken = 0, setupGuide, setupSettled = false }: {
+export function ServerOverviewTab({ row, onConnectApp, onInstallDocker, onRetry, refreshToken = 0, setupGuide, setupSettled }: {
   row: ServerRow; onConnectApp: () => void; onInstallDocker?: () => void; onRetry: () => void; refreshToken?: number; setupGuide?: (actions?: ReactNode) => ReactNode; setupSettled?: boolean;
 }) {
   const infra = row.targets.infrastructure;
@@ -354,8 +354,9 @@ export function ServerOverviewTab({ row, onConnectApp, onInstallDocker, onRetry,
       {onInstallDocker && <button type="button" className={CONNECT_LINK} onClick={onInstallDocker}>{DOCKER_INSTALL}</button>}
     </div>
   ) : null;
-  const guide = setupGuide ? [{ key: 'guide', node: setupGuide(setupSettled ? connectionActions : undefined) }] : [];
-  const connect = connectionActions && !setupSettled ? [{ key: 'connect', node: (
+  // 끝났는지 아직 모르면(undefined) 가이드를 그리지 않는다.
+  const guide = setupGuide && setupSettled !== undefined ? [{ key: 'guide', node: setupGuide(setupSettled ? connectionActions : undefined) }] : [];
+  const connect = connectionActions && (setupSettled === false || !row.targets.docker) ? [{ key: 'connect', node: (
     <Section id="server-connectable" title="연결할 수 있는 기능">
       {connectionActions}
     </Section>

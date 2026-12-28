@@ -90,7 +90,7 @@ export function UptimeOverview({ label, stat, days, loading = false, error, onRe
     <section aria-label={label} data-layout-card className={`@container h-full surface-card p-4 sm:p-5 ${stat.to ? 'card-interactive relative' : ''}`}>
       <div className="flex flex-col gap-heading @2xl:flex-row @2xl:items-end @2xl:gap-group">
         <dl className="@2xl:w-56 @2xl:shrink-0">
-          <Stat list label={stat.to ? <Link to={stat.to} className={CARD_LINK}>{stat.label}</Link> : stat.label} value={stat.value} unit={stat.unit} detail={stat.detail} />
+          <Stat list label={stat.to ? <Link to={stat.to} className={CARD_LINK}>{stat.label}</Link> : stat.label} value={stat.value} unit={stat.unit} detail={stat.detail ?? (loading ? '불러오는 중' : undefined)} />
         </dl>
         <div className={`min-w-0 flex-1 ${error ? 'relative' : ''}`}>
         {/* 실패와 불러오는 중도 화면 낭독기에 알린다. 띠 자리에 빈 막대만 그리면 아무 일도 없는 것처럼 들렸다. */}

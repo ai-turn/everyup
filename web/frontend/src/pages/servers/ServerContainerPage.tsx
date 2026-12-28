@@ -11,7 +11,7 @@ import { serverPath } from '../../features/servers/serverPaths';
 import { useMergedServerRedirect } from '../../features/servers/useMergedServerRedirect';
 import { getErrorMessage } from '../../utils/errors';
 import { RefreshCwOff, SearchX } from 'lucide-react';
-import { Skeleton } from '../../components/skeleton';
+import { DetailSkeleton } from '../../components/skeleton';
 
 function serviceKeyFromPath(pathname: string): string | null {
   // Read the raw segment once: router params normalize encoded slashes, which
@@ -102,14 +102,7 @@ function ContainerDetail({ serverId, serviceKey }: { serverId: string; serviceKe
 
   // 불러오는 중·실패·없음은 서버 화면(ServerDetailPage)과 같은 모양이다: 자리 표시, 다시 시도, 목록으로 가는 안내. 화면 전체가 안내라 제목은 h1이다.
   if (loading) {
-    return (
-      <div role="status" className="space-y-group">
-        <span className="sr-only">컨테이너 정보를 불러오는 중…</span>
-        <Skeleton className="h-8 w-48 rounded-lg" />
-        <Skeleton className="h-10 rounded-control" />
-        <Skeleton className="h-64 rounded-card" />
-      </div>
-    );
+    return <DetailSkeleton label="컨테이너 정보를 불러오는 중…" connection="inline" />;
   }
 
   if (loadError && !found) {

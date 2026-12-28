@@ -2,14 +2,14 @@ import { useListSearch } from '../../../hooks/useListSearch';
 import { useState, useEffect, useMemo } from 'react';
 import { toast } from 'react-hot-toast';
 import { getErrorMessage } from '../../../utils/errors';
-import { Button, EmptyState, ConfirmDialog, FilterChips, SearchInput, ListToolbar, Select, LoadErrorBanner } from '../../../components/common';
+import { Button, EmptyState, ConfirmDialog, FilterChips, SearchInput, ListSkeleton, ListToolbar, Select, LoadErrorBanner } from '../../../components/common';
 import { Truncate } from '../../../components/common/Tooltip';
 import { api, type AlertRule, type NotificationChannel } from '../../../services/api';
 import { alertTargetName, categoryLabel, RULE_CATEGORIES, ruleStatus, ruleStatusOptions, type RuleStatus, compareRuleSeverity, compareRuleStatus, ruleCategory, ruleUsesChannel, targetLabel, useTargetNames, type CategoryKey, type TargetNames } from '../ruleDisplay';
 import type { AlertRuleFormInitial } from './AlertRuleForm';
 import { useRuleFormPanel } from './RuleFormPanel';
 import { RulesCards, RulesTable, type SortDir, type SortKey } from './AlertRulesList';
-import { LoadingState } from './LoadingState';
+import { Skeleton } from '../../../components/skeleton';
 import { matchesAlertTarget, type AlertTarget } from '../alertTarget';
 import { useListView } from '../../../hooks/useListView';
 import { BellOff, Funnel, ListChecks, Plus, X } from 'lucide-react';
@@ -232,7 +232,11 @@ export function AlertRulesTab({ rules, channels, rulesLoading, rulesError, onRel
   const selectedTargetLabel = target ? alertTargetName(target, names) : null;
   const targetNotice = selectedTargetLabel && <TargetFilterLine label={selectedTargetLabel} onClear={onClearTarget} />;
 
-  if (rulesLoading) return <LoadingState label="알림 규칙" />;
+  if (rulesLoading) return <>
+    {/* 검색·선택 줄과 상태 칩 줄의 자리(RulesToolbar). */}
+    <div aria-hidden="true" className="space-y-lead"><Skeleton className="h-11 max-w-80 rounded-control sm:h-10" /><Skeleton className="h-11 w-64 rounded-control sm:h-10" /></div>
+    <ListSkeleton label="알림 규칙" view={view} />
+  </>;
 
   // 채널 조회 실패도 이 탭에서 알린다 — 채널 칸이 비어 보이는 이유다(H5).
   const errorBanner = <>

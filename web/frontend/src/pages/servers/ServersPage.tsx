@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import {
-  ButtonLink, EmptyState, FilterChips, LoadErrorBanner, PageHeader, RefreshStatus, SearchInput, Select,
+  ButtonLink, EmptyState, FilterChips, LoadErrorBanner, PageHeader, RefreshStatus, ResourceTableSkeleton, SearchInput, Select,
 } from '../../components/common';
 import { useMonitorBuckets } from '../../features/uptime/useMonitorBuckets';
 import { ServerTable } from '../../features/servers/components/ServerTable';
@@ -22,25 +22,15 @@ import { AdminOnly, useIsAdmin } from '../../contexts/AuthContext';
 const TOOLBAR = 'flex flex-col gap-label border-border @4xl:flex-row @4xl:items-center @4xl:gap-x-4 @4xl:border-b';
 const TABS = 'min-w-0 border-b border-border @4xl:mr-auto @4xl:border-b-0';
 
-/** 불러오는 동안의 자리. 실제 모양(상태 탭 줄과 검색 → 표 머리 → 헤어라인 사이의 두 줄 행)을 따라, 불러온 뒤 목록이 밀려 내려가지 않는다. */
-function ServerListSkeleton() {
-  return <div role="status" className="page-stack">
-    <span className="sr-only">서버 목록을 불러오는 중</span>
-    <div className="@container">
+/** 불러오는 동안의 툴바 자리(상태 탭 줄과 검색). 실제 툴바와 같은 자리에 그려, 불러온 뒤 목록이 밀려 내려가지 않는다. */
+function ToolbarSkeleton() {
+  return <div aria-hidden="true" className="@container">
       <div className={TOOLBAR}>
         <div className={`${TABS} flex h-11 items-center gap-5 sm:h-9.5`}>
           {['w-16', 'w-12', 'w-20', 'w-10'].map((w) => <Skeleton key={w} className={`h-3.5 ${w}`} />)}
         </div>
         <div className="@4xl:pb-1.5"><Skeleton className="h-11 w-full sm:h-8 @4xl:w-56" /></div>
       </div>
-    </div>
-    <div className="pt-6">
-      {/* 글자 자리는 상태 모양(10px) + 12px 뒤의 이름에서 시작한다. */}
-      {[0, 1, 2, 3].map((item) => <div key={item} className="space-y-label border-t border-border py-4 ps-5.5 last:border-b">
-        <Skeleton className="h-3.5 w-32" />
-        <Skeleton className="h-3 w-48 max-w-full" />
-      </div>)}
-    </div>
   </div>;
 }
 
@@ -147,6 +137,7 @@ export function ServersPage() {
         {!firstRun && addButton}
       </PageHeader>
 
+      {!loaded && !error && <ToolbarSkeleton />}
       {/* G안: 상태 탭(밑줄) 한 줄, 오른쪽에 검색과 연결 방식. 탭 줄 아래 선이 목록의 시작이다. */}
       {hasRows && (
         <div className="@container">
@@ -182,7 +173,7 @@ export function ServersPage() {
       )}
 
       {/* 한 번도 불러오지 못했으면 서버가 없는 것이 아니라 아직 모르는 것이다(매달린 첫 요청을 버린 뒤에도). */}
-      {!loaded && !error ? <ServerListSkeleton />
+      {!loaded && !error ? <ResourceTableSkeleton label="서버 목록" rows={6} />
         : error && !hasRows ? (
           // 첫 조회가 실패한 화면은 새로 생기는 자리라 alert로 알린다(빈 상태 하나만 그려지고 아무것도 읽히지 않았다).
           <div role="alert">

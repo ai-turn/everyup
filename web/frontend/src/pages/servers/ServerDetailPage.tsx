@@ -26,7 +26,7 @@ import { partialFailureMessage, useServers } from '../../features/servers/useSer
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 import { useSpinAction } from '../../hooks/useSpinAction';
 import { RefreshCwOff, SearchX } from 'lucide-react';
-import { Skeleton } from '../../components/skeleton';
+import { DetailSkeleton } from '../../components/skeleton';
 
 // 컨테이너 탭은 Docker Collector가 있는 서버에만 있다(ADR 0012).
 type ServerTab = 'overview' | 'containers' | ServerCapability;
@@ -76,7 +76,11 @@ export function ServerDetailPage() {
   // 설정 상태는 여기서 조회해 가이드에 넘긴다: 자리를 정하는 값을 가이드가 효과로 알려 오면 한 번 그린 뒤 자리가 바뀌었다.
   const setupAgent = active === 'overview' ? row?.targets.docker : undefined;
   const setup = useSetupStatus<CollectorSetupStatus>(setupAgent ? `/agents/${setupAgent.id}/setup-status` : null);
-  const guideSettled = setupAgent && setup.data ? setupGuide(setupAgent, setup.data, Boolean(setup.error)).settled : false;
+  // 아직 모르면 undefined다. 자리를 모르는 채 맨 위에 그리면 끝난 가이드가 개요를 밀어 내렸다가 아래로 내려갔다. 설치 전이면 묻지 않아도 끝나지 않았다.
+  // 조회에 실패해도 자리는 옮기지 않는다: 실패는 가이드 안에서 말한다.
+  const guideSettled = !setupAgent ? undefined
+    : setup.data || environmentState(setupAgent) === 'install' ? setupGuide(setupAgent, setup.data).settled
+      : setup.error ? true : undefined;
   // Docker Collector가 없는 서버의 컨테이너 주소는 개요로 보낸다.
   const noContainers = containersTab && Boolean(row) && row?.containers === null;
   useEffect(() => {
@@ -152,17 +156,7 @@ export function ServerDetailPage() {
 
   if (!row) {
     if (!loaded && !error) {
-      return (
-        // 서버 목록의 자리 표시(ServerListSkeleton)와 같은 방식: 머리말, 탭 줄, 행 몇 개.
-        <div role="status" className="space-y-group">
-          <span className="sr-only">서버 정보를 불러오는 중…</span>
-          <div className="space-y-label"><Skeleton className="h-9 w-48 rounded-lg" /><Skeleton className="h-5 w-72 rounded-lg" /></div>
-          <Skeleton className="h-10 rounded-lg" />
-          <div className="space-y-label">
-            {[0, 1, 2].map((item) => <Skeleton key={item} className="h-14 rounded-lg" />)}
-          </div>
-        </div>
-      );
+      return <DetailSkeleton label="서버 정보를 불러오는 중…" />;
     }
     // 서버 목록을 불러오지 못한 동안에는 이전 행에 없다고 해서 없는 서버라고 단정하지 않는다.
     if (error) {

@@ -4,19 +4,19 @@ import { toast } from 'react-hot-toast';
 import { Button, ButtonLink, ConfirmDialog, EmptyState, FOLD_ABOVE, HEAD_CELL, HIDE_BELOW, LoadErrorBanner, NowBlock, OverflowMenu, STATUS_GROUP, SegmentedControl, StatCard, StatusLight, Tooltip, Truncate, type GlobalTimeRange, type OverflowMenuItem, type StatusMark, type StatusTone } from '../../../components/common';
 import { useAutoRefresh } from '../../../hooks/useAutoRefresh';
 import { useHeldToken } from '../../../hooks/useHeldToken';
-import { api, type Acknowledgement, type MonitorMaintenance, type TimelineIncident, type UptimeMonitor, type UptimeMonitorInput, type UptimeMonitorMetric } from '../../../services/api';
+import { api, type Acknowledgement, type AlertRule, type MonitorMaintenance, type TimelineIncident, type UptimeMonitor, type UptimeMonitorInput, type UptimeMonitorMetric } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
 import { readLatest, TargetGoneError } from '../../../utils/readLatest';
 import { formatDate, formatDuration, formatFullDateTime, formatTableTime, hasDatedTimes } from '../../../utils/incidentFormat';
-import { alertRulesPath } from '../../alerts/alertTarget';
+import { alertRulesPath, thresholdRules } from '../../alerts/alertTarget';
 import { HeaderTextAction, TargetHeader } from '../../targets/TargetHeader';
-import { useAlertThresholds } from '../../alerts/useAlertThresholds';
 import { monitorInput } from '../monitorInput';
 import { useUptimeMonitorDetail } from '../useUptimeMonitorDetail';
 import { MonitorResponseTimeChart } from './MonitorResponseTimeChart';
 import { incidentRange } from '../../incidents/incidentRange';
 import type { ResponseFailure } from './ResponseTimeCard';
 import { OutageAlertOff } from './OutageAlertOff';
+import { DetailSkeleton } from '../../../components/skeleton';
 import { UptimeLatestCheck } from './UptimeLatestCheck';
 import { UptimeMonitorDialog } from './UptimeMonitorDialog';
 import { UptimeMonitorStatusBadge } from './UptimeMonitorStatusBadge';
@@ -27,7 +27,7 @@ import { MONITOR_TYPE_LABEL, monitorAddress } from '../monitorKind';
 import { PushSignalSection } from './PushSignalSection';
 import { maintenanceDayLines, runsOnDate } from '../../maintenance/maintenanceText';
 import { MaintenanceNote } from '../../maintenance/MaintenanceNote';
-import { Bell, CircleAlert, LoaderCircle, Pause, Play, Trash2, X } from 'lucide-react';
+import { Bell, CircleAlert, Pause, Play, Trash2, X } from 'lucide-react';
 import { ViewerLock } from '../../../components/common/ViewerLock';
 import { IncidentCard, MonitorIncidentCard } from '../../incidents/IncidentCard';
 import { objectParticle } from '../../incidents/ackText';
@@ -222,6 +222,13 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
   autoRefresh?: boolean;
 }) {
   const { monitor, metrics, summary, history, incidents, failures, maintenance, loading, refreshing, errors, notFound, load } = useUptimeMonitorDetail(monitorId);
+  // 켜진 규칙이 없으면 상태 줄에 `장애 알림 꺼짐`이 한 줄 더 생기므로 화면을 그리기 전에 안다. 못 읽었으면 null이다.
+  const [alertRules, setAlertRules] = useState<AlertRule[] | null>();
+  useEffect(() => {
+    let active = true;
+    api.getAlertRules().then((rows) => { if (active) setAlertRules(rows ?? []); }, () => { if (active) setAlertRules(null); });
+    return () => { active = false; };
+  }, []);
   const [openedAt] = useState(Date.now);
   // 확인·해제 결과는 다시 불러오기 전에 바로 보인다. 다시 불러온 값도 같다.
   const [acks, setAcks] = useState<Record<number, Acknowledgement | null>>({});
@@ -235,7 +242,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
     </span> : <span className="text-text-faint">{incident.active ? ackNote() : '확인 처리 없이 복구'}</span>;
   };
   // 이 모니터에 걸리는 켜진 인증서 규칙(전체 대상 포함). 남은 날이 그 기준 이하면 주의 색이다.
-  const certRules = useAlertThresholds({ kind: 'direct', serviceId: monitorId }, 'cert_days_left', undefined, true);
+  const certRules = thresholdRules(alertRules ?? [], { kind: 'direct', serviceId: monitorId }, new Set(['cert_days_left']), undefined, true);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const strip = useRef<HTMLDivElement>(null);
   // 버킷 차트는 자기 데이터를 따로 불러오므로 새로고침 신호만 받는다.
@@ -314,8 +321,8 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
     }
   };
 
-  if (loading) {
-    return <div role="status" className="flex h-64 items-center justify-center gap-3 text-text-muted"><LoaderCircle size={20} className="animate-spin" />업타임 모니터를 불러오는 중…</div>;
+  if (loading || (monitor && alertRules === undefined)) {
+    return <DetailSkeleton label="업타임 모니터를 불러오는 중…" tabs={false} />;
   }
 
   if (!monitor) {
@@ -366,7 +373,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
           </span>
           <span className="inline-flex flex-wrap items-center gap-x-2">
             <span className="inline-flex"><ViewerLock><ActiveToggleButton active={monitor.isActive} disabled={actionsDisabled} loading={processing} onClick={() => void toggleActive()} /></ViewerLock></span>
-            {monitor.isActive && <span className="inline-flex empty:hidden"><OutageAlertOff key={monitor.id} monitor={monitor} /></span>}
+            {monitor.isActive && <span className="inline-flex empty:hidden"><OutageAlertOff key={monitor.id} monitor={monitor} initialRules={alertRules ?? null} /></span>}
           </span>
         </>}
         // 확인할 장애가 있으면 확인 처리가 먼저다. 옮기기와 삭제는 더보기다(DESIGN.md §4.13).

@@ -7,6 +7,19 @@
 
 @import "tailwindcss";
 
+/* Geist Mono를 받는 동안 쓰는 OS 고정폭 글꼴. 글자 폭(0.6em)을 맞춰, 바뀔 때 주소·경로가 든 줄이 다시 꺾이지 않는다. */
+@font-face {
+  font-family: 'Geist Mono Fallback';
+  src: local('Consolas');
+  size-adjust: 109.1%;
+  unicode-range: U+0000-00FF;
+}
+@font-face {
+  font-family: 'Geist Mono Fallback 2';
+  src: local('Menlo'), local('DejaVu Sans Mono'), local('Liberation Mono');
+  unicode-range: U+0000-00FF;
+}
+
 /* dark: 변형은 쓰지 않는다 — 테마 전환은 토큰이 한다. 외부 서비스를 흉내 내는 채널 미리보기만 어두운 테마를 묶어 쓴다.
    목록은 tokens.css에서 color-scheme: dark인 테마와 같아야 한다(scripts/check-theme-contrast.mjs가 대조한다). */
 @variant dark (:where([data-theme='dark'], [data-theme='mocha'], [data-theme='dracula'], [data-theme='tokyo-night'], [data-theme='gruvbox-dark']) &);
@@ -102,7 +115,7 @@
 
   /* Mono: 기계 문자열(코드·설정 블록·로그 본문·키·ID·URL·경로·메트릭명) 전용. 한글 글리프가 없어
      '17회' 같은 값이 굴림으로 떨어지지 않게 Pretendard를 2순위에 둔다. 숫자는 본문 폰트 + tabular-nums로 쓴다. */
-  --font-mono: 'Geist Mono Variable', 'Pretendard Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-mono: 'Geist Mono Variable', 'Geist Mono Fallback', 'Geist Mono Fallback 2', 'Pretendard Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   /* 겹침 순서(DESIGN.md §7 "겹침 순서"). 컴포넌트는 숫자(z-50) 대신 이 이름(z-overlay)을 쓰고, pnpm lint가 숫자를 막는다.
      네이티브 <dialog>(확인 대화 상자 등)는 이 목록 밖의 맨 위 층(top layer)이고, 토스트는 ToastLayer가 그보다 위로 다시 올린다. */

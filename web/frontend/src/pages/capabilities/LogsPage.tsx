@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { EmptyState, ListViewToggle, PageHeader, RefreshStatus } from '../../components/common';
+import { EmptyState, ListSkeleton, ListViewToggle, PageHeader, RefreshStatus } from '../../components/common';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 import { useSpinAction } from '../../hooks/useSpinAction';
 import { useBreadcrumb } from '../../contexts/BreadcrumbContext';
@@ -10,7 +10,6 @@ import { appPath, SERVERS_PATH } from '../../features/servers/serverPaths';
 import { api } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
 import { CircleAlert, ScrollText } from 'lucide-react';
-import { LogOverviewSkeleton } from '../../features/logs/components/LogOverviewSkeleton';
 
 /**
  * 앱 로그: 여러 서버를 가로지르는 앱 로그 요약과 반복 패턴(설계 6.6). 장애가 어느 서버에서 났는지 모를 때 본다.
@@ -75,7 +74,7 @@ export function LogsPage() {
         {!error && (loading || rows.length > 0) && <ListViewToggle view={view} onChange={setView} />}
       </PageHeader>
       {loading ? (
-        <LogOverviewSkeleton label="앱 로그" view={view} />
+        <ListSkeleton label="앱 로그" view={view} />
       ) : error ? (
         <EmptyState icon={CircleAlert} title="로그를 불러오지 못했습니다" description={error} headingLevel="h2" action={{ label: '다시 시도', onClick: reload }} />
       ) : rows.length === 0 ? (

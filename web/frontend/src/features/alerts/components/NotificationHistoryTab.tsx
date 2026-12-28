@@ -2,14 +2,13 @@ import { useListSearch } from '../../../hooks/useListSearch';
 import { useState, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { formatAgo } from '../../../utils/incidentFormat';
-import { Button, ButtonLink, EmptyState, FilterChips, Pagination, SearchInput, ListToolbar, Select, StatusLight, FOLD_ABOVE, HIDE_BELOW } from '../../../components/common';
+import { Button, ButtonLink, EmptyState, FilterChips, Pagination, SearchInput, ListSkeleton, ListToolbar, Select, StatusLight, FOLD_ABOVE, HIDE_BELOW } from '../../../components/common';
 import { CELL_SECONDARY, useVisibleColumnCount } from '../../../components/common/tableColumns';
 import { dateGroupLabel } from '../../../components/common/tableGroups';
 import { ChannelIcon } from '../../../components/icons/ChannelIcons';
 import { api, type AlertRule, type NotificationChannel, type NotificationHistory } from '../../../services/api';
 import { getChannelStyle } from '../utils/channelMeta';
 import { SeverityBadge } from './SeverityBadge';
-import { LoadingState } from './LoadingState';
 import { GROUP_HEADER_CELL, HEAD_CELL, STACKED_HEAD } from '../../../components/common/tableColumns';
 import { alertStatus, groupDeliveries, type SentAlert } from '../groupDeliveries';
 import { historyStatus, ruleOfAlert, targetParts, useTargetNames, type TargetNames } from '../ruleDisplay';
@@ -183,7 +182,7 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
   const names = useTargetNames();
 
   const [history, setHistory] = useState<NotificationHistory[]>([]);
-  const [counts, setCounts] = useState<Record<StatusFilter, number> | null>(null);
+  const [counts, setCounts] = useState<Record<StatusFilter, number> | null>();
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -278,7 +277,7 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
   const filtered = statusFilter !== null || typeFilter !== 'all' || channelFilter !== 'all' || debouncedSearch !== '';
   // 채널이 하나도 없고 기본 조건(최근 7일, 거르기 없음)에서 보낸 것도 없으면 거를 것이 없다: 검색·선택 줄을 두지 않는다(alerts#14).
   // 채널이 있으면 남긴다: 7일 동안 없어도 기간을 30일로 넓혀 볼 길이 있어야 한다. 보기 전환도 같은 조건으로 숨는다(AlertsDesktopView).
-  const nothingSent = Boolean(noChannels && counts !== null && counts.sent + counts.failed === 0 && !filtered && periodDays === 7);
+  const nothingSent = Boolean(noChannels && counts && counts.sent + counts.failed === 0 && !filtered && periodDays === 7);
   useEffect(() => { onNothingSentChange?.(nothingSent); }, [nothingSent, onNothingSentChange]);
   const clearFilters = () => {
     clearListFilters(['status', 'channel']);
@@ -290,7 +289,8 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
     ? <EmptyState icon={Funnel} title="조건에 맞는 발송 이력이 없습니다" headingLevel="h2" action={{ label: '필터 해제', icon: X, onClick: clearFilters }} />
     : <HistoryEmpty title={`${PERIOD_LABELS[periodDays]} 동안 보낸 알림이 없습니다`} noChannels={noChannels} onAddChannel={onAddChannel} />;
 
-  const body = loading && history.length === 0 ? <LoadingState label="발송 이력" />
+  // 상태 칩의 건수까지 온 뒤에 바꾼다. 칩이 없는 빈 이력에서 목록이 한 번 더 움직이지 않는다.
+  const body = (loading || counts === undefined) && history.length === 0 ? <ListSkeleton label="발송 이력" view={view} />
     : history.length === 0 ? empty
     : view === 'card' ? <HistoryCards groups={groups} rules={rules} names={names} /> : (
       // 열 역할(DESIGN.md §4.5): 규칙·메시지는 글자 열, 나머지는 고정 열. 좁아지면 채널(@4xl)은 규칙 아래 줄로, 심각도(@3xl)는 상태 아래로 접힌다.
@@ -373,11 +373,11 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
           </Select>
         </ListToolbar>
         {/* 거를 것이 없으면(성공·실패 모두 0, 상태를 고르지 않음) 칩을 두지 않는다: `성공 0 · 실패 0`만 남았다. */}
-        {counts && (counts.sent + counts.failed > 0 || statusFilter) && <FilterChips ariaLabel="상태 필터" value={statusFilter} onChange={setStatusFilter}
+        {(counts === undefined || (counts && (counts.sent + counts.failed > 0 || statusFilter))) && <FilterChips ariaLabel="상태 필터" value={statusFilter} onChange={setStatusFilter}
           options={[
             // 라벨과 모양은 행의 상태(historyStatus)와 같고, 개수는 발송 단위다. 0건이면 FilterChips가 같은 모양을 흐리게 그린다(§5.4).
-            { value: 'failed', label: historyStatus('failed').label, count: counts.failed, tone: historyStatus('failed').tone },
-            { value: 'sent', label: historyStatus('sent').label, count: counts.sent, tone: historyStatus('sent').tone },
+            { value: 'failed', label: historyStatus('failed').label, count: counts?.failed, tone: historyStatus('failed').tone },
+            { value: 'sent', label: historyStatus('sent').label, count: counts?.sent, tone: historyStatus('sent').tone },
           ]} />}
       </div>}
 
