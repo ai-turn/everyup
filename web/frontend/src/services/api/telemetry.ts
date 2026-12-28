@@ -152,9 +152,6 @@ export interface ApiRequestStatusSummary {
   count4xx: number;
   count5xx: number;
   countOther: number;
-  top5xxMethod?: string;
-  top5xxPath?: string;
-  top5xxCount?: number;
   // Same definitions as the trends chart: 5xx or OTel ERROR, p95 over timed requests only.
   errorCount: number;
   p95: number;
@@ -208,11 +205,30 @@ export interface ApiRequestErrorGroup {
   series: { time: string; count: number }[];
 }
 
+/** 앞의 200개까지만 온다. 나머지 값은 자르지 않은 전체의 합계다. */
 export interface ApiRequestErrorGroups {
   groups: ApiRequestErrorGroup[];
+  /** 오류 유형의 전체 개수. */
+  total: number;
+  count5xx: number;
+  count4xx: number;
+  /** 400 미만으로 응답했지만 OpenTelemetry가 오류로 기록한 요청. */
+  countOtel: number;
 }
 
-// Problem first (errors, then p95).
+// Problem first (errors, then p95). 앞의 200개까지만 온다.
 export interface ApiEndpointStats {
   endpoints: ApiEndpointStat[];
+  /** Endpoint의 전체 개수. */
+  total: number;
+  /** 모든 Endpoint의 요청과 오류. */
+  count: number;
+  errorCount: number;
+}
+
+/** 오류 유형과 Endpoint 조회. from~to의 묶음을 세고, 추이는 series 창(없으면 같은 창)에서 구간별로 센다. */
+export interface RequestGroupParams { from: string; to: string; bucketMins: number; series?: { from: string; to: string } }
+
+export function requestGroupQuery({ from, to, bucketMins, series }: RequestGroupParams): URLSearchParams {
+  return new URLSearchParams({ from, to, bucketMins: String(bucketMins), ...(series ? { seriesFrom: series.from, seriesTo: series.to } : {}) });
 }

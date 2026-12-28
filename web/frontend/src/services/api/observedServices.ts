@@ -1,4 +1,4 @@
-import { metricQueryString, type MetricQuery, type MetricQueryResult } from './telemetry';
+import { metricQueryString, requestGroupQuery, type MetricQuery, type MetricQueryResult, type RequestGroupParams } from './telemetry';
 import { request } from './base';
 import type { ApiRequest, LogEntry, LogHistogramBucket, LogLevel } from './services';
 import type { DirectSetupStatus } from './agents';
@@ -228,20 +228,14 @@ export const observedServicesApi = {
     return request<ApiRequestStatusSummary>(`/observed-services/${id}/request-status-summary?${query}`);
   },
 
-  getObservedServiceRequestEndpoints: (id: string, params?: { from?: string; to?: string; bucketMins?: number }) => {
-    const query = new URLSearchParams();
-    if (params?.from) query.set('from', params.from);
-    if (params?.to) query.set('to', params.to);
-    if (params?.bucketMins) query.set('bucketMins', String(params.bucketMins));
+  getObservedServiceRequestEndpoints: (id: string, params: RequestGroupParams) => {
+    const query = requestGroupQuery(params);
     return request<ApiEndpointStats>(`/observed-services/${id}/request-endpoints?${query}`);
   },
 
   // 오류 유형(Endpoint + 상태 코드 + 메시지), 5xx 먼저 많은 순.
-  getObservedServiceRequestErrors: (id: string, params?: { from?: string; to?: string; bucketMins?: number }) => {
-    const query = new URLSearchParams();
-    if (params?.from) query.set('from', params.from);
-    if (params?.to) query.set('to', params.to);
-    if (params?.bucketMins) query.set('bucketMins', String(params.bucketMins));
+  getObservedServiceRequestErrors: (id: string, params: RequestGroupParams) => {
+    const query = requestGroupQuery(params);
     return request<ApiRequestErrorGroups>(`/observed-services/${id}/request-errors?${query}`);
   },
 

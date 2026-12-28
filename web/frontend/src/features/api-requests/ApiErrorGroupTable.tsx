@@ -6,7 +6,7 @@ import { getErrorMessage } from '../../utils/errors';
 import { tableRowLinkHandlers } from '../../utils/tableRowLink';
 import { formatFullDateTime, formatIncidentTime } from '../../utils/incidentFormat';
 import type { TraceTarget } from '../traces/components/TracePanel';
-import { fillSlots, groupKey, type ErrorGroupKey } from './requestInsights';
+import { expandLabel, fillSlots, groupKey, type ErrorGroupKey } from './requestInsights';
 import { statusClass, type RequestWindow } from './useRequestQuery';
 import { Skeleton } from '../../components/skeleton';
 
@@ -15,7 +15,7 @@ const LIMIT = 3;
 
 /**
  * "오류가 있었다면 언제, 어떤 API에서 났는가"에 답하는 표(DESIGN.md §4.2 요청 화면). 같은 Endpoint가 같은 상태 코드·메시지로
- * 실패한 요청을 하나로 센다. 5xx(와 OTel 오류)가 먼저, 많은 순이고 4xx는 그 뒤다. 행을 고르면 아래 요청 목록이 그 묶음으로 걸러진다.
+ * 실패한 요청을 하나로 센다. 5xx가 먼저, 많은 순이고 서버가 앞의 200개까지 준다. 제목 줄의 건수는 자르지 않은 전체의 합계다. 행을 고르면 아래 요청 목록이 그 묶음으로 걸러진다.
  * 추이는 조회 기간 전체의 구간별 건수이고, 건수·처음·마지막은 `window`(고른 구간이 있으면 그 구간)의 값이다.
  */
 export function ApiErrorGroupTable({ source, window, series, bucketMins, refreshKey, selected, onSelect }: {
@@ -29,37 +29,35 @@ export function ApiErrorGroupTable({ source, window, series, bucketMins, refresh
   selected?: ErrorGroupKey;
   onSelect: (group: ErrorGroupKey | null) => void;
 }) {
-  const [result, setResult] = useState<{ data: ApiRequestErrorGroups | null; error: string | null; loading: boolean }>({ data: null, error: null, loading: true });
+  const [result, setResult] = useState<{ data: ApiRequestErrorGroups | null; error: string | null; loading: boolean; scope: string }>({ data: null, error: null, loading: true, scope: '' });
   const [retryKey, setRetryKey] = useState(0);
   const [expanded, setExpanded] = useState(false);
   const agentId = source.kind === 'agent' ? source.agentId : '';
   const serviceKey = source.kind === 'agent' ? source.serviceKey : '';
   const observedServiceId = source.kind === 'direct' ? source.observedServiceId : '';
-  const scoped = window.from !== series.from || window.to !== series.to;
+  // 고른 구간의 시작. 구간을 고르지 않았으면 비어 있다.
+  const scope = window.from !== series.from || window.to !== series.to ? window.from : '';
 
   useEffect(() => {
     let active = true;
     const load = async () => {
       setResult(previous => ({ ...previous, loading: true, error: null }));
       try {
-        const params = { ...series, bucketMins };
+        const params = { ...window, bucketMins, ...(scope ? { series } : {}) };
         const data = await (observedServiceId
           ? api.getObservedServiceRequestErrors(observedServiceId, params)
           : api.getAgentServiceRequestErrors(agentId, serviceKey, params));
-        if (active) setResult({ data, error: null, loading: false });
+        if (active) setResult({ data, error: null, loading: false, scope });
       } catch (error) {
-        if (active) setResult({ data: null, error: getErrorMessage(error), loading: false });
+        if (active) setResult({ data: null, error: getErrorMessage(error), loading: false, scope });
       }
     };
     void load();
     return () => { active = false; };
-  }, [agentId, serviceKey, observedServiceId, series, bucketMins, refreshKey, retryKey]);
+  }, [agentId, serviceKey, observedServiceId, window, series, scope, bucketMins, refreshKey, retryKey]);
 
-  // 고른 구간의 건수·처음·마지막은 추이에서 그 구간만 센다(한 번 받은 묶음으로 두 창을 다 보인다).
-  const rows = (result.data?.groups ?? []).map(group => scoped ? narrow(group, window) : group).filter((group): group is ApiRequestErrorGroup => group !== null);
-  const total5xx = rows.filter(group => group.statusCode >= 500).reduce((sum, group) => sum + group.count, 0);
-  const total4xx = rows.filter(group => group.statusCode >= 400 && group.statusCode < 500).reduce((sum, group) => sum + group.count, 0);
-  const totalOtel = rows.filter(group => group.statusCode < 400).reduce((sum, group) => sum + group.count, 0);
+  const rows = result.data?.groups ?? [];
+  const { total = 0, count5xx = 0, count4xx = 0, countOtel = 0 } = result.data ?? {};
   // 제목(h2)은 불러오는 중·실패에도 남긴다. 제목이 상태마다 생겼다 사라지면 제목 탐색과 화면 자리가 흔들렸다.
   const frame = (meta: ReactNode, body: ReactNode) => <section aria-label="오류 유형" className="space-y-heading">
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -75,17 +73,17 @@ export function ApiErrorGroupTable({ source, window, series, bucketMins, refresh
   if (result.error) {
     return frame(null, <LoadErrorBanner inline title="오류 유형을 불러오지 못했습니다" message={result.error} retryLabel="오류 유형 다시 불러오기" onRetry={() => setRetryKey(key => key + 1)} />);
   }
-  if (rows.length === 0) return frame(null, <p className="type-body text-text-muted">{scoped ? '이 구간에 오류 없음' : '이 기간에 오류 없음'}</p>);
+  if (rows.length === 0) return frame(null, <p className="type-body text-text-muted">{result.scope ? '이 구간에 오류 없음' : '이 기간에 오류 없음'}</p>);
 
   const isSelected = (row: ApiRequestErrorGroup) => selected !== undefined && groupKey(row) === groupKey(selected);
   const selectedIndex = rows.findIndex(isSelected);
   const shown = expanded || selectedIndex >= LIMIT ? rows : rows.slice(0, LIMIT);
   const pick = (row: ApiRequestErrorGroup) => onSelect(isSelected(row) ? null : { method: row.method, path: row.path, statusCode: row.statusCode, message: row.message });
-  const summary = [total5xx > 0 ? `5xx ${total5xx.toLocaleString()}건` : '', total4xx > 0 ? `4xx ${total4xx.toLocaleString()}건` : '', totalOtel > 0 ? `OpenTelemetry 오류 ${totalOtel.toLocaleString()}건` : ''].filter(Boolean).join(', ');
+  const summary = [`${total.toLocaleString()}개`, count5xx > 0 ? `5xx ${count5xx.toLocaleString()}건` : '', count4xx > 0 ? `4xx ${count4xx.toLocaleString()}건` : '', countOtel > 0 ? `OpenTelemetry 오류 ${countOtel.toLocaleString()}건` : ''].filter(Boolean).join(', ');
 
   // 칸은 위쪽 맞춤이고 값은 첫 칸의 버튼(32px, 휴대폰 44px)과 같은 높이의 줄 가운데에 선다. 위아래 6px이라 한 줄 행이 44px이다(§4.5).
   const firstLine = (value: ReactNode, end = true) => <span className={`flex min-h-8 items-center ${end ? 'justify-end' : ''} max-sm:min-h-11`}>{value}</span>;
-  return frame(summary, <div className="@container table-bleed">
+  return frame(result.scope === scope ? summary : <span className="sr-only">오류 유형을 불러오는 중…</span>, <div className="@container table-bleed">
       <table aria-label="오류 유형 목록" className="w-full table-fixed border-b border-border type-caption">
         <thead><tr>
           <th scope="col" className={`w-20 ${HEAD_CELL}`}>상태 코드</th>
@@ -130,16 +128,7 @@ export function ApiErrorGroupTable({ source, window, series, bucketMins, refresh
         })}</tbody>
       </table>
       {rows.length > LIMIT && selectedIndex < LIMIT && <div className="py-2">
-        <Button variant="ghost" size="sm" aria-expanded={expanded} className="px-4" onClick={() => setExpanded(value => !value)}>{expanded ? `상위 ${LIMIT}개만 보기` : `모두 보기 (${rows.length}개)`}</Button>
+        <Button variant="ghost" size="sm" aria-expanded={expanded} className="px-4" onClick={() => setExpanded(value => !value)}>{expanded ? `상위 ${LIMIT}개만 보기` : expandLabel(rows.length, total)}</Button>
       </div>}
     </div>);
-}
-
-/** 고른 구간 안의 값만 남긴다. 그 구간에 없는 묶음은 뺀다. */
-function narrow(group: ApiRequestErrorGroup, window: RequestWindow): ApiRequestErrorGroup | null {
-  const from = Date.parse(window.from), to = Date.parse(window.to);
-  const inside = group.series.filter(point => { const t = Date.parse(point.time); return t >= from && t <= to; });
-  const count = inside.reduce((sum, point) => sum + point.count, 0);
-  if (count === 0) return null;
-  return { ...group, count, firstAt: new Date(Math.max(from, Date.parse(group.firstAt))).toISOString(), lastAt: new Date(Math.min(to, Date.parse(group.lastAt))).toISOString() };
 }

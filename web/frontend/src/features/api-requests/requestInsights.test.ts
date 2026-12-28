@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { UptimeMonitor } from '../../services/api';
-import { bucketWindow, errorRateText, fewRequestsText, fillSlots, groupKey, judgeRecent, monitorIncidents } from './requestInsights';
+import { bucketWindow, errorRateText, expandLabel, fewRequestsText, fillSlots, groupKey, judgeRecent, monitorIncidents } from './requestInsights';
 
 test('error selection distinguishes messages, including an absent message', () => {
   const endpoint = { method: 'POST', path: '/v1/orders', statusCode: 503 };
@@ -59,6 +59,11 @@ test('fillSlots lines sparse points up with the window and fills gaps with 0', (
   expect(fillSlots(points, window, 10, (p) => p.count, 0)).toEqual([0, 3, 0, 0, 7]);
   expect(fillSlots(undefined, window, 10, () => 1, 0)).toEqual([0, 0, 0, 0, 0]);
   expect(fillSlots(points, window, 10, (p) => p.count, null)).toEqual([null, 3, null, null, 7]);
+});
+
+test('the expand button says how many rows it really shows', () => {
+  expect(expandLabel(40, 40)).toBe('모두 보기 (40개)');
+  expect(expandLabel(200, 8632)).toBe('상위 200개 보기');
 });
 
 test('monitorIncidents lists only monitors that are down with an active incident', () => {

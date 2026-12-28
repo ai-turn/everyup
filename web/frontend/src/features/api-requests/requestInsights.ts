@@ -100,6 +100,9 @@ export function fillSlots<T extends { time: string }, V>(points: T[] | undefined
   return out;
 }
 
+/** 표를 펼치는 버튼. 서버가 앞의 일부만 줬으면 `모두`라 하지 않고 실제로 보이는 수를 말한다. */
+export const expandLabel = (shown: number, total: number) => total > shown ? `상위 ${shown.toLocaleString()}개 보기` : `모두 보기 (${total.toLocaleString()}개)`;
+
 /** 오류 유형 하나의 정확한 키: Endpoint + 상태 코드 + 메시지(빈 메시지도 구별한다). */
 export interface ErrorGroupKey { method: string; path: string; statusCode: number; message: string }
 export const groupKey = (group: ErrorGroupKey) => JSON.stringify([group.method, group.path, group.statusCode, group.message]);

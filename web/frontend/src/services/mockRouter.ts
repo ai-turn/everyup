@@ -708,24 +708,25 @@ function statusClassCounts(rows: ApiRequest[]) {
 }
 
 // 오류 유형: Endpoint + 상태 코드 + 메시지. 5xx 먼저, 많은 순, 최근 순(백엔드 ErrorGroups와 같다).
+const errorKey = (row: ApiRequest) => `${row.method} ${row.pathTemplate || row.path} ${row.statusCode} ${row.error ?? ''}`;
 function mockRequestErrors(endpoint: string) {
   const { width } = mockBucketStart(endpoint, 5);
-  const groups = new Map<string, ApiRequest[]>();
-  endpointRequests(endpoint).filter(row => row.isError || row.statusCode >= 400).forEach(row => {
-    const key = `${row.method} ${row.pathTemplate || row.path} ${row.statusCode} ${row.error ?? ''}`;
-    groups.set(key, [...(groups.get(key) ?? []), row]);
-  });
-  const out = [...groups.values()].map(rows => {
+  const failures = endpointRequests(endpoint).filter(row => row.isError || row.statusCode >= 400);
+  const groups = groupRows(failures, errorKey);
+  const trends = groupRows(seriesRequests(endpoint).filter(row => row.isError || row.statusCode >= 400), errorKey);
+  const out = [...groups].map(([key, rows]) => {
     const times = rows.map(row => row.createdAt).sort();
     const series = new Map<number, number>();
-    rows.forEach(row => { const slot = Math.floor(Date.parse(row.createdAt) / width) * width; series.set(slot, (series.get(slot) ?? 0) + 1); });
+    trends.get(key)?.forEach(row => { const slot = Math.floor(Date.parse(row.createdAt) / width) * width; series.set(slot, (series.get(slot) ?? 0) + 1); });
     return {
       method: rows[0].method, path: rows[0].pathTemplate || rows[0].path, statusCode: rows[0].statusCode, message: rows[0].error ?? '',
       count: rows.length, firstAt: times[0], lastAt: times[times.length - 1],
       series: [...series.entries()].sort(([a], [b]) => a - b).map(([time, count]) => ({ time: new Date(time).toISOString(), count })),
     };
   }).sort((a, b) => Number(b.statusCode >= 500) - Number(a.statusCode >= 500) || b.count - a.count || b.lastAt.localeCompare(a.lastAt));
-  return { groups: out };
+  const { count4xx } = statusClassCounts(failures);
+  const count5xx = failures.filter(row => row.statusCode >= 500).length;
+  return { groups: out.slice(0, 200), total: out.length, count5xx, count4xx, countOtel: failures.length - count5xx - count4xx };
 }
 
 // Use the service's own logs for its volume histogram — filtered like the list,
@@ -1195,18 +1196,31 @@ function endpointRequests(endpoint: string): ApiRequest[] {
     .flatMap(service => serviceTelemetry.get(`${agent}/${service.key}`)?.requests ?? []), endpoint);
 }
 
+function groupRows(rows: ApiRequest[], key: (row: ApiRequest) => string) {
+  const groups = new Map<string, ApiRequest[]>();
+  rows.forEach(row => { const group = groups.get(key(row)); if (group) group.push(row); else groups.set(key(row), [row]); });
+  return groups;
+}
+
+// 추이를 세는 창(seriesFrom~seriesTo)의 요청. 없으면 from~to와 같다.
+function seriesRequests(endpoint: string): ApiRequest[] {
+  const [path, search] = endpoint.split('?');
+  const query = new URLSearchParams(search);
+  const from = query.get('seriesFrom');
+  if (!from) return endpointRequests(endpoint);
+  query.set('from', from);
+  query.set('to', query.get('seriesTo') ?? '');
+  return endpointRequests(`${path}?${query}`);
+}
+
 function mockRequestStatusSummary(endpoint: string) {
   const rows = endpointRequests(endpoint);
   const errors = rows.filter(row => row.statusCode >= 500);
-  const paths = new Map<string, typeof errors>();
-  errors.forEach(row => { const key = `${row.method} ${row.pathTemplate}`; paths.set(key, [...(paths.get(key) ?? []), row]); });
-  const top = [...paths.values()].sort((a, b) => b.length - a.length)[0];
   return {
     count2xx: rows.filter(row => row.statusCode >= 200 && row.statusCode < 300).length,
     count3xx: rows.filter(row => row.statusCode >= 300 && row.statusCode < 400).length,
     count4xx: rows.filter(row => row.statusCode >= 400 && row.statusCode < 500).length,
     count5xx: errors.length, countOther: rows.filter(row => row.statusCode < 200).length,
-    top5xxMethod: top?.[0].method, top5xxPath: top?.[0].pathTemplate, top5xxCount: top?.length,
     ...mockLatency(rows),
   };
 }
@@ -1220,8 +1234,9 @@ function mockLatency(rows: ApiRequest[]) {
 
 // Endpoint table: group by method + template, problem first (errors, then p95).
 function mockRequestEndpoints(endpoint: string) {
-  const groups = new Map<string, ApiRequest[]>();
-  endpointRequests(endpoint).forEach(row => { const key = `${row.method} ${row.pathTemplate || row.path}`; groups.set(key, [...(groups.get(key) ?? []), row]); });
+  const key = (row: ApiRequest) => `${row.method} ${row.pathTemplate || row.path}`;
+  const all = endpointRequests(endpoint);
+  const trends = groupRows(seriesRequests(endpoint), key);
   // bucketMins가 있으면 Endpoint마다 구간별 오류·p95(스파크라인)를 붙인다. 백엔드처럼 요청이 있던 구간만이다.
   const bucketMins = Number(new URLSearchParams(endpoint.split('?')[1] ?? '').get('bucketMins')) || 0;
   const width = bucketMins * 60_000;
@@ -1231,11 +1246,11 @@ function mockRequestEndpoints(endpoint: string) {
     rows.forEach(row => { const slot = Math.floor(Date.parse(row.createdAt) / width) * width; slots.set(slot, [...(slots.get(slot) ?? []), row]); });
     return { series: [...slots.entries()].sort(([a], [b]) => a - b).map(([time, batch]) => ({ time: new Date(time).toISOString(), count: batch.length, errorCount: batch.filter(row => row.isError).length, p95: mockLatency(batch).p95 })) };
   };
-  const endpoints = [...groups.values()].map(rows => ({
+  const endpoints = [...groupRows(all, key)].map(([name, rows]) => ({
     method: rows[0].method, path: rows[0].pathTemplate || rows[0].path, count: rows.length, ...mockLatency(rows),
-    ...series(rows),
+    ...series(trends.get(name) ?? []),
   })).sort((a, b) => b.errorCount - a.errorCount || b.p95 - a.p95 || b.count - a.count);
-  return { endpoints };
+  return { endpoints: endpoints.slice(0, 200), total: endpoints.length, count: all.length, errorCount: all.filter(row => row.isError).length };
 }
 
 // 방금 추가해 아직 수신하지 않은 Collector — 백엔드처럼 info는 NO_DATA, 이력은 빈 배열이다.
