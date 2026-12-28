@@ -198,7 +198,7 @@ function ActiveToggleButton({ active, disabled, loading, onClick }: { active: bo
 }
 
 /** 업타임 모니터 하나의 페이지 본문(DESIGN.md §4.7 대상 상세). 머리말은 다른 대상과 같은 TargetHeader다. */
-export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefresh, range, onRangeChange, notice, onDeleted, menuItems = [], onChanged, refreshToken = 0, autoRefresh = true }: {
+export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefresh, range, onRangeChange, notice, onDeleted, menuItems = [], onChanged, refreshToken = 0, autoRefresh = true, compare }: {
   monitorId: string;
   /** 위 단계(서버). 모니터 이름이 이 뒤에 붙는다. */
   crumbs: { label: string; to: string }[];
@@ -220,6 +220,8 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
   refreshToken?: number;
   /** 머리말의 자동 갱신 스위치. 체크 이력 갱신도 이 값을 따른다. */
   autoRefresh?: boolean;
+  /** 진행 중 장애 카드의 아래 줄: 이 서버의 다른 데이터를 장애 전후로 견준다. 서버의 데이터는 페이지가 안다. */
+  compare?: (incident: { id: number; startedAt: string }, reloadKey: number) => ReactNode;
 }) {
   const { monitor, metrics, summary, history, incidents, failures, maintenance, loading, refreshing, errors, notFound, load } = useUptimeMonitorDetail(monitorId);
   // 켜진 규칙이 없으면 상태 줄에 `장애 알림 꺼짐`이 한 줄 더 생기므로 화면을 그리기 전에 안다. 못 읽었으면 null이다.
@@ -403,7 +405,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
           outage && (outage.id !== undefined
             ? <MonitorIncidentCard key={`incident-${outage.id}`} incident={{ ...outage, id: outage.id }} cause={cause} ack={ackOf(outage)} ackActionHost={ackActionHost}
                 onAckChange={(ack) => { setAcks((current) => ({ ...current, [outage.id!]: ack ?? null })); void load(); }}
-                reloadKey={`${refreshKey}-${token}-${ackOf(outage)?.at ?? ''}`} />
+                reloadKey={`${refreshKey}-${token}-${ackOf(outage)?.at ?? ''}`} compare={compare?.({ id: outage.id, startedAt: outage.startedAt }, refreshKey + token)} />
             : <IncidentCard key="incident" durationSec={outage.durationSec} startedAt={outage.startedAt} cause={cause} />),
           <div key="uptime" className="@container">
             <div className={`grid gap-tile ${cert ? '@3xl:grid-cols-[minmax(0,1fr)_14.5rem]' : ''}`}>

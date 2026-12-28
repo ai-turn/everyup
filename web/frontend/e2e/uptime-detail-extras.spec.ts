@@ -8,9 +8,15 @@ test('outage history lists the monitor episodes with state and duration', async 
   const state = await uptimeFixture(page);
   const now = Date.now();
   state.responses.set('GET /services/http-monitor/incidents', [
-    { source: 'uptime', targetName: 'Public API', targetPath: '/servers/server-1/monitors/http-monitor', startedAt: new Date(now - 600_000).toISOString(), durationSec: 600, active: true, message: 'connection refused' },
+    { id: 7, source: 'uptime', targetName: 'Public API', targetPath: '/servers/server-1/monitors/http-monitor', startedAt: new Date(now - 600_000).toISOString(), durationSec: 600, active: true, message: 'connection refused' },
     { source: 'uptime', targetName: 'Public API', targetPath: '/servers/server-1/monitors/http-monitor', startedAt: new Date(now - 5 * 3_600_000).toISOString(), endedAt: new Date(now - 4 * 3_600_000).toISOString(), durationSec: 3600, active: false, message: '503 from origin' },
   ]);
+  state.responses.set('GET /incidents/7/timeline', []);
+  state.responses.set('GET /observed-services', [{ id: 'orders', name: 'orders-api', serverId: 'server-1', signals: ['logs', 'traces'], isActive: true, lastSeenAt: new Date(now).toISOString() }]);
+  state.responses.set('GET /incidents/7/compare', {
+    normalUntil: new Date(now - 780_000).toISOString(), failedFrom: new Date(now - 720_000).toISOString(), seconds: 660, cpu: null, memory: null, logs: [], failed: ['logs'],
+    requests: [{ serviceId: 'orders', before: { count: 400, errors: 2 }, after: { count: 500, errors: 100 } }],
+  });
   await page.goto('./servers/server-1/monitors/http-monitor');
   const section = page.locator('section').filter({ has: page.getByRole('heading', { name: '장애 이력', exact: true }) });
   const rows = section.locator('tbody tr');
@@ -19,6 +25,10 @@ test('outage history lists the monitor episodes with state and duration', async 
   await expect(card).toContainText('10분');
   // 원인은 마지막으로 실패한 체크의 문구다.
   await expect(card).toContainText('Connection timed out');
+  // 전후 비교의 한 칸을 불러오지 못해도 나머지 칸은 남는다. 연결하지 않은 인프라는 칸이 없다.
+  await expect(card).toContainText('API 오류율0.5% → 20.0%orders-api');
+  await expect(card).toContainText('오류 로그불러오지 못함');
+  await expect(card.getByText('CPU')).toHaveCount(0);
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText('복구');
   await expect(rows.first()).toContainText('1시간');

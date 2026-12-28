@@ -60,6 +60,7 @@ import type {
   TimelineIncident,
   Acknowledgement,
   IncidentView,
+  IncidentCompare,
   IncidentEvent,
   RepeatState,
   OtelMetricName,
@@ -1540,6 +1541,35 @@ function breachEventsMock(breach: DemoBreach): IncidentEvent[] {
   ];
 }
 
+// 데모 장애의 서버를 백엔드(Compare)처럼 견준다: 체크 주기 30초, 세 번째 실패에 장애라 첫 실패는 1분 앞이다. 값은 링크가 여는 화면의 데모 데이터에서 센다.
+function incidentCompareMock(): IncidentCompare {
+  const failedFrom = outageStart - 60_000, normalUntil = failedFrom - 30_000;
+  const length = Math.min(60, Math.floor((Date.now() - 15_000 - failedFrom) / 60_000)) * 60_000;
+  const spans = [normalUntil - length, failedFrom].map((from) => [from, from + length] as const);
+  const serverId = mockUptimeMonitors.find(monitor => monitor.id === outageMonitorId)?.serverId;
+  const apps = mockObservedServices.filter(app => app.serverId === serverId);
+  const window = ([from, to]: readonly [number, number]) => `?from=${new Date(from).toISOString()}&to=${new Date(to).toISOString()}`;
+  const [requests, logs] = (['requests', 'logs'] as const).map((part) => apps.map((app) => {
+    const [before, after] = spans.map((span) => {
+      const path = `/observed-services/${app.id}`;
+      if (part === 'logs') return { count: 0, errors: mockLogHistogram(`${path}/log-histogram${window(span)}`).reduce((sum, bucket) => sum + bucket.error, 0) };
+      const rows = endpointRequests(`${path}/request-stats${window(span)}`);
+      return { count: rows.length, errors: rows.filter(row => row.isError).length };
+    });
+    return { serviceId: app.id, before, after };
+  }));
+  const host = mockInfrastructureResources.find(resource => resource.serverId === serverId);
+  const points = host ? mockRouter<import('./api').SystemMetricsHistory>(`/hosts/${host.id}/system/metrics?range=1h`).points ?? [] : [];
+  const usage = (key: 'cpu' | 'memUsage') => {
+    const [before, after] = spans.map(([from, to]) => {
+      const values = points.filter(({ timestamp }) => Date.parse(timestamp) >= from && Date.parse(timestamp) < to).map(point => point[key]);
+      return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+    });
+    return before === null || after === null ? null : { before, after };
+  };
+  return { normalUntil: new Date(normalUntil).toISOString(), failedFrom: new Date(failedFrom).toISOString(), seconds: length / 1000, requests, logs, cpu: usage('cpu'), memory: usage('memUsage'), failed: [] };
+}
+
 // 알림의 확인 처리 링크(/incidents/:id)와 확인·해제. 데모의 사람은 로그인 없는 관리자다(mocks/users.ts의 1번).
 // 데모 장애의 기록: 시작, 첫 알림(두 채널), 확인했으면 확인과 확인 알림. 반복은 10분 뒤라 6분째인 데모에는 아직 없다.
 function incidentEventsMock(scenario: MockScenario): IncidentEvent[] {
@@ -1761,6 +1791,7 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
     const breach = activeBreaches(scenario).find(row => row.id === timelineRoute[1]);
     return (timelineRoute[1] === String(outageIncidentId) ? incidentEventsMock(scenario) : breach ? breachEventsMock(breach) : []) as T;
   }
+  if (/^\/incidents\/[^/?]+\/compare$/.test(endpoint)) return incidentCompareMock() as T;
   const incidentRoute = endpoint.match(/^\/incidents\/([^/?]+)(\/ack)?$/);
   if (incidentRoute && incidentRoute[1] !== 'timeline') return incidentAckMock(incidentRoute[1], Boolean(incidentRoute[2]), method, scenario, body) as T;
   const instrumentationCreate = endpoint.match(/^\/agents\/([^/]+)\/instrumentation-runs$/);
