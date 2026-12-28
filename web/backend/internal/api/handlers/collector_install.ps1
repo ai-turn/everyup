@@ -239,6 +239,8 @@ receivers:
   ${id}:
     $query$since`"]]]</Select></Query></QueryList>'
     start_at: beginning
+    # The Collector logs to Application. An error about an event there would be read as the next event, without end.
+    exclude_providers: [$service]
     storage: file_storage/everyup-journal
     retry_on_failure:
       enabled: true
@@ -258,6 +260,11 @@ receivers:
       - {type: move, from: body.channel, to: 'attributes["windows.event.channel"]'}
       - {type: move, from: body.provider.name, to: 'attributes["windows.event.provider"]'}
       - {type: move, from: body.event_id.id, to: 'attributes["windows.event.id"]'}
+      # Windows cannot always look up the text of an event: its program is gone, or Windows itself lacks updates.
+      - type: add
+        field: body.message
+        value: 'EXPR(join(map(sort(keys(body.event_data)), (# startsWith "param" ? "" : # + ": ") + string(body.event_data[#])), "\n"))'
+        if: 'body.message == "" and any(values(body.event_data), # != "")'
       - {type: move, from: body.message, to: body, if: 'body.message != ""'}
 
 "@
@@ -895,6 +902,10 @@ if (require('node:worker_threads').isMainThread && !/[\\/](npm|npx|pnpm|yarn|cor
 '@)
     # The default also asks cloud providers for the server's details, and writes a warning to the app's log elsewhere.
     'OTEL_NODE_RESOURCE_DETECTORS=env,host,os,process'
+    # After a power cut Windows uses the same port numbers again, and where the old connection is still remembered the
+    # new one may get no answer. Windows gives up on it after 21 seconds. The default of 10 then leaves no time to try
+    # again, and the data is lost. The batches themselves end after 30.
+    'OTEL_EXPORTER_OTLP_TIMEOUT=30000'
     Join-Value 'NODE_OPTIONS' $Current "--require `"$($folder.Replace('\', '/'))/register.cjs`"" ' '
 }
 

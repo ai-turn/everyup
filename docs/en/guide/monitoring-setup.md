@@ -317,6 +317,10 @@ as a reason. If you create the exporters in Node.js code, use the packages that 
 `@opentelemetry/exporter-trace-otlp-proto`, not `@opentelemetry/exporter-trace-otlp-http`: the `-http` packages send JSON
 even with `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`.
 
+**Reboots and power cuts**: when an app cannot reach EveryUp, it tries again for a few seconds up to about half a minute and then drops that data. If
+the app starts before the network after a reboot, or a firewall on the way still remembers the connections from before a power cut, the requests and
+logs of the first few seconds can be missing. Once EveryUp can be reached, new data arrives without restarting the app.
+
 ### When the app already sends data elsewhere {#keep-existing}
 
 If you already use OpenTelemetry and want to keep the existing destination, add an EveryUp exporter
@@ -462,6 +466,8 @@ before and the [infrastructure connection](#linux-server) as they are.
   also reads the rest of a rotated file whose name ends in a number or a date, such as `app.log.1` or `app.log-20270101`. While EveryUp is
   unreachable, logs wait on the server and are sent later. A file that is rotated and compressed while the Collector is stopped cannot be
   read, so with `compress` in `logrotate`, use `delaycompress` too. With `copytruncate`, lines written at the moment the file is emptied can be missing.
+- **Windows events**: events that the Collector itself writes are not collected. Look at them [on the server](#windows-server). When Windows cannot find
+  the message of an event, only the values stored in the event are shown.
 - **Reboots and power cuts**: the Collector starts with the server and continues where it stopped. For systemd logs, the last lines of a service
   that stops later than the Collector during a shutdown can be missing. After a sudden power cut, a few seconds of file logs from just before
   the cut and just after the restart can be missing, and some of the last systemd logs or Windows events can arrive twice.
