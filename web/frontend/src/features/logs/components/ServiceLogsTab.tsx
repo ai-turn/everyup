@@ -342,7 +342,6 @@ function ServiceLogsPanel(props: Props) {
   const [activeTraceId, setActiveTraceId] = useState<string | null>(null);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [level, setLevel] = useState<LogLevel | ''>('');
   const [search, setSearch] = useState('');
   const [inputValue, setInputValue] = useState('');
   // Exact match on one structured attribute, set by clicking it on a row.
@@ -350,6 +349,8 @@ function ServiceLogsPanel(props: Props) {
   // One recurring error, set by following it from the logs page (?pattern=).
   const [searchParams, setSearchParams] = useLiveSearchParams();
   const pattern = searchParams.get('pattern') ?? undefined;
+  // 레벨도 주소에 둔다: 장애 화면이 오류 로그만 거른 목록을 연다(?level=error).
+  const level = LOG_LEVELS.find(({ value }) => value === searchParams.get('level'))?.value ?? '';
   const clearParam = (name: 'pattern' | 'traceId') => {
     setSearchParams(params => { params.delete(name); return params; }, { replace: true });
     setPage(1);
@@ -472,8 +473,8 @@ function ServiceLogsPanel(props: Props) {
   const hasConditions = !!(search || level || attrFilter || pattern || traceId || activeBucket !== null);
   // 필터 해제를 누르면 그 버튼이 사라진다. 포커스를 검색창으로 옮겨 다음 검색을 바로 이어 간다.
   const clearConditions = () => {
-    setSearch(''); setInputValue(''); setLevel(''); setAttrFilter(null); setPicked(null); setPage(1);
-    if (pattern || traceId) setSearchParams(params => { params.delete('pattern'); params.delete('traceId'); return params; }, { replace: true });
+    setSearch(''); setInputValue(''); setAttrFilter(null); setPicked(null); setPage(1);
+    if (pattern || traceId || level) setSearchParams(params => { ['pattern', 'traceId', 'level'].forEach(name => params.delete(name)); return params; }, { replace: true });
     searchRef.current?.focus();
   };
   // 칩을 눌러 필터 하나를 풀면 칩이 사라진다. 포커스를 검색창으로 옮긴다.
@@ -485,7 +486,10 @@ function ServiceLogsPanel(props: Props) {
     setPage(1);
   };
 
-  const pickLevel = (v: LogLevel | '') => { setLevel(v); setPage(1); };
+  const pickLevel = (v: LogLevel | '') => {
+    setSearchParams(params => { if (v) params.set('level', v); else params.delete('level'); return params; }, { replace: true });
+    setPage(1);
+  };
   return (
     <div className="space-y-heading">
       {/* Filters */}

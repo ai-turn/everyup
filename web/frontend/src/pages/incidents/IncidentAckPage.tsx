@@ -2,7 +2,7 @@ import { TimeRangePicker } from '../../components/common/TimeRangePicker';
 import type { ChartIncident } from '../../components/charts/incidentSpans';
 import { incidentRange } from '../../features/incidents/incidentRange';
 import { useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { CircleAlert, LoaderCircle } from 'lucide-react';
 import { ButtonLink, DetailMeta, EmptyState, LoadErrorBanner, PageHeader, StatusLight, withRange, type GlobalTimeRange } from '../../components/common';
@@ -10,11 +10,16 @@ import { STATUS_TEXT } from '../../components/common/statusTone';
 import { serverPath } from '../../features/servers/serverPaths';
 import { AckControl } from '../../features/incidents/AckControl';
 import { IncidentTimeline } from '../../features/incidents/IncidentTimeline';
+import { AgentServiceRequestTrends, DirectServiceRequestTrends } from '../../features/api-requests/ServiceRequestTrends';
+import { ApiErrorGroupTable } from '../../features/api-requests/ApiErrorGroupTable';
+import { RANGE_BUCKETS } from '../../features/api-requests/requestInsights';
+import { useRequestWindow } from '../../features/api-requests/useRequestQuery';
 import { InfraTrends } from '../../features/infrastructure/components/InfraTrends';
 import { MonitorResponseTimeChart } from '../../features/uptime/components/MonitorResponseTimeChart';
 import { useInfraMetrics } from '../../hooks/useInfra';
 import { useBreadcrumb } from '../../contexts/BreadcrumbContext';
 import { api, type IncidentView } from '../../services/api';
+import type { TraceTarget } from '../../features/traces/components/TracePanel';
 import { ApiError, getErrorMessage } from '../../utils/errors';
 import { ackLabel, breachLabel, incidentFacts, incidentTone } from '../../features/incidents/ackText';
 
@@ -90,15 +95,19 @@ function IncidentAckView({ id, ack }: { id: string; ack: boolean }) {
     </div>;
   }
   const { incident } = state;
-  // 업타임 장애는 모니터 화면이 확인 상태를 보인다. 거기로 보낸다.
-  if (incident.kind === 'outage' && (incident.ack || incident.resolvedAt)) return <Navigate to={incident.targetPath} replace />;
+  // 진행 중인 업타임 장애는 모니터 화면이 확인 상태를 보인다. 거기로 보낸다. 끝난 장애(복구 알림의 링크)는 이 화면에 그 기록이 있다.
+  if (incident.kind === 'outage' && incident.ack && !incident.resolvedAt) return <Navigate to={incident.targetPath} replace />;
 
   const open = !incident.resolvedAt;
   const chartRange = range ?? incidentRange(incident.startedAt, openedAt);
   const status = incidentTone(incident);
   const startTone = incidentTone({ severity: incident.severity }).tone;
   const facts = incidentFacts(incident);
-  const toHistory = incident.targetPath.startsWith('/alerts');
+  const source = requestSource(incident.targetPath);
+  // EveryUp을 설치한 서버 자신(`local`)은 서버 목록에 없어 갈 화면이 없다. 추세는 이 화면에 있다.
+  const target = incident.targetPath === '/infrastructure/local' ? null
+    : incident.targetPath.startsWith('/alerts') ? { to: incident.targetPath, label: '발송 이력 보기' }
+      : { to: withRange(incident.targetPath, chartRange), label: targetLabel(incident) };
   // 대상이 곧 서버(호스트의 자원 규칙)면 서버 행을 두지 않는다. 같은 이름이 제목과 속성에 두 번 나온다.
   const server = incident.serverId && incident.serverName && incident.serverName !== incident.targetName
     ? { label: '서버', value: <Link to={serverPath(incident.serverId)} className="link-underline">{incident.serverName}</Link> } : null;
@@ -123,13 +132,13 @@ function IncidentAckView({ id, ack }: { id: string; ack: boolean }) {
         actions={<>
           {open && !incident.ack && <span ref={setActionHost} className="contents" />}
           {/* 대상은 이 화면의 기간으로 연다: 장애에 맞춘 1시간이 대상의 기본 6시간으로 바뀌었다(2026-12-20). */}
-          <ButtonLink variant="secondary" to={toHistory ? incident.targetPath : withRange(incident.targetPath, chartRange)}>{toHistory ? '발송 이력 보기' : incident.kind === 'outage' ? '모니터 보기' : incident.targetPath.startsWith('/infrastructure/') ? '인프라 보기' : '앱 보기'}</ButtonLink>
+          {target && <ButtonLink variant="secondary" to={target.to}>{target.label}</ButtonLink>}
         </>}
       />
       {/* 알림 링크로 온 사람이 이 화면에서 언제부터 어떻게 나빠졌는지 본다: 모니터 상세와 같은 순서(이번 장애의 기록 → 추세)와 같은 컴포넌트다.
-          업타임 장애는 응답 시간(장애 구간 띠), 자원 규칙 위반은 그 호스트의 인프라 추세다. API 요청 규칙은 대상이 하나가 아니라 기록만 둔다. */}
+          업타임 장애는 응답 시간(장애 구간 띠), 자원 규칙 위반은 그 호스트의 인프라 추세, API 요청 규칙은 그 앱의 요청 추이와 오류 유형이다.
+          Docker Collector 전체가 대상인 API 요청 규칙은 앱이 하나가 아니라 기록만 둔다. */}
       <div className="space-y-section">
-        <IncidentTimeline incidentId={incident.id} reloadKey={incident.ack?.at ?? ''} startTone={startTone} hideRule={incident.kind === 'breach'} />
         {incident.kind === 'outage'
           ? <MonitorResponseTimeChart monitorId={incident.targetId} range={chartRange} onRangeChange={setRange} incidents={[{
               source: 'uptime', targetName: incident.targetName, targetPath: incident.targetPath, startedAt: incident.startedAt, endedAt: incident.resolvedAt, active: open,
@@ -140,9 +149,42 @@ function IncidentAckView({ id, ack }: { id: string; ack: boolean }) {
             id: incident.id, name: incident.targetName, startedAt: incident.startedAt, endedAt: incident.resolvedAt,
             label: breachLabel(incident.metric), tone: startTone === 'warn' ? 'attn' : 'crit',
           }} />}
+        {source && <RequestEvidence source={source} path={incident.targetPath} range={chartRange} incident={{
+          id: incident.id, name: incident.targetName, startedAt: incident.startedAt, endedAt: incident.resolvedAt,
+          label: breachLabel(incident.metric), tone: startTone === 'warn' ? 'attn' : 'crit',
+        }} />}
+        <IncidentTimeline incidentId={incident.id} reloadKey={incident.ack?.at ?? ''} startTone={startTone} hideRule={incident.kind === 'breach'} />
       </div>
     </div>
   );
+}
+
+function targetLabel({ kind, targetPath }: IncidentView): string {
+  if (kind === 'outage') return '모니터 보기';
+  if (targetPath.startsWith('/infrastructure/')) return '인프라 보기';
+  return targetPath.startsWith('/servers/') ? 'API 요청 보기' : '앱 보기'; // Docker Collector 전체가 대상이면 서버의 API 요청 탭이다
+}
+
+/** API 요청 규칙 위반의 대상 주소(`/api/:id`, `/services/:agent/:key?tab=requests`)에서 조회할 앱이나 컨테이너. 그 밖의 주소는 없다. */
+function requestSource(path: string): TraceTarget | null {
+  const { pathname, searchParams } = new URL(path, 'http://x');
+  const [, kind, id, key] = pathname.split('/').map(decodeURIComponent);
+  if (kind === 'api' && id) return { kind: 'direct', observedServiceId: id };
+  return kind === 'services' && id && key && searchParams.get('tab') === 'requests' ? { kind: 'agent', agentId: id, serviceKey: key } : null;
+}
+
+/** 요청 추이(위반한 때의 띠)와 오류 유형. 앱의 API 요청 탭과 같은 컴포넌트이고, 오류 유형을 누르면 그 오류로 거른 탭이 열린다. */
+function RequestEvidence({ source, path, range, incident }: { source: TraceTarget; path: string; range: GlobalTimeRange; incident: ChartIncident }) {
+  const navigate = useNavigate();
+  const window = useRequestWindow(range, 0);
+  const shared = { range, window, incidents: [incident] };
+  return <>
+    {source.kind === 'direct'
+      ? <DirectServiceRequestTrends observedServiceId={source.observedServiceId} {...shared} />
+      : <AgentServiceRequestTrends agentId={source.agentId} serviceKey={source.serviceKey} {...shared} />}
+    <ApiErrorGroupTable source={source} window={window} series={window} bucketMins={RANGE_BUCKETS[range]} refreshKey={0}
+      onSelect={(group) => { if (group) navigate(`${withRange(path, range)}&${new URLSearchParams({ method: group.method, pathTemplate: group.path, status: String(group.statusCode), errorMessage: group.message })}`); }} />
+  </>;
 }
 
 function HostTrends({ hostId, range, onRangeChange, incident }: {

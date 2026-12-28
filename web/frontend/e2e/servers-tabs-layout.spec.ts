@@ -106,6 +106,11 @@ test.describe('at 1440x1000', () => {
     await expect(page).toHaveURL(/[?&]range=24h/);
     await page.reload();
     await expect(panel(page).getByRole('button', { name: '24시간', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    // 고른 기간은 기간이 없는 탭을 거쳐도 남는다.
+    await tablist(page).getByRole('tab', { name: /^업타임/ }).click();
+    await tablist(page).getByRole('tab', { name: /^로그/ }).click();
+    await expect(page).toHaveURL(/\/logs\?.*range=24h/);
+    await expect(panel(page).getByRole('button', { name: '24시간', exact: true })).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('the server logs tab calls its targets apps', async ({ page }) => {

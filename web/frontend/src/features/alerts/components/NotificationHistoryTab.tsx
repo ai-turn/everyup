@@ -149,7 +149,7 @@ function historyTarget(item: NotificationHistory, rules: AlertRule[], names: Tar
   return name ?? <RuleTargetLink rule={rule} names={names} />;
 }
 
-/** 이 알림을 만든 장애·규칙 위반의 화면. 행 전체가 여기로 간다. 복구·확인 알림과 시스템 알림은 없다. */
+/** 이 알림을 만든 장애·규칙 위반의 화면. 행 전체가 여기로 간다. 복구·확인 알림도 그 장애로 간다. 장애가 없는 알림(로그, 시스템)은 없다. */
 const incidentPath = (item: NotificationHistory) => item.incidentId ? `/incidents/${encodeURIComponent(item.incidentId)}` : null;
 
 type HistoryGroup = { key: string; label: string; items: SentAlert[] };

@@ -6,6 +6,7 @@ import {
   legacyAgentPath, legacyAppPath, legacyContainerPath, legacyEnvironmentsPath, legacyServerTabPath, monitorPath, serverPath, SERVERS_PATH,
   withLegacyLocation, type ServerCapability,
 } from '../../features/servers/serverPaths';
+import { alertRange } from '../../features/incidents/incidentRange';
 import { api } from '../../services/api';
 import { ApiError, getErrorMessage } from '../../utils/errors';
 import { CircleAlert, LoaderCircle, SearchX } from 'lucide-react';
@@ -27,7 +28,8 @@ const LOOKUPS: LegacyLookups = {
  */
 export function LegacyTargetRedirect({ kind }: { kind: ServerCapability }) {
   const { id = '' } = useParams<{ id: string }>();
-  const { search, hash } = useLocation();
+  const { search: linked, hash } = useLocation();
+  const search = alertRange(linked);
   const navigate = useNavigate();
   const [result, setResult] = useState<'missing' | { error: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -119,7 +121,7 @@ export function LegacyEnvironmentsRedirect() {
 export function LegacyContainerRedirect() {
   const { agentId = '' } = useParams<{ agentId: string }>();
   const { pathname, search, hash, state } = useLocation();
-  return <Navigate to={`${legacyContainerPath(agentId, pathname)}${search}${hash}`} replace state={state} />;
+  return <Navigate to={`${legacyContainerPath(agentId, pathname)}${alertRange(search)}${hash}`} replace state={state} />;
 }
 
 /**

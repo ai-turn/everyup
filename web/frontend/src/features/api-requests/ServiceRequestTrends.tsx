@@ -1,4 +1,4 @@
-import { incidentBands, incidentSpans } from '../../components/charts/incidentSpans';
+import { incidentBands, incidentSpans, type ChartIncident } from '../../components/charts/incidentSpans';
 import { useEffect, useId, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
 // recharts는 차트가 첫 화면인 상세 페이지의 라우트 lazy 청크(App.tsx)에만 들어간다. 목록·개요는 받지 않는다.
 // 여기서 한 번 더 쪼개면 페이지 청크 → recharts 청크로 내려받기가 직렬이 될 뿐이다.
@@ -20,7 +20,7 @@ import { getErrorMessage } from '../../utils/errors';
 import { formatClock, withUnit } from '../../utils/incidentFormat';
 import { deployEvent } from '../docker/containerValues';
 import { useRequestWindow, type RequestWindow } from './useRequestQuery';
-import { RANGE_BUCKETS, RANGE_LABEL, errorRateFigure, errorRateText, fewRequestsText, type RequestIncident } from './requestInsights';
+import { RANGE_BUCKETS, RANGE_LABEL, errorRateFigure, errorRateText, fewRequestsText } from './requestInsights';
 import { agentSummary, directSummary, type SummaryFetch } from './recentRequestStatus';
 import { RecentRequestStrip } from './RecentRequests';
 
@@ -69,8 +69,8 @@ interface SharedProps {
   window?: RequestWindow;
   /** 요청이 하나도 없을 때 그린다. 없으면 아무것도 그리지 않는다(아래 요청 목록이 빈 상태를 맡는 화면). */
   empty?: ReactNode;
-  /** 같은 서버의 업타임 장애. 차트에 띠로 그려 요청 오류와 같은 축에서 보인다. */
-  incidents?: RequestIncident[];
+  /** 같은 서버의 업타임 장애나 이 앱의 규칙 위반. 차트에 띠로 그려 요청 오류와 같은 축에서 보인다. */
+  incidents?: ChartIncident[];
   /** 차트에서 고른 구간의 시작(epoch ms). 아래 목록이 이 구간으로 좁아진다. */
   selectedAt?: number;
   onSelectBucket?: (at: number | undefined) => void;
