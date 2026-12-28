@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 // 스크롤바는 기본으로 생기지 않는다(DESIGN.md §3.9). 주요 화면을 1280px에서, 대표 화면을 390px에서 열고
-// 1) 문서가 가로로 넘치지 않는지, 2) 스크롤하도록 표시하지 않은 요소(data-scroll-x / data-scroll-y)가 넘쳐 스크롤되지 않는지 본다.
+// 1) 문서가 가로로 넘치지 않는지, 2) 스크롤하도록 표시하지 않은 요소(data-scroll-x / data-scroll-y)가 넘쳐 스크롤되지 않는지, 3) 1280px에서 늦게 온 내용이 화면을 밀어내지 않는지 본다.
 // 서버 구성은 src/mocks/SCENARIOS.md의 "Demo servers" 표를 따른다.
 const EDGE = 'server_mock_edge_host_01';
 const ROUTES = [
@@ -376,6 +376,25 @@ async function expectRowStates(page: Page, route: string) {
   }
 }
 
+type Shifts = { score: number; moved: string[] };
+
+/** 화면이 열리는 동안의 이동(layout-shift)을 모은다. 화면을 열기 전에 한 번 단다. */
+function recordShifts(page: Page) {
+  return page.addInitScript(() => {
+    const shifts: Shifts = { score: 0, moved: [] };
+    Object.assign(window, { __shifts: shifts });
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as (PerformanceEntry & { value: number; sources: { node: Node | null; previousRect: DOMRect; currentRect: DOMRect }[] })[]) {
+        shifts.score += entry.value;
+        for (const { node, previousRect, currentRect } of entry.sources) {
+          const el = node instanceof Element ? node : node?.parentElement;
+          shifts.moved.push(`${entry.value.toFixed(3)} ${el?.tagName.toLowerCase()}.${String(el?.className).slice(0, 60)}: y ${previousRect.y}→${currentRect.y}, height ${previousRect.height}→${currentRect.height}`);
+        }
+      }
+    }).observe({ type: 'layout-shift', buffered: true });
+  });
+}
+
 async function expectNoOverflow(page: Page, route: string) {
   await page.goto(route);
   // 데이터가 그려진 뒤에 잰다: 제목이 있고, 불러오는 중인 자리(뼈대 SkeletonBase·aria-busy)가 없다.
@@ -388,8 +407,12 @@ async function expectNoOverflow(page: Page, route: string) {
 test.describe(`${DESKTOP.width}px`, () => {
   test.use({ viewport: DESKTOP, colorScheme: 'light' });
   for (const route of ROUTES) {
-    test(`${route} has no unplanned scrollbar and aligned rows`, async ({ page }) => {
+    test(`${route} has no unplanned scrollbar, layout shift or misaligned rows`, async ({ page }) => {
+      await recordShifts(page);
       await expectNoOverflow(page, route);
+      // 뼈대가 다 불러온 화면과 같은 자리다(DESIGN.md §4.4). 창 크기를 바꾸기 전에 잰다. 0.1은 Core Web Vitals의 '좋음' 기준이다.
+      const shifts = await page.evaluate(() => (window as unknown as { __shifts: Shifts }).__shifts);
+      expect(shifts.score, `${route} layout shift\n${shifts.moved.join('\n')}`).toBeLessThanOrEqual(0.1);
       await expectAlignedRows(page, route);
       if (ROW_STATES.has(route)) await expectRowStates(page, route);
     });
