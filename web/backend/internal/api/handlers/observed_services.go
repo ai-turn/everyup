@@ -361,7 +361,7 @@ func directApiRequestFilter(c *fiber.Ctx) *models.ApiRequestFilter {
 	if offset < 0 {
 		offset = 0
 	}
-	filter := &models.ApiRequestFilter{
+	filter := models.ApiRequestFilter{
 		ServiceID:  c.Params("id"),
 		Search:     c.Query("search"),
 		ErrorsOnly: c.Query("errorsOnly") == "true",
@@ -377,17 +377,7 @@ func directApiRequestFilter(c *fiber.Ctx) *models.ApiRequestFilter {
 	}
 	filter.MinStatus, _ = strconv.Atoi(c.Query("minStatus", "0"))
 	filter.MaxStatus, _ = strconv.Atoi(c.Query("maxStatus", "0"))
-	if from := c.Query("from"); from != "" {
-		if parsed, err := time.Parse(time.RFC3339, from); err == nil {
-			filter.From = parsed
-		}
-	}
-	if to := c.Query("to"); to != "" {
-		if parsed, err := time.Parse(time.RFC3339, to); err == nil {
-			filter.To = parsed
-		}
-	}
-	return filter
+	return requestWindowFilter(c, filter)
 }
 
 func (h *ObservedServiceHandler) GetRequests(c *fiber.Ctx) error {

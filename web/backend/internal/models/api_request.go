@@ -52,17 +52,13 @@ type ApiRequestStats struct {
 	Buckets []ApiRequestStatBucket `json:"buckets"`
 }
 
-// ApiRequestStatusSummary aggregates status-code classes over a window plus
-// the most frequent 5xx endpoint (empty fields when the window has no 5xx).
+// ApiRequestStatusSummary aggregates status-code classes over a window.
 type ApiRequestStatusSummary struct {
-	Count2xx     int    `json:"count2xx"`
-	Count3xx     int    `json:"count3xx"`
-	Count4xx     int    `json:"count4xx"`
-	Count5xx     int    `json:"count5xx"`
-	CountOther   int    `json:"countOther"` // 1xx / unknown status
-	Top5xxMethod string `json:"top5xxMethod,omitempty"`
-	Top5xxPath   string `json:"top5xxPath,omitempty"`
-	Top5xxCount  int    `json:"top5xxCount,omitempty"`
+	Count2xx   int `json:"count2xx"`
+	Count3xx   int `json:"count3xx"`
+	Count4xx   int `json:"count4xx"`
+	Count5xx   int `json:"count5xx"`
+	CountOther int `json:"countOther"` // 1xx / unknown status
 	// Same definitions as the trends chart (WindowStats): errors are 5xx or an
 	// OTel ERROR status, p95 covers only requests with a known duration.
 	ErrorCount int `json:"errorCount"`
@@ -105,9 +101,12 @@ type ApiEndpointStat struct {
 	Series []ApiEndpointPoint `json:"series,omitempty"`
 }
 
-// ApiEndpointStats is every endpoint of a window.
+// ApiEndpointStats is the first endpoints of a window, and all of them added up.
 type ApiEndpointStats struct {
-	Endpoints []ApiEndpointStat `json:"endpoints"`
+	Endpoints  []ApiEndpointStat `json:"endpoints"`
+	Total      int               `json:"total"` // how many endpoints
+	Count      int               `json:"count"` // requests of all of them
+	ErrorCount int               `json:"errorCount"`
 }
 
 // ApiRequestErrorGroup is one "same failure" bucket: an endpoint failing with the
@@ -130,9 +129,13 @@ type ApiRequestErrorPoint struct {
 	Count int       `json:"count"`
 }
 
-// ApiRequestErrorGroups is every kind of failure in a window.
+// ApiRequestErrorGroups is the first kinds of failure of a window, and all of them added up.
 type ApiRequestErrorGroups struct {
-	Groups []ApiRequestErrorGroup `json:"groups"`
+	Groups    []ApiRequestErrorGroup `json:"groups"`
+	Total     int                    `json:"total"` // how many kinds
+	Count5xx  int                    `json:"count5xx"`
+	Count4xx  int                    `json:"count4xx"`
+	CountOtel int                    `json:"countOtel"` // answered below 400, but recorded as an error
 }
 
 // ApiRequestFilter holds query parameters for listing captured requests.
@@ -149,8 +152,11 @@ type ApiRequestFilter struct {
 	ErrorsOnly  bool
 	From        time.Time
 	To          time.Time
-	Limit       int
-	Offset      int
+	// The window of the per-bucket trends, when it is wider than the one counted.
+	SeriesFrom time.Time
+	SeriesTo   time.Time
+	Limit      int
+	Offset     int
 
 	// Exact endpoint match: path_template, or path when the template is empty.
 	PathTemplate string

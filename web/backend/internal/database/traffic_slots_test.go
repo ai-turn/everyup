@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -133,6 +135,105 @@ func TestTrafficCountsOfManyRows(t *testing.T) {
 				t.Errorf("histogram has %d logs, want %d", lines, exact.Count)
 			}
 		})
+	}
+}
+
+// An app with more groups than one answer has: half of its requests are 404s on paths seen once, and its
+// failures have 250 messages. The first 200 are the right ones with the right counts, the totals count
+// every group, and a picked bucket has its own first groups.
+func TestRequestGroupsBeyondTheLimit(t *testing.T) {
+	if err := Connect(filepath.Join(t.TempDir(), "v.db")); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { Close() })
+	const n = 20000
+	to := time.Now().UTC().Truncate(slotLength).Add(-20 * time.Minute)
+	from, burst := to.Add(-3*time.Hour), to.Add(-time.Hour)
+	if _, err := DB.Exec(`WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < ? - 1)
+		INSERT INTO api_requests (service_id, agent_id, service_name, request_id, method, path, path_template, status_code, is_error, duration_ms, error, created_at)
+		SELECT 'wide', '', '', '', 'GET', '', CASE WHEN i % 2 = 0 THEN '/bot/' || i ELSE '/orders/' || (i % 20) END,
+			CASE WHEN i % 2 = 0 THEN 404 WHEN i % 10 = 1 THEN 500 ELSE 200 END, i % 10 = 1, 1 + i % 900,
+			CASE WHEN i % 10 = 1 THEN 'order ' || (i / 10 % 250) ELSE '' END,
+			strftime('%Y-%m-%d %H:%M:%f', (? + i * 540) / 1000.0, 'unixepoch') || ' +0000 UTC' FROM n`, n, from.UnixMilli()); err != nil {
+		t.Fatal(err)
+	}
+	repo := NewApiRequestRepository()
+	var late []models.ApiRequest
+	for i := range 4 {
+		late = append(late, models.ApiRequest{ServiceID: "wide", Method: "POST", PathTemplate: "/pay", StatusCode: 502, IsError: true, DurationMs: 7, Error: "only here", CreatedAt: burst.Add(time.Duration(i+1) * time.Second)})
+	}
+	if _, err := repo.CreateBatch(late); err != nil {
+		t.Fatal(err)
+	}
+
+	filter := &models.ApiRequestFilter{ServiceID: "wide", From: from, To: to}
+	var want []string
+	rows, err := DB.Query(`SELECT status_code || ' ' || path_template || ' ' || error || ' ' || COUNT(*) FROM api_requests WHERE status_code >= 400
+		GROUP BY status_code, path_template, error ORDER BY status_code >= 500 DESC, COUNT(*) DESC, MAX(created_at) DESC LIMIT 200`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for rows.Next() {
+		var s string
+		if err := rows.Scan(&s); err != nil {
+			t.Fatal(err)
+		}
+		want = append(want, s)
+	}
+	rows.Close()
+
+	defer func(n int) { maxParts = n }(maxParts)
+	var firstErrors models.ApiRequestErrorGroups
+	var firstEndpoints models.ApiEndpointStats
+	for _, pass := range []struct {
+		name  string
+		parts int
+	}{{"counted", maxParts}, {"kept", maxParts}, {"in rounds", 5000}} {
+		maxParts = pass.parts
+		groups, err := repo.ErrorGroups(filter, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		endpoints, err := repo.EndpointStats(filter, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if pass.name == "counted" {
+			firstErrors, firstEndpoints = groups, endpoints
+		} else if !reflect.DeepEqual(groups, firstErrors) || !reflect.DeepEqual(endpoints, firstEndpoints) {
+			t.Errorf("%s: other groups than when counted", pass.name)
+		}
+	}
+	var got []string
+	for _, g := range firstErrors.Groups {
+		got = append(got, fmt.Sprint(g.StatusCode, " ", g.Path, " ", g.Message, " ", g.Count))
+		for _, p := range g.Series {
+			g.Count -= p.Count
+		}
+		if g.Count != 0 {
+			t.Errorf("trend of %s misses %d", g.Message, g.Count)
+		}
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("error groups = %v, want %v", got, want)
+	}
+	if e := firstErrors; e.Total != n/2+250+1 || e.Count5xx != n/10+4 || e.Count4xx != n/2 || e.CountOtel != 0 {
+		t.Errorf("error totals = %d groups, %d 5xx, %d 4xx, %d OTel", e.Total, e.Count5xx, e.Count4xx, e.CountOtel)
+	}
+	if e := firstEndpoints; len(e.Endpoints) != 200 || e.Total != n/2+10+1 || e.Count != n+4 || e.ErrorCount != n/10+4 {
+		t.Errorf("endpoint totals = %d of %d endpoints, %d requests, %d errors", len(e.Endpoints), e.Total, e.Count, e.ErrorCount)
+	}
+
+	// Four failures are too few for the first 200 of three hours, but the most of their ten minutes.
+	picked, err := repo.ErrorGroups(&models.ApiRequestFilter{ServiceID: "wide", From: burst, To: burst.Add(10*time.Minute - time.Millisecond), SeriesFrom: from, SeriesTo: to}, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.ContainsFunc(firstErrors.Groups, func(g models.ApiRequestErrorGroup) bool { return g.Message == "only here" }) || picked.Groups[0].Message != "only here" || picked.Groups[0].Count != 4 {
+		t.Errorf("picked bucket starts with %+v", picked.Groups[0])
+	}
+	if other := picked.Groups[1]; len(other.Series) < 2 || other.Count >= 8 {
+		t.Errorf("want the bucket's count and the whole window's trend, got %+v", other)
 	}
 }
 

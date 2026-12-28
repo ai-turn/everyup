@@ -1,12 +1,18 @@
 package database
 
 import (
+	"bytes"
+	"cmp"
 	"context"
+	"crypto/sha256"
 	"database/sql"
-	"encoding/json"
+	"encoding/binary"
+	"encoding/gob"
 	"log"
+	"math"
 	"math/bits"
-	"sort"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -217,17 +223,21 @@ func countSlot[P any](scope trafficScope, start time.Time, count countFunc[P]) (
 	if err != nil && err != sql.ErrNoRows {
 		return piece, 0, err
 	}
-	if err == nil && keptRows == rows && keptSum == idSum && json.Unmarshal(data, &piece) == nil {
-		return piece, rows, nil
+	if err == nil && keptRows == rows && keptSum == idSum {
+		var kept P // apart: a failed decode may leave half a piece
+		if gob.NewDecoder(bytes.NewReader(data)).Decode(&kept) == nil {
+			return kept, rows, nil
+		}
 	}
 	if piece, rows, idSum, err = count(where, args, true); err != nil {
 		return piece, 0, err
 	}
-	if data, err = json.Marshal(piece); err != nil {
+	var encoded bytes.Buffer
+	if err := gob.NewEncoder(&encoded).Encode(piece); err != nil {
 		return piece, 0, err
 	}
 	if _, err := DB.Exec(`INSERT OR REPLACE INTO traffic_slots VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		scope.source, scope.serviceID, scope.agentID, scope.serviceName, start.Unix(), rows, idSum, data); err != nil {
+		scope.source, scope.serviceID, scope.agentID, scope.serviceName, start.Unix(), rows, idSum, encoded.Bytes()); err != nil {
 		log.Printf("Failed to keep counted %s: %v", scope.source, err) // the counts themselves are right
 	}
 	return piece, rows, nil
@@ -326,29 +336,33 @@ func deleteSlotsBefore(source string, cutoff time.Time) error {
 	return err
 }
 
-// requestPiece is the requests of a stretch of time, by endpoint, and its failures by kind.
+// requestPiece is the requests of a stretch of time: all together, and the part of each endpoint and of
+// each kind of failure (one endpoint failing with the same status and message).
 type requestPiece struct {
-	Endpoints []endpointPiece `json:"e"`
-	Errors    []errorPiece    `json:"x,omitempty"`
+	Count, Errors int
+	Classes       [4]int  // 2xx to 5xx
+	Durations     []int32 // a duration in ms, then how many requests took it; and so on
+	Endpoints     []groupPart
+	Failures      []groupPart
 }
 
-type endpointPiece struct {
-	Method    string `json:"m"`
-	Path      string `json:"p"`
-	Count     int    `json:"n"`
-	Errors    int    `json:"f,omitempty"`
-	Classes   [4]int `json:"c"`           // 2xx to 5xx
-	Durations []int  `json:"d,omitempty"` // a duration in ms, then how many requests took it; and so on
+// groupPart is what one group has in a piece. It has no text: every path a bot tries and every message
+// with a number in it is a group of its own, so a slot may hold as many groups as rows. The text of the
+// few that are shown is read from the group's rows.
+type groupPart struct {
+	Key         uint64 // hash of the group's text
+	First, Last int64  // row ids
+	LastAt      int64  // unix ms; failures only
+	Count       int32
+	Errors      int32
+	Client      int32 // 4xx
+	Server      int32 // 5xx
+	Durations   []int32
 }
 
-type errorPiece struct {
-	Method  string    `json:"m"`
-	Path    string    `json:"p"`
-	Status  int       `json:"s"`
-	Message string    `json:"t,omitempty"`
-	Count   int       `json:"n"`
-	First   time.Time `json:"a"`
-	Last    time.Time `json:"z"`
+func groupKey(text ...string) uint64 {
+	sum := sha256.Sum256([]byte(strings.Join(text, "\x00")))
+	return binary.LittleEndian.Uint64(sum[:])
 }
 
 // countRequests is the countFunc of api_requests.
@@ -362,12 +376,13 @@ func countRequests(where string, args []any, coarse bool) (piece requestPiece, c
 	}
 	defer rows.Close()
 	type endpointKey struct{ method, path string }
-	type errorKey struct {
+	type failureKey struct {
 		endpointKey
 		status  int
 		message string
 	}
-	endpoints, failures, took := map[endpointKey]int{}, map[errorKey]int{}, []durationCounts{}
+	endpoints, failures := map[endpointKey]int{}, map[failureKey]int{}
+	all, took := map[int32]int32{}, []map[int32]int32{}
 	for rows.Next() {
 		var (
 			id               int64
@@ -385,22 +400,23 @@ func countRequests(where string, args []any, coarse bool) (piece requestPiece, c
 		if !ok {
 			i = len(piece.Endpoints)
 			endpoints[key] = i
-			piece.Endpoints = append(piece.Endpoints, endpointPiece{Method: key.method, Path: key.path})
-			took = append(took, durationCounts{})
+			piece.Endpoints = append(piece.Endpoints, groupPart{Key: groupKey(key.method, key.path), First: id})
+			took = append(took, map[int32]int32{})
 		}
-		e := &piece.Endpoints[i]
-		e.Count++
+		piece.Endpoints[i].add(id, status, isError)
 		if isError {
-			e.Errors++
+			piece.Errors++
 		}
-		if class := status/100 - 2; class >= 0 && class < len(e.Classes) {
-			e.Classes[class]++
+		if class := status/100 - 2; class >= 0 && class < len(piece.Classes) {
+			piece.Classes[class]++
 		}
 		if duration > 0 {
 			if coarse {
 				duration = roundDuration(duration)
 			}
-			took[i][duration]++
+			ms := int32(min(duration, math.MaxInt32))
+			took[i][ms]++
+			all[ms]++
 		}
 		if !at.Valid {
 			continue
@@ -409,22 +425,172 @@ func countRequests(where string, args []any, coarse bool) (piece requestPiece, c
 		if err != nil {
 			return piece, 0, 0, err
 		}
-		failure := errorKey{key, status, message.String}
+		failure := failureKey{key, status, message.String}
 		i, ok = failures[failure]
 		if !ok {
-			i = len(piece.Errors)
+			i = len(piece.Failures)
 			failures[failure] = i
-			piece.Errors = append(piece.Errors, errorPiece{Method: key.method, Path: key.path, Status: status, Message: message.String, First: created})
+			piece.Failures = append(piece.Failures, groupPart{Key: groupKey(key.method, key.path, strconv.Itoa(status), message.String), First: id})
 		}
-		piece.Errors[i].Count++
-		piece.Errors[i].Last = created
+		piece.Failures[i].add(id, status, isError)
+		piece.Failures[i].LastAt = created.UnixMilli()
 	}
+	piece.Count, piece.Durations = int(count), durationPairs(all)
 	for i, durations := range took {
-		for ms, n := range durations {
-			piece.Endpoints[i].Durations = append(piece.Endpoints[i].Durations, ms, n)
-		}
+		piece.Endpoints[i].Durations = durationPairs(durations)
 	}
 	return piece, count, idSum, rows.Err()
+}
+
+func (p *groupPart) add(id int64, status int, isError bool) {
+	p.Last = id
+	p.Count++
+	if isError {
+		p.Errors++
+	}
+	if status >= 500 {
+		p.Server++
+	} else if status >= 400 {
+		p.Client++
+	}
+}
+
+func durationPairs(counts map[int32]int32) []int32 {
+	pairs := make([]int32, 0, 2*len(counts))
+	for ms, n := range counts {
+		pairs = append(pairs, ms, n)
+	}
+	return pairs
+}
+
+// requestGroup is an endpoint or a kind of failure over a whole window.
+type requestGroup struct {
+	groupPart
+	percentiles []int // 50, 95, 99
+	timed       int
+	parts       []timedPart
+}
+
+type timedPart struct {
+	groupPart
+	at int64 // unix seconds of the bucket's start
+}
+
+// maxParts is how many parts of groups are held at a time, some 80 bytes each. A test lowers it.
+var maxParts = 1 << 18
+
+// requestGroups returns the first n groups in the order of before and, in all, every group added up:
+// all.Count is their requests and total their number. before must not leave two groups equal.
+//
+// Whatever the number of groups, all of them are counted and memory stays bounded: only the first n are
+// kept, and when a window has too many parts to hold, it is gone through again for each range of keys.
+func requestGroups(scope trafficScope, from, to time.Time, bucket time.Duration, n int, partsOf func(*requestPiece) []groupPart, before func(a, b *requestGroup) bool) (top []requestGroup, all groupPart, total int, err error) {
+	var held []timedPart
+	for low, high := uint64(0), uint64(0); high < math.MaxUint64; low = high + 1 {
+		held, high = held[:0], math.MaxUint64
+		if err := walkTraffic(scope, from, to, bucket, countRequests, func(at time.Time, pieces []requestPiece) {
+			for i := range pieces {
+				for _, part := range partsOf(&pieces[i]) {
+					if part.Key < low || part.Key > high {
+						continue
+					}
+					held = append(held, timedPart{part, at.Unix()})
+					if len(held) <= maxParts {
+						continue
+					}
+					sortParts(held) // the upper half waits for the next round
+					high = held[len(held)/2].Key
+					end := len(held)/2 + 1
+					for end < len(held) && held[end].Key == high {
+						end++
+					}
+					clear(held[end:])
+					held = held[:end]
+				}
+			}
+		}); err != nil {
+			return nil, all, 0, err
+		}
+		sortParts(held)
+		for rest := held; len(rest) > 0; {
+			end := 1
+			for end < len(rest) && rest[end].Key == rest[0].Key {
+				end++
+			}
+			group := sumParts(rest[:end])
+			rest = rest[end:]
+			total++
+			all.Count += group.Count
+			all.Errors += group.Errors
+			all.Client += group.Client
+			all.Server += group.Server
+			i, _ := slices.BinarySearchFunc(top, &group, func(a requestGroup, b *requestGroup) int {
+				if before(&a, b) {
+					return -1
+				}
+				return 1
+			})
+			if i < n {
+				group.parts = slices.Clone(group.parts)
+				top = slices.Insert(top, i, group)
+				top = top[:min(n, len(top))]
+			}
+		}
+	}
+	return top, all, total, nil
+}
+
+func sortParts(parts []timedPart) {
+	slices.SortFunc(parts, func(a, b timedPart) int {
+		return cmp.Or(cmp.Compare(a.Key, b.Key), cmp.Compare(a.at, b.at), cmp.Compare(a.LastAt, b.LastAt))
+	})
+}
+
+// sumParts adds up the parts of one group, oldest first.
+func sumParts(parts []timedPart) requestGroup {
+	group := requestGroup{groupPart: parts[0].groupPart, parts: parts}
+	took := make([][]int32, 0, len(parts))
+	took = append(took, group.Durations)
+	for _, part := range parts[1:] {
+		group.Count += part.Count
+		group.Errors += part.Errors
+		group.Client += part.Client
+		group.Server += part.Server
+		group.Last, group.LastAt = part.Last, part.LastAt
+		took = append(took, part.Durations)
+	}
+	group.Durations = nil
+	group.percentiles, group.timed = percentiles(took, 50, 95, 99)
+	return group
+}
+
+// withParts replaces the groups' parts with those of another window.
+func withParts(groups []requestGroup, scope trafficScope, from, to time.Time, bucket time.Duration, partsOf func(*requestPiece) []groupPart) error {
+	index := map[uint64]int{}
+	for i := range groups {
+		index[groups[i].Key], groups[i].parts = i, nil
+	}
+	return walkTraffic(scope, from, to, bucket, countRequests, func(at time.Time, pieces []requestPiece) {
+		for i := range pieces {
+			for _, part := range partsOf(&pieces[i]) {
+				if g, ok := index[part.Key]; ok {
+					groups[g].parts = append(groups[g].parts, timedPart{part, at.Unix()})
+				}
+			}
+		}
+	})
+}
+
+// buckets calls visit with the sum of each bucket the group has parts in, oldest first.
+func (g *requestGroup) buckets(visit func(at time.Time, sum requestGroup)) {
+	for parts := g.parts; len(parts) > 0; {
+		end := 1
+		for end < len(parts) && parts[end].at == parts[0].at {
+			end++
+		}
+		visit(time.Unix(parts[0].at, 0).UTC(), sumParts(parts[:end]))
+		parts = parts[end:]
+	}
 }
 
 // roundDuration keeps six significant bits, so a kept slot has few different durations and none is
@@ -437,43 +603,28 @@ func roundDuration(ms int) int {
 	return ms>>shift<<shift + 1<<(shift-1)
 }
 
-// durationCounts is how many requests took each duration (ms).
-type durationCounts map[int]int
-
-func (d durationCounts) add(pairs []int) {
-	for i := 0; i+1 < len(pairs); i += 2 {
-		d[pairs[i]] += pairs[i+1]
+// percentiles returns the nearest-rank percentiles of the durations together, ps ascending, and how many
+// requests were timed. All are 0 without any.
+func percentiles(took [][]int32, ps ...int) (out []int, timed int) {
+	out = make([]int, len(ps))
+	type pair struct{ ms, n int32 }
+	var pairs []pair
+	for _, durations := range took {
+		for i := 0; i+1 < len(durations); i += 2 {
+			pairs = append(pairs, pair{durations[i], durations[i+1]})
+			timed += int(durations[i+1])
+		}
 	}
-}
-
-func (d durationCounts) total() (n int) {
-	for _, count := range d {
-		n += count
-	}
-	return n
-}
-
-// percentiles returns the nearest-rank percentiles, ps ascending. All are 0 without requests.
-func (d durationCounts) percentiles(ps ...int) []int {
-	out := make([]int, len(ps))
-	total := d.total()
-	if total == 0 {
-		return out
-	}
-	values := make([]int, 0, len(d))
-	for ms := range d {
-		values = append(values, ms)
-	}
-	sort.Ints(values)
+	slices.SortFunc(pairs, func(a, b pair) int { return cmp.Compare(a.ms, b.ms) })
 	seen, i := 0, 0
-	for _, ms := range values {
-		seen += d[ms]
-		for i < len(ps) && seen*100 >= ps[i]*total {
-			out[i] = ms
+	for _, p := range pairs {
+		seen += int(p.n)
+		for i < len(ps) && seen*100 >= ps[i]*timed {
+			out[i] = int(p.ms)
 			i++
 		}
 	}
-	return out
+	return out, timed
 }
 
 // logPiece is how many logs of each level a stretch of time has.

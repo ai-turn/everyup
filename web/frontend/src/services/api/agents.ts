@@ -1,4 +1,4 @@
-import { metricQueryString, type MetricQuery, type MetricQueryResult } from './telemetry';
+import { metricQueryString, requestGroupQuery, type MetricQuery, type MetricQueryResult, type RequestGroupParams } from './telemetry';
 import type { LogEntry, ApiRequest, LogHistogramBucket } from './services';
 import type { DirectApiRequestQuery } from './observedServices';
 import type {
@@ -311,18 +311,12 @@ export const agentsApi = {
     if (params?.errorMessage !== undefined) p.set('errorMessage', params.errorMessage);
     return request<{ data: ApiRequest[]; total: number }>(`/agents/${agentId}/services/${encodeURIComponent(key)}/requests?${p}`);
   },
-  getAgentServiceRequestEndpoints: (agentId: string, key: string, params?: { from?: string; to?: string; bucketMins?: number }) => {
-    const p = new URLSearchParams();
-    if (params?.from) p.set('from', params.from);
-    if (params?.to) p.set('to', params.to);
-    if (params?.bucketMins) p.set('bucketMins', String(params.bucketMins));
+  getAgentServiceRequestEndpoints: (agentId: string, key: string, params: RequestGroupParams) => {
+    const p = requestGroupQuery(params);
     return request<ApiEndpointStats>(`/agents/${agentId}/services/${encodeURIComponent(key)}/request-endpoints?${p}`);
   },
-  getAgentServiceRequestErrors: (agentId: string, key: string, params?: { from?: string; to?: string; bucketMins?: number }) => {
-    const p = new URLSearchParams();
-    if (params?.from) p.set('from', params.from);
-    if (params?.to) p.set('to', params.to);
-    if (params?.bucketMins) p.set('bucketMins', String(params.bucketMins));
+  getAgentServiceRequestErrors: (agentId: string, key: string, params: RequestGroupParams) => {
+    const p = requestGroupQuery(params);
     return request<ApiRequestErrorGroups>(`/agents/${agentId}/services/${encodeURIComponent(key)}/request-errors?${p}`);
   },
   getAgentServiceRequestStats: (

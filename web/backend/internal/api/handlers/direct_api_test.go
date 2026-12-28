@@ -112,7 +112,7 @@ func TestDirectApiSetupProjectionCorrelationAlertAndDelete(t *testing.T) {
 	}
 	_, summaryResult := ts.doRequest(t, "GET", "/api/v1/observed-services/"+created.ID+"/request-status-summary", nil, auth...)
 	var summary models.ApiRequestStatusSummary
-	if err := json.Unmarshal(summaryResult.Data, &summary); err != nil || summary.Count5xx != 1 || summary.Top5xxPath != "/orders/:id" {
+	if err := json.Unmarshal(summaryResult.Data, &summary); err != nil || summary.Count5xx != 1 {
 		// NormalizePath turns the numeric segment into :id.
 		t.Fatalf("direct request summary: %+v, err=%v", summary, err)
 	}

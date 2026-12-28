@@ -77,11 +77,11 @@ async function mockApi(page: Page, state: ApiState) {
     else if (path.endsWith('/request-errors')) data = { groups: state.requests?.length ? [
       { method: 'GET', path: '/orders/:id', statusCode: 500, message: 'upstream unavailable', count: 1, firstAt: new Date(BUCKET_START).toISOString(), lastAt: new Date(BUCKET_START).toISOString(), series: [{ time: new Date(BUCKET_START).toISOString(), count: 1 }] },
       { method: 'GET', path: '/orders/:id', statusCode: 404, message: 'order not found', count: 1, firstAt: new Date(BUCKET_START).toISOString(), lastAt: new Date(BUCKET_START).toISOString(), series: [{ time: new Date(BUCKET_START).toISOString(), count: 1 }] },
-    ] : [] };
+    ] : [], total: state.requests?.length ? 2 : 0, count5xx: 1, count4xx: 1, countOtel: 0 };
     else if (path.endsWith('/request-endpoints')) data = { endpoints: [
       { method: 'GET', path: '/orders/:id', count: 35, errorCount: 2, p50: 20, p95: 20, p99: 20, timed: 34 },
       { method: 'POST', path: '/orders', count: 1, errorCount: 0, p50: 9, p95: 9, p99: 9, timed: 1 },
-    ] };
+    ], total: 2, count: 36, errorCount: 2 };
     else if (path.startsWith('/traces/')) data = { traceId: path.split('/').at(-1), spans: [], logs: [], apiRequests: [] };
     else if (path.endsWith('/requests')) {
       await state.beforeRequests?.(url);
@@ -393,6 +393,12 @@ test('the last-ten-minutes strip judges the last ten minutes and the chart bucke
   expect(new URL(page.url()).searchParams.get('at')).toBe(String(BUCKET_START));
   // 주소가 먼저 바뀌고 목록 조회는 그 뒤에 나간다.
   await expect.poll(() => state.queries.filter(url => url.pathname.endsWith('/requests')).at(-1)?.searchParams.get('from')).toBe(new Date(BUCKET_START).toISOString());
+  // 앞의 200개만 받으므로 두 표도 고른 구간으로 다시 묻고, 추이만 조회 기간 전체를 받는다.
+  for (const table of ['request-errors', 'request-endpoints']) {
+    const query = () => state.queries.filter(url => url.pathname.endsWith(`/${table}`)).at(-1)!.searchParams;
+    await expect.poll(() => query().get('from')).toBe(new Date(BUCKET_START).toISOString());
+    expect(Date.parse(query().get('seriesTo')!) - Date.parse(query().get('seriesFrom')!)).toBe(6 * 3_600_000);
+  }
   await expect(page.getByRole('group', { name: '선택한 구간' })).toBeVisible();
   await expect(page.getByRole('region', { name: '오류 유형' })).toContainText('upstream unavailable');
   await page.getByRole('button', { name: '구간 선택 해제', exact: true }).click();
