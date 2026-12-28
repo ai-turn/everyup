@@ -140,6 +140,15 @@ func TestIncidentCompare(t *testing.T) {
 		}
 	})
 
+	t.Run("the length is final as soon as the outage ends", func(t *testing.T) {
+		setup(t)
+		a := outage(t, 12)
+		a.ResolvedAt = &now
+		if got := compare(t, a, day); got.Seconds != 12*60 {
+			t.Fatalf("got %+v", got)
+		}
+	})
+
 	t.Run("a daily heartbeat compares the time before its last signal", func(t *testing.T) {
 		setup(t)
 		check(t, ago(24*60+40), "success")

@@ -9,14 +9,16 @@ test('outage history lists the monitor episodes with state and duration', async 
   const now = Date.now();
   state.responses.set('GET /services/http-monitor/incidents', [
     { id: 7, source: 'uptime', targetName: 'Public API', targetPath: '/servers/server-1/monitors/http-monitor', startedAt: new Date(now - 600_000).toISOString(), durationSec: 600, active: true, message: 'connection refused' },
-    { source: 'uptime', targetName: 'Public API', targetPath: '/servers/server-1/monitors/http-monitor', startedAt: new Date(now - 5 * 3_600_000).toISOString(), endedAt: new Date(now - 4 * 3_600_000).toISOString(), durationSec: 3600, active: false, message: '503 from origin' },
+    { id: 6, source: 'uptime', targetName: 'Public API', targetPath: '/servers/server-1/monitors/http-monitor', startedAt: new Date(now - 5 * 3_600_000).toISOString(), endedAt: new Date(now - 4 * 3_600_000).toISOString(), durationSec: 3600, active: false, message: '503 from origin' },
   ]);
   state.responses.set('GET /incidents/7/timeline', []);
   state.responses.set('GET /observed-services', [{ id: 'orders', name: 'orders-api', serverId: 'server-1', signals: ['logs', 'traces'], isActive: true, lastSeenAt: new Date(now).toISOString() }]);
-  state.responses.set('GET /incidents/7/compare', {
+  const compared = {
     normalUntil: new Date(now - 780_000).toISOString(), failedFrom: new Date(now - 720_000).toISOString(), seconds: 660, cpu: null, memory: null, logs: [], failed: ['logs'],
     requests: [{ serviceId: 'orders', before: { count: 400, errors: 2 }, after: { count: 500, errors: 100 } }],
-  });
+  };
+  const asked = (id: number) => state.requests.filter(({ path }) => path === `/incidents/${id}/compare`).length;
+  state.responses.set('GET /incidents/7/compare', compared);
   await page.goto('./servers/server-1/monitors/http-monitor');
   const section = page.locator('section').filter({ has: page.getByRole('heading', { name: '장애 이력', exact: true }) });
   const rows = section.locator('tbody tr');
@@ -33,6 +35,46 @@ test('outage history lists the monitor episodes with state and duration', async 
   await expect(rows.first()).toContainText('복구');
   await expect(rows.first()).toContainText('1시간');
   await expect(rows.first()).toContainText('503 from origin');
+
+  // 비교가 한 시간을 채우면 새로고침해도 다시 조회하지 않는다.
+  const refresh = page.getByRole('button', { name: '새로고침' });
+  state.responses.set('GET /incidents/7/compare', { ...compared, seconds: 3600, failed: [] });
+  await refresh.click();
+  await expect(card).toContainText('첫 실패 후 1시간');
+  const full = asked(7), loads = () => state.requests.filter(({ path }) => path === '/services/http-monitor/incidents').length, before = loads();
+  await expect(refresh).toBeEnabled();
+  await refresh.click();
+  await expect.poll(loads).toBeGreaterThan(before);
+  expect(asked(7)).toBe(full);
+
+  // 지난 장애의 행은 그 장애의 화면을 연다. 거기에도 같은 비교가 응답 시간보다 먼저 있고, 한 번만 조회한다.
+  const ended = (id: number, startedAt: number) => {
+    const at = (ms: number) => new Date(startedAt + ms).toISOString();
+    state.responses.set(`GET /incidents/${id}`, { id: String(id), kind: 'outage', targetName: 'Public API', targetId: 'http-monitor', targetPath: '/servers/server-1/monitors/http-monitor', serverId: 'server-1', serverName: 'web-01', startedAt: at(0), resolvedAt: at(3_600_000) });
+    state.responses.set(`GET /incidents/${id}/timeline`, []);
+    state.responses.set(`GET /incidents/${id}/compare`, { ...compared, normalUntil: at(-90_000), failedFrom: at(-60_000), seconds: 1800, failed: [] });
+  };
+  ended(6, now - 5 * 3_600_000);
+  await page.getByRole('button', { name: '24시간', exact: true }).click();
+  await rows.first().getByRole('cell', { name: '1시간', exact: true }).click();
+  await expect(page).toHaveURL(/\/incidents\/6$/);
+  const past = page.getByRole('region', { name: '장애 전후 비교' });
+  await expect(past).toContainText('직전 30분 → 첫 실패 후 30분');
+  await expect(past.getByRole('link', { name: 'API 오류율' })).toHaveAttribute('href', /\/apps\/orders\?tab=requests&range=6h$/);
+  expect((await past.boundingBox())!.y).toBeLessThan((await page.getByRole('heading', { name: '체크 응답 시간' }).boundingBox())!.y);
+  expect(asked(6)).toBe(1);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/monitors\/http-monitor\?range=24h$/);
+  // 견준 구간이 24시간 안에 들어가지 않으면 그때를 보일 화면이 없어 값만 남는다.
+  ended(5, now - 24 * 3_600_000 + 600_000);
+  await page.goto('./incidents/5');
+  await expect(past).toContainText('API 오류율0.5% → 20.0%orders-api');
+  await expect(past.getByRole('link')).toHaveCount(0);
+  // 연결한 데이터가 없는 서버에는 비교가 없다.
+  state.responses.set('GET /observed-services', []);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: '체크 응답 시간' })).toBeVisible();
+  await expect(past).toBeHidden();
 });
 
 test('a paused monitor has no outage card, so its open outage stays in the history', async ({ page }) => {
