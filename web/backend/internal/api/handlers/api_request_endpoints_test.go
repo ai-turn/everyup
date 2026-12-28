@@ -51,8 +51,8 @@ func TestDirectRequestEndpointsSummaryAndEndpointFilter(t *testing.T) {
 		got = append(got, row.Method+" "+row.Path)
 	}
 	want := []string{"GET /orders/:id", "POST /orders", "GET /orders/:id/cancel", "GET /health"}
-	if endpoints.Truncated || len(got) != len(want) {
-		t.Fatalf("endpoints = %v (truncated %v), want %v", got, endpoints.Truncated, want)
+	if len(got) != len(want) {
+		t.Fatalf("endpoints = %v, want %v", got, want)
 	}
 	for i := range want {
 		if got[i] != want[i] {

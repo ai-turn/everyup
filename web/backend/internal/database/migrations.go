@@ -65,10 +65,6 @@ func migrate() error {
 			created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 		)`,
 
-		// Index for logs queries
-		`CREATE INDEX IF NOT EXISTS idx_logs_level_time ON logs(level, created_at)`,
-		`CREATE INDEX IF NOT EXISTS idx_logs_service ON logs(service_id)`,
-
 		// Incidents table
 		`CREATE TABLE IF NOT EXISTS incidents (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -398,6 +394,10 @@ func migrate() error {
 
 	if err := migrateV91(); err != nil {
 		return fmt.Errorf("v91 migration failed: %w", err)
+	}
+
+	if err := migrateV92(); err != nil {
+		return fmt.Errorf("v92 migration failed: %w", err)
 	}
 
 	if err := migrateInfrastructureSignals(); err != nil {

@@ -194,6 +194,9 @@ func main() {
 	// So do "server stopped reporting" rules: silence has no event to judge
 	go alerter.NewReportEvaluator(alertMgr).Run(evalCtx)
 
+	// Count the busy apps' finished traffic ahead of the screens
+	go database.KeepTrafficSlots(evalCtx)
+
 	// Send server boot notification
 	go alertMgr.DispatchBootNotification()
 

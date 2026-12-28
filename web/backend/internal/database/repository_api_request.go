@@ -71,7 +71,7 @@ func (r *ApiRequestRepository) Create(req *models.ApiRequest) error {
 	`,
 		req.ServiceID, req.AgentID, req.RequestID, req.Method, req.Path, req.PathTemplate,
 		req.StatusCode, req.DurationMs, req.ClientIP,
-		req.Error, boolToInt(req.IsError), req.CreatedAt,
+		req.Error, boolToInt(req.IsError), req.CreatedAt.UTC(),
 		req.TraceID, req.SpanID, req.Route, req.ServiceName,
 	)
 	if err != nil {
@@ -123,7 +123,7 @@ func (r *ApiRequestRepository) CreateBatch(reqs []models.ApiRequest) (stored []m
 			_, err := stmt.Exec(
 				req.ServiceID, req.AgentID, req.RequestID, req.Method, req.Path, req.PathTemplate,
 				req.StatusCode, req.DurationMs, req.ClientIP,
-				req.Error, boolToInt(req.IsError), req.CreatedAt,
+				req.Error, boolToInt(req.IsError), req.CreatedAt.UTC(),
 				req.TraceID, req.SpanID, req.Route, req.ServiceName,
 			)
 			if err != nil {
@@ -275,14 +275,6 @@ func (r *ApiRequestRepository) List(f *models.ApiRequestFilter) ([]models.ApiReq
 		where += " AND COALESCE(error, '') = ? AND (is_error = 1 OR status_code >= 400)"
 		args = append(args, *f.ErrorMessage)
 	}
-	if !f.From.IsZero() {
-		where += " AND created_at >= ?"
-		args = append(args, f.From)
-	}
-	if !f.To.IsZero() {
-		where += " AND created_at <= ?"
-		args = append(args, f.To)
-	}
 	if len(f.Methods) > 0 {
 		placeholders := make([]string, len(f.Methods))
 		for i, m := range f.Methods {
@@ -292,27 +284,22 @@ func (r *ApiRequestRepository) List(f *models.ApiRequestFilter) ([]models.ApiReq
 		where += " AND method IN (" + strings.Join(placeholders, ",") + ")"
 	}
 
-	var total int
-	if err := DB.QueryRow("SELECT COUNT(*) FROM api_requests WHERE "+where, args...).Scan(&total); err != nil {
-		return nil, 0, err
-	}
-
 	limit := f.Limit
 	if limit <= 0 {
 		limit = 200
+	}
+	total, where, args, offset, err := pageWindow("api_requests", where, args, f.From, f.To, f.Offset, limit)
+	if err != nil || total == 0 {
+		return nil, 0, err
 	}
 	dataQuery := "SELECT id, service_id, agent_id, request_id, method, path, path_template," +
 		" status_code, duration_ms, client_ip," +
 		" error, is_error, created_at, trace_id, span_id, route, service_name" +
 		" FROM api_requests WHERE " + where +
-		" ORDER BY created_at DESC LIMIT ?"
-	dataArgs := append(args, limit)
-	if f.Offset > 0 {
-		dataQuery += " OFFSET ?"
-		dataArgs = append(dataArgs, f.Offset)
-	}
+		" ORDER BY created_at DESC LIMIT ? OFFSET ?"
+	dataArgs := append(args, limit, offset)
 
-	rows, err := DB.Query(dataQuery, dataArgs...)
+	rows, err := Reader.Query(dataQuery, dataArgs...)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -347,89 +334,34 @@ func (r *ApiRequestRepository) List(f *models.ApiRequestFilter) ([]models.ApiReq
 	return items, total, nil
 }
 
-// requestStatsRowCap bounds the raw rows an aggregate scans for Go-side
-// percentiles. Over the cap the aggregate reports truncated instead of a
-// partial result.
-const requestStatsRowCap = 100000
+// requestTraffic is the filter's agent and service as a scope to count.
+func requestTraffic(f *models.ApiRequestFilter) trafficScope {
+	return trafficScope{source: "api_requests", serviceID: f.ServiceID, agentID: f.AgentID, serviceName: f.ServiceName}
+}
 
-// RequestStats returns time-bucketed request aggregates (volume, errors, p50,
-// p95, p99) for the trends chart. Scoped by the same agent/service/time filter as
-// List; rows are fetched raw and bucketed in Go (SQLite has no percentile
-// function — same approach as GetServiceHistoryBuckets). maxRows caps the scan.
+// RequestStats returns time-bucketed request aggregates (volume, errors, p50, p95, p99) for the trends
+// chart. The counts are exact; over a long window the percentiles are up to 1.6% off (see roundDuration).
 func (r *ApiRequestRepository) RequestStats(f *models.ApiRequestFilter, bucketMins int) (models.ApiRequestStats, error) {
-	if f == nil {
-		f = &models.ApiRequestFilter{}
-	}
-	if bucketMins <= 0 {
-		bucketMins = 5
-	}
-
-	where, args := requestScopeWhere(f)
-	const maxRows = requestStatsRowCap
-	args = append(args, maxRows+1)
-	rows, err := DB.Query(
-		"SELECT created_at, duration_ms, is_error, status_code FROM api_requests WHERE "+where+
-			" ORDER BY created_at LIMIT ?", args...)
-	if err != nil {
-		return models.ApiRequestStats{}, err
-	}
-	defer rows.Close()
-
-	type raw struct {
-		at       time.Time
-		duration int
-		isError  bool
-		status   int
-	}
-	var records []raw
-	for rows.Next() {
-		var rec raw
-		if err := rows.Scan(&rec.at, &rec.duration, &rec.isError, &rec.status); err != nil {
-			return models.ApiRequestStats{}, err
+	out := models.ApiRequestStats{Buckets: []models.ApiRequestStatBucket{}}
+	err := walkTraffic(requestTraffic(f), f.From, f.To, bucketLength(bucketMins, 5), countRequests, func(at time.Time, pieces []requestPiece) {
+		b := models.ApiRequestStatBucket{Time: at}
+		took := durationCounts{}
+		for _, piece := range pieces {
+			for _, e := range piece.Endpoints {
+				b.Count += e.Count
+				b.ErrorCount += e.Errors
+				b.Count2xx += e.Classes[0]
+				b.Count3xx += e.Classes[1]
+				b.Count4xx += e.Classes[2]
+				b.Count5xx += e.Classes[3]
+				took.add(e.Durations)
+			}
 		}
-		if len(records) == maxRows {
-			return models.ApiRequestStats{Buckets: []models.ApiRequestStatBucket{}, Truncated: true}, nil
-		}
-		records = append(records, rec)
-	}
-	if err := rows.Err(); err != nil {
-		return models.ApiRequestStats{}, err
-	}
-	if len(records) == 0 {
-		return models.ApiRequestStats{Buckets: []models.ApiRequestStatBucket{}}, nil
-	}
-
-	bucketDur := time.Duration(bucketMins) * time.Minute
-	type bucket struct {
-		stat      models.ApiRequestStatBucket
-		durations []int // only durationMs > 0
-	}
-	ordered := make([]time.Time, 0)
-	buckets := make(map[time.Time]*bucket)
-	for _, rec := range records {
-		t := rec.at.Truncate(bucketDur)
-		b := buckets[t]
-		if b == nil {
-			b = &bucket{stat: models.ApiRequestStatBucket{Time: t}}
-			buckets[t] = b
-			ordered = append(ordered, t)
-		}
-		countRequest(&b.stat, rec.status, rec.isError)
-		if rec.duration > 0 {
-			b.durations = append(b.durations, rec.duration)
-		}
-	}
-
-	out := make([]models.ApiRequestStatBucket, 0, len(ordered))
-	for _, t := range ordered {
-		b := buckets[t]
-		b.stat.P50 = percentile(b.durations, 50)
-		b.stat.P95 = percentile(b.durations, 95)
-		b.stat.P99 = percentile(b.durations, 99)
-		b.stat.Timed = len(b.durations)
-		out = append(out, b.stat)
-	}
-	return models.ApiRequestStats{Buckets: out}, nil
+		p := took.percentiles(50, 95, 99)
+		b.P50, b.P95, b.P99, b.Timed = p[0], p[1], p[2], took.total()
+		out.Buckets = append(out.Buckets, b)
+	})
+	return out, err
 }
 
 // countRequest adds one request to a bucket's volume, error and status-class counts.
@@ -452,76 +384,35 @@ func countRequest(b *models.ApiRequestStatBucket, status int, isError bool) {
 
 // ErrorGroups groups the window's failed requests (5xx or OTel ERROR, plus 4xx)
 // by endpoint + status code + message, most frequent first with 5xx before 4xx,
-// each with first/last time and per-bucket counts for a sparkline. Same row cap
-// and truncation rule as RequestStats.
+// each with first/last time and per-bucket counts for a sparkline.
 func (r *ApiRequestRepository) ErrorGroups(f *models.ApiRequestFilter, bucketMins int) (models.ApiRequestErrorGroups, error) {
-	if f == nil {
-		f = &models.ApiRequestFilter{}
-	}
-	if bucketMins <= 0 {
-		bucketMins = 5
-	}
-	where, args := requestScopeWhere(f)
-	args = append(args, requestStatsRowCap+1)
-	rows, err := DB.Query(
-		"SELECT method, COALESCE(NULLIF(path_template,''), path), status_code, COALESCE(error,''), created_at FROM api_requests WHERE "+where+
-			" AND (is_error = 1 OR status_code >= 400) ORDER BY created_at LIMIT ?", args...)
-	if err != nil {
-		return models.ApiRequestErrorGroups{}, err
-	}
-	defer rows.Close()
-
-	bucketDur := time.Duration(bucketMins) * time.Minute
 	type key struct {
 		method, path, message string
 		status                int
 	}
-	type group struct {
-		row    models.ApiRequestErrorGroup
-		series map[time.Time]int
-	}
-	groups := map[key]*group{}
-	order := []key{}
-	seen := 0
-	for rows.Next() {
-		seen++
-		if seen > requestStatsRowCap {
-			return models.ApiRequestErrorGroups{Groups: []models.ApiRequestErrorGroup{}, Truncated: true}, nil
+	index := map[key]int{}
+	out := []models.ApiRequestErrorGroup{}
+	if err := walkTraffic(requestTraffic(f), f.From, f.To, bucketLength(bucketMins, 5), countRequests, func(at time.Time, pieces []requestPiece) {
+		for _, piece := range pieces {
+			for _, e := range piece.Errors {
+				k := key{e.Method, e.Path, e.Message, e.Status}
+				i, ok := index[k]
+				if !ok {
+					i = len(out)
+					index[k] = i
+					out = append(out, models.ApiRequestErrorGroup{Method: e.Method, Path: e.Path, StatusCode: e.Status, Message: e.Message, FirstAt: e.First})
+				}
+				g := &out[i]
+				g.Count += e.Count
+				g.LastAt = e.Last // pieces come oldest first
+				if n := len(g.Series); n == 0 || !g.Series[n-1].Time.Equal(at) {
+					g.Series = append(g.Series, models.ApiRequestErrorPoint{Time: at})
+				}
+				g.Series[len(g.Series)-1].Count += e.Count
+			}
 		}
-		var (
-			k  key
-			at time.Time
-		)
-		if err := rows.Scan(&k.method, &k.path, &k.status, &k.message, &at); err != nil {
-			return models.ApiRequestErrorGroups{}, err
-		}
-		g := groups[k]
-		if g == nil {
-			g = &group{row: models.ApiRequestErrorGroup{Method: k.method, Path: k.path, StatusCode: k.status, Message: k.message, FirstAt: at}, series: map[time.Time]int{}}
-			groups[k] = g
-			order = append(order, k)
-		}
-		g.row.Count++
-		g.row.LastAt = at // rows arrive in created_at order
-		g.series[at.Truncate(bucketDur)]++
-	}
-	if err := rows.Err(); err != nil {
+	}); err != nil {
 		return models.ApiRequestErrorGroups{}, err
-	}
-
-	out := make([]models.ApiRequestErrorGroup, 0, len(order))
-	for _, k := range order {
-		g := groups[k]
-		times := make([]time.Time, 0, len(g.series))
-		for t := range g.series {
-			times = append(times, t)
-		}
-		sort.Slice(times, func(i, j int) bool { return times[i].Before(times[j]) })
-		g.row.Series = make([]models.ApiRequestErrorPoint, 0, len(times))
-		for _, t := range times {
-			g.row.Series = append(g.row.Series, models.ApiRequestErrorPoint{Time: t, Count: g.series[t]})
-		}
-		out = append(out, g.row)
 	}
 	// Server failures first, then the most frequent, then the most recent.
 	sort.SliceStable(out, func(i, j int) bool {
@@ -537,153 +428,87 @@ func (r *ApiRequestRepository) ErrorGroups(f *models.ApiRequestFilter, bucketMin
 	return models.ApiRequestErrorGroups{Groups: out}, nil
 }
 
-// StatusSummary aggregates status-code classes over the filter window plus the
-// most frequent 5xx endpoint, for the "상태코드 분포" strip on the trends card.
+// StatusSummary aggregates status-code classes over the filter window plus the most frequent 5xx
+// endpoint, for the "상태코드 분포" strip on the trends card, and the error rate and p95 for the target
+// list, on the same definitions as the trends chart.
 func (r *ApiRequestRepository) StatusSummary(f *models.ApiRequestFilter) (*models.ApiRequestStatusSummary, error) {
-	if f == nil {
-		f = &models.ApiRequestFilter{}
-	}
-	where, args := requestScopeWhere(f)
-
 	out := &models.ApiRequestStatusSummary{}
-	rows, err := DB.Query("SELECT status_code/100, COUNT(*) FROM api_requests WHERE "+where+" GROUP BY status_code/100", args...)
-	if err != nil {
+	took := durationCounts{}
+	failed := map[[2]string]int{}
+	total := 0
+	if err := walkTraffic(requestTraffic(f), f.From, f.To, slotLength, countRequests, func(_ time.Time, pieces []requestPiece) {
+		for _, piece := range pieces {
+			for _, e := range piece.Endpoints {
+				total += e.Count
+				out.ErrorCount += e.Errors
+				out.Count2xx += e.Classes[0]
+				out.Count3xx += e.Classes[1]
+				out.Count4xx += e.Classes[2]
+				out.Count5xx += e.Classes[3]
+				took.add(e.Durations)
+				if e.Classes[3] > 0 {
+					failed[[2]string{e.Method, e.Path}] += e.Classes[3]
+				}
+			}
+		}
+	}); err != nil {
 		return nil, err
 	}
-	for rows.Next() {
-		var cls, n int
-		if err := rows.Scan(&cls, &n); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		switch cls {
-		case 2:
-			out.Count2xx = n
-		case 3:
-			out.Count3xx = n
-		case 4:
-			out.Count4xx = n
-		case 5:
-			out.Count5xx = n
-		default:
-			out.CountOther += n
+	out.CountOther = total - out.Count2xx - out.Count3xx - out.Count4xx - out.Count5xx
+	for endpoint, n := range failed {
+		if n > out.Top5xxCount || n == out.Top5xxCount && endpoint[0]+" "+endpoint[1] < out.Top5xxMethod+" "+out.Top5xxPath {
+			out.Top5xxMethod, out.Top5xxPath, out.Top5xxCount = endpoint[0], endpoint[1], n
 		}
 	}
-	if err := rows.Err(); err != nil {
-		rows.Close()
-		return nil, err
-	}
-	rows.Close() // single connection — close before the next query
-
-	if out.Count5xx > 0 {
-		err := DB.QueryRow(
-			"SELECT method, COALESCE(NULLIF(path_template,''), path), COUNT(*) AS c FROM api_requests WHERE "+where+
-				" AND status_code >= 500 GROUP BY 1, 2 ORDER BY c DESC LIMIT 1", args...,
-		).Scan(&out.Top5xxMethod, &out.Top5xxPath, &out.Top5xxCount)
-		if err != nil {
-			return nil, err
-		}
-	}
-	// Error rate and p95 for the target list, on the same definitions as the
-	// trends chart. Runs after the rows above are closed (single connection).
-	window, err := r.WindowStats(f)
-	if err != nil {
-		return nil, err
-	}
-	out.ErrorCount, out.P95, out.Timed = window.ErrorCount, window.P95, window.Timed
+	out.P95, out.Timed = took.percentiles(95)[0], took.total()
 	return out, nil
 }
 
-// EndpointStats groups the window by method + path template (the raw path when
-// there is no template) for the endpoint table. Percentiles are computed in Go
-// like RequestStats, with the same row cap: over the cap it returns no rows and
-// Truncated rather than a table built from part of the window.
+// EndpointStats groups the window by method + path template (the raw path when there is no template)
+// for the endpoint table, with counts and percentiles as in RequestStats.
 // bucketMins > 0 also returns each endpoint's per-bucket errors and p95 (Series).
 func (r *ApiRequestRepository) EndpointStats(f *models.ApiRequestFilter, bucketMins int) (models.ApiEndpointStats, error) {
-	where, args := requestScopeWhere(f)
-	bucketDur := time.Duration(bucketMins) * time.Minute
-	args = append(args, requestStatsRowCap+1)
-	rows, err := DB.Query(
-		"SELECT method, COALESCE(NULLIF(path_template,''), path), duration_ms, is_error, created_at FROM api_requests WHERE "+where+
-			" LIMIT ?", args...)
-	if err != nil {
+	index := map[[2]string]int{}
+	out := []models.ApiEndpointStat{}
+	took := []durationCounts{}
+	if err := walkTraffic(requestTraffic(f), f.From, f.To, bucketLength(bucketMins, int(slotLength/time.Minute)), countRequests, func(at time.Time, pieces []requestPiece) {
+		tookNow := map[int]durationCounts{}
+		for _, piece := range pieces {
+			for _, e := range piece.Endpoints {
+				key := [2]string{e.Method, e.Path}
+				i, ok := index[key]
+				if !ok {
+					i = len(out)
+					index[key] = i
+					out = append(out, models.ApiEndpointStat{Method: e.Method, Path: e.Path})
+					took = append(took, durationCounts{})
+				}
+				s := &out[i]
+				s.Count += e.Count
+				s.ErrorCount += e.Errors
+				took[i].add(e.Durations)
+				if bucketMins <= 0 {
+					continue
+				}
+				if tookNow[i] == nil {
+					tookNow[i] = durationCounts{}
+					s.Series = append(s.Series, models.ApiEndpointPoint{Time: at})
+				}
+				p := &s.Series[len(s.Series)-1]
+				p.Count += e.Count
+				p.ErrorCount += e.Errors
+				tookNow[i].add(e.Durations)
+			}
+		}
+		for i, durations := range tookNow {
+			out[i].Series[len(out[i].Series)-1].P95 = durations.percentiles(95)[0]
+		}
+	}); err != nil {
 		return models.ApiEndpointStats{}, err
 	}
-	defer rows.Close()
-
-	type point struct {
-		stat      models.ApiEndpointPoint
-		durations []int
-	}
-	type group struct {
-		stat      models.ApiEndpointStat
-		durations []int
-		points    map[time.Time]*point
-	}
-	groups := map[[2]string]*group{}
-	seen := 0
-	for rows.Next() {
-		seen++
-		if seen > requestStatsRowCap {
-			return models.ApiEndpointStats{Endpoints: []models.ApiEndpointStat{}, Truncated: true}, nil
-		}
-		var (
-			method, path string
-			duration     int
-			isError      bool
-			at           time.Time
-		)
-		if err := rows.Scan(&method, &path, &duration, &isError, &at); err != nil {
-			return models.ApiEndpointStats{}, err
-		}
-		key := [2]string{method, path}
-		g := groups[key]
-		if g == nil {
-			g = &group{stat: models.ApiEndpointStat{Method: method, Path: path}, points: map[time.Time]*point{}}
-			groups[key] = g
-		}
-		g.stat.Count++
-		if isError {
-			g.stat.ErrorCount++
-		}
-		if duration > 0 {
-			g.durations = append(g.durations, duration)
-		}
-		if bucketMins > 0 {
-			slot := at.Truncate(bucketDur)
-			p := g.points[slot]
-			if p == nil {
-				p = &point{stat: models.ApiEndpointPoint{Time: slot}}
-				g.points[slot] = p
-			}
-			p.stat.Count++
-			if isError {
-				p.stat.ErrorCount++
-			}
-			if duration > 0 {
-				p.durations = append(p.durations, duration)
-			}
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return models.ApiEndpointStats{}, err
-	}
-
-	out := make([]models.ApiEndpointStat, 0, len(groups))
-	for _, g := range groups {
-		g.stat.Timed = len(g.durations)
-		g.stat.P50 = percentile(g.durations, 50)
-		g.stat.P95 = percentile(g.durations, 95)
-		g.stat.P99 = percentile(g.durations, 99)
-		if bucketMins > 0 {
-			g.stat.Series = make([]models.ApiEndpointPoint, 0, len(g.points))
-			for _, p := range g.points {
-				p.stat.P95 = percentile(p.durations, 95)
-				g.stat.Series = append(g.stat.Series, p.stat)
-			}
-			sort.Slice(g.stat.Series, func(i, j int) bool { return g.stat.Series[i].Time.Before(g.stat.Series[j].Time) })
-		}
-		out = append(out, g.stat)
+	for i := range out {
+		p := took[i].percentiles(50, 95, 99)
+		out[i].P50, out[i].P95, out[i].P99, out[i].Timed = p[0], p[1], p[2], took[i].total()
 	}
 	// Problem first: most errors, then slowest p95, then busiest.
 	sort.Slice(out, func(i, j int) bool {
@@ -706,7 +531,7 @@ func (r *ApiRequestRepository) EndpointStats(f *models.ApiRequestFilter, bucketM
 // errors, p95, p99) for request alert rules.
 func (r *ApiRequestRepository) WindowStats(f *models.ApiRequestFilter) (models.ApiRequestStatBucket, error) {
 	where, args := requestScopeWhere(f)
-	rows, err := DB.Query("SELECT duration_ms, is_error, status_code FROM api_requests WHERE "+where, args...)
+	rows, err := Reader.Query("SELECT duration_ms, is_error, status_code FROM api_requests WHERE "+where, args...)
 	if err != nil {
 		return models.ApiRequestStatBucket{}, err
 	}
@@ -759,7 +584,7 @@ func (r *ApiRequestRepository) WindowCounts(from, to time.Time) ([]models.ApiReq
 	from, to = from.UTC(), to.UTC()
 	out := []models.ApiRequestCount{}
 	each := func(query string, args []interface{}, scan func(*sql.Rows) error) error {
-		rows, err := DB.Query(query, args...)
+		rows, err := Reader.Query(query, args...)
 		if err != nil {
 			return err
 		}
@@ -821,7 +646,7 @@ func (r *ApiRequestRepository) WindowCounts(from, to time.Time) ([]models.ApiReq
 	return out, nil
 }
 
-// requestScopeWhere is the agent/service/time scope shared by the aggregate queries.
+// requestScopeWhere is the agent/service/time scope of WindowStats.
 func requestScopeWhere(f *models.ApiRequestFilter) (string, []interface{}) {
 	where := "1=1"
 	args := []interface{}{}
@@ -839,11 +664,11 @@ func requestScopeWhere(f *models.ApiRequestFilter) (string, []interface{}) {
 	}
 	if !f.From.IsZero() {
 		where += " AND created_at >= ?"
-		args = append(args, f.From)
+		args = append(args, f.From.UTC())
 	}
 	if !f.To.IsZero() {
 		where += " AND created_at <= ?"
-		args = append(args, f.To)
+		args = append(args, f.To.UTC())
 	}
 	return where, args
 }
@@ -869,7 +694,10 @@ func percentile(vals []int, p int) int {
 // DeleteOlderThan deletes all api_requests created before cutoff.
 // Returns the number of rows deleted.
 func (r *ApiRequestRepository) DeleteOlderThan(ctx context.Context, cutoff time.Time) (int64, error) {
-	return deleteBefore(ctx, "api_requests", "created_at", cutoff)
+	if err := deleteSlotsBefore("api_requests", cutoff); err != nil {
+		return 0, err
+	}
+	return deleteBefore(ctx, "api_requests", "created_at", cutoff.UTC())
 }
 
 // boolToInt converts a bool to 0/1 for SQLite storage.

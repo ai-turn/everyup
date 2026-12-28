@@ -43,7 +43,7 @@ func TestDirectRequestErrorGroupsAndEndpointSeries(t *testing.T) {
 	if err := json.Unmarshal(response.Data, &groups); err != nil {
 		t.Fatal(err)
 	}
-	if groups.Truncated || len(groups.Groups) != 2 {
+	if len(groups.Groups) != 2 {
 		t.Fatalf("groups = %+v", groups)
 	}
 	first := groups.Groups[0]
