@@ -3,9 +3,10 @@
 // 트랙 안의 칸만 옅은 edge다(index.css selection-track이 --selected-line을 정한다): 진한 선이 키보드 포커스로 읽혔고, 트랙 안에서는 면과 글자색으로 갈린다.
 // 강제 색상 모드에서는 시스템 Highlight로 칠한다. 브라우저가 이 칸의 배경을 Canvas로 덮으면 HighlightText 글자가
 // 흰 바탕 위 흰 글자가 되므로, 이 칸만 forced-color-adjust를 끄고 시스템 색을 직접 쓴다(포커스 링 색도 함께).
+// 끄면 브라우저가 명암(bg-linear)도 지우지 않아 밝은 명암이 Highlight를 덮는다. 그래서 bg-none으로 걷는다.
 // 끄면 자손에도 상속되므로, 개수·상태 문구처럼 자기 글자색을 가진 자손도 HighlightText로 맞춘다.
 // 세그먼트 선택 칸·현재 페이지 번호·필터 칩·고르는 카드(choiceClass)·눌린 토글 버튼이 쓴다. 명령 팔레트 선택 줄도 같은 모양이다.
 // Tabs.tsx처럼 컴포넌트 파일은 컴포넌트만 export해야 fast refresh가 동작해서 따로 둔다.
 export const SELECTED_CELL =
   'bg-raised bg-linear-to-b from-raised-top to-raised text-text shadow-[inset_0_0_0_1px_var(--selected-line,var(--control-border)),inset_0_1px_0_0_var(--highlight),var(--raised-drop)] ' +
-  'forced-colors:forced-color-adjust-none forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:**:text-[HighlightText] forced-colors:shadow-none forced-colors:outline-[CanvasText]';
+  'forced-colors:forced-color-adjust-none forced-colors:bg-none forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:**:text-[HighlightText] forced-colors:shadow-none forced-colors:outline-[CanvasText]';
