@@ -566,8 +566,8 @@ test('a rotated key stays on screen through a reload of the server data until cl
   // 앱 페이지의 속성은 머리말 안에서, 서버의 인프라 탭은 패널 안에서 접혀 있다(G안).
   for (const [path, key, folded] of [['./servers/s1/apps/a1?tab=logs', 'evup_rotated_app_key', false], ['./servers/s1/infrastructure', 'evup_rotated_infra_key', true]] as const) {
     await page.goto(path);
-    if (folded) await panel(page).locator('summary', { hasText: '연결 정보' }).click();
-    else await appHeader(page).locator('summary').click();
+    if (folded) await panel(page).getByRole('button', { name: '연결 정보' }).click();
+    else await appHeader(page).getByRole('button', { name: '연결 정보' }).click();
     // 아직 받지 않은 앱은 본문에도 재발급 버튼이 있다.
     await (folded ? panel(page) : appHeader(page)).getByRole('button', { name: 'API Key 재발급' }).click();
     // 앱과 인프라 모두 확인 창 버튼이 `API Key 재발급`으로 끝난다.

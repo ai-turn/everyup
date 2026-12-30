@@ -4,6 +4,7 @@ import { useLocation } from 'react-router-dom';
 import {
   Button, ConfirmDialog, EmptyState, FilterChips, ListToolbar, ListViewToggle, SearchInput,
 } from '../../../components/common';
+import { useHeldRows } from '../../../hooks/useHeldRows';
 import { useListSearch } from '../../../hooks/useListSearch';
 import { useListView } from '../../../hooks/useListView';
 import { api, type UptimeMonitor } from '../../../services/api';
@@ -17,6 +18,8 @@ import { UptimeTargets } from './UptimeTargets';
 import { Activity, Pause, Play, Trash2 } from 'lucide-react';
 
 const STATUS_FILTERS: UptimeState[] = ['down', 'up', 'maintenance', 'waiting', 'paused'];
+/** 장애가 난 모니터부터 나온다. */
+const STATE_ORDER: Record<UptimeState, number> = { down: 0, waiting: 1, maintenance: 2, up: 3, paused: 4 };
 const INSPECT = ['inspect'] as const;
 const parseStatus = (value: string | null): UptimeState | null =>
   STATUS_FILTERS.includes(value as UptimeState) ? value as UptimeState : null;
@@ -107,7 +110,12 @@ export function UptimeMonitorList({ monitors, hrefFor, renderControls, controlsB
 
   // 상태 칩의 개수는 검색어를 따르고 상태 선택은 따르지 않는다(서버 목록과 같다).
   const searchedMonitors = useMemo(() => monitors.filter((monitor) => matchesMonitorSearch(monitor, normalizedQuery)), [monitors, normalizedQuery]);
-  const filteredMonitors = useMemo(() => status ? searchedMonitors.filter((monitor) => uptimeState(monitor) === status) : searchedMonitors, [searchedMonitors, status]);
+  // 여기서 일시정지하거나 재개한 모니터는 바꾸기 전 상태의 자리에 남는다.
+  const { hold, place } = useHeldRows<UptimeMonitor>(JSON.stringify([status, normalizedQuery]));
+  const filteredMonitors = useMemo(() => {
+    const placed = (monitor: UptimeMonitor) => uptimeState(place(monitor));
+    return searchedMonitors.filter((monitor) => !status || placed(monitor) === status).sort((a, b) => STATE_ORDER[placed(a)] - STATE_ORDER[placed(b)]);
+  }, [searchedMonitors, status, place]);
   // 검색·필터로 가려진 대상은 일괄 작업에서 빠진다 — 보이지 않는 것을 지우지 않게.
   const selectedMonitors = filteredMonitors.filter((monitor) => selected.has(monitor.id));
   const visibleSelection = new Set(selectedMonitors.map((monitor) => monitor.id));
@@ -125,9 +133,11 @@ export function UptimeMonitorList({ monitors, hrefFor, renderControls, controlsB
 
   const setActive = async (monitor: UptimeMonitor) => {
     if (changingMonitor) return;
+    hold([monitor]);
     setChangingMonitor(monitor.id);
     try {
       await updateActive(monitor, !monitor.isActive);
+      toast.success(`${monitor.name} 모니터를 ${monitor.isActive ? '일시정지' : '재개'}했습니다`);
       await afterChange();
     } catch (cause) {
       toast.error(`모니터를 ${monitor.isActive ? '일시정지하지' : '재개하지'} 못했습니다. ${getErrorMessage(cause)}`);
@@ -139,13 +149,14 @@ export function UptimeMonitorList({ monitors, hrefFor, renderControls, controlsB
   // ponytail: 대상마다 기존 API를 한꺼번에 부른다 — 수십 개 단위가 흔해지면 일괄 엔드포인트로.
   const runBulk = async (targets: UptimeMonitor[], run: (monitor: UptimeMonitor) => Promise<unknown>, verb: string, done?: (ids: string[]) => void) => {
     setBulkVerb(verb);
+    if (verb !== '삭제') hold(targets);
     const results = await Promise.allSettled(targets.map(run));
     const failed = targets.filter((_, index) => results[index].status === 'rejected').map((monitor) => monitor.id);
     const firstError = results.find((result) => result.status === 'rejected')?.reason;
     if (failed.length > 0) toast.error(`모니터 ${failed.length}개를 ${verb}하지 못했습니다. ${getErrorMessage(firstError)}`);
     const succeeded = targets.filter((_, index) => results[index].status === 'fulfilled').map((monitor) => monitor.id);
-    // 인프라와 앱의 삭제처럼 삭제는 결과를 알린다.
-    if (verb === '삭제' && succeeded.length > 0) toast.success(`업타임 모니터 ${succeeded.length}개를 삭제했습니다`);
+    const only = succeeded.length === 1 && targets.find((monitor) => monitor.id === succeeded[0]);
+    if (succeeded.length > 0) toast.success(`${only ? `${only.name} 모니터를` : `모니터 ${succeeded.length}개를`} ${verb}했습니다`);
     done?.(succeeded);
     // 다시 불러온 결과가 반영된 뒤에 조작을 풀어 옛 상태로 다시 누르지 않게 한다.
     try {

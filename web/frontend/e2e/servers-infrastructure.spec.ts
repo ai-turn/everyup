@@ -19,7 +19,7 @@ test('a server with infrastructure shows usage trends and connection info', asyn
   const disk = panel(page).locator('section', { has: page.getByRole('heading', { name: '디스크', exact: true }) });
   await expect(disk.getByText('마운트 /')).toBeVisible();
   // 연결 정보는 접혀 있다.
-  await panel(page).locator('summary', { hasText: '연결 정보' }).click();
+  await panel(page).getByRole('button', { name: '연결 정보' }).click();
   await expect(panel(page).getByText('API Key', { exact: true })).toBeVisible();
   await expect(panel(page).getByText('OpenTelemetry Collector', { exact: true })).toBeVisible();
   // 연결 중지는 드문 조작이라 더보기에 있다.

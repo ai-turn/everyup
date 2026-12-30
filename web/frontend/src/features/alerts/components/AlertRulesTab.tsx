@@ -1,16 +1,17 @@
-import { useListSearch } from '../../../hooks/useListSearch';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { toast } from 'react-hot-toast';
 import { getErrorMessage } from '../../../utils/errors';
 import { Button, EmptyState, ConfirmDialog, FilterChips, SearchInput, ListSkeleton, ListToolbar, Select, LoadErrorBanner } from '../../../components/common';
 import { Truncate } from '../../../components/common/Tooltip';
 import { api, type AlertRule, type NotificationChannel } from '../../../services/api';
-import { alertTargetName, categoryLabel, RULE_CATEGORIES, ruleStatus, ruleStatusOptions, type RuleStatus, compareRuleSeverity, compareRuleStatus, ruleCategory, ruleUsesChannel, targetLabel, useTargetNames, type CategoryKey, type TargetNames } from '../ruleDisplay';
+import { alertTargetName, categoryLabel, RULE_CATEGORIES, ruleStatusOptions, useTargetNames } from '../ruleDisplay';
+import { useRuleFilters, type RuleFilters } from '../useRuleFilters';
+import { firstLoading, type AlertsData } from '../useAlertsData';
 import type { AlertRuleFormInitial } from './AlertRuleForm';
 import { useRuleFormPanel } from './RuleFormPanel';
-import { RulesCards, RulesTable, type SortDir, type SortKey } from './AlertRulesList';
+import { RulesCards, RulesTable } from './AlertRulesList';
 import { Skeleton } from '../../../components/skeleton';
-import { matchesAlertTarget, type AlertTarget } from '../alertTarget';
+import type { AlertTarget } from '../alertTarget';
 import { useListView } from '../../../hooks/useListView';
 import { BellOff, Funnel, ListChecks, Plus, X } from 'lucide-react';
 import { AdminOnly, useIsAdmin } from '../../../contexts/AuthContext';
@@ -18,83 +19,19 @@ import { AdminOnly, useIsAdmin } from '../../../contexts/AuthContext';
 /** 상단 `추가`나 URL(`new=metric`)이 규칙 폼을 열 때 보내는 요청. 탭이 받아 폼을 연 뒤 onAddRequestHandled로 비운다. */
 export interface RuleAddRequest { initial?: AlertRuleFormInitial }
 
+const NO_RULES: AlertRule[] = [];
+const NO_CHANNELS: NotificationChannel[] = [];
+
 interface AlertRulesTabProps {
   /** 규칙·채널은 AlertsPage 한 곳이 갖는다 — 탭 숫자와 목록이 같은 값을 본다(A-14). */
-  rules: AlertRule[];
-  channels: NotificationChannel[];
-  rulesLoading: boolean;
-  rulesError: string | null;
-  onReloadRules: () => void;
-  /** 채널 조회 상태. 규칙의 채널 칸과 `채널 없음` 안내가 이 값을 본다. */
-  channelsLoading: boolean;
-  channelsError: string | null;
-  onRetryChannels: () => void;
+  data: AlertsData;
   onAddChannel: () => void;
-  onToggleRule: (id: string) => void;
+  onToggleRule: (rule: AlertRule) => void;
   togglingIds: Set<string>;
   addRequest?: RuleAddRequest | null;
   onAddRequestHandled?: () => void;
-  target?: AlertTarget | null;
+  target: AlertTarget | null;
   onClearTarget?: () => void;
-}
-
-type SeverityFilter = 'all' | 'critical' | 'warning' | 'info';
-
-/** 검색·심각도·유형·상태 필터와 정렬. 상태 칩의 개수는 다른 필터를 따른다. */
-function useRuleFilters(rules: AlertRule[], names: TargetNames, target?: AlertTarget | null, channelId?: string | null) {
-  const [categoryFilter, setCategoryFilter] = useState<Exclude<CategoryKey, 'all'> | null>(null);
-  const [status, setStatus] = useState<RuleStatus | null>(null);
-  const [severityFilter, setSeverityFilter] = useState<SeverityFilter>('all');
-  const [searchQuery, setSearchQuery] = useState('');
-  // 기본은 발동 순이다: 지금 울리는 규칙이 맨 위다(DESIGN.md §4.5 알림 규칙 표).
-  const [sortKey, setSortKey] = useState<SortKey>('firing');
-  const [sortDir, setSortDir] = useState<SortDir>('asc');
-
-  // 대상 필터는 주소(대상 화면의 `알림 규칙` 링크)에서 온다. 다른 필터와 따로 센다: 대상에 걸린 규칙이 없으면 빈 상태가 다르다.
-  const targetRules = useMemo(() => target ? rules.filter(r => matchesAlertTarget(r, target)) : rules, [rules, target]);
-
-  // 상태 칩의 개수는 대상·채널·유형·심각도·검색을 적용한 목록에서 센다.
-  const scopedRules = useMemo(() => targetRules.filter(r => {
-      if (channelId && !(r.isEnabled && ruleUsesChannel(r, channelId))) return false;
-      if (categoryFilter && ruleCategory(r) !== categoryFilter) return false;
-      if (severityFilter !== 'all' && r.severity !== severityFilter) return false;
-      if (searchQuery) {
-        const q = searchQuery.toLowerCase();
-        const target = targetLabel(r, names).toLowerCase();
-        if (!r.name.toLowerCase().includes(q) && !target.includes(q)) return false;
-      }
-      return true;
-    }), [targetRules, categoryFilter, channelId, severityFilter, searchQuery, names]);
-
-  const filteredRules = useMemo(() => {
-    const filtered = status ? scopedRules.filter(r => ruleStatus(r) === status) : [...scopedRules];
-    return filtered.sort((a, b) => {
-      let v = 0;
-      if (sortKey === 'firing') v = compareRuleStatus(a, b);
-      else if (sortKey === 'severity') v = compareRuleSeverity(a, b);
-      else if (sortKey === 'name') v = a.name.localeCompare(b.name);
-      else if (sortKey === 'target') v = targetLabel(a, names).localeCompare(targetLabel(b, names));
-      else if (sortKey === 'category') v = ruleCategory(a).localeCompare(ruleCategory(b));
-      return sortDir === 'asc' ? v : -v;
-    });
-  }, [scopedRules, status, sortKey, sortDir, names]);
-
-  const onSort = (key: SortKey) => {
-    if (sortKey === key) setSortDir(sortDir === 'asc' ? 'desc' : 'asc');
-    else { setSortKey(key); setSortDir('asc'); }
-  };
-
-  const clearFilters = () => {
-    setStatus(null);
-    setCategoryFilter(null);
-    setSeverityFilter('all');
-    setSearchQuery('');
-  };
-
-  return {
-    categoryFilter, setCategoryFilter, status, setStatus, severityFilter, setSeverityFilter, searchQuery, setSearchQuery,
-    sortKey, sortDir, onSort, clearFilters, targetRules, scopedRules, filteredRules,
-  };
 }
 
 /** 채널이 0개면 규칙이 발동해도 아무 데도 보내지 않는다 — 규칙 목록 위에서 먼저 말한다(H4). 경고색은 아이콘에만 싣는다. */
@@ -158,49 +95,58 @@ export function DeleteRuleDialog({ rule, onClose, onConfirm, isProcessing }: {
 
 // 검색 → 심각도·유형 선택, 그 아래 줄에 상태 칩. 칩을 같은 줄에 두면 넘칠 때 선택 상자 아래 가운데쯤에 떠 있었다(L11).
 // 선택 상자의 이름은 지금 값이 아니라 무엇을 고르는지다: `전체 심각도`라는 이름은 `심각`을 고른 뒤에도 그대로 읽혔다(alerts#17).
-function RulesToolbar({ filters }: { filters: ReturnType<typeof useRuleFilters> }) {
+function RulesToolbar({ filters }: { filters: RuleFilters }) {
   return (
     <div className="space-y-lead">
       <ListToolbar search={
         <SearchInput
-          value={filters.searchQuery}
-          onChange={e => filters.setSearchQuery(e.target.value)}
-          onClear={() => filters.setSearchQuery('')}
-          resultCount={filters.filteredRules.length}
+          value={filters.query}
+          onChange={e => filters.setQuery(e.target.value)}
+          onClear={() => filters.setQuery('')}
+          resultCount={filters.visibleRules.length}
           aria-label="규칙 이름 또는 대상 검색"
           placeholder="규칙 이름 · 대상 검색"
         />
       }>
         <Select
           aria-label="심각도"
-          value={filters.severityFilter}
-          onChange={e => filters.setSeverityFilter(e.target.value as SeverityFilter)}
+          value={filters.severity ?? ''}
+          onChange={e => filters.setSeverity(e.target.value || null)}
           wrapperClassName="w-36"
         >
-          <option value="all">전체 심각도</option>
+          <option value="">전체 심각도</option>
           <option value="critical">심각</option>
           <option value="warning">경고</option>
           <option value="info">정보</option>
         </Select>
 
-        <Select aria-label="유형" wrapperClassName="w-36" value={filters.categoryFilter ?? ''} onChange={e => filters.setCategoryFilter((e.target.value || null) as Exclude<CategoryKey, 'all'> | null)}>
+        <Select aria-label="유형" wrapperClassName="w-36" value={filters.category ?? ''} onChange={e => filters.setCategory(e.target.value || null)}>
           <option value="">전체 유형</option>
           {RULE_CATEGORIES.map((type) => <option key={type} value={type}>{categoryLabel(type)}</option>)}
         </Select>
       </ListToolbar>
-      <FilterChips ariaLabel="상태 필터" value={filters.status} onChange={filters.setStatus} options={ruleStatusOptions(filters.scopedRules)} />
+      <FilterChips ariaLabel="상태 필터" value={filters.status} onChange={filters.setStatus} options={ruleStatusOptions(filters.countedRules)} />
     </div>
   );
 }
 
-export function AlertRulesTab({ rules, channels, rulesLoading, rulesError, onReloadRules, channelsLoading, channelsError, onRetryChannels, onAddChannel, onToggleRule, togglingIds, addRequest, onAddRequestHandled, target, onClearTarget }: AlertRulesTabProps) {
+/** 규칙 탭 위의 안내: 규칙·채널 조회 실패와 채널 없음. 채널 조회 실패도 여기서 알린다 — 채널 칸이 비어 보이는 이유다(H5). */
+export function RulesNotices({ data: { rules, channels, reloadChannels }, onAddChannel }: { data: AlertsData; onAddChannel: () => void }) {
+  return <>
+    {rules.error && <LoadErrorBanner title="알림 규칙을 불러오지 못했습니다" message={rules.error} onRetry={() => void rules.reload()} retrying={rules.pending} />}
+    {channels.error && <LoadErrorBanner title="알림 채널을 불러오지 못했습니다" message={channels.error} onRetry={reloadChannels} retrying={channels.pending} retryLabel="채널 다시 불러오기" />}
+    {!channels.error && channels.data?.length === 0 && <NoChannelsNotice onAddChannel={onAddChannel} />}
+  </>;
+}
+
+export function AlertRulesTab({ data, onAddChannel, onToggleRule, togglingIds, addRequest, onAddRequestHandled, target, onClearTarget }: AlertRulesTabProps) {
   const { view } = useListView();
   const names = useTargetNames();
-  const { params, setParam } = useListSearch();
-  const channelId = params.get('channel');
-  const channel = channels.find((item) => item.id === channelId);
-  const filters = useRuleFilters(rules, names, target, channelId);
-  const channelNotice = channelId && <TargetFilterLine axis="채널" label={channel?.name ?? channelId} onClear={() => setParam('channel', null)} />;
+  const rules = data.rules.data ?? NO_RULES, channels = data.channels.data ?? NO_CHANNELS;
+  const onReloadRules = () => void data.rules.reload();
+  const filters = useRuleFilters(rules, names, target);
+  const { channelId } = filters;
+  const channelNotice = channelId && <TargetFilterLine axis="채널" label={channels.find((item) => item.id === channelId)?.name ?? channelId} onClear={filters.clearChannel} />;
   const isAdmin = useIsAdmin();
   const form = useRuleFormPanel({ channels, target, onSaved: onReloadRules });
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
@@ -232,28 +178,23 @@ export function AlertRulesTab({ rules, channels, rulesLoading, rulesError, onRel
   const selectedTargetLabel = target ? alertTargetName(target, names) : null;
   const targetNotice = selectedTargetLabel && <TargetFilterLine label={selectedTargetLabel} onClear={onClearTarget} />;
 
-  if (rulesLoading) return <>
+  if (firstLoading(data.rules)) return <>
     {/* 검색·선택 줄과 상태 칩 줄의 자리(RulesToolbar). */}
     <div aria-hidden="true" className="space-y-lead"><Skeleton className="h-11 max-w-80 rounded-control sm:h-10" /><Skeleton className="h-11 w-64 rounded-control sm:h-10" /></div>
     <ListSkeleton label="알림 규칙" view={view} />
   </>;
 
-  // 채널 조회 실패도 이 탭에서 알린다 — 채널 칸이 비어 보이는 이유다(H5).
-  const errorBanner = <>
-    {rulesError && <LoadErrorBanner title="알림 규칙을 불러오지 못했습니다" message={rulesError} onRetry={onReloadRules} />}
-    {channelsError && <LoadErrorBanner title="알림 채널을 불러오지 못했습니다" message={channelsError} onRetry={onRetryChannels} retryLabel="채널 다시 불러오기" />}
-    {!channelsLoading && !channelsError && channels.length === 0 && <NoChannelsNotice onAddChannel={onAddChannel} />}
-  </>;
+  const notices = <RulesNotices data={data} onAddChannel={onAddChannel} />;
 
-  // 조회에 실패했으면 빈 상태 대신 배너만 보인다 — "규칙이 없다"고 말하지 않는다.
-  if (rules.length === 0 || filters.targetRules.length === 0) {
+  // 규칙을 한 번도 받지 못했으면 빈 상태 대신 배너만 보인다 — "규칙이 없다"고 말하지 않는다.
+  if (filters.targetRules.length === 0) {
     return (
       <>
         {form.panel}
         {targetNotice}
-      {channelNotice}
-        {errorBanner}
-        {!rulesError && (rules.length > 0
+        {channelNotice}
+        {notices}
+        {data.rules.data && (rules.length > 0
           ? <TargetRulesEmpty onAddRule={() => form.openAdd()} onClearTarget={onClearTarget} />
           : <EmptyState
               icon={ListChecks}
@@ -267,9 +208,9 @@ export function AlertRulesTab({ rules, channels, rulesLoading, rulesError, onRel
   }
 
   const listProps = {
-    rules: filters.filteredRules, channels, channelsFailed: !!channelsError, names,
-    sortKey: filters.sortKey, sortDir: filters.sortDir, onSort: filters.onSort, onClearFilters: () => { filters.clearFilters(); setParam('channel', null); },
-    actions: { onToggle: onToggleRule, togglingIds, onEdit: (rule: AlertRule) => void form.openEdit(rule), onDelete: setDeleteTargetId, isDeleting },
+    rules: filters.visibleRules, channels, channelsFailed: !data.channels.data && !!data.channels.error, names,
+    sortKey: filters.sortKey, sortDir: filters.sortDir, onSort: filters.onSort, onClearFilters: filters.clear,
+    actions: { onToggle: (rule: AlertRule) => { filters.hold([rule]); onToggleRule(rule); }, togglingIds, onEdit: (rule: AlertRule) => void form.openEdit(rule), onDelete: setDeleteTargetId, isDeleting },
   };
 
   return (
@@ -277,7 +218,7 @@ export function AlertRulesTab({ rules, channels, rulesLoading, rulesError, onRel
       {form.panel}
       {targetNotice}
       {channelNotice}
-      {errorBanner}
+      {notices}
       <RulesToolbar filters={filters} />
       {view === 'card' ? <RulesCards {...listProps} /> : <RulesTable {...listProps} />}
 

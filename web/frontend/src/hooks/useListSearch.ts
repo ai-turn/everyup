@@ -9,7 +9,7 @@ import { useLiveSearchParams } from './useLiveSearchParams';
  * URL에 직접 묶으면 한글 조합 중 글자가 덮여 '결제'가 'ㄱ겨결결ㅈ제제'가 됐다. URL은 공유·복귀용 사본이다.
  * 이 훅이 쓰는 주소 변경은 모두 replace다. 그 밖의 이동(링크, 뒤로 가기)이면 검색창이 주소의 q를 따른다.
  *
- * @param alsoClear 필터를 바꿀 때 함께 지울 매개변수(업타임 탭의 열린 패널 `inspect` 등)
+ * @param alsoClear 필터를 바꿀 때 함께 지울 매개변수(업타임 탭의 열린 패널 `inspect`, 발송 이력의 `page` 등)
  */
 export function useListSearch(alsoClear: readonly string[] = []) {
   const [params, setParams] = useLiveSearchParams();
@@ -24,16 +24,17 @@ export function useListSearch(alsoClear: readonly string[] = []) {
     if (navigationType !== 'REPLACE') setQueryInput(params.get('q') ?? '');
   }
 
-  const update = (change: (next: URLSearchParams) => void) => setParams((current) => {
+  /** 여러 매개변수를 한 번에 바꾼다. null이면 지운다. */
+  const setValues = (values: Record<string, string | null>) => setParams((current) => {
     const next = new URLSearchParams(current);
-    change(next);
     alsoClear.forEach((key) => next.delete(key));
+    for (const [key, value] of Object.entries(values)) { if (value) next.set(key, value); else next.delete(key); }
     return next;
   }, { replace: true });
-  const setParam = (key: string, value: string | null) => update((next) => { if (value) next.set(key, value); else next.delete(key); });
+  const setParam = (key: string, value: string | null) => setValues({ [key]: value });
   const setQuery = (value: string) => { setQueryInput(value); setParam('q', value); };
   /** 검색어와 주어진 필터를 한 번에 지운다(빈 결과의 `필터 해제`). */
-  const clearFilters = (keys: readonly string[]) => { setQueryInput(''); update((next) => ['q', ...keys].forEach((key) => next.delete(key))); };
+  const clearFilters = (keys: readonly string[]) => { setQueryInput(''); setValues(Object.fromEntries(['q', ...keys].map((key) => [key, null]))); };
 
-  return { params, query, search: query.trim().toLowerCase(), setQuery, setParam, clearFilters };
+  return { params, query, search: query.trim().toLowerCase(), setQuery, setParam, setValues, clearFilters };
 }

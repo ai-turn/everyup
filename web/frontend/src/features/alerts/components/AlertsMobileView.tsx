@@ -1,9 +1,10 @@
 import { Select } from '../../../components/common';
-import { useListSearch } from '../../../hooks/useListSearch';
+import { useRuleFilters } from '../useRuleFilters';
+import { firstLoading, type AlertsData } from '../useAlertsData';
 import { StatusShape } from '../../../components/common/StatusShape';
 import type { TabItem } from '../../../components/common/Tabs';
 import { channelTabIssue, ruleTabIssue } from '../alertTabIssues';
-import { useState, type KeyboardEvent } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { Button, EmptyState, FilterChips, ListSkeleton, ListViewToggle, OverflowMenu, PageHeader, ResourceTable, SELECTED_CELL, StatusLight, Toggle } from '../../../components/common';
 import { tabId, tabPanelId } from '../../../components/common/tabIds';
 import { CELL_SECONDARY } from '../../../components/common/tableColumns';
@@ -11,18 +12,17 @@ import { useListView } from '../../../hooks/useListView';
 import type { ListView } from '../../../components/common/ListViewToggle';
 import { ChannelIcon } from '../../../components/icons/ChannelIcons';
 import { getChannelName, getChannelStyle } from '../utils/channelMeta';
-import { ChannelHealthMeta, ChannelTestResult, type ChannelTestOutcome } from './ChannelHealthMeta';
-import type { NotificationChannel, NotificationChannelHealth, AlertRule } from '../../../services/api';
-import { matchesAlertTarget, type AlertTarget } from '../alertTarget';
-import { alertTargetName, RULE_CATEGORIES, ruleStatus, ruleStatusOptions, type RuleStatus, categoryLabel, compactTrigger, compareRuleStatus, ruleCategory, ruleUsesChannel, tabCountDetail, useTargetNames, type CategoryKey, type TargetNames } from '../ruleDisplay';
+import { ChannelHealthMeta, ChannelsLoadError, ChannelTestResult, type ChannelTestOutcome } from './ChannelHealthMeta';
+import type { NotificationChannel, AlertRule } from '../../../services/api';
+import { ruleAppliesTo, type AlertTarget } from '../alertTarget';
+import { alertTargetName, RULE_CATEGORIES, ruleStatusOptions, categoryLabel, compactTrigger, ruleCategory, tabCountDetail, useTargetNames, type TargetNames } from '../ruleDisplay';
 import { RuleTargetLink } from './RuleTargetName';
 import { RuleFiring } from './AlertRulesList';
 import { SystemRuleLock } from './AlertRulesList';
 import { ChannelAvatars } from './ChannelAvatars';
-import { LoadErrorBanner } from '../../../components/common';
 import { SeverityBadge } from './SeverityBadge';
-import { NoChannelsNotice, TargetFilterLine, TargetRulesEmpty } from './AlertRulesTab';
-import { NotificationHistoryTab } from './NotificationHistoryTab';
+import { RulesNotices, TargetFilterLine, TargetRulesEmpty } from './AlertRulesTab';
+import { NotificationHistoryTab, type HistoryRefreshProps } from './NotificationHistoryTab';
 import { BellOff, Funnel, ListChecks, Pencil, Plus, Send, Trash2, X } from 'lucide-react';
 import { AdminOnly } from '../../../contexts/AuthContext';
 import { ViewerLock } from '../../../components/common/ViewerLock';
@@ -30,48 +30,43 @@ import { ViewerLock } from '../../../components/common/ViewerLock';
 type MobileTab = 'channels' | 'rules' | 'history';
 
 interface AlertsMobileViewProps {
-  channels: NotificationChannel[];
-  channelHealth: Record<string, NotificationChannelHealth>;
-  rules: AlertRule[];
-  alertTarget?: AlertTarget | null;
-  isLoading: boolean;
-  rulesLoading: boolean;
+  data: AlertsData;
+  alertTarget: AlertTarget | null;
   activeTab: MobileTab;
   setActiveTab: (tab: MobileTab) => void;
+  /** 머리말의 갱신 상태. */
+  refresh: ReactNode;
+  history: HistoryRefreshProps;
   onAddChannel: () => void;
   onAddRule: () => void;
   onEditChannel: (channel: NotificationChannel) => void;
   onDeleteChannel: (id: string) => void;
   onToggleChannel: (id: string) => void;
   onTestChannel: (id: string) => void;
-  onToggleRule: (id: string) => void;
+  onToggleRule: (rule: AlertRule) => void;
   onEditRule: (rule: AlertRule) => void;
   onDeleteRule: (id: string) => void;
   onClearTarget: () => void;
   togglingIds: Set<string>;
   testingIds: Set<string>;
   testResults: Record<string, ChannelTestOutcome>;
-  errors: { channels: string | null; rules: string | null };
-  onRetry: { channels: () => void; rules: () => void };
 }
 
+const NO_RULES: AlertRule[] = [];
+const NO_CHANNELS: NotificationChannel[] = [];
 const TAB_PREFIX = 'alerts-mobile';
 
 export function AlertsMobileView(props: AlertsMobileViewProps) {
-  const { channels, rules, alertTarget, activeTab, setActiveTab, onAddChannel, onAddRule, errors, isLoading, rulesLoading } = props;
+  const { data, alertTarget, activeTab, setActiveTab, onAddChannel, onAddRule } = props;
+  const { rules, channels, health } = data;
   const { view, setView } = useListView();
-
-  // 데스크톱 표의 기본 정렬과 같게 발동 순(발동 중 → 최근 발동 → 심각도 → 증상 먼저)으로 둔다.
-  const targetRules = (alertTarget ? rules.filter((rule) => matchesAlertTarget(rule, alertTarget)) : rules).slice().sort(compareRuleStatus);
-  // 유형 칩은 데스크톱 규칙 탭과 같다. 개수는 대상 필터를 따르고 유형 선택은 따르지 않는다.
-  // 선택은 탭을 오가도 남도록 여기서 갖는다.
-  const [category, setCategory] = useState<Exclude<CategoryKey, 'all'> | null>(null);
+  const targetRules = alertTarget ? rules.data?.filter((rule) => ruleAppliesTo(rule, alertTarget)) : rules.data;
 
   // 개수는 화면에 그리지 않고 탭 이름에만 담는다(데스크톱과 같다, DESIGN.md §4.6). 조회 실패는 0이 아니라 확인 불가다(H5).
   const tabs: TabItem<MobileTab>[] = [
-    { key: 'rules', label: '알림 규칙', ...ruleTabIssue(targetRules), srDetail: tabCountDetail(rulesLoading ? undefined : targetRules.length, !!errors.rules) },
+    { key: 'rules', label: '알림 규칙', ...ruleTabIssue(targetRules ?? []), srDetail: tabCountDetail(targetRules?.length, !rules.data && !!rules.error) },
     { key: 'history', label: '발송 이력' },
-    { key: 'channels', label: '알림 채널', ...channelTabIssue(channels, props.channelHealth), srDetail: tabCountDetail(isLoading ? undefined : channels.length, !!errors.channels) },
+    { key: 'channels', label: '알림 채널', ...channelTabIssue(channels.data ?? [], health.data, !!health.error), srDetail: tabCountDetail(channels.data?.length, !channels.data && !!channels.error) },
   ];
 
   // 탭 키보드(DESIGN.md §4.6): 선택된 탭 하나만 Tab 순서에 있고 ←/→로 옮긴다(끝에서 반대쪽으로 돈다), Home·End는 처음과 끝(alerts#24).
@@ -91,7 +86,7 @@ export function AlertsMobileView(props: AlertsMobileViewProps) {
   return (
     <div className="page-stack">
       {/* Header */}
-      <PageHeader menu title="알림">
+      <PageHeader menu title="알림" meta={props.refresh}>
         {activeTab !== 'history' && (
           <AdminOnly><Button onClick={activeTab === 'rules' ? onAddRule : onAddChannel}>
             <Plus />
@@ -137,10 +132,10 @@ export function AlertsMobileView(props: AlertsMobileViewProps) {
 
       <div role="tabpanel" id={tabPanelId(TAB_PREFIX, activeTab)} aria-labelledby={tabId(TAB_PREFIX, activeTab)} className="page-stack">
         {activeTab === 'channels' && <MobileChannelsPanel {...props} view={view} />}
-        {activeTab === 'rules' && <MobileRulesPanel {...props} view={view} targetRules={targetRules} category={category} setCategory={setCategory} />}
+        {activeTab === 'rules' && <MobileRulesPanel {...props} view={view} />}
         {/* 발송 이력은 데스크톱과 같은 목록이다: 검색·유형·채널·기간(필터 버튼 아래로 접힘), 상태 칩, 쪽 넘김. 예전 모바일은 최근 30건만 보였다. */}
-        {activeTab === 'history' && <NotificationHistoryTab channels={channels} rules={rules}
-          noChannels={!isLoading && !errors.channels && channels.length === 0} onAddChannel={onAddChannel} />}
+        {activeTab === 'history' && <NotificationHistoryTab {...props.history} channels={channels.data ?? []} rules={rules.data ?? []}
+          noChannels={channels.data?.length === 0} onAddChannel={onAddChannel} />}
       </div>
     </div>
   );
@@ -150,7 +145,8 @@ type PanelProps = AlertsMobileViewProps & { view: ListView };
 
 // ─── Channels ─────────────────────────────────────────────────────
 
-function MobileChannelsPanel({ channels, channelHealth, isLoading, errors, onRetry, view, togglingIds, testingIds, testResults, onAddChannel, onEditChannel, onDeleteChannel, onToggleChannel, onTestChannel }: PanelProps) {
+function MobileChannelsPanel({ data, view, togglingIds, testingIds, testResults, onAddChannel, onEditChannel, onDeleteChannel, onToggleChannel, onTestChannel }: PanelProps) {
+  const { channels: { data: channels }, health: { data: channelHealth } } = data;
   const testButton = (channel: NotificationChannel, className?: string) => (
     <Button variant="secondary" size="sm" onClick={() => onTestChannel(channel.id)} aria-label={`${channel.name} 테스트`} aria-disabled={!channel.isEnabled || undefined} title={channel.isEnabled ? undefined : '채널을 켜야 테스트할 수 있습니다'} loading={testingIds.has(channel.id)} className={className}>
       <Send />
@@ -166,15 +162,17 @@ function MobileChannelsPanel({ channels, channelHealth, isLoading, errors, onRet
   // 읽기 전용 계정: 테스트·수정·삭제는 숨기고(서버가 거절한다), 켜짐·꺼짐을 보이는 스위치는 꺼진 채 이유를 말한다(DESIGN §4.11).
   const toggle = (channel: NotificationChannel) => <ViewerLock><Toggle checked={channel.isEnabled} onChange={() => onToggleChannel(channel.id)} busy={togglingIds.has(channel.id)} title={channel.isEnabled ? '끄기' : '켜기'} ariaLabel={channel.name} /></ViewerLock>;
   const health = (channel: NotificationChannel) => <>
-    <ChannelHealthMeta channelId={channel.id} health={channelHealth[channel.id]} compact />
+    <ChannelHealthMeta channelId={channel.id} health={channelHealth} compact />
     {testResults[channel.id] && <ChannelTestResult result={testResults[channel.id]} />}
   </>;
   // 꺼진 채널은 흐린 이름과 토글, `꺼짐` 표시가 말한다. 아이콘·이름에 opacity를 걸지 않는다(alerts#8).
   const nameTone = (channel: NotificationChannel) => channel.isEnabled ? 'text-text' : 'text-text-muted';
 
   let body;
-  if (isLoading) body = <ListSkeleton label="알림 채널" view={view} />;
-  else if (channels.length === 0) body = errors.channels ? null : (
+  // 발송 현황까지 온 뒤에 그린다(데스크톱과 같다).
+  if (firstLoading(data.channels) || firstLoading(data.health)) body = <ListSkeleton label="알림 채널" view={view} />;
+  else if (!channels) body = null;
+  else if (channels.length === 0) body = (
     <EmptyState icon={BellOff} title="알림 채널이 없습니다" description="Slack, 이메일, Webhook 등으로 알림을 받을 채널을 추가하세요." headingLevel="h2">
       <AdminOnly><Button variant="secondary" onClick={onAddChannel}><Plus />채널 추가</Button></AdminOnly>
     </EmptyState>
@@ -218,7 +216,7 @@ function MobileChannelsPanel({ channels, channelHealth, isLoading, errors, onRet
 
   return (
     <>
-      {errors.channels && <LoadErrorBanner title="알림 채널을 불러오지 못했습니다" message={errors.channels} onRetry={onRetry.channels} />}
+      <ChannelsLoadError data={data} />
       {body}
     </>
   );
@@ -226,21 +224,14 @@ function MobileChannelsPanel({ channels, channelHealth, isLoading, errors, onRet
 
 // ─── Rules ────────────────────────────────────────────────────────
 
-function MobileRulesPanel({ rules, channels, isLoading, alertTarget, rulesLoading, errors, onRetry, view, togglingIds, onAddRule, onAddChannel, onToggleRule, onEditRule, onDeleteRule, onClearTarget, targetRules, category, setCategory }: PanelProps & {
-  targetRules: AlertRule[];
-  category: Exclude<CategoryKey, 'all'> | null;
-  setCategory: (category: Exclude<CategoryKey, 'all'> | null) => void;
-}) {
+function MobileRulesPanel({ data, alertTarget, view, togglingIds, onAddRule, onAddChannel, onToggleRule, onEditRule, onDeleteRule, onClearTarget }: PanelProps) {
   const names = useTargetNames();
-  const { params, setParam } = useListSearch();
-  const channelId = params.get('channel');
-  const channel = channels.find((item) => item.id === channelId);
-  const [status, setStatus] = useState<RuleStatus | null>(null);
-  const scopedRules = targetRules.filter((rule) => (!category || ruleCategory(rule) === category)
-    && (!channelId || (rule.isEnabled && ruleUsesChannel(rule, channelId))));
-  const visibleRules = status ? scopedRules.filter((rule) => ruleStatus(rule) === status) : scopedRules;
+  const rules = data.rules.data ?? NO_RULES, channels = data.channels.data ?? NO_CHANNELS;
+  const filters = useRuleFilters(rules, names, alertTarget, true);
+  const { channelId, targetRules, visibleRules } = filters;
+  const channelsFailed = !data.channels.data && !!data.channels.error;
   const targetDescription = alertTarget ? alertTargetName(alertTarget, names) : undefined;
-  const toggle = (rule: AlertRule) => <ViewerLock><Toggle checked={rule.isEnabled} onChange={() => onToggleRule(rule.id)} busy={togglingIds.has(rule.id)} title={rule.isEnabled ? '끄기' : '켜기'} ariaLabel={rule.name} /></ViewerLock>;
+  const toggle = (rule: AlertRule) => <ViewerLock><Toggle checked={rule.isEnabled} onChange={() => { filters.hold([rule]); onToggleRule(rule); }} busy={togglingIds.has(rule.id)} title={rule.isEnabled ? '끄기' : '켜기'} ariaLabel={rule.name} /></ViewerLock>;
   // 행마다 44px 작업 메뉴 하나(채널과 같다). 시스템 규칙의 삭제는 꺼진 채 이유를 말한다.
   const actions = (rule: AlertRule) => <OverflowMenu label={`${rule.name} 작업`} items={[
     { label: '수정', icon: Pencil, onSelect: () => onEditRule(rule) },
@@ -249,11 +240,11 @@ function MobileRulesPanel({ rules, channels, isLoading, alertTarget, rulesLoadin
   const nameTone = (rule: AlertRule) => rule.isEnabled ? 'text-text' : 'text-text-muted';
 
   let body;
-  if (rulesLoading) body = <ListSkeleton label="알림 규칙" view={view} />;
+  if (firstLoading(data.rules)) body = <ListSkeleton label="알림 규칙" view={view} />;
   else if (targetRules.length > 0 && visibleRules.length === 0) body = (
-    <EmptyState icon={Funnel} title="조건에 맞는 규칙이 없습니다" headingLevel="h2" action={{ label: '필터 해제', icon: X, onClick: () => { setCategory(null); setStatus(null); setParam('channel', null); } }} />
+    <EmptyState icon={Funnel} title="조건에 맞는 규칙이 없습니다" headingLevel="h2" action={{ label: '필터 해제', icon: X, onClick: filters.clear }} />
   );
-  else if (visibleRules.length === 0) body = errors.rules ? null
+  else if (visibleRules.length === 0) body = !data.rules.data ? null
     // 대상에 걸린 규칙이 없는 것과 규칙이 아예 없는 것은 다르다(alerts#19): 앞의 것은 대상 해제를 준다.
     : alertTarget && rules.length > 0 ? <TargetRulesEmpty onAddRule={onAddRule} onClearTarget={onClearTarget} />
     : (
@@ -262,7 +253,7 @@ function MobileRulesPanel({ rules, channels, isLoading, alertTarget, rulesLoadin
       </EmptyState>
     );
   else if (view === 'grid') body = <ResourceTable rows={visibleRules} rowKey={row => row.id} ariaLabel="알림 규칙 표" columns={[
-    { key: 'name', label: '규칙', render: rule => <><p className={`wrap-anywhere type-label ${nameTone(rule)}`}>{rule.name}</p><p className={`${CELL_SECONDARY} break-words text-text-muted`}><RuleMeta rule={rule} names={names} /></p><p className="mt-2 break-words type-body text-text">{compactTrigger(rule)}</p><div className="mt-2 flex flex-wrap items-center gap-2"><SeverityBadge severity={rule.severity} /><ChannelAvatars rule={rule} channels={channels} failed={!!errors.channels} /><AdminOnly><span className="-my-2.5 ml-auto flex">{actions(rule)}</span></AdminOnly></div></> },
+    { key: 'name', label: '규칙', render: rule => <><p className={`wrap-anywhere type-label ${nameTone(rule)}`}>{rule.name}</p><p className={`${CELL_SECONDARY} break-words text-text-muted`}><RuleMeta rule={rule} names={names} /></p><p className="mt-2 break-words type-body text-text">{compactTrigger(rule)}</p><div className="mt-2 flex flex-wrap items-center gap-2"><SeverityBadge severity={rule.severity} /><ChannelAvatars rule={rule} channels={channels} failed={channelsFailed} /><AdminOnly><span className="-my-2.5 ml-auto flex">{actions(rule)}</span></AdminOnly></div></> },
     { key: 'enabled', label: '켜짐', className: 'w-16', render: toggle },
   ]} />;
   else body = <div className="space-y-tile">{visibleRules.map(rule => (
@@ -283,7 +274,7 @@ function MobileRulesPanel({ rules, channels, isLoading, alertTarget, rulesLoadin
       <p className="mt-label break-words type-body text-text">{compactTrigger(rule)}</p>
       {/* 작업 메뉴는 채널·최근 발동 줄의 끝에 둔다. 따로 한 줄을 차지하면 카드가 159px이라 첫 화면에 두 개만 들어왔다. */}
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <ChannelAvatars rule={rule} channels={channels} failed={!!errors.channels} />
+        <ChannelAvatars rule={rule} channels={channels} failed={channelsFailed} />
         <span className="type-caption"><RuleFiring rule={rule} inline /></span>
         <AdminOnly><span className="-my-2.5 ml-auto flex">{actions(rule)}</span></AdminOnly>
       </div>
@@ -293,16 +284,14 @@ function MobileRulesPanel({ rules, channels, isLoading, alertTarget, rulesLoadin
   return (
     <>
       {targetDescription && <TargetFilterLine label={targetDescription} onClear={onClearTarget} />}
-      {channelId && <TargetFilterLine axis="채널" label={channel?.name ?? channelId} onClear={() => setParam('channel', null)} />}
-      {errors.rules && <LoadErrorBanner title="알림 규칙을 불러오지 못했습니다" message={errors.rules} onRetry={onRetry.rules} />}
-      {errors.channels && <LoadErrorBanner title="알림 채널을 불러오지 못했습니다" message={errors.channels} onRetry={onRetry.channels} retryLabel="채널 다시 불러오기" />}
-      {!isLoading && !errors.channels && channels.length === 0 && <NoChannelsNotice onAddChannel={onAddChannel} />}
-      {!rulesLoading && targetRules.length > 0 && <div className="space-y-label">
-        <Select aria-label="유형" value={category ?? ''} onChange={(event) => setCategory((event.target.value || null) as Exclude<CategoryKey, 'all'> | null)}>
+      {channelId && <TargetFilterLine axis="채널" label={channels.find((item) => item.id === channelId)?.name ?? channelId} onClear={filters.clearChannel} />}
+      <RulesNotices data={data} onAddChannel={onAddChannel} />
+      {targetRules.length > 0 && <div className="space-y-label">
+        <Select aria-label="유형" value={filters.category ?? ''} onChange={(event) => filters.setCategory(event.target.value || null)}>
           <option value="">전체 유형</option>
           {RULE_CATEGORIES.map((type) => <option key={type} value={type}>{categoryLabel(type)}</option>)}
         </Select>
-        <FilterChips ariaLabel="상태 필터" value={status} onChange={setStatus} options={ruleStatusOptions(scopedRules)} />
+        <FilterChips ariaLabel="상태 필터" value={filters.status} onChange={filters.setStatus} options={ruleStatusOptions(filters.countedRules)} />
       </div>}
       {body}
     </>

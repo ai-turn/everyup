@@ -144,19 +144,19 @@ test.describe('at 1440x1000', () => {
 
   test('server tab panels fold their connection details, an app page shows them like a Docker service', async ({ page }) => {
     await page.goto(`./servers/${EDGE}/infrastructure`);
-    const details = panel(page).locator('details');
-    await expect(details.getByText('연결 정보')).toBeVisible();
+    const details = panel(page).getByRole('button', { name: '연결 정보' });
+    await expect(details).toHaveAttribute('aria-expanded', 'false');
     await expect(panel(page).getByRole('button', { name: 'API Key 재발급' })).toBeHidden();
     // 접힌 상태에서도 마지막 수집은 상태 줄에 있다. 연결 중지는 더보기에 있다.
     await expect(panel(page).getByText(/^마지막 수신/)).toBeVisible();
-    await details.locator('summary').focus();
+    await details.focus();
     await page.keyboard.press('Enter');
     await expect(panel(page).getByRole('button', { name: 'API Key 재발급' })).toBeVisible();
 
     // 대상 상세의 머리말도 속성을 접어 두고(G안), 마지막 수신은 상태 줄에 있다.
     await page.goto(`./servers/${EDGE}/apps/observed_mock_checkout`);
     await expect(appHeader(page).getByRole('button', { name: 'API Key 재발급' })).toBeHidden();
-    await appHeader(page).locator('summary').click();
+    await appHeader(page).getByRole('button', { name: '연결 정보' }).click();
     await expect(appHeader(page).getByRole('button', { name: 'API Key 재발급' })).toBeVisible();
     await expect(appHeader(page).getByText(/^마지막 수신/)).toBeVisible();
   });

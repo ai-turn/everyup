@@ -364,6 +364,9 @@ Uptime, infrastructure, and API request rules show **발동 중** (Firing) from 
 elapsed time below. Log and metric rules are evaluated each time matching data arrives, so they never show
 **발동 중**; the list shows only when they last fired.
 
+Select **알림 규칙** (Alert rules) on a server, app, container, or monitor to see only the rules that apply to it,
+including rules that cover every target.
+
 ### API request rule evaluation
 
 Error-rate, p95, and p99 rules check the requests in the rule's **평가 구간** (evaluation window) **once a minute**.

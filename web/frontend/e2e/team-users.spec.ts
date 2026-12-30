@@ -73,7 +73,7 @@ test('an admin invites a viewer, the invitee accepts, and the app turns read-onl
   // 인프라 연결 정보: 서버가 거절하는 연결 중지·키 재발급은 자리째 없다.
   await page.getByRole('link', { name: 'edge-host-01', exact: true }).click();
   await page.getByRole('tablist', { name: '서버 기능' }).getByRole('tab', { name: /^인프라/ }).click();
-  await page.getByRole('tabpanel').locator('summary', { hasText: '연결 정보' }).click();
+  await page.getByRole('tabpanel').getByRole('button', { name: '연결 정보' }).click();
   await expect(page.getByRole('tabpanel').getByText('API Key', { exact: true })).toBeVisible();
   for (const label of ['연결 중지', '키 재발급']) await expect(page.getByRole('tabpanel').getByRole('button', { name: label })).toHaveCount(0);
 

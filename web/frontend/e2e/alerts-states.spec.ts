@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { API_URL } from './fixtures/ports';
 import type { AlertRule, NotificationChannel, NotificationHistory } from '../src/services/api';
-import { uptimeFixture } from './fixtures/uptime';
+import { deferred, uptimeFixture } from './fixtures/uptime';
 
 // UX 점검 B2(2026-12-02): 알림 화면의 첫 실행·조회 실패·빈 상태. H4·H5·M12·L4·L11·L14.
 test.use({ baseURL: API_URL });
@@ -48,6 +48,41 @@ test('a failed channel list is reported on the rules tab, not shown as "no chann
   await expect(page.getByRole('table', { name: '알림 규칙 표' }).getByText('확인 불가')).toBeVisible();
   await expect(page.getByText('알림 채널이 없어 알림을 보내지 않습니다')).toHaveCount(0);
   await expect(tab(page, '알림 채널')).toContainText('확인 불가');
+});
+
+test('an unknown delivery status is not shown as nothing sent, and the error stays until the retry is answered', async ({ page }) => {
+  const state = await alerts(page, { channels: [channel] });
+  state.failures.set('GET /notifications/health', 500);
+  await page.goto('./alerts?tab=channels');
+  const table = page.getByRole('table', { name: '알림 채널 표' });
+  const banner = page.getByRole('alert').filter({ hasText: '채널별 발송 현황을 불러오지 못했습니다' });
+  await expect(banner).toBeVisible();
+  await expect(table.getByText('발송 없음')).toHaveCount(0);
+  await expect(table.getByText('규칙 0개')).toHaveCount(0);
+  await expect(tab(page, '알림 채널')).toHaveAccessibleName(/발송 현황 확인 불가/);
+
+  const gate = deferred();
+  state.holds.set('GET /notifications/health', gate.promise);
+  state.failures.clear();
+  await banner.getByRole('button', { name: '다시 시도' }).click();
+  await expect(banner.getByRole('button', { name: '다시 시도' })).toHaveAttribute('aria-busy', 'true');
+  gate.resolve();
+  await expect(banner).toHaveCount(0);
+  await expect(table.getByText('발송 없음').filter({ visible: true })).toBeVisible();
+});
+
+test('auto refresh reloads only the open tab and keeps what is being typed', async ({ page }) => {
+  await page.clock.install();
+  const state = await alerts(page, { channels: [channel] });
+  await page.goto('./alerts?tab=channels&edit=c1');
+  const name = page.getByRole('dialog', { name: '채널 수정' }).getByLabel('채널 이름');
+  await name.fill('새 이름');
+  const reads = (path: string) => state.requests.filter((request) => request.method === 'GET' && request.path === path).length;
+  const before = { channels: reads('/notifications'), rules: reads('/alert-rules') };
+  await page.clock.runFor(31_000);
+  await expect.poll(() => reads('/notifications')).toBe(before.channels + 1);
+  expect(reads('/alert-rules')).toBe(before.rules);
+  await expect(name).toHaveValue('새 이름');
 });
 
 test('empty history says what collects there and why nothing does without channels (M12)', async ({ page }) => {
