@@ -75,48 +75,51 @@ export function createServiceTelemetry(
     spans: trace.spans.map(span => ({ ...span, serviceId, serviceName })),
     logs: [], apiRequests: [],
   }));
-  for (let i = 0; i < 8; i += 1) {
-    const traceId = (baseId + i).toString(16).padStart(32, '0');
-    const spanId = (baseId + i).toString(16).padStart(16, '0');
-    // 둘 중 하나(8분 전)는 최근 10분 안이라 평소 상태의 앱에는 두지 않는다(withIncident=false면 20분 전 하나만).
-    const failed = i === 6 || (i === 2 && withIncident);
-    const duration = failed ? profile.latency * 12 : profile.latency + i * 7;
-    const route = profile.routes[i % profile.routes.length];
-    const createdAt = ago(2 + i * 3);
+  const hex = (id: number, length: number) => id.toString(16).padStart(length, '0');
+  /** 요청 하나(워커는 작업 하나)의 트레이스: 들어온 span 하나와 그 안에서 부른 셋. 실패하면 마지막 호출(dependency)이 원인이다. */
+  const addTrace = (id: number, route: string | undefined, failed: boolean, duration: number, createdAt: string, request?: ApiRequest) => {
+    const traceId = hex(id, 32), spanId = hex(id, 16);
     const start = new Date(createdAt).getTime() * 1_000_000;
-    const name = route ?? `${serviceName}.process`;
-    const request: ApiRequest | undefined = route ? {
-      ...scope, id: baseId + i, requestId: `${serviceId}-${i}`, method: routeMethod(route),
-      path: concretePath(route, 4200 + i), pathTemplate: routePath(route),
-      statusCode: failed ? 503 : 200, durationMs: duration, isError: failed,
-      error: failed ? profile.incident?.message ?? `${profile.dependency} deadline exceeded` : undefined,
-      traceId, spanId, clientIp: `10.42.${index}.${10 + i}`, createdAt,
-    } : undefined;
-    if (request) requests.push(request);
     traces.push({
       traceId, logs: [], apiRequests: request ? [request] : [],
       spans: [
         {
-          id: baseId + i * 4, serviceId, serviceName, traceId, spanId,
-          name, kind: route ? 'SERVER' : 'CONSUMER',
+          id: id * 4, serviceId, serviceName, traceId, spanId,
+          name: route ?? `${serviceName}.process`, kind: route ? 'SERVER' : 'CONSUMER',
           startUnixNano: start, endUnixNano: start + duration * 1_000_000, durationMs: duration,
           statusCode: failed ? 'ERROR' : 'OK', createdAt,
-          attributes: route ? { 'http.request.method': routeMethod(route), 'http.route': routePath(route), 'http.response.status_code': failed ? 503 : 200 } : { 'messaging.system': 'kafka', 'messaging.destination.name': serviceName },
+          attributes: request ? { 'http.request.method': request.method, 'http.route': request.pathTemplate, 'url.path': request.path, 'http.response.status_code': request.statusCode } : { 'messaging.system': 'kafka', 'messaging.destination.name': serviceName },
           resource: { 'service.name': serviceName, 'deployment.environment': 'demo' },
         },
         ...['SELECT records', 'cache.lookup', profile.dependency].map((operation, child) => ({
-          id: baseId + i * 4 + child + 1, serviceId, serviceName, traceId,
-          spanId: (baseId + i * 4 + child + 100).toString(16).padStart(16, '0'), parentSpanId: spanId,
+          id: id * 4 + child + 1, serviceId, serviceName, traceId,
+          spanId: hex(id * 4 + child + 100, 16), parentSpanId: spanId,
           name: operation, kind: 'CLIENT', startUnixNano: start + (child + 1) * 1_000_000,
           endUnixNano: start + Math.round(duration * (child + 1) / 4) * 1_000_000,
           durationMs: Math.max(1, Math.round(duration * (child + 1) / 4) - child - 1),
           statusCode: failed && child === 2 ? 'ERROR' : 'OK',
-          statusMessage: failed && child === 2 ? 'upstream deadline exceeded' : undefined,
+          statusMessage: failed && child === 2 ? request?.error ?? 'upstream deadline exceeded' : undefined,
           attributes: child === 0 ? { 'db.system': 'postgresql', 'db.operation': 'SELECT' } : { 'server.address': child === 1 ? 'redis' : profile.dependency },
           createdAt,
         })),
       ],
     });
+  };
+  for (let i = 0; i < 8; i += 1) {
+    // 둘 중 하나(8분 전)는 최근 10분 안이라 평소 상태의 앱에는 두지 않는다(withIncident=false면 20분 전 하나만).
+    const failed = i === 6 || (i === 2 && withIncident);
+    const duration = failed ? profile.latency * 12 : profile.latency + i * 7;
+    const route = profile.routes[i % profile.routes.length];
+    const createdAt = ago(2 + i * 3);
+    const request: ApiRequest | undefined = route ? {
+      ...scope, id: baseId + i, requestId: `${serviceId}-${i}`, method: routeMethod(route),
+      path: concretePath(route, 4200 + i), pathTemplate: routePath(route),
+      statusCode: failed ? 503 : 200, durationMs: duration, isError: failed,
+      error: failed ? profile.incident?.message ?? `${profile.dependency} deadline exceeded` : undefined,
+      traceId: hex(baseId + i, 32), spanId: hex(baseId + i, 16), clientIp: `10.42.${index}.${10 + i}`, createdAt,
+    } : undefined;
+    if (request) requests.push(request);
+    addTrace(baseId + i, route, failed, duration, createdAt, request);
   }
   const volume = profile.volume ?? 64;
   const failEvery = profile.failEvery ?? 17;
@@ -152,13 +155,18 @@ export function createServiceTelemetry(
       const progress = i / total; // 0 = 장애 시작, 1 = 지금
       const failing = incident.routes.includes(route) && i % (progress > 0.6 ? 2 : progress > 0.3 ? 4 : 8) === 0;
       const statusCode = failing ? incident.statusCode : routeMethod(route) === 'POST' && routePath(route) === '/v1/orders' ? 201 : 200;
-      requests.push({
-        ...scope, id: baseId + 5000 + i, requestId: `${serviceId}-incident-${i}`, method: routeMethod(route),
+      const id = baseId + 5000 + i;
+      const request: ApiRequest = {
+        ...scope, id, requestId: `${serviceId}-incident-${i}`, method: routeMethod(route),
         path: concretePath(route, 9000 + i), pathTemplate: routePath(route), statusCode,
         durationMs: failing ? profile.latency * 12 : Math.round(profile.latency * (1 + (incident.routes.includes(route) ? 2 * progress : 0.3 * progress)) + (i % 7) * 4),
         isError: failing, error: failing ? (i % 16 === 0 ? `${profile.dependency} connection refused` : incident.message) : undefined,
+        ...(failing && { traceId: hex(id, 32), spanId: hex(id, 16) }),
         createdAt: ago(incident.minutes * (1 - progress)),
-      });
+      };
+      requests.push(request);
+      // 실패한 요청은 모두 트레이스가 있다: 오류 유형 → 요청 → 트레이스를 데모에서도 따라갈 수 있다.
+      if (failing) addTrace(id, route, true, request.durationMs, request.createdAt, request);
     }
   }
   const logs: LogEntry[] = seedLogs.map(log => ({ ...log, ...scope }));

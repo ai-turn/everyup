@@ -93,6 +93,20 @@ test('demo monitor details and infrastructure values agree', () => {
   expect(second.items.every(row => !first.items.some(other => other.id === row.id))).toBe(true);
 });
 
+test('every failed request of the ongoing demo incident opens its own trace', () => {
+  const base = '/observed-services/observed_mock_orders';
+  const failures = mockRouter<{ data: ApiRequest[] }>(`${base}/requests?minStatus=503&maxStatus=503&limit=200`).data.filter(row => row.requestId.includes('incident') && !row.requestId.endsWith('-last-week'));
+  expect(failures.length).toBeGreaterThan(5);
+  const listed = mockRouter<TraceSummary[]>(`${base}/traces`).map(row => row.traceId);
+  for (const request of failures) {
+    expect(listed).toContain(request.traceId);
+    const trace = mockRouter<TraceDetail>(`/traces/${request.traceId}`);
+    expect(trace.apiRequests.map(row => row.id)).toEqual([request.id]);
+    expect(trace.spans[0]).toMatchObject({ spanId: request.spanId, durationMs: request.durationMs, attributes: { 'url.path': request.path, 'http.response.status_code': request.statusCode } });
+    expect(trace.spans[trace.spans.length - 1].statusMessage).toBe(request.error);
+  }
+});
+
 const endpoint = '/agents/agent_demo_01/services/shop%3Apayment-worker';
 
 test('the ongoing demo outage has failed checks and linked HTTP evidence', () => {

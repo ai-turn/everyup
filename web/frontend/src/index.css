@@ -200,6 +200,13 @@
   background-image: linear-gradient(var(--raised-top), var(--raised));
   box-shadow: var(--shadow-raised);
 }
+/* 칸을 고르는 트랙(세그먼트, 세그먼트 모양 탭, 요일 버튼): 안의 SELECTED_CELL 선을 control-border에서 edge로 낮춘다(DESIGN.md §4.1).
+   면만의 명도 대비는 1.07~1.26:1이라 고대비 설정에서는 낮추지 않는다. */
+@utility selection-track {
+  @media not (prefers-contrast: more) {
+    --selected-line: var(--edge);
+  }
+}
 @utility surface-float {
   --chart-surface: var(--float);
   background-color: var(--float);
@@ -310,7 +317,13 @@
 /* 꺾쇠의 나아가는 폭을 0으로 만들고 그 자리(24px)를 링크의 패딩으로 비운다: 이름이 줄을 꽉 채우면 꺾쇠만 다음 줄로 떨어졌다. */
 a[data-row-link]:not(.flex) {
   padding-inline-end: 1.5rem;
-  &::after { margin-inline-end: -1.5rem; }
+  /* 16px 상자는 한 줄 이름의 글자 상자보다 1px 높아 포커스 테두리의 오른쪽 위가 솟았다. 상자만 위아래 1px씩 줄이고 그림은 16px 그대로 같은 자리에 그린다. */
+  &::after {
+    height: 0.875rem;
+    margin-inline-end: -1.5rem;
+    vertical-align: -0.125rem;
+    mask-size: 1rem;
+  }
 }
 /* 상태 모양·레벨과 이름을 나란히 놓은 flex 링크: 꺾쇠도 flex 칸이라 gap이 이미 8px이고 vertical-align이 듣지 않는다.
    여백을 빼고 다른 표의 꺾쇠와 같은 높이로 첫 줄에 세운다. 그대로 두면 간격이 16px이고 꺾쇠가 글자 기준선 위로 떴다. */

@@ -13,7 +13,7 @@ import { type LucideIcon } from 'lucide-react';
 // keyboard contract of a document-tab interface by accident.
 //
 // Track = sunken base with an inset edge line (radius 10), active segment = SELECTED_CELL (selectedCell.ts):
-// a raised surface plus an inset control-border line, and Highlight in forced colors (DESIGN.md §4.1).
+// a raised surface plus an inset edge line (control-border under prefers-contrast: more), and Highlight in forced colors (DESIGN.md §4.1).
 
 interface SegmentedOption<T extends string> {
   label: string;
@@ -42,7 +42,7 @@ const ICON_SIZES = {
   md: 'h-11 w-11 sm:h-9 sm:w-9',
 } as const;
 
-const TRACK = 'bg-sunken shadow-[inset_0_0_0_1px_var(--edge)] outline-1 -outline-offset-1 outline-transparent sm:p-0.5';
+const TRACK = 'selection-track bg-sunken shadow-[inset_0_0_0_1px_var(--edge)] outline-1 -outline-offset-1 outline-transparent sm:p-0.5';
 
 export function SegmentedControl<T extends string>({
   options, value, onChange, size, ariaLabel, fill = false,

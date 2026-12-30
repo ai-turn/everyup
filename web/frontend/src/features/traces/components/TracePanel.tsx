@@ -7,7 +7,7 @@ import { useOverlay, SCRIM_PANEL, backdropDismiss } from '../../../hooks/useOver
 import { getErrorMessage } from '../../../utils/errors';
 import { api, TraceDetail, TraceSpan, TraceSpanEvent, LogEntry, ApiRequest } from '../../../services/api';
 import { LEVEL_BASE, LEVEL_TEXT } from '../../logs/logLevelStyle';
-import { statusClass } from '../../api-requests/useRequestQuery';
+import { ALL_REQUESTS_HASH, statusClass } from '../../api-requests/useRequestQuery';
 import { SPAN_KIND_TEXT, spanBarColor } from '../spanKind';
 import { appPath } from '../../servers/serverPaths';
 import { formatClock, formatMs } from '../../../utils/incidentFormat';
@@ -27,7 +27,8 @@ export type TraceTarget =
 // 직접 연결한 앱은 그 앱의 페이지(지금 주소의 서버)에서 다른 탭으로 간다.
 // 서버를 모르면 옛 주소로 보낸다. LegacyTargetRedirect가 앱을 조회해 그 서버로 바꾼다.
 function traceTargetPath(target: TraceTarget, tab: 'logs' | 'requests', traceId: string, serverId?: string): string {
-  const query = `traceId=${encodeURIComponent(traceId)}`;
+  // API 요청 탭은 목록이 화면 아래라 거기서 시작한다. 로그 탭은 목록이 차트 바로 아래다.
+  const query = `traceId=${encodeURIComponent(traceId)}${tab === 'requests' ? ALL_REQUESTS_HASH : ''}`;
   if (target.kind === 'agent') {
     return `${containerPath(target.agentId, target.serviceKey)}?tab=${tab}&${query}`;
   }

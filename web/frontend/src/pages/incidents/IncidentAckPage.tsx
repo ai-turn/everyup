@@ -15,13 +15,13 @@ import { IncidentTimeline } from '../../features/incidents/IncidentTimeline';
 import { AgentServiceRequestTrends, DirectServiceRequestTrends } from '../../features/api-requests/ServiceRequestTrends';
 import { ApiErrorGroupTable } from '../../features/api-requests/ApiErrorGroupTable';
 import { RANGE_BUCKETS } from '../../features/api-requests/requestInsights';
-import { useRequestWindow } from '../../features/api-requests/useRequestQuery';
+import { ALL_REQUESTS_HASH, useRequestWindow } from '../../features/api-requests/useRequestQuery';
 import { InfraTrends } from '../../features/infrastructure/components/InfraTrends';
 import { MonitorResponseTimeChart } from '../../features/uptime/components/MonitorResponseTimeChart';
 import { useInfraMetrics } from '../../hooks/useInfra';
 import { useBreadcrumb } from '../../contexts/BreadcrumbContext';
 import { api, type IncidentView } from '../../services/api';
-import type { TraceTarget } from '../../features/traces/components/TracePanel';
+import { TracePanel, type TraceTarget } from '../../features/traces/components/TracePanel';
 import { ApiError, getErrorMessage } from '../../utils/errors';
 import { ackLabel, breachLabel, incidentFacts, incidentTone } from '../../features/incidents/ackText';
 
@@ -194,17 +194,19 @@ function requestSource(path: string): TraceTarget | null {
   return kind === 'services' && id && key && searchParams.get('tab') === 'requests' ? { kind: 'agent', agentId: id, serviceKey: key } : null;
 }
 
-/** 요청 추이(위반한 때의 띠)와 오류 유형. 앱의 API 요청 탭과 같은 컴포넌트이고, 오류 유형을 누르면 그 오류로 거른 탭이 열린다. */
+/** 요청 추이(위반한 때의 띠)와 오류 유형. 앱의 API 요청 탭과 같은 컴포넌트이고, 오류 유형의 `모두 보기`는 그 오류로 거른 탭의 전체 요청을 연다. */
 function RequestEvidence({ source, path, range, incident }: { source: TraceTarget; path: string; range: GlobalTimeRange; incident: ChartIncident }) {
   const navigate = useNavigate();
   const window = useRequestWindow(range, 0);
+  const [traceId, setTraceId] = useState<string | null>(null);
   const shared = { range, window, incidents: [incident] };
   return <>
     {source.kind === 'direct'
       ? <DirectServiceRequestTrends observedServiceId={source.observedServiceId} {...shared} />
       : <AgentServiceRequestTrends agentId={source.agentId} serviceKey={source.serviceKey} {...shared} />}
-    <ApiErrorGroupTable source={source} window={window} series={window} bucketMins={RANGE_BUCKETS[range]} refreshKey={0}
-      onSelect={(group) => { if (group) navigate(`${withRange(path, range)}&${new URLSearchParams({ method: group.method, pathTemplate: group.path, status: String(group.statusCode), errorMessage: group.message })}`); }} />
+    <ApiErrorGroupTable source={source} window={window} series={window} bucketMins={RANGE_BUCKETS[range]} refreshKey={0} onOpenTrace={setTraceId}
+      onShowAll={({ method, path: pathTemplate, statusCode, message = '' }) => navigate(`${withRange(path, range)}&${new URLSearchParams({ method, pathTemplate, status: String(statusCode), errorMessage: message })}${ALL_REQUESTS_HASH}`)} />
+    {traceId && <TracePanel traceId={traceId} target={source} onClose={() => setTraceId(null)} />}
   </>;
 }
 

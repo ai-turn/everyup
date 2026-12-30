@@ -29,6 +29,8 @@ interface ApiState {
   /** 앱 연결로 만든 앱의 데이터. */
   createdSignals?: ObservedService['signals'];
   beforeRequests?: (url: URL) => Promise<void>;
+  /** 요청 추이, 오류 유형, Endpoint의 응답을 붙잡는다. */
+  beforeSummaries?: Promise<void>;
   queries: URL[];
 }
 
@@ -53,6 +55,7 @@ async function mockApi(page: Page, state: ApiState) {
       await route.fulfill({ status: 503, json: { success: false, error: { code: 'DATABASE_ERROR' } } });
       return;
     }
+    if (/\/request-(stats|errors|endpoints)$/.test(path)) await state.beforeSummaries;
     // 그 밖의 요청(서버 화면이 함께 불러오는 모니터, 인프라, 로그 요약 등)은 빈 목록이다. 이 서버에는 앱 하나만 있다.
     let data: unknown = [];
     if (path === '/servers') data = [server];
@@ -82,7 +85,11 @@ async function mockApi(page: Page, state: ApiState) {
       { method: 'GET', path: '/orders/:id', count: 35, errorCount: 2, p50: 20, p95: 20, p99: 20, timed: 34 },
       { method: 'POST', path: '/orders', count: 1, errorCount: 0, p50: 9, p95: 9, p99: 9, timed: 1 },
     ], total: 2, count: 36, errorCount: 2 };
-    else if (path.startsWith('/traces/')) data = { traceId: path.split('/').at(-1), spans: [], logs: [], apiRequests: [] };
+    else if (path.startsWith('/traces/')) {
+      const traceId = path.split('/').at(-1);
+      data = { traceId, spans: [], logs: [], apiRequests: (state.requests ?? []).filter(row => row.traceId === traceId) };
+    }
+    else if (path.endsWith('/traces')) data = (state.requests ?? []).map(row => ({ traceId: row.traceId, name: row.path, kind: 'SERVER', serviceName: service.name, startTime: row.createdAt, durationMs: row.durationMs, spanCount: 1, errorCount: 0 }));
     else if (path.endsWith('/requests')) {
       await state.beforeRequests?.(url);
       const rows = (state.requests ?? []).filter(row => (!url.searchParams.get('errorsOnly') || row.isError)
@@ -405,26 +412,110 @@ test('the last-ten-minutes strip judges the last ten minutes and the chart bucke
   expect(new URL(page.url()).searchParams.has('at')).toBe(false);
 });
 
-test('endpoint rows and error groups filter the request list', async ({ page }) => {
+test('an endpoint or error group opens its recent requests in place and leads to the filtered list', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   const state: ApiState = { requests: requestRows(), received: true, queries: [] };
   await mockApi(page, state);
   await page.goto('./servers/server-1/api/api-test');
   const results = page.getByRole('region', { name: '전체 요청' });
   await expect(results).toContainText('전체 35건');
-  const endpoint = page.getByRole('button', { name: 'POST /orders 요청만 보기', exact: true });
+
+  // 오류 유형 하나 = Endpoint + 상태 코드 + 메시지. 두 행을 차례로 열어도 누른 행은 제자리다.
+  const groups = page.getByRole('table', { name: '오류 유형 목록' });
+  const first = groups.getByRole('button', { name: '500 upstream unavailable, GET /orders/:id 최근 요청', exact: true });
+  const second = groups.getByRole('button', { name: '404 order not found, GET /orders/:id 최근 요청', exact: true });
+  await groups.scrollIntoViewIfNeeded();
+  await groups.getByText('upstream unavailable').click();
+  await expect(first).toHaveAttribute('aria-expanded', 'true');
+  await expect(groups.getByText('/orders/2', { exact: true })).toBeInViewport();
+  const before = (await second.boundingBox())!.y;
+  await second.click();
+  await expect(groups.getByText('/orders/1', { exact: true })).toBeInViewport();
+  expect((await second.boundingBox())!.y).toBe(before);
+  await expect(first).toHaveAttribute('aria-expanded', 'true');
+  // 한 건뿐이라 이미 다 보인다. 행을 여는 것은 아래 목록과 주소를 바꾸지 않는다.
+  await expect(groups.getByRole('button', { name: /모두 보기/ })).toHaveCount(0);
+  await expect(results).toContainText('전체 35건');
+  expect(new URL(page.url()).searchParams.has('status')).toBe(false);
+  await second.click();
+  await expect(groups.getByText('/orders/1', { exact: true })).toHaveCount(0);
+
+  const endpoint = page.getByRole('button', { name: 'GET /orders/:id 최근 요청', exact: true });
   await endpoint.click();
-  await expect(endpoint).toHaveAttribute('aria-pressed', 'true');
-  expect(new URL(page.url()).searchParams.get('pathTemplate')).toBe('/orders');
-  await expect(results).toContainText('조건에 맞는 요청 0건');
-  await page.getByRole('button', { name: 'GET /orders/:id 요청만 보기', exact: true }).click();
+  const recent = page.getByRole('table', { name: 'GET /orders/:id 최근 요청', exact: true }).last();
+  await expect(recent.getByRole('button')).toHaveCount(5);
+  await recent.getByRole('button').first().click();
+  await expect(page.getByRole('dialog', { name: '트레이스 상세', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: '요청 35건 모두 보기', exact: true }).click();
+  await expect(results.getByRole('heading', { name: '전체 요청' })).toBeFocused();
+  await expect(results.getByRole('heading', { name: '전체 요청' })).toBeInViewport();
+  await expect(results.getByRole('table')).toBeInViewport();
   await expect(results).toContainText('조건에 맞는 요청 35건');
-  await page.getByRole('button', { name: '필터 해제', exact: true }).click();
-  // 오류 유형 하나 = Endpoint + 상태 코드 + 메시지.
-  const group = page.getByRole('button', { name: '500 upstream unavailable, GET /orders/:id, 1건, 이 유형만 보기', exact: true });
-  await group.click();
-  await expect(group).toHaveAttribute('aria-pressed', 'true');
-  expect(new URL(page.url()).searchParams.get('status')).toBe('500');
-  expect(new URL(page.url()).searchParams.get('errorMessage')).toBe('upstream unavailable');
-  await expect(results).toContainText('조건에 맞는 요청 1건');
-  await expect(page.getByLabel('적용한 요청 필터')).toContainText('상태 코드: 500');
+  expect(new URL(page.url()).searchParams.get('pathTemplate')).toBe('/orders/:id');
+  // 열린 행은 그대로다.
+  await expect(endpoint).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('the trace panel leads to the filtered list and stays there while the charts above arrive', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  let release = () => {};
+  const state: ApiState = { requests: requestRows(), received: true, queries: [], beforeSummaries: new Promise<void>(resolve => { release = resolve; }) };
+  await mockApi(page, state);
+  const heading = page.getByRole('region', { name: '전체 요청' }).getByRole('heading', { name: '전체 요청' });
+  const top = async () => Math.round((await heading.boundingBox())!.y);
+  const jump = page.getByRole('dialog', { name: '트레이스 상세' }).getByRole('button', { name: 'API 요청 1건 보기' });
+
+  // 다른 탭에서 온다. 위의 차트와 표는 아직 비어 있다.
+  await page.goto('./servers/server-1/apps/api-test?tab=traces');
+  await page.getByRole('tabpanel').getByRole('button', { name: /\/orders\/3/ }).first().click();
+  await jump.click();
+  await expect(heading).toBeFocused();
+  await expect(page.getByText('조건에 맞는 요청 1건')).toBeVisible();
+  const arrived = await top();
+  expect(arrived).toBeLessThan(150);
+  release();
+  await expect(page.getByRole('table', { name: '오류 유형 목록' })).toBeAttached();
+  await expect(page.getByRole('button', { name: 'GET /orders/:id 최근 요청', exact: true })).toBeAttached();
+  expect(Math.abs(await top() - arrived)).toBeLessThanOrEqual(2);
+  await expect(heading).toBeFocused();
+
+  // 같은 탭에서 연 패널의 링크도 목록으로 내려간다. 위로 올라간 뒤 같은 링크를 다시 눌러도 같다.
+  for (let i = 0; i < 2; i += 1) {
+    await page.getByRole('main').evaluate(main => { main.scrollTop = 0; });
+    const endpoint = page.getByRole('button', { name: 'GET /orders/:id 최근 요청', exact: true });
+    if (await endpoint.getAttribute('aria-expanded') !== 'true') await endpoint.click();
+    await page.getByRole('table', { name: 'GET /orders/:id 최근 요청', exact: true }).last().getByRole('button').first().click();
+    await jump.click();
+    await expect(heading).toBeFocused();
+    await expect.poll(top).toBe(arrived);
+  }
+
+  // 조건 없이 연 탭은 맨 위에서 시작한다.
+  await page.goto('./servers/server-1/apps/api-test?tab=requests');
+  await expect(page.getByRole('region', { name: '전체 요청' })).toContainText('전체 35건');
+  expect(await page.getByRole('main').evaluate(main => main.scrollTop)).toBe(0);
+});
+
+test('opened requests hold their place while loading, retry in place and say when nothing is left', async ({ page }) => {
+  let release = () => {};
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const state: ApiState = { requests: requestRows(), received: true, queries: [], beforeRequests: url => url.searchParams.get('limit') === '5' ? gate : Promise.resolve() };
+  await mockApi(page, state);
+  await page.goto('./servers/server-1/api/api-test');
+  const region = page.getByRole('region', { name: 'Endpoint' });
+  await region.getByRole('button', { name: 'GET /orders/:id 최근 요청', exact: true }).click();
+  await expect(region.getByText('최근 요청을 불러오는 중…')).toBeAttached();
+  const loading = (await region.boundingBox())!.height;
+  release();
+  await expect(region.getByText('/orders/0', { exact: true })).toBeVisible();
+  expect((await region.boundingBox())!.height).toBe(loading);
+
+  state.failRequests = true;
+  await region.getByRole('button', { name: 'POST /orders 최근 요청', exact: true }).click();
+  const failure = region.getByRole('alert').filter({ hasText: '최근 요청을 불러오지 못했습니다' });
+  await expect(failure).toBeVisible();
+  state.failRequests = false;
+  await failure.getByRole('button', { name: '최근 요청 다시 불러오기' }).click();
+  await expect(region.getByText('남아 있는 요청이 없습니다. 보존 기간이 지나 삭제되었을 수 있습니다.')).toBeVisible();
 });
