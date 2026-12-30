@@ -223,11 +223,12 @@ export function targetReport(metrics: OtelMetricName[], judge: (metric: OtelMetr
  * 초과 → 확인 필요(attn 글자, 서버 판정과 같은 말이다. 장애의 붉은 글자가 아니다), 모두 기준 이내 → 초록, 그 밖(기준 없음·판정 중) → 중립.
  * `기준 미설정` 개수는 판정이 아니라 `rest`로 떼어 흐린 글자로 쓴다(붉게 칠하면 문제의 수가 부풀어 보였다).
  */
-export function summaryHeadline({ count, breached, unset, unknown }: { count: number; breached: number; unset: number; unknown: number }): { text: string; tone: 'attn' | 'ok' | 'neutral'; rest?: string } {
+export function summaryHeadline({ count, breached, unset, unknown, rulesFailed = false }: { count: number; breached: number; unset: number; unknown: number; /** 알림 기준을 불러오지 못했다. 넘은 것이 없다고 하지 않는다. */ rulesFailed?: boolean }): { text: string; tone: 'attn' | 'ok' | 'neutral'; rest?: string } {
   const judged = count - unset;
   if (judged === 0) return { text: '기준이 설정된 메트릭 없음', tone: 'neutral' };
   const rest = unset > 0 ? { rest: `기준 미설정 ${unset}개` } : {};
   if (breached > 0) return { text: `기준 초과 ${breached}개`, tone: 'attn', ...rest };
+  if (rulesFailed) return { text: '기준 초과 여부 확인 불가', tone: 'neutral' };
   if (unknown > 0) return { text: '기준 초과 없음', tone: 'neutral', ...rest };
   return unset > 0 ? { text: `기준이 있는 메트릭 ${judged}개 모두 기준 이내`, tone: 'ok', ...rest } : { text: '모든 메트릭 기준 이내', tone: 'ok' };
 }
