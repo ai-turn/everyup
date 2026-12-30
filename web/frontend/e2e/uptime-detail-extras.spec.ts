@@ -173,6 +173,15 @@ test('outage history merges outages with failures that never became one, and fil
   await strip.locator(':scope > div').nth(87).click();
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText('connection refused');
+  // 이력은 띠에서 멀다. 띠 아래 버튼이 그날의 건수를 말하고, 누르면 이력으로 내려간다. 이력이 없는 날에는 버튼이 없다.
+  await page.setViewportSize({ width: 1440, height: 500 });
+  await uptime.scrollIntoViewIfNeeded();
+  await uptime.getByRole('button', { name: '이력 1건 보기', exact: true }).click();
+  await expect(overview.getByRole('heading', { name: '장애 이력' })).toBeFocused();
+  await expect(rows.first()).toBeInViewport();
+  await strip.locator(':scope > div').nth(86).click();
+  await expect(uptime.getByRole('button', { name: /^이력 \d+건 보기$/ })).toHaveCount(0);
+  await strip.locator(':scope > div').nth(87).click();
   // 고른 날짜는 `12월 5일`로 보이고 읽힌다(formatDate).
   const label = new Date(now - 2 * 86_400_000).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' });
   // 이력 표는 띠에서 멀어서, 고른 날과 해제가 띠 아래에도 있다. 어느 쪽으로 풀어도 포커스는 띠로 돌아간다.

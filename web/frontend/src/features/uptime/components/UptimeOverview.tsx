@@ -31,11 +31,16 @@ interface UptimeOverviewProps {
   /** 주면 띠의 날짜를 눌러(Enter) 고를 수 있다. 같은 날을 다시 누르거나 띠 아래의 `선택 해제`로 푼다. */
   selectedDate?: string | null;
   onSelectDate?: (date: string | null) => void;
+  /** 고른 날의 이력으로 가는 버튼. 이력은 화면 아래에 있어 고르기만 해서는 바뀐 것이 보이지 않는다. 그날 이력이 없으면 주지 않는다. */
+  dayHistory?: { count: number; onShow: () => void };
   /** 띠. 멀리 있는 해제 버튼(이력 표)이 누른 뒤 포커스를 돌려준다. */
   stripRef?: RefObject<HTMLDivElement | null>;
   /** 띠가 그리는 비율의 이름. 컨테이너는 `응답률`이다(DESIGN.md §2.7). */
   name?: string;
 }
+
+/** 띠 아래 줄의 글자 버튼. 누르는 자리는 휴대폰에서 아래로 넓힌다. */
+const CAPTION_ACTION = "relative shrink-0 cursor-pointer text-text link-underline after:absolute after:-inset-x-1.5 after:-top-1 after:-bottom-6 after:content-[''] sm:after:-bottom-1";
 
 function dayText({ date, day }: { date: string; day: UptimeOverviewDay | null }, name: string) {
   const reading = day === null ? DAY_KIND_LABEL.none
@@ -48,7 +53,7 @@ function dayText({ date, day }: { date: string; day: UptimeOverviewDay | null },
  * 업타임 카드 하나(DESIGN.md §4.7): 왼쪽에 90일 수치, 오른쪽에 90일 띠와 그 아래 날 수(`일부 실패 3일`). 좁으면 띠가 아래다(카드 폭 기준).
  * 서버 개요, 모니터, 컨테이너가 같이 쓴다. 수치 칸의 폭(w-56)과 간격(gap-group)은 장애 카드·응답 시간 카드와 같아 둘째 칸이 한 세로선에서 시작한다.
  */
-export function UptimeOverview({ label, stat, days, loading = false, error, onRetry, retrying = false, selectedDate = null, onSelectDate, stripRef, name = '업타임' }: UptimeOverviewProps) {
+export function UptimeOverview({ label, stat, days, loading = false, error, onRetry, retrying = false, selectedDate = null, onSelectDate, dayHistory, stripRef, name = '업타임' }: UptimeOverviewProps) {
   const ownStrip = useRef<HTMLDivElement>(null);
   const strip = stripRef ?? ownStrip;
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
@@ -132,18 +137,19 @@ export function UptimeOverview({ label, stat, days, loading = false, error, onRe
         )}
 
         {/* 축 글자는 띠가 있을 때만 둔다(실패 문단 아래에 `90일 전 · 오늘`만 떠 있었다). 가운데 자리는 하나다: 평소에는 날 수, 가리킨 날이 있으면 그날,
-            고른 날이 있으면 그날과 `선택 해제`. 가리킨 날은 화면 낭독기가 띠의 aria-valuetext로 듣는다. 불러오는 중에도 줄을 잡아 두어 아래가 밀리지 않는다. */}
+            고른 날이 있으면 그날과 `이력 N건 보기`, `선택 해제`(좁으면 버튼이 다음 줄이다). 가리킨 날은 화면 낭독기가 띠의 aria-valuetext로 듣는다. 불러오는 중에도 줄을 잡아 두어 아래가 밀리지 않는다. */}
         {!error && (
           <div className={`mt-2 flex items-baseline gap-3 type-caption text-text-faint ${ready ? '' : 'invisible'}`}>
             <span aria-hidden="true" className="shrink-0">90일 전</span>
-            <span className="flex min-w-0 flex-1 items-baseline justify-center gap-2">
+            <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-center gap-x-3">
               <span data-day-caption aria-hidden={captionDay ? true : undefined} className={`min-w-0 truncate tabular-nums ${captionDay ? 'text-text' : ''}`}>
                 {captionDay ? dayText(captionDay, name) : counts.map((count, index) => <Fragment key={index}>{index > 0 && ' · '}{count}</Fragment>)}
               </span>
-              {picked && (
+              {picked && <span className="inline-flex shrink-0 gap-3">
+                {dayHistory && <button type="button" onClick={dayHistory.onShow} className={CAPTION_ACTION}>이력 {dayHistory.count}건 보기</button>}
                 <button type="button" aria-label={`${formatDate(picked.date)} 선택 해제`} onClick={() => { onSelectDate?.(null); strip.current?.focus(); }}
-                  className="relative shrink-0 cursor-pointer text-text link-underline after:absolute after:-inset-x-2 after:-top-1 after:-bottom-6 after:content-[''] sm:after:-bottom-1">선택 해제</button>
-              )}
+                  className={CAPTION_ACTION}>선택 해제</button>
+              </span>}
             </span>
             <span aria-hidden="true" className="shrink-0">오늘</span>
           </div>

@@ -1,5 +1,5 @@
 import { ackDetail, ackNote } from '../../incidents/ackText';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { toast } from 'react-hot-toast';
 import { Link } from 'react-router-dom';
 import { Button, ButtonLink, ConfirmDialog, EmptyState, FOLD_ABOVE, HEAD_CELL, HIDE_BELOW, LoadErrorBanner, NowBlock, OverflowMenu, STATUS_GROUP, SegmentedControl, StatCard, StatusLight, Tooltip, Truncate, type GlobalTimeRange, type OverflowMenuItem, type StatusMark, type StatusTone } from '../../../components/common';
@@ -7,6 +7,7 @@ import { useAutoRefresh } from '../../../hooks/useAutoRefresh';
 import { useHeldToken } from '../../../hooks/useHeldToken';
 import { api, type Acknowledgement, type AlertRule, type MonitorMaintenance, type TimelineIncident, type UptimeMonitor, type UptimeMonitorInput, type UptimeMonitorMetric } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
+import { goToSection } from '../../../utils/goToSection';
 import { tableRowLinkHandlers } from '../../../utils/tableRowLink';
 import { readLatest, TargetGoneError } from '../../../utils/readLatest';
 import { formatDate, formatDuration, formatFullDateTime, formatTableTime, hasDatedTimes } from '../../../utils/incidentFormat';
@@ -85,19 +86,20 @@ const ROW_LIGHT = (row: HistoryRow): [StatusTone, string, StatusMark?] =>
     : row.kind === 'failure' ? ['warn', '실패한 체크'] : row.active ? ['error', '장애 진행 중'] : ['healthy', '장애 복구'];
 // 장애 행은 그 장애의 화면으로 간다. 확인 처리한 진행 중 장애의 화면은 이 모니터라(IncidentAckPage) 갈 곳이 없다(일시정지한 모니터의 행).
 const incidentPath = ({ incident }: HistoryRow) => incident?.id !== undefined && !(incident.active && incident.ack) ? `/incidents/${incident.id}` : undefined;
+const onDate = (row: HistoryRow, date: string) => new Date(row.at).toLocaleDateString('sv-SE') === date;
 const durationText = (row: HistoryRow) => row.durationSec !== undefined ? formatDuration(row.durationSec) : row.kind === 'maintenance' && row.active ? '진행 중' : '-';
 
 // 페이지의 맨 아래 구역. 90일 띠에서 날짜를 고르면 그날 이력만 남는다. 장애 카드가 말하는 진행 중 장애(current)는 rows에 없다.
 // rows가 null이면 조회에 실패한 것이다. 섹션을 지우면 "장애가 없는 모니터"와 구분되지 않으므로 제목은 남긴다.
-function OutageHistory({ rows, current, selectedDate, onClearDate, onRetry, retrying, ackCell }: {
-  rows: HistoryRow[] | null; current?: TimelineIncident; selectedDate: string | null; onClearDate: () => void; onRetry: () => void; retrying: boolean;
+function OutageHistory({ rows, current, selectedDate, filter, onFilterChange: setFilter, headingRef, onClearDate, onRetry, retrying, ackCell }: {
+  rows: HistoryRow[] | null; current?: TimelineIncident; selectedDate: string | null; onClearDate: () => void;
+  filter: HistoryFilter; onFilterChange: (filter: HistoryFilter) => void; headingRef: RefObject<HTMLHeadingElement | null>; onRetry: () => void; retrying: boolean;
   ackCell: (incident: TimelineIncident) => ReactNode;
 }) {
   const headingId = useId();
-  const [filter, setFilter] = useState<HistoryFilter>('all');
   const [expanded, setExpanded] = useState(false);
   const visible = (rows ?? []).filter((row) => (filter === 'all' || row.kind === filter)
-    && (!selectedDate || new Date(row.at).toLocaleDateString('sv-SE') === selectedDate));
+    && (!selectedDate || onDate(row, selectedDate)));
   const shown = expanded ? visible : visible.slice(0, HISTORY_ROWS);
   const hasMaintenance = (rows ?? []).some((row) => row.kind === 'maintenance');
   // 오늘이 아닌 행이 있으면 모든 행에 날짜를 붙인다(`오늘 20:16`, `11월 12일 14:02`). 시각과 날짜만 있는 칸이 섞였다.
@@ -107,7 +109,7 @@ function OutageHistory({ rows, current, selectedDate, onClearDate, onRetry, retr
     <section aria-labelledby={headingId} className="space-y-label">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         {/* 점검은 장애가 아니라 제목이 `이력`이다. */}
-        <h2 id={headingId} className="type-section-title text-text">{hasMaintenance ? '이력' : '장애 이력'}</h2>
+        <h2 id={headingId} ref={headingRef} tabIndex={-1} className="scroll-mt-5 type-section-title text-text">{hasMaintenance ? '이력' : '장애 이력'}</h2>
         {selectedDate && (
           // 누르면 이 버튼이 사라진다. 포커스는 날짜를 골랐던 90일 띠로 돌아간다.
           <Button size="sm" variant="ghost" aria-label={`${formatDate(selectedDate)} 선택 해제`}
@@ -253,6 +255,8 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
   const certRules = thresholdRules(alertRules ?? [], { kind: 'direct', serviceId: monitorId }, new Set(['cert_days_left']), undefined, true);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const strip = useRef<HTMLDivElement>(null);
+  const [historyFilter, setHistoryFilter] = useState<HistoryFilter>('all');
+  const historyHeading = useRef<HTMLHeadingElement>(null);
   // 버킷 차트는 자기 데이터를 따로 불러오므로 새로고침 신호만 받는다.
   const [refreshKey, setRefreshKey] = useState(0);
   const refresh = () => { setRefreshKey((key) => key + 1); void load(); };
@@ -357,6 +361,8 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
   // 원인은 마지막으로 실패한 체크의 문구다.
   const lastFailure = metrics?.reduce<UptimeMonitorMetric | undefined>((last, item) => item.status !== 'success' && (!last || item.checkedAt > last.checkedAt) ? item : last, undefined);
   const cause = lastFailure ? checkFailureText(lastFailure) : outage?.message;
+  const outageRows = incidents && failures ? historyRows(incidents.filter((incident) => incident !== outage), failures, maintenance ?? []) : null;
+  const dayCount = selectedDate ? outageRows?.filter((row) => onDate(row, selectedDate)).length : 0;
   const cert = monitor.certExpiresAt ? certStat(monitor.certExpiresAt, certWarnDaysOf(certRules)) : undefined;
 
   return (
@@ -428,6 +434,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
                 error={!history ? errors.history : undefined}
                 selectedDate={selectedDate}
                 onSelectDate={setSelectedDate}
+                dayHistory={dayCount ? { count: dayCount, onShow: () => { setHistoryFilter('all'); goToSection(historyHeading.current); } } : undefined}
                 stripRef={strip}
               />
               {cert && <StatCard label="인증서 만료" status={cert.status} unit={cert.unit}
@@ -440,7 +447,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
         ]}>
           <div className="space-y-section">
             {!pushFirst && pushSection}
-            <OutageHistory rows={incidents && failures ? historyRows(incidents.filter((incident) => incident !== outage), failures, maintenance ?? []) : null} current={outage}
+            <OutageHistory rows={outageRows} filter={historyFilter} onFilterChange={setHistoryFilter} headingRef={historyHeading} current={outage}
               selectedDate={selectedDate} onClearDate={() => { setSelectedDate(null); strip.current?.focus(); }} onRetry={() => void load()} retrying={refreshing} ackCell={ackCell} />
           </div>
         </NowBlock>
