@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from 'vitest';
-import type { AgentServiceFlat, ApiRequestCount, ConnectedAgent, InfrastructureResource, ObservedService, ObservedServiceMetricName, Server, UptimeMonitor } from '../../services/api';
+import type { AgentServiceFlat, ApiRequestCount, ConnectedAgent, InfrastructureResource, LogServiceSummary, ObservedService, ObservedServiceMetricName, Server, UptimeMonitor } from '../../services/api';
 import { appCapabilityState, buildServerRows, capabilityLabel, capabilityUnverified, hasTargets, infrastructurePanelStatus, matchServerTargets, mergeRules, type ServerRow } from './serverStatus';
 
 // 서버·Docker 통합 1단계(ADR 0012): Docker 환경은 같은 ID의 서버다. 화면은 2단계에서 바뀌고, 여기서는 데이터를 묶는 규칙만 본다.
@@ -320,4 +320,19 @@ test('a Docker server waiting for its first report is idle, host included', () =
   expect(row.cause).toBeUndefined();
   expect(row.capabilities.infrastructure).toBe('idle');
   expect(row.issues).toEqual([]);
+});
+
+test('the error log column counts containers with their server, so the servers add up to every summary', () => {
+  const summary = (error: number, scope: Partial<LogServiceSummary>) => ({ serviceName: 'x', warn: 0, error, errorLastHour: 0, buckets: [], ...scope }) as LogServiceSummary;
+  const base = {
+    servers: [direct, dockerServer, server('empty', 'empty')], monitors: [], infrastructure: [], services: [],
+    apps: [app('orders', 'orders', 'srv-1', { signals: ['logs'] }), app('detached', 'detached', 'srv-1', { signals: ['metrics'] })], agents: [environment],
+  };
+  const summaries = [summary(5, { serviceId: 'orders' }), summary(2, { serviceId: 'detached' }), summary(7, { agentId: 'agent_1', serviceName: 'shop/api' }), summary(1, { agentId: 'agent_1', serviceName: 'shop/gone' })];
+  const each = <T,>(rows: ServerRow[], pick: (row: ServerRow) => T) => ['srv-1', 'agent_1', 'empty'].map((id) => pick(rowOf(rows, id)));
+  expect(each(buildServerRows({ ...base, logSummaries: summaries }), (row) => row.errorLogs)).toEqual([7, 8, undefined]);
+  // 받은 로그가 없는 Docker 서버는 `-`, 조회에 실패하면 확인 불가, 연결하지 않은 서버는 둘 다 아니다.
+  expect(rowOf(buildServerRows({ ...base, logSummaries: [] }), 'agent_1')).toMatchObject({ errorLogs: undefined, unavailable: [] });
+  expect(each(buildServerRows({ ...base, logSummaries: null }), (row) => row.unavailable)).toEqual([['errorLogs'], ['errorLogs'], []]);
+  expect(rowOf(buildServerRows({ ...base, agents: null, logSummaries: summaries }), 'agent_1').errorLogs).toBe(8);
 });

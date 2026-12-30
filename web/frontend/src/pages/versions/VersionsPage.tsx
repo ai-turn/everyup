@@ -9,6 +9,7 @@ import { AdminOnly, useIsAdmin } from '../../contexts/AuthContext';
 import { VersionDialog } from '../../features/versions/VersionDialog';
 import { VersionPlaces } from '../../features/versions/VersionPlaces';
 import { Skeleton } from '../../components/skeleton';
+import { useKeptState } from '../../hooks/useKeptState';
 import { useListSearch } from '../../hooks/useListSearch';
 import { api, type Server, type VersionList, type VersionPlace, type VersionRow } from '../../services/api';
 import { ApiError, getErrorMessage } from '../../utils/errors';
@@ -38,7 +39,7 @@ export function VersionsPage() {
   const [loading, setLoading] = useState(false);
   // `더 보기`는 누른 그 조건에서만 이어진다.
   const scope = `${serverId}|${search}`;
-  const [expandedScope, setExpandedScope] = useState<string>();
+  const [expandedScope, setExpandedScope] = useKeptState<string | undefined>('versions', undefined);
   const limit = expandedScope === scope ? MAX_SHOWN : PAGE;
   const [reloadKey, setReloadKey] = useState(0);
   const [dialog, setDialog] = useState<{ entry?: VersionRow } | null>(null);

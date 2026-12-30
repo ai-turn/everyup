@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ButtonLink, ContainerName, EmptyState, LoadErrorBanner, NoValue, PageHeader, RefreshStatus, Section, StatCard } from '../../components/common';
+import { ButtonLink, ContainerName, EmptyState, LoadErrorBanner, NoValue, PageHeader, RefreshStatus, Section, StatCard, parseTimeRange } from '../../components/common';
 import { Skeleton } from '../../components/skeleton';
 import { ResolvedMark, StatusShape } from '../../components/common/StatusShape';
 import { STATUS_TEXT, type StatusTone } from '../../components/common/statusTone';
@@ -8,6 +8,7 @@ import { AdminOnly, useIsAdmin } from '../../contexts/AuthContext';
 import { api, type LogServiceSummary, type TimelineIncident, type UptimeMonitor } from '../../services/api';
 import { formatDuration, formatIncidentTime } from '../../utils/incidentFormat';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
+import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
 import { useSpinAction } from '../../hooks/useSpinAction';
 import { ALL_LOGS_PATH, NEW_SERVER_PATH, monitorPath, serverPath } from '../../features/servers/serverPaths';
 import { STATE_LABEL, withThreshold, type ServerRow } from '../../features/servers/serverStatus';
@@ -50,7 +51,10 @@ export function OverviewPage() {
   const [failedSources, setFailedSources] = useState<string[]>([]);
   const [timeline, setTimeline] = useState<TimelineIncident[]>([]);
   const [logSummary, setLogSummary] = useState<LogServiceSummary[] | null>(null);
-  const [period, setPeriod] = useState<HeroPeriod>('1h');
+  // 주인공 차트의 기간은 다른 화면처럼 주소(range)에 둔다. 새로고침과 뒤로 가기에서 보던 기간이 남는다.
+  const [params, setParams] = useLiveSearchParams();
+  const period: HeroPeriod = parseTimeRange(params.get('range')) ?? '1h';
+  const setPeriod = (value: HeroPeriod) => setParams((current) => { current.set('range', value); return current; });
   // loadedAt: 이력·로그 조회가 한 번 끝났다(성공이든 실패든, 스켈레톤을 거둔다). okAt: 둘 다 마지막으로 성공한 시각.
   const [loadedAt, setLoadedAt] = useState<Date | null>(null);
   const [okAt, setOkAt] = useState<Date | null>(null);
@@ -369,7 +373,7 @@ function SummaryCards({ rows, monitors, outageCount, activeEpisodes, logSummary,
         value={monitorsUnknown ? '-' : minUptime === undefined ? <NoValue reason={monitors.length === 0 ? '업타임 모니터 없음' : '아직 체크 기록 없음'} /> : uptimeFigure(minUptime)} unit={monitorsUnknown || minUptime === undefined ? undefined : '%'}
         detail={monitorsUnknown ? '확인 불가' : [lowestMonitor?.name, lowestMonitor?.uptime !== undefined ? `24시간 ${uptimeFigure(lowestMonitor.uptime)}%` : null,
           lowestMonitor?.uptimeDays !== undefined && lowestMonitor.uptimeDays < 90 ? `90일 중 ${lowestMonitor.uptimeDays}일 기록` : null].filter(Boolean).join(' · ') || undefined} />
-      {/* 라벨이 앱 로그로 가는 링크다. 누르는 자리는 휴대폰에서 위아래로 44px까지 넓히되 칸의 줄 간격은 바꾸지 않는다(::before).
+      {/* 라벨이 전체 로그로 가는 링크다. 도착한 화면의 합이 이 수와 같다. 누르는 자리는 휴대폰에서 위아래로 44px까지 넓히되 칸의 줄 간격은 바꾸지 않는다(::before).
           시간별 막대는 없다: 수치 카드에는 그림을 넣지 않고, 정상 화면에서 유일한 빨강이 그 막대였다(§4.8, 진단 F3). */}
       <StatCard label={<Link to={ALL_LOGS_PATH} className="relative inline-flex items-center gap-0.5 hover:text-text hover:underline hover:underline-offset-4 before:absolute before:-inset-x-1 before:-inset-y-3.5 before:content-[''] sm:before:-inset-y-1">오류 로그 · 24시간<ChevronRight aria-hidden="true" className="size-3.5" /></Link>}
         value={errorTotal ?? '-'} unit={errorTotal === undefined ? undefined : '건'}

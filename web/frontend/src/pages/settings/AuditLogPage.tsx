@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
+import { useKeptState } from '../../hooks/useKeptState';
 import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
 import { toast } from 'react-hot-toast';
 import { format } from 'date-fns';
@@ -75,7 +76,10 @@ export function AuditLogPage() {
   const actor = params.get('actor') ?? '';
   const [query, setQuery] = useState(params.get('q') ?? '');
   const [q, setQ] = useState(query);
-  const [limit, setLimit] = useState(PAGE);
+  // `더 보기`는 누른 그 조건에서만 이어진다.
+  const scope = `${period}|${kind}|${actor}|${q}`;
+  const [expandedScope, setExpandedScope] = useKeptState<string | undefined>('audit', undefined);
+  const limit = expandedScope === scope ? MAX_SHOWN : PAGE;
   const [page, setPage] = useState<AuditPage | null>(null);
   // 사용자 선택지는 마지막으로 받은 목록의 것이다. 조회가 실패해 목록을 비워도 고른 사람이 선택 상자에서 사라지지 않는다.
   const [actors, setActors] = useState<AuditActorOption[]>([]);
@@ -136,7 +140,7 @@ export function AuditLogPage() {
     return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- key가 거르기 전체다
   }, [key, isAdmin, reloadKey]);
-  useEffect(() => { setLimit(PAGE); setOpen(new Set()); }, [period, kind, actor, q]);
+  useEffect(() => { setOpen(new Set()); }, [scope]);
   useEffect(() => {
     if (!isAdmin) return;
     api.getSettings().then((s) => setRetentionDays(s.retention.auditDays ?? 90)).catch(() => setRetentionDays(null));
@@ -293,7 +297,7 @@ export function AuditLogPage() {
           <div className="flex flex-wrap items-center gap-3">
             <span ref={countRef} tabIndex={-1} role="status" className="type-caption text-text-faint outline-none">{countText}</span>
             {page && more > 0 && limit < MAX_SHOWN && (
-              <Button size="sm" variant="quiet" onClick={() => { setLimit(MAX_SHOWN); countRef.current?.focus(); }} disabled={loading}>{more.toLocaleString()}건 더 보기</Button>
+              <Button size="sm" variant="quiet" onClick={() => { setExpandedScope(scope); countRef.current?.focus(); }} disabled={loading}>{more.toLocaleString()}건 더 보기</Button>
             )}
           </div>
         </div>

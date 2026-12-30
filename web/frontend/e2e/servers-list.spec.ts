@@ -36,9 +36,9 @@ test('server list puts the failing server first with its cause', async ({ page }
   await expect(mail.getByRole('cell').first()).toContainText('로그·인프라 미연결');
   await expect(blank(mail.getByRole('cell').nth(5))).toHaveCount(0);
 
-  // Docker 서버의 오류 로그는 `-`(값을 아직 모름)가 아니라 `집계 제외`다: 이 열은 직접 연결한 앱의 로그만 센다(§2.8). 숫자 열에 링크를 두지 않는다.
+  // Docker 서버는 컨테이너의 오류 로그를 센다. 숫자 열에 링크를 두지 않는다.
   const dockerLogs = rowOf(page, 'prod-server').getByRole('cell').nth(4);
-  await expect(dockerLogs).toHaveText('집계 제외, Docker Collector 로그는 이 열에 집계하지 않습니다');
+  await expect(dockerLogs).toHaveText(/^[1-9]\d*$/);
   await expect(dockerLogs.getByRole('link')).toHaveCount(0);
   await expect(rowOf(page, 'prod-server').getByText('-', { exact: true })).toHaveCount(0);
 

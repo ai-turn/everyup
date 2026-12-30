@@ -384,7 +384,7 @@ function ServiceRequestTrends({
               </div>
               </div>
             )}
-            <ChartKeyboardReadout>{kbdPoint && pointText(kbdPoint, Boolean(pick))}</ChartKeyboardReadout>
+            <ChartKeyboardReadout>{kbdPoint && pointText(kbdPoint, pick && (selectedAt === kbdPoint.t ? 'Enter로 구간 선택 해제' : 'Enter로 이 구간만 보기'))}</ChartKeyboardReadout>
           </div>
         </div>
       </ChartCard>
@@ -411,11 +411,11 @@ function deployFooter(row: ChartPoint | undefined, deploys: AgentEvent[], bucket
 }
 
 /** 키보드로 고른 구간의 값. 가운뎃점 대신 쉼표로 잇는다(ADR 0009). */
-function pointText(p: ChartPoint, pickable: boolean) {
+function pointText(p: ChartPoint, hint: string | undefined) {
   const classes = CLASSES.filter((cls) => p[cls.key] > 0).map((cls) => `${cls.label} ${p[cls.key]}건`);
   return [`${formatTimeLabel(p.t)}: 요청 ${p.count}건`, ...classes, `오류 ${p.errors}건${p.errorRate === null ? '' : ` (${errorRateText(p.errors, p.count)})`}`,
     ...(p.p50 === null ? [] : [`p50 ${withUnit(String(p.p50), 'ms')}`]),
-    ...(p.p95 === null ? [] : [`p95 ${withUnit(String(p.p95), 'ms')}`]), ...(pickable ? ['Enter로 이 구간만 보기'] : [])].join(', ');
+    ...(p.p95 === null ? [] : [`p95 ${withUnit(String(p.p95), 'ms')}`]), ...(hint ? [hint] : [])].join(', ');
 }
 
 /**

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { toast } from 'react-hot-toast';
 import { Button, Truncate } from '../../../components/common';
+import { useLeaveGuard } from '../../../hooks/useLeaveGuard';
 import { api, type LogLevel } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
 import { SlidersHorizontal } from 'lucide-react';
@@ -31,6 +33,12 @@ export function LogIngestLevels(source: Source) {
     const request = directId ? api.getObservedServiceLogFilter(directId) : api.getAgentServiceLogFilter(agentId!, serviceKey!);
     request.then(r => setSaved((r?.levels ?? []) as LogLevel[])).catch(() => setLoadFailed(true));
   }, [directId, agentId, serviceKey, attempt]);
+
+  // 저장할 것이 없으면 저장을 끈다. 편집을 열자마자 켜져 있으면 바꾸지 않은 값도 저장할 수 있었다.
+  const savedSet = new Set(saved);
+  const changed = draft !== null && (draft.length !== savedSet.size || draft.some(l => !savedSet.has(l)));
+  // 이 칸은 머리말에 있어 같은 화면의 탭이나 기간을 바꿔도 남는다. 다른 화면으로 갈 때만 묻는다.
+  const leave = useLeaveGuard(changed && !saving, ({ currentLocation, nextLocation }) => currentLocation.pathname === nextLocation.pathname);
 
   const save = async () => {
     if (!draft) return;
@@ -75,9 +83,6 @@ export function LogIngestLevels(source: Source) {
     );
   }
 
-  // 저장할 것이 없으면 저장을 끈다. 편집을 열자마자 켜져 있으면 바꾸지 않은 값도 저장할 수 있었다.
-  const savedSet = new Set(saved);
-  const changed = saved === null || draft.length !== savedSet.size || draft.some(l => !savedSet.has(l));
   return (
     // data-editing: DetailMeta가 이 행을 전체 폭으로 펴고 라벨을 위에 둔다.
     <div data-editing className="flex flex-col gap-label">
@@ -98,6 +103,8 @@ export function LogIngestLevels(source: Source) {
         <Button size="sm" onClick={() => void save()} loading={saving} disabled={!changed}>저장</Button>
         <Button size="sm" variant="quiet" onClick={() => setDraft(null)}>취소</Button>
       </div>
+      {/* 접힌 `연결 정보`(hidden) 안에서는 창이 그려지지 않아 이동만 막힌다. */}
+      {createPortal(leave.dialog, document.body)}
     </div>
   );
 }

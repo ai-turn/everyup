@@ -10,6 +10,7 @@ import { DemoBanner } from './DemoBanner';
 import { BottomNavMobile } from './BottomNav.mobile';
 import { BreadcrumbProvider } from '../../contexts/BreadcrumbContext';
 import { PanelSlotContext } from '../../contexts/PanelSlotContext';
+import { useRevealOpened } from '../../hooks/useRevealOpened';
 import { useFailureCount } from '../../hooks/useFailureCount';
 import { useLocationCrumbs } from './useLocationCrumbs';
 
@@ -109,23 +110,41 @@ function useScrollOnNavigate(main: React.RefObject<HTMLElement | null>) {
 
 // 화면이 바뀌면 포커스를 본문으로 옮긴다. 사이드바 링크에 남겨 두면 낭독기는 화면이 바뀐 것을 모르고, 키보드는 본문까지 다시 Tab을 눌러야 했다.
 // 화면이 이미 포커스를 둔 곳(본문 안: 경로로 바뀌는 서버 상세의 탭, 밀기 패널의 첫 칸, 대화 상자)은 그대로 둔다.
-// 누른 본문 링크가 사라져 body로 떨어진 경우는 옮긴다.
+// 누른 본문 링크가 사라져 body로 떨어진 경우는 옮긴다. 주소의 쿼리만 바뀌었으면(탭을 여는 링크) 새로 열린 탭의 본문으로 옮긴다:
+// 포커스를 둔 요소가 사라졌을 때만이라, 빈 곳을 누른 뒤의 이동은 건드리지 않는다.
 function useFocusMainOnNavigate(panelSlot: HTMLElement | null) {
   const main = useRef<HTMLElement>(null);
-  const { pathname } = useLocation();
+  const { pathname, key } = useLocation();
   useScrollOnNavigate(main);
+  const focused = useRef<Element | null>(null);
+  useEffect(() => {
+    const record = (event: FocusEvent) => { focused.current = event.target as Element; };
+    document.addEventListener('focusin', record);
+    return () => document.removeEventListener('focusin', record);
+  }, []);
   // 첫 화면은 옮기지 않는다. 플래그가 아니라 지난 경로와 비교한다: StrictMode는 effect를 두 번 돌려 플래그가 첫 화면에서 풀린다.
   const seen = useRef(pathname);
   useEffect(() => {
-    if (seen.current === pathname) return;
+    const samePath = seen.current === pathname;
     seen.current = pathname;
     const target = main.current;
     const active = document.activeElement;
     if (!target) return;
+    if (samePath) {
+      // 주소를 읽어 탭을 한 박자 늦게 바꾸는 화면(알림)도 있어 다음 프레임에 본다.
+      const frame = requestAnimationFrame(() => {
+        const now = document.activeElement;
+        if (!focused.current || focused.current.isConnected || (now && now !== document.body)) return;
+        const panel = target.querySelector<HTMLElement>('[role="tabpanel"]');
+        if (panel) panel.tabIndex = -1;
+        (panel ?? target).focus({ preventScroll: true });
+      });
+      return () => cancelAnimationFrame(frame);
+    }
     if (active && active !== document.body && (target.contains(active) || panelSlot?.contains(active) || active.closest('dialog'))) return;
     target.focus({ preventScroll: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 경로가 바뀔 때만 옮긴다. 패널 자리는 그때의 값을 읽는다.
-  }, [pathname]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 기록이 바뀔 때만 옮긴다. 패널 자리는 그때의 값을 읽는다.
+  }, [key]);
   return main;
 }
 
@@ -133,6 +152,7 @@ export function MainLayout() {
   const failureCount = useFailureCount();
   const [panelSlot, setPanelSlot] = useState<HTMLElement | null>(null);
   const mainRef = useFocusMainOnNavigate(panelSlot);
+  useRevealOpened();
   // AppHeader와 Outlet이 같은 트리에 있으므로 Provider도 여기서 닫는다 — 상세 페이지가
   // useBreadcrumb으로 올린 trail을 헤더가 읽는다.
   return (

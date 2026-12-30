@@ -17,6 +17,7 @@ import { InfraSourceChoice } from '../../servers/components/InfraSourceChoice';
 import { useActiveOtelInfrastructure } from '../../servers/useInfrastructureSources';
 import { COPY_ACTION_PRIMARY, LoadErrorBanner, OptionText, SELECTED_CELL } from '../../../components/common';
 import { StatusShape } from '../../../components/common/StatusShape';
+import { useLeaveGuard } from '../../../hooks/useLeaveGuard';
 import { copyOrWarn } from '../../../hooks/useClipboardCopy';
 import { getErrorMessage } from '../../../utils/errors';
 import { toast } from 'react-hot-toast';
@@ -399,6 +400,7 @@ export function AddServiceModal({
   const [submitting, setSubmitting] = useState(false);
   const install = useDockerInstall({ existingAgent: existingAgent?.id, onConnected: onCreated });
   const [showEmptyError, setShowEmptyError] = useState(false);
+  const leave = useLeaveGuard(step === 'form' && !submitting && (infraSource !== null || profileKind !== 'all-in-one'));
   const dialogRef = useRef<HTMLDialogElement>(null);
   // 닫으면 연 버튼(더보기 → 다시 설치 등)으로 포커스를 돌려준다. 예전에는 언마운트 뒤 close()라 body로 떨어졌다.
   useModalDialog(true, dialogRef);
@@ -444,7 +446,7 @@ export function AddServiceModal({
       ref={dialogRef}
       className={`m-auto w-full ${step === 'install' ? 'max-w-2xl' : 'max-w-lg'} rounded-card surface-float ${SCRIM_MODAL_DIALOG}`}
       aria-label={title}
-      onCancel={(event) => { event.preventDefault(); onClose(); }}
+      onCancel={(event) => { event.preventDefault(); leave.dismiss(onClose); }}
     >
       {/* Header */}
       <div className="flex items-center justify-between px-6 py-4 border-b border-border">
@@ -452,7 +454,7 @@ export function AddServiceModal({
         <h2 className="type-section-title text-text">
           {title}{name && <span className="text-text-muted"> · {name}</span>}
         </h2>
-        <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} />
+        <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={() => leave.dismiss(onClose)} />
       </div>
 
       <div className="border-b border-border px-6 py-3">
@@ -511,6 +513,7 @@ export function AddServiceModal({
           </div>
         </>
       )}
+      {leave.dialog}
     </dialog>
   );
 }

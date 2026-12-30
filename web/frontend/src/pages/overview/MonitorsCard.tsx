@@ -1,6 +1,6 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { RefreshCwOff } from 'lucide-react';
+import { useKeptState } from '../../hooks/useKeptState';
 import { ListMore, Tooltip } from '../../components/common';
 import { StatusShape } from '../../components/common/StatusShape';
 import type { ServiceHistoryPoint, UptimeMonitor } from '../../services/api';
@@ -23,7 +23,7 @@ export function MonitorsCard({ monitors, buckets, failed, unknown }: {
   /** 모니터 목록을 불러오지 못했다(개수를 단정하지 않는다). */
   unknown: boolean;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useKeptState('monitors', false);
   const shown = expanded ? monitors : monitors.slice(0, PREVIEW);
   const hidden = monitors.length - PREVIEW;
   return (

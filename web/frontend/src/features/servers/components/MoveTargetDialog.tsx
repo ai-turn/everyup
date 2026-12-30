@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, ButtonLink, IconButton, OptionText } from '../../../components/common';
 import { SCRIM_MODAL_DIALOG, backdropDismiss } from '../../../hooks/useOverlay';
 import { useModalDialog } from '../../../hooks/useModalDialog';
+import { useLeaveGuard } from '../../../hooks/useLeaveGuard';
 import { api, type Server } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
 import { signalList } from '../../telemetry/signals';
@@ -35,6 +36,7 @@ export function MoveTargetDialog({ kind, targetName, signals = [], currentServer
   const [selected, setSelected] = useState<string | null>(null);
   const [moving, setMoving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const leave = useLeaveGuard(selected !== null && !moving);
   // 고르지 않고 제출하면 이유를 목록 위에 적는다. 제출 버튼을 미리 꺼 두면 왜 안 눌리는지 알 수 없었다.
   const [needsPick, setNeedsPick] = useState(false);
 
@@ -118,8 +120,8 @@ export function MoveTargetDialog({ kind, targetName, signals = [], currentServer
     <dialog
       ref={dialogRef}
       aria-labelledby="move-target-title"
-      onCancel={(event) => { event.preventDefault(); if (!moving) onClose(); }}
-      {...backdropDismiss(() => { if (!moving) onClose(); })}
+      onCancel={(event) => { event.preventDefault(); if (!moving) leave.dismiss(onClose); }}
+      {...backdropDismiss(() => { if (!moving) leave.dismiss(onClose); })}
       className={`m-auto w-full max-w-lg rounded-card surface-float ${SCRIM_MODAL_DIALOG}`}
     >
       <form onSubmit={(event) => void submit(event)}>
@@ -129,7 +131,7 @@ export function MoveTargetDialog({ kind, targetName, signals = [], currentServer
             {/* 이름 뒤에 조사를 붙이지 않는다(받침에 따라 을/를이 갈린다). */}
             <p className="mt-intra break-words type-body text-text-muted">옮길 {KIND_NOUN[kind]}: <strong className="font-medium text-text">{targetName}</strong></p>
           </div>
-          <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={moving} />
+          <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={() => leave.dismiss(onClose)} disabled={moving} />
         </div>
         <div className="modal-body space-y-heading p-6">
           {kind === 'app' && signals.length > 1 && (
@@ -143,6 +145,7 @@ export function MoveTargetDialog({ kind, targetName, signals = [], currentServer
           <Button type="submit" loading={moving} disabled={!choices?.servers.length}>다른 서버로 옮기기</Button>
         </div>
       </form>
+      {leave.dialog}
     </dialog>
   );
 }

@@ -30,7 +30,7 @@ export interface NavChild {
 
 export const NAV_SECTIONS: NavSection[] = [
   { to: '/', label: '개요', icon: LayoutDashboard, mobile: 'bottom' },
-  // 앱 로그(/logs)는 사이드바에 없는 서버 섹션의 화면이다(설계 6.6). Docker 환경은 서버다(ADR 0012).
+  // 전체 로그(/logs)는 사이드바에 없는 서버 섹션의 화면이다(설계 6.6). Docker 환경은 서버다(ADR 0012).
   { to: '/servers', label: '서버', icon: Server, mobile: 'bottom', aliases: ['/logs'] },
   // 알림 링크의 확인 처리 화면(/incidents/:id)은 알림 섹션에 담긴다.
   { to: '/alerts', label: '알림', icon: Bell, mobile: 'bottom', aliases: ['/incidents'] },

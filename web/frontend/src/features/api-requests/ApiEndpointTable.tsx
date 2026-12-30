@@ -45,7 +45,7 @@ export function ApiEndpointTable({ source, window, series, bucketMins, refreshKe
   const { data: held, stale, error, retry, retrying } = useHeldQuery(load, JSON.stringify([agentId, serviceKey, observedServiceId]), `${bucketMins} ${scope}`, refreshKey);
 
   const rows = held?.data.endpoints ?? [];
-  const rowsView = useOpenRows(rows, endpointKey, LIMIT);
+  const rowsView = useOpenRows(rows, endpointKey, LIMIT, 'endpoints');
   const tableRef = useRef<HTMLTableElement>(null);
   const span = useVisibleColumnCount(tableRef, 6, rows.length > 0);
   const total = held?.data.total ?? 0;

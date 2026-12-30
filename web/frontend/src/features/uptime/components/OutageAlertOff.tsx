@@ -46,7 +46,8 @@ export function OutageAlertOff({ monitor, initialRules }: { monitor: UptimeMonit
   };
 
   return (
-    <span ref={line} className="inline-flex items-center gap-x-1">
+    // 버튼(32px)이 20px 상태 줄을 늘리지 않게 위아래 6px을 거둔다. 일시정지하면 이 묶음이 사라져 본문이 12px 올라갔다.
+    <span ref={line} className="inline-flex items-center gap-x-1 sm:-my-1.5">
       <span className="inline-flex items-center gap-1.5 text-text-muted"><BellOff />장애 알림 꺼짐</span>
       <ViewerLock><Button size="sm" variant="ghost" loading={saving} onClick={() => void enable()}>알림 켜기</Button></ViewerLock>
     </span>

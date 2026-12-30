@@ -48,7 +48,7 @@ export function ApiErrorGroupTable({ source, window, series, bucketMins, refresh
   const { data: held, stale, error, retry, retrying } = useHeldQuery(load, JSON.stringify([agentId, serviceKey, observedServiceId]), `${bucketMins} ${scope}`, refreshKey);
 
   const rows = held?.data.groups ?? [];
-  const rowsView = useOpenRows(rows, groupKey, LIMIT);
+  const rowsView = useOpenRows(rows, groupKey, LIMIT, 'errors');
   const tableRef = useRef<HTMLTableElement>(null);
   const span = useVisibleColumnCount(tableRef, 7, rows.length > 0);
   const { total = 0, count5xx = 0, count4xx = 0, countOtel = 0 } = held?.data ?? {};

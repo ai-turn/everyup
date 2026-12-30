@@ -132,7 +132,7 @@ export interface ServerRow {
   uptime?: number;
   /** 소속 모니터들의 24시간 업타임 가운데 가장 낮은 값(보조, 24시간 띠와 같은 기준이다, `worstBuckets`) */
   uptime24h?: number;
-  /** 로그 신호를 가진 앱들의 24시간 오류 로그 합계 */
+  /** 앱과 Docker Collector 컨테이너의 24시간 오류 로그 합계. 모든 서버의 합이 개요의 `오류 로그`, `전체 로그`의 합과 같다. */
   errorLogs?: number;
   /** 값이 없는 까닭이 수집하지 않아서가 아니라 조회에 실패해서인 수치 */
   unavailable: ServerMetric[];
@@ -455,8 +455,11 @@ export function buildServerRows(input: {
 
     const appsWith = (capability: 'logs' | 'api' | 'metrics') => current.apps.filter((app) => app.signals.includes(SIGNAL_OF[capability]));
     const logApps = appsWith('logs');
-    const errorLogs = known.apps && input.logSummaries && logApps.length > 0
-      ? logApps.reduce((sum, app) => sum + (input.logSummaries!.find((summary) => summary.serviceId === app.id)?.error ?? 0), 0)
+    // allLogRows와 같은 줄을 센다: 로그 연결을 끊은 앱도 남긴 로그가 있으면 들어가고, Collector 목록을 모르면 같은 ID의 서버로 본다.
+    const logRows = input.logSummaries?.filter((summary) => summary.agentId ? summary.agentId === (docker?.id ?? server.id) : apps.some((app) => app.id === summary.serviceId)) ?? [];
+    const logsUnknown = !known.apps || (!input.logSummaries && (logApps.length > 0 || dockerCollectsHere('logs')));
+    const errorLogs = !logsUnknown && (logRows.length > 0 || (input.logSummaries && logApps.length > 0))
+      ? logRows.reduce((sum, summary) => sum + summary.error, 0)
       : undefined;
     const metricsDocker = containers.some((service) => containerBreaches.has(`${service.agentId}/${service.key}`));
     const lowest = (values: (number | undefined)[]) => { const known = values.filter((value): value is number => value !== undefined); return known.length ? Math.min(...known) : undefined; };
@@ -487,11 +490,11 @@ export function buildServerRows(input: {
       uptime: lowest(current.monitors.map((monitor) => monitor.uptime90d)),
       uptime24h: lowest(current.monitors.map((monitor) => monitor.uptime)),
       errorLogs,
-      // 로그 요약만 실패했으면 로그 앱이 없는 서버는 여전히 수집 안 함이다.
+      // 로그 요약만 실패했으면 로그를 연결하지 않은 서버는 여전히 수집 안 함이다.
       unavailable: [
         ...(known.infrastructure ? [] : ['cpu', 'memory', 'disk'] as const),
         ...(known.monitors ? [] : ['uptime'] as const),
-        ...(input.logSummaries !== undefined && (!known.apps || (!input.logSummaries && logApps.length > 0)) ? ['errorLogs'] as const : []),
+        ...(input.logSummaries !== undefined && logsUnknown ? ['errorLogs'] as const : []),
       ],
       unknownCapabilities: [
         ...(input.monitors ? [] : ['uptime'] as const),

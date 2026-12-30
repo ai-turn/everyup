@@ -3,6 +3,7 @@ import { toast } from 'react-hot-toast';
 import { Button, IconButton, OptionText } from '../../../components/common';
 import { SCRIM_MODAL_DIALOG, backdropDismiss } from '../../../hooks/useOverlay';
 import { useModalDialog } from '../../../hooks/useModalDialog';
+import { useLeaveGuard } from '../../../hooks/useLeaveGuard';
 import { api, type MergeInfrastructure } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
 import { capabilityUnverified, countTargets, hasTargets, mergeRules, targetCountLabels, type ServerRow } from '../serverStatus';
@@ -53,6 +54,8 @@ export function MergeServerDialog({ row, rows, initialSelected = [], onClose, on
   // 서버 하나에 Docker Collector는 하나다(백엔드 409 SERVER_HAS_TWO_DOCKER). 고른 것이 있으면 다른 Docker 서버는 고를 수 없다.
   const { blockedBy, needsInfraSource } = mergeRules(row, selected, checked, infraUnknown);
   const infrastructure = needsInfraSource ? infraSource ?? undefined : undefined;
+
+  const leave = useLeaveGuard(!merging && (infraSource !== null || checked.size !== initialSelected.length || initialSelected.some((id) => !checked.has(id))));
 
   const summaryOf = (candidate: ServerRow) => {
     const labels = targetCountLabels(countTargets(candidate.targets));
@@ -110,15 +113,15 @@ export function MergeServerDialog({ row, rows, initialSelected = [], onClose, on
     <dialog
       ref={dialogRef}
       aria-labelledby="merge-server-title"
-      onCancel={(event) => { event.preventDefault(); if (!merging) onClose(); }}
-      {...backdropDismiss(() => { if (!merging) onClose(); })}
+      onCancel={(event) => { event.preventDefault(); if (!merging) leave.dismiss(onClose); }}
+      {...backdropDismiss(() => { if (!merging) leave.dismiss(onClose); })}
       className={`m-auto w-full max-w-lg rounded-card surface-float ${SCRIM_MODAL_DIALOG}`}
     >
       <form onSubmit={(event) => void submit(event)}>
         <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
           {/* 머리는 제목만 둔다: 다른 창과 같은 65px이라 서버 설정에서 넘어와도 제목 자리가 그대로다. 결과 문장은 본문 첫 줄이다. */}
           <h2 id="merge-server-title" className="type-section-title text-text">다른 서버 합치기</h2>
-          <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={onClose} disabled={merging} />
+          <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={() => leave.dismiss(onClose)} disabled={merging} />
         </div>
         <div className="modal-body">
         <fieldset className="min-w-0 space-y-heading p-6">
@@ -172,6 +175,7 @@ export function MergeServerDialog({ row, rows, initialSelected = [], onClose, on
           <Button type="submit" variant="danger" loading={merging} disabled={selected.length === 0}>서버 합치기</Button>
         </div>
       </form>
+      {leave.dialog}
     </dialog>
   );
 }

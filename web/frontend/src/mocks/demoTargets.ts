@@ -5,8 +5,8 @@ const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
 
 export const additionalAgents: ConnectedAgent[] = [
   { id: 'agent_demo_03', name: 'worker-cluster', version: '0.3.0', lastSeenAt: ago(0.2), createdAt: ago(20_160), updatedAt: ago(0.2), profile: { kind: 'all-in-one', capabilities: ['uptime', 'logs', 'infrastructure', 'api', 'metrics'] } },
-  // db-primary-01에 합쳐진 Docker Collector(혼합 서버: 직접 연결 앱 + 컨테이너). 메트릭만 모아 서버의 로그·인프라 출처는 그대로다.
-  { id: 'agent_demo_05', name: 'db-sidecars', serverId: 'server_mock_db_primary_01', version: '0.3.0', lastSeenAt: ago(0.3), createdAt: ago(4320), updatedAt: ago(0.3), profile: { kind: 'custom', capabilities: ['metrics'] } },
+  // db-primary-01에 합쳐진 Docker Collector(혼합 서버: 직접 연결 앱 + 컨테이너). 로그와 메트릭만 모아 서버의 인프라 출처는 그대로다.
+  { id: 'agent_demo_05', name: 'db-sidecars', serverId: 'server_mock_db_primary_01', version: '0.3.0', lastSeenAt: ago(0.3), createdAt: ago(4320), updatedAt: ago(0.3), profile: { kind: 'custom', capabilities: ['logs', 'metrics'] } },
   { id: 'agent_demo_04', name: 'edge-node', version: '0.3.0', lastSeenAt: ago(0.4), createdAt: ago(8640), updatedAt: ago(0.4), profile: { kind: 'all-in-one', capabilities: ['uptime', 'logs', 'infrastructure', 'api', 'metrics'] } },
 ];
 

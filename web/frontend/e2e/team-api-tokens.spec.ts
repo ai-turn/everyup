@@ -90,6 +90,12 @@ test('an admin creates a token, sees it exactly once, renames and revokes it', a
   await remade.getByRole('button', { name: '닫기', exact: true }).last().click();
   await expect(table.getByRole('row', { name: /backup-report/ })).toHaveCount(2);
   await expect(table.getByRole('row', { name: /5일 남음/ })).toHaveCount(1);
+
+  // 키보드로 행을 지우면 포커스는 문서 처음이 아니라 옆 행의 더보기로 간다.
+  await table.getByRole('button', { name: 'terraform-staging 더보기' }).press('Enter');
+  await page.getByRole('menuitem', { name: '목록에서 지우기' }).press('Enter');
+  await expect(table.getByRole('row', { name: /terraform-staging/ })).toHaveCount(0);
+  await expect(table.locator(':focus')).toHaveAccessibleName(/더보기$/);
 });
 
 test('disabling a user says their tokens are revoked too, and the tokens leave the list', async ({ page }) => {

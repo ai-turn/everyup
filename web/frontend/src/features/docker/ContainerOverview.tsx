@@ -40,7 +40,7 @@ export function RecentContainerLogs({ agentId, serviceKey, refreshKey, onOpenLog
   const dated = hasDatedTimes((logs ?? []).map((log) => log.createdAt));
   return (
     <Section label="최근 로그" title="최근 로그"
-      actions={<button type="button" onClick={onOpenLogs} className="inline-flex min-h-11 cursor-pointer items-center type-caption text-text-muted link-underline sm:min-h-0">전체 로그 보기</button>}>
+      actions={<button type="button" onClick={onOpenLogs} className="inline-flex min-h-11 cursor-pointer items-center type-caption text-text-muted link-underline sm:min-h-0">로그 보기</button>}>
       {logs === undefined ? <Skeleton className="h-32 rounded-md" label="최근 로그 불러오는 중…" />
         : logs === null ? <LoadErrorBanner inline title="로그를 불러오지 못했습니다" onRetry={() => { setLogs(undefined); setAttempt((n) => n + 1); }} />
           : logs.length === 0 ? <p className="py-3 type-body text-text-muted">로그 없음</p> : (

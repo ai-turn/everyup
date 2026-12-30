@@ -89,9 +89,9 @@ export function DetailMeta({ status, connection, fields = [], collapseOnMobile =
 
 /**
  * 한 줄 머리말. 묶음(직계 자식) 사이의 세로선은 묶음의 왼쪽 선이고, 줄이 바뀌어 줄 맨 앞에 온 선은 왼쪽 밖이라 잘려 보이지 않는다.
- * 잘리는 곳은 글자보다 4px 바깥이라 포커스 링은 남는다.
+ * 왼쪽은 글자보다 4px 바깥에서 잘라 포커스 링이 남고, 위아래는 줄보다 높은 버튼(알림 켜기)의 채움과 링까지 남긴다.
  */
-const STATUS_LINE = '-ml-3.5 flex min-h-5 min-w-0 flex-wrap items-center gap-x-3.5 gap-y-2 type-caption text-text-muted [clip-path:inset(-4px_-4px_-4px_9px)] *:pl-3.5';
+const STATUS_LINE = '-ml-3.5 flex min-h-5 min-w-0 flex-wrap items-center gap-x-3.5 gap-y-2 type-caption text-text-muted [clip-path:inset(-12px_-4px_-12px_9px)] *:pl-3.5';
 /** 앞 묶음과 세로선으로 나뉘는 묶음. 조작 묶음(알림 켜기)에는 주지 않는다. */
 export const STATUS_GROUP = 'max-w-full min-w-0 border-l border-border';
 

@@ -9,7 +9,7 @@ import { UptimeStrip } from '../../uptime/components/UptimeStrip';
 import { worstBuckets } from '../../uptime/uptimeBuckets';
 import { formatUptimePair, STRIP_PERIOD } from '../../uptime/monitorKind';
 import { serverPath, type ServerCapability } from '../serverPaths';
-import { connectionLine, dockerLogsOnly, emptyReason } from '../serverText';
+import { connectionLine, emptyReason } from '../serverText';
 import { alertsLabel, untilLabel } from '../../maintenance/maintenanceText';
 import { STATE_LABEL, type ServerMetric, type ServerRow } from '../serverStatus';
 import { RefreshCwOff } from 'lucide-react';
@@ -101,12 +101,8 @@ export function ServerTable({ rows, matches, buckets, bucketsFailed }: {
       </Tooltip>
     )} />;
   };
-  // 값이 없는 칸은 셋이다(§2.8): 로그를 연결하지 않았으면 빈칸(이름 아래 `로그 미연결`), 받은 로그가 아직 없으면 `-`,
-  // 로그를 Docker Collector만 모으면(이 열은 직접 연결한 앱만 센다) `집계 제외`다. 예전에는 셋째도 `-`라 둘째와 갈리지 않았다.
   // 2026-12-18까지는 `로그 탭` 링크였다: 숫자 열에 링크 글자가 섞여 0건과 비교됐다. 로그는 행(서버 상세)의 로그 탭에서 본다.
-  const errorLogs = (row: ServerRow) => dockerLogsOnly(row)
-    ? <Tooltip content="Docker Collector 로그는 집계하지 않습니다" focusable><span className="whitespace-nowrap text-text-faint">집계 제외<span className="sr-only">, Docker Collector 로그는 이 열에 집계하지 않습니다</span></span></Tooltip>
-    : <Value row={row} metric="errorLogs" render={(value) => value.toLocaleString()} />;
+  const errorLogs = (row: ServerRow) => <Value row={row} metric="errorLogs" render={(value) => value.toLocaleString()} />;
   // 접은 수치: 그 열이 숨은 폭에서만 이름 아래 줄에 보인다. 줄바꿈하지 않는 한 덩어리라 320px 이름 칸(약 260px)보다 짧아야 한다.
   // 1열(@lg 미만)에서는 기준을 넘은 값만 남긴다: 행은 `이름·상태 / 원인 / 업타임과 기준 초과 값` 세 줄이고 나머지는 상세가 말한다(§4.5 1열 모드).
   const folded = (label: string, value: number | undefined, hiddenFrom: string) => value !== undefined && (

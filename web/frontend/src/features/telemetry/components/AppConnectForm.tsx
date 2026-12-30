@@ -2,6 +2,8 @@ import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { Button, Input, SegmentedControl } from '../../../components/common';
+import { useLeaveGuard } from '../../../hooks/useLeaveGuard';
+import { hasChanges } from '../../../utils/hasChanges';
 import { api, type ObservedService, type ObservedServiceSetup, type TelemetrySignal } from '../../../services/api';
 import { ApiError, getErrorMessage } from '../../../utils/errors';
 import { Field } from '../../alerts/components/FormLayout';
@@ -49,6 +51,9 @@ export function AppConnectForm({ serverId, serverName, apps, onOpenInstrumentati
   const existing = name.trim() ? apps.find(app => sameName(app.name, name)) : undefined;
   const missing = existing?.isActive ? APP_SIGNALS.filter(signal => !existing.signals.includes(signal)) : [];
 
+  // 이미 있는 앱의 이름이면 새로 만들 것이 없다. 그 앱을 여는 링크까지 막지 않는다.
+  const leave = useLeaveGuard(!existing && !submitting && hasChanges({ name: name.trim(), setupKey, signals }, { name: '', setupKey: APP_SETUPS[0].key, signals: APP_SIGNALS }));
+
   const send = async (request: () => Promise<void>) => {
     onSubmittingChange(true);
     try {
@@ -85,7 +90,7 @@ export function AppConnectForm({ serverId, serverName, apps, onOpenInstrumentati
         {onOpenInstrumentation
           ? <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 surface-sunken px-4 py-3">
             <p className="min-w-0 type-body text-text">컨테이너로 실행하는 앱은 상세 수집 설정에서 연결하세요.</p>
-            <Button type="button" variant="secondary" size="sm" onClick={onOpenInstrumentation}>상세 수집 설정</Button>
+            <Button type="button" variant="secondary" size="sm" onClick={() => leave.dismiss(onOpenInstrumentation)}>상세 수집 설정</Button>
           </div>
           : <DockerHostNote serverId={serverId} serverName={serverName} />}
 
@@ -122,6 +127,7 @@ export function AppConnectForm({ serverId, serverName, apps, onOpenInstrumentati
         <Button type="button" variant="secondary" onClick={onCancel} disabled={submitting}>취소</Button>
         <Button type="submit" loading={submitting}>연결</Button>
       </div>
+      {leave.dialog}
     </form>
   );
 }

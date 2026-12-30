@@ -398,6 +398,8 @@ test('the last-ten-minutes strip judges the last ten minutes and the chart bucke
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Enter');
   expect(new URL(page.url()).searchParams.get('at')).toBe(String(BUCKET_START));
+  // 고른 구간 위에서 Enter는 해제다.
+  await expect(chart.getByText(/Enter로 구간 선택 해제$/)).toBeVisible();
   // 주소가 먼저 바뀌고 목록 조회는 그 뒤에 나간다.
   await expect.poll(() => state.queries.filter(url => url.pathname.endsWith('/requests')).at(-1)?.searchParams.get('from')).toBe(new Date(BUCKET_START).toISOString());
   // 앞의 200개만 받으므로 두 표도 고른 구간으로 다시 묻고, 추이만 조회 기간 전체를 받는다.

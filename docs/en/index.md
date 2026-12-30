@@ -28,7 +28,7 @@ carousel:
     alt: Storefront uptime monitor showing 90-day uptime with 30-day and 24-hour figures below it, beside the 90-day check history and the days left on its certificate, followed by the check response time chart and the outage history table.
   - title: Logs
     image: logs
-    alt: App logs ordered by errors, with each app’s 24-hour error and warning counts and trend and its latest error message.
+    alt: Logs from every app and container ordered by errors, with each one’s 24-hour error and warning counts and trend and its latest error message.
   - title: Infrastructure
     image: infra
     alt: The infrastructure tab of the edge-host-01 server. Usage trend charts for CPU 67.4%, memory 72.8% (needs a check, threshold 70%) and disk 41.2%, plus network received and sent. Each usage chart marks the 70% check threshold, and the CPU chart also shows the 80% alert rule line.

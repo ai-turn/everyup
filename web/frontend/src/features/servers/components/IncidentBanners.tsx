@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useKeptState } from '../../../hooks/useKeptState';
 import { ContainerName, ListMore } from '../../../components/common';
 import { Link } from 'react-router-dom';
 import { StatusShape } from '../../../components/common/StatusShape';
@@ -13,7 +13,7 @@ const ISSUE_LINK: Record<TargetIssue['kind'], string> = { monitor: '모니터 �
  * hover는 채움이 아니라 `모니터 보기`의 밑줄이다. 채움(`crit/15`)을 겹치면 12px `crit-text`가 라이트 4.47:1, Latte 4.31:1로 떨어졌다.
  */
 export function IncidentBanners({ issues, limit = 3 }: { issues: TargetIssue[]; limit?: number }) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useKeptState('incidents', false);
   const hidden = issues.length - limit;
   if (issues.length === 0) return null;
   return (

@@ -1,5 +1,5 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useKeptState } from '../../hooks/useKeptState';
 import { ContainerName } from '../../components/common';
 import type { VersionPlace } from '../../services/api';
 import { formatDateTime } from '../../utils/incidentFormat';
@@ -18,7 +18,7 @@ function PlaceName({ place }: { place: VersionPlace }) {
 
 /** 프로그램을 쓰는 곳. 셋까지 보이고 나머지는 펼친다. 하루 넘게 새 목록이 오지 않은 곳은 마지막 수집 시각을 붙인다. */
 export function VersionPlaces({ places, label }: { places: VersionPlace[]; label: string }) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useKeptState(label, false);
   // 하나를 접으려고 단추를 두면 그 단추가 이름만큼 자리를 차지한다.
   const folds = places.length > SHOWN + 1;
   const shown = folds && !expanded ? places.slice(0, SHOWN) : places;

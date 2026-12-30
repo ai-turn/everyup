@@ -86,12 +86,12 @@ type Variant = keyof typeof VARIANTS;
 type Size = keyof typeof SIZES;
 
 // sm(640px) 미만에서 라벨을 시각적으로 숨기고 아이콘만 남긴다. 라벨은 sr-only로 남아
-// 접근 가능한 이름이 되고, 같은 문구를 title(툴팁)로도 준다. 툴바가 좁은 화면에서
+// 접근 가능한 이름이 되고, 숨긴 동안만 같은 문구를 툴팁으로 준다(`data-overflow`, 글자가 보이는데 되풀이하면 이웃 버튼만 가렸다). 툴바가 좁은 화면에서
 // 두세 줄로 쪼개지던 것을 한 줄에 담기 위한 것이라 아이콘이 있는 버튼에만 쓴다.
 function collapsible(children: ReactNode) {
   const label = Children.toArray(children).filter((c) => typeof c === 'string' || typeof c === 'number').join('');
   const content = Children.map(children, (c) =>
-    typeof c === 'string' || typeof c === 'number' ? <span className="max-sm:sr-only">{c}</span> : c,
+    typeof c === 'string' || typeof c === 'number' ? <span data-overflow className="max-sm:sr-only">{c}</span> : c,
   );
   return { label, content, className: 'max-sm:w-11 max-sm:px-0' };
 }
@@ -167,7 +167,7 @@ export function Button({
   // 진행 중이거나 호출부가 aria-disabled로 끈 버튼은 눌러도 아무 일이 없다. preventDefault가 폼 제출(Enter의 암묵 제출 포함)도 막는다.
   const inert = loading || isTrue(ariaDisabled) || locked !== undefined;
   return (
-    <Tooltip content={locked ?? title ?? shape.label}><button
+    <Tooltip content={locked ?? title ?? shape.label} overflow={(locked ?? title) === undefined}><button
       className={shape.className}
       // 진행 중에는 네이티브 disabled를 걸지 않는다(포커스를 지킨다). 함께 넘긴 disabled는 진행이 끝나면 다시 건다.
       // 읽기 전용으로 잠긴 버튼도 걸지 않는다: Tab으로 닿아야 툴팁이 이유를 말한다.
@@ -194,7 +194,7 @@ export function ButtonLink({
 }: LinkProps & { variant?: Variant; size?: Size; collapseLabel?: boolean }) {
   const shape = useButtonShape(children, variant, size, collapseLabel, className);
   return (
-    <Tooltip content={title ?? shape.label}><Link className={shape.className} {...props}>
+    <Tooltip content={title ?? shape.label} overflow={title === undefined}><Link className={shape.className} {...props}>
       {shape.content}
     </Link></Tooltip>
   );
