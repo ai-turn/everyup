@@ -1,4 +1,4 @@
-import { Fragment, useRef, type ReactNode } from 'react';
+import { Fragment, useLayoutEffect, useRef, type FocusEvent, type ReactNode } from 'react';
 import { tableRowLinkHandlers } from '../../utils/tableRowLink';
 import { Skeleton } from '../skeleton/SkeletonBase';
 import { groupRows } from './tableGroups';
@@ -62,6 +62,21 @@ export function ResourceTable<T>({ rows, columns, rowKey, ariaLabel, renderDetai
   // 펼침 행과 묶음 머리 행은 보이는 열만큼만 걸친다.
   const tableRef = useRef<HTMLTableElement>(null);
   const span = useVisibleColumnCount(tableRef, columns.length, Boolean(renderDetails || groupLabel));
+  // 포커스가 있던 행을 지우면(API 토큰의 `목록에서 지우기`) 그 자리에 온 다음 행으로 옮긴다. 그냥 두면 문서 처음으로 떨어져 키보드로 다시 내려와야 했다.
+  const focused = useRef<{ row: Element; index: number } | null>(null);
+  const trackFocus = (event: FocusEvent<HTMLTableElement>) => {
+    const row = event.target.closest('tr');
+    focused.current = row && { row, index: Array.from(event.currentTarget.rows).indexOf(row) };
+  };
+  useLayoutEffect(() => {
+    if (!focused.current || focused.current.row.isConnected) return;
+    const { index } = focused.current;
+    focused.current = null;
+    const { activeElement } = document;
+    if (activeElement && activeElement !== document.body) return;
+    const left = tableRef.current?.rows;
+    left?.[Math.min(index, left.length - 1)]?.querySelector<HTMLElement>('a[href], button:not(:disabled)')?.focus();
+  }, [rows]);
   // 1열 모드면 좁은 폭에서 머리 줄을 낭독기에만 남긴다(DESIGN.md §4.5).
   const stacked = isStacked(columns);
   const cells = (row: T) => columns.map((column) =>
@@ -70,7 +85,7 @@ export function ResourceTable<T>({ rows, columns, rowKey, ariaLabel, renderDetai
   // 행마다 tbody 하나: 펼친 상세 줄이 제 행과 함께 hover로 채워진다. 채움은 행 링크(`data-row-link`)가 있는 행에만 준다 —
   // 이동하지 않는 행이 누를 수 있어 보였다. 칸은 위쪽 맞춤이다: 줄을 바꾼 칸 옆의 값이 가운데로 내려앉아 첫 줄끼리 어긋났다.
   return <div className="@container table-bleed">
-    <table ref={tableRef} aria-label={ariaLabel} className="w-full table-fixed border-b border-border text-sm">
+    <table ref={tableRef} onFocus={trackFocus} onBlur={() => { focused.current = null; }} aria-label={ariaLabel} className="w-full table-fixed border-b border-border text-sm">
       <thead className={`type-label-sm text-text-faint ${stacked ? STACKED_HEAD : ''}`}><tr className="border-b border-border">{columns.map((column) =>
         <th key={column.key} scope="col" className={`px-4 pt-2.5 pb-2 font-medium ${column.align ? 'text-right' : 'text-left'} ${cls(column)}`}><span>{column.label}</span></th>,
       )}</tr></thead>
