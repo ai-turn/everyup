@@ -107,7 +107,7 @@ export function UptimeOverview({ label, stat, days, loading = false, error, onRe
           <div
             ref={strip}
             // 카드 전체를 덮는 링크 위에 둔다: 날마다 hover와 방향키로 읽는다.
-            className="relative flex h-7 items-end gap-px sm:gap-0.5"
+            className="relative -mr-px flex h-7 sm:-mr-0.5"
             role="slider"
             tabIndex={0}
             aria-label={onSelectDate ? `최근 90일 일별 ${name}. 방향키로 날짜를 선택하고 Enter로 그날 이력만 표시합니다` : `최근 90일 일별 ${name}. 방향키로 날짜를 선택합니다`}
@@ -120,17 +120,20 @@ export function UptimeOverview({ label, stat, days, loading = false, error, onRe
             onBlur={() => setHoveredIndex(null)}
             onMouseLeave={() => setHoveredIndex(null)}
           >
-            {/* 칸은 띠 높이 전체가 눌리는 곳이고, 그 안의 막대가 높이 문법(SLOT_CLASS)으로 결과를 말한다. */}
+            {/* 칸은 띠 높이 전체가 눌리는 곳이고, 그 안의 막대가 높이 문법(SLOT_CLASS)으로 결과를 말한다. 막대 사이의 틈은 칸의 오른쪽 안쪽 여백이라
+                틈을 눌러도 바로 앞 날이 골라진다. */}
             {slots.map(({ date }, index) => (
               <div
                 key={date}
                 aria-hidden="true"
                 onClick={onSelectDate ? () => select(index) : undefined}
                 onMouseEnter={() => setHoveredIndex(index)}
-                className={`flex h-full min-w-0 flex-1 items-end rounded-xs ${onSelectDate ? 'cursor-pointer' : 'cursor-default'} ${
-                  date === selectedDate ? 'outline-2 outline-offset-0 outline-text' : index === hoveredIndex ? 'outline-1 outline-offset-1 outline-text-muted' : ''}`}
+                className={`h-full min-w-0 flex-1 pr-px sm:pr-0.5 ${onSelectDate ? 'cursor-pointer' : 'cursor-default'}`}
               >
-                <span className={`w-full rounded-xs ${SLOT_CLASS[kinds[index]]}`} />
+                <div className={`flex h-full items-end rounded-xs ${
+                  date === selectedDate ? 'outline-2 outline-offset-0 outline-text' : index === hoveredIndex ? 'outline-1 outline-offset-1 outline-text-muted' : ''}`}>
+                  <span className={`w-full rounded-xs ${SLOT_CLASS[kinds[index]]}`} />
+                </div>
               </div>
             ))}
           </div>

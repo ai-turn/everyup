@@ -34,8 +34,8 @@ export function OutageAlertOff({ monitor, initialRules }: { monitor: UptimeMonit
         });
       }
       const rows = await api.getAlertRules();
-      // 켜면 이 줄이 사라진다. 포커스는 바로 앞의 조작(일시정지)으로 옮긴다.
-      if (line.current?.contains(document.activeElement)) line.current.parentElement?.previousElementSibling?.querySelector('button')?.focus();
+      // 켜면 이 줄이 사라진다. 포커스는 머리말의 `일시정지`로 옮긴다.
+      if (line.current?.contains(document.activeElement)) line.current.closest('header')?.querySelector<HTMLElement>('[data-active-toggle]')?.focus();
       setRules(rows);
       toast.success('장애 알림을 켰습니다');
     } catch (error) {

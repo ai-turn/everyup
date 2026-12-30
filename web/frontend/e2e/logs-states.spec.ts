@@ -58,7 +58,7 @@ test('histogram and ingest-level failures say so and retry', async ({ page }) =>
   await page.goto(`./servers/${server.id}/logs/${service.id}?range=24h`);
   // 수집 레벨은 앱 페이지 머리말의 접힌 속성 목록에 있다(G안: 자세한 것은 눌러서 본다).
   await expect(page.getByText('로그 발생량을 불러오지 못했습니다', { exact: true })).toBeVisible();
-  await page.locator('#main-content header').first().locator('summary').click();
+  await page.locator('#main-content header').first().getByRole('button', { name: '연결 정보' }).click();
   await expect(page.getByText('확인 불가', { exact: true })).toBeVisible();
   state.failHistogram = false;
   state.failFilter = false;
