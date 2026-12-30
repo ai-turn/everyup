@@ -200,6 +200,13 @@
   background-image: linear-gradient(var(--raised-top), var(--raised));
   box-shadow: var(--shadow-raised);
 }
+/* 칸을 고르는 트랙(세그먼트, 세그먼트 모양 탭, 요일 버튼): 안의 SELECTED_CELL 선을 control-border에서 edge로 낮춘다(DESIGN.md §4.1).
+   면만의 명도 대비는 1.07~1.26:1이라 고대비 설정에서는 낮추지 않는다. */
+@utility selection-track {
+  @media not (prefers-contrast: more) {
+    --selected-line: var(--edge);
+  }
+}
 @utility surface-float {
   --chart-surface: var(--float);
   background-color: var(--float);

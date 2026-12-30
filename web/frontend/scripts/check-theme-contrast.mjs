@@ -156,9 +156,10 @@ const CHARTS = ['chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5'];
 export const CHECKS = [
   ...TEXT.flatMap((fg) => SURFACES.map((bg) => [fg, bg, 4.5])),
   ...[...TEXT, 'accent'].flatMap((fg) => PLANES.map((bg) => [fg, bg, 4.5])),
-  // 카드 위의 그래픽(상태 모양·차트 선·사용률 막대)과 컨트롤 안 선택의 3:1 선(SELECTED_CELL은 올라온 면, 트랙은 눌린 바탕).
+  // 카드 위의 그래픽(상태 모양·차트 선·사용률 막대)과 선택의 3:1 선(SELECTED_CELL은 올라온 면).
+  // 트랙(sunken) 안의 선택 칸은 고대비 설정에서만 이 선을 쓴다(아래 MORE_CHECKS).
   ...[...FILLS, 'chart-1'].map((fg) => [fg, 'card', 3]),
-  ...['card', 'sunken', 'raised'].map((bg) => ['control-border', bg, 3]),
+  ...['card', 'raised'].map((bg) => ['control-border', bg, 3]),
   // 사이드바(bg-subtle) 줄의 hover 바탕과 그 위의 글자·상태 모양.
   ...['text', 'text-muted', 'text-faint'].map((fg) => [fg, 'hover-fill/bg-subtle', 4.5]),
   ...['crit', 'attn', 'ok', 'wait'].map((fg) => [fg, 'hover-fill/bg-subtle', 3]),
@@ -188,8 +189,7 @@ export const CHECKS = [
   // 입력 필드(index.css field). 바탕은 surface이고 필드는 bg·surface 위에 놓인다. hover 경계 control-border와
   // 포커스 경계 focus는 3:1(WCAG 1.4.11). 쉴 때 경계 border-strong은 일부러 재지 않는다: 3:1이 안 되는 옅은 경계를
   // 소유자가 받아들였다(2026-11-30, DESIGN.md §6 "필드 모양"). 고대비 설정에서는 3:1로 올린다(아래 MORE_CHECKS).
-  // control-border는 SegmentedControl 선택 칸의 안쪽 선이기도 하다. 선택 칸 채움(surface-hover)은 트랙과 1.1~1.3:1이라
-  // 선택은 이 선이 알린다: 트랙이 놓이는 bg·bg-subtle(사이드바)·surface 위 3:1.
+  // control-border는 고른 칩·쪽 번호·눌린 버튼(SELECTED_CELL)의 선이기도 하다. 그것들이 놓이는 bg·bg-subtle·surface 위 3:1.
   ...['bg', 'bg-subtle', 'surface'].map((bg) => ['control-border', bg, 3]),
   ...['bg', 'surface'].map((bg) => ['focus', bg, 3]),
 ];
@@ -209,6 +209,8 @@ export const BASE_ONLY_CHECKS = [['fill-neutral', 'border-strong', 3]];
 export const MORE_CHECKS = [
   ...['text-muted', 'text-faint'].flatMap((fg) => SURFACES.map((bg) => [fg, bg, 7])),
   ...['border', 'border-strong'].flatMap((fg) => ['bg', 'surface'].map((bg) => [fg, bg, 3])),
+  // 트랙 안 선택 칸의 선(index.css selection-track). 평소에는 옅은 edge라 재지 않는다: 면과 글자색이 선택을 말한다.
+  ['control-border', 'sunken', 3],
 ];
 // ponytail: 0.1은 기존 네 테마 최솟값 아래로 잡은 경험값이다. 사람 눈 실험을 대신하지 않는다.
 const MIN_DISTANCE = 0.1;

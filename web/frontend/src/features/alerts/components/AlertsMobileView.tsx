@@ -103,7 +103,7 @@ export function AlertsMobileView(props: AlertsMobileViewProps) {
       {/* Tab Bar — 탭 줄이 목록 제목 줄이다. 보기 전환은 데스크톱처럼 오른쪽 끝에 둔다. */}
       <div className="flex items-center gap-2">
         {/* 세그먼트 모양 탭(DESIGN.md §4.6): 트랙과 선택 칸(SELECTED_CELL)은 SegmentedControl과 같다. */}
-        <div role="tablist" aria-label="알림" className="flex min-w-0 flex-1 gap-0.5 rounded-control bg-sunken p-0.5 shadow-[inset_0_0_0_1px_var(--edge)] outline-1 -outline-offset-1 outline-transparent">
+        <div role="tablist" aria-label="알림" className="flex min-w-0 flex-1 gap-0.5 rounded-control selection-track bg-sunken p-0.5 shadow-[inset_0_0_0_1px_var(--edge)] outline-1 -outline-offset-1 outline-transparent">
           {tabs.map((tab, index) => {
             const selected = activeTab === tab.key;
             return (

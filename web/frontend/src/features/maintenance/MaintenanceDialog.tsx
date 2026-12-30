@@ -136,7 +136,7 @@ function WeekdayField({ id, value, error, onChange }: { id: string; value: numbe
       <div id={id} tabIndex={-1} role="group" aria-label="요일" aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
         // 터치 화면(sm 미만)은 일곱 칸을 한 줄 격자로 나눈다: 44px 고정 폭이면 390px 창에서 일요일만 다음 줄로 내려갔다.
-        className={`grid w-full grid-cols-7 gap-0.5 rounded-control bg-sunken sm:inline-flex sm:p-0.5 sm:w-auto sm:max-w-full sm:flex-wrap sm:items-center ${error ? 'shadow-[inset_0_0_0_1px_var(--crit)]' : 'shadow-[inset_0_0_0_1px_var(--edge)]'} outline-1 -outline-offset-1 outline-transparent`}>
+        className={`grid w-full grid-cols-7 gap-0.5 rounded-control selection-track bg-sunken sm:inline-flex sm:p-0.5 sm:w-auto sm:max-w-full sm:flex-wrap sm:items-center ${error ? 'shadow-[inset_0_0_0_1px_var(--crit)]' : 'shadow-[inset_0_0_0_1px_var(--edge)]'} outline-1 -outline-offset-1 outline-transparent`}>
         {WEEKDAY_ORDER.map((day) => {
           const on = value.includes(day);
           return (
