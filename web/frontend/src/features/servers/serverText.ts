@@ -1,6 +1,6 @@
 import { environmentState } from '../services/environmentState';
 import { SERVER_CAPABILITIES, type ServerCapability } from './serverPaths';
-import { capabilityTargets, type ServerMetric, type ServerRow } from './serverStatus';
+import { capabilityTargets, capabilityUnverified, type ServerMetric, type ServerRow } from './serverStatus';
 
 /**
  * 직접 연결한 대상이 있다: 업타임 모니터, 앱, OpenTelemetry Collector 인프라(Docker Collector의 호스트 메트릭은 빼고).
@@ -8,6 +8,8 @@ import { capabilityTargets, type ServerMetric, type ServerRow } from './serverSt
  */
 export const hasDirectTargets = ({ targets }: ServerRow) =>
   targets.monitors.length > 0 || targets.apps.length > 0 || Boolean(targets.infrastructure && targets.infrastructure.adapter !== 'everyup-agent');
+
+const noTargets = (row: ServerRow) => row.dockerUnknown ? '연결 정보 확인 불가' : '연결한 대상 없음';
 
 /**
  * 서버 상세 머리말의 연결 줄: 연결 방식과 대상 수(G안 `Docker Collector · 컨테이너 6개`, `직접 연결 · 업타임 모니터 2개`).
@@ -20,7 +22,7 @@ export function connectionText(row: ServerRow): string {
   const dockerText = docker && (environmentState(docker) === 'install' ? 'Docker Collector 설치 대기'
     : `Docker Collector${containers.length && !row.containersUnknown ? ` · 컨테이너 ${containers.length}개` : ''}`);
   const parts = [hasDirectTargets(row) ? '직접 연결' : null, dockerText, monitors.length ? `업타임 모니터 ${monitors.length}개` : null].filter(Boolean);
-  return parts.join(' · ') || '연결한 대상 없음';
+  return parts.join(' · ') || noTargets(row);
 }
 
 /**
@@ -32,7 +34,7 @@ export function connectionLine(row: ServerRow): string {
   const { docker, containers } = row.targets;
   const dockerText = docker && (environmentState(docker) === 'install' ? 'Docker Collector 설치 대기'
     : containers.length && !row.containersUnknown ? `컨테이너 ${containers.length}개` : 'Docker Collector');
-  return [hasDirectTargets(row) ? '직접 연결' : null, dockerText, missingText(row)].filter(Boolean).join(' · ') || '연결한 대상 없음';
+  return [hasDirectTargets(row) ? '직접 연결' : null, dockerText, missingText(row)].filter(Boolean).join(' · ') || noTargets(row);
 }
 
 /** 표의 수치 열을 내는 기능. */
@@ -46,7 +48,7 @@ const COLUMN_SOURCES = new Set<ServerCapability>(['uptime', 'infrastructure', 'l
 export function missingText(row: ServerRow): string {
   if (row.targets.docker && environmentState(row.targets.docker) === 'install') return '';
   // 탭 순서대로 이름을 쓴다.
-  const missing = SERVER_CAPABILITIES.filter(({ key }) => COLUMN_SOURCES.has(key) && row.capabilities[key] === null && !row.unknownCapabilities.includes(key));
+  const missing = SERVER_CAPABILITIES.filter(({ key }) => COLUMN_SOURCES.has(key) && row.capabilities[key] === null && !capabilityUnverified(row, key));
   if (missing.length === 0 || missing.length === COLUMN_SOURCES.size) return '';
   return `${missing.map(({ label }) => label).join('·')} 미연결`;
 }

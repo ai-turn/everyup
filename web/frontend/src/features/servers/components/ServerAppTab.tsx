@@ -68,6 +68,7 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
   const setRange = (value: GlobalTimeRange) => setSearchParams((current) => {
     current.set('range', value);
     current.delete('page');
+    current.delete('logPage');
     return current;
   });
 
@@ -79,18 +80,19 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
   // Docker Collector가 컨테이너의 로그·요청·메트릭을 모으면 그것도 이 탭의 본문이다(ADR 0012). 앱 데이터 아래에 둔다.
   // 탭의 상태·낭독 개수와 같은 판정(dockerCollects)이라, 탭은 수집 중인데 본문은 `연결하세요`인 일이 없다.
   const docker = dockerCollects(row.targets, capability) ? row.targets.docker : undefined;
+  const onRetryContainers = row.containersUnknown ? onRetry : undefined;
   const dockerSection = docker && (capability === 'logs'
-    ? <DockerLogsSection serverId={serverId} agentId={docker.id} containers={row.targets.containers} refreshKey={refreshToken} />
+    ? <DockerLogsSection onRetryContainers={onRetryContainers} serverId={serverId} agentId={docker.id} containers={row.knownContainers} refreshKey={refreshToken} />
     : capability === 'api'
-      ? <DockerRequestsSection agentId={docker.id} serverId={serverId} containers={row.targets.containers} refreshKey={refreshToken} range={range} />
+      ? <DockerRequestsSection agentId={docker.id} serverId={serverId} containers={row.knownContainers} refreshKey={refreshToken} range={range} />
       : null);
 
   const content = () => {
     // 이전 목록에 앱이 없어도 다시 불러오지 못했으면 연결되지 않았다고 단정하지 않는다.
     if (unknown || (stale && !selected)) return <LoadErrorBanner inline title={`${connectName(capability)} 연결 정보를 불러오지 못했습니다`} onRetry={onRetry} />;
     if (capability === 'metrics' && (items.length || docker)) {
-      return <ServerMetrics serverId={serverId} apps={items.map(item => item.app)} agentId={docker?.id}
-        containers={row.targets.containers} refreshKey={refreshToken} range={range}
+      return <ServerMetrics onRetryContainers={onRetryContainers} serverId={serverId} apps={items.map(item => item.app)} agentId={docker?.id}
+        containers={row.knownContainers} refreshKey={refreshToken} range={range}
         bar={(picker) => <ScopeBar compact range={range} onRangeChange={setRange} action={scopeAction}>{picker}</ScopeBar>} />;
     }
     if (!selected) {

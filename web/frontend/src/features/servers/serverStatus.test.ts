@@ -1,6 +1,6 @@
 import { describe, expect, it, test } from 'vitest';
 import type { AgentServiceFlat, ApiRequestCount, ConnectedAgent, InfrastructureResource, ObservedService, ObservedServiceMetricName, Server, UptimeMonitor } from '../../services/api';
-import { appCapabilityState, buildServerRows, capabilityLabel, hasTargets, infrastructurePanelStatus, matchServerTargets, mergeRules, type ServerRow } from './serverStatus';
+import { appCapabilityState, buildServerRows, capabilityLabel, capabilityUnverified, hasTargets, infrastructurePanelStatus, matchServerTargets, mergeRules, type ServerRow } from './serverStatus';
 
 // 서버·Docker 통합 1단계(ADR 0012): Docker 환경은 같은 ID의 서버다. 화면은 2단계에서 바뀌고, 여기서는 데이터를 묶는 규칙만 본다.
 const at = '2026-11-22T00:00:00Z';
@@ -273,6 +273,19 @@ describe('Docker Collector capabilities and container failures', () => {
     expect(failed.containersUnknown).toBe(true);
     const [loaded] = buildServerRows({ servers: [dockerServer], monitors: [], apps: [], infrastructure: [], agents: [environment], services: [] });
     expect(loaded.containersUnknown).toBe(false);
+  });
+
+  it('does not call Docker data unconnected when the Docker Collector list failed', () => {
+    const [row] = buildServerRows({ servers: [dockerServer], monitors: [], apps: [], infrastructure: [], agents: null, services: [] });
+    expect((['logs', 'api', 'metrics'] as const).map((key) => capabilityUnverified(row, key))).toEqual([true, true, true]);
+    expect(row).toMatchObject({ containers: 'idle', containersUnknown: true, state: 'idle', cause: { text: 'Docker Collector 확인 불가' } });
+  });
+
+  it('keeps the last containers by name only, never for a status', () => {
+    const last = [{ agentId: 'agent_1', agentName: 'prod-server', key: 'web', name: 'web', checkType: 'http', endpoint: '', healthy: false, seen: true }] as never;
+    const [row] = buildServerRows({ servers: [dockerServer], monitors: [], apps: [], infrastructure: [], agents: [environment], services: null, lastServices: last });
+    expect(row.knownContainers).toHaveLength(1);
+    expect(row).toMatchObject({ targets: { containers: [] }, issues: [], unverified: true });
   });
 
   // 배너 문장이다. 경과는 백엔드가 준 값만 쓰고, 개요 표는 원인(detail)과 경과(elapsed)를 따로 쓴다.

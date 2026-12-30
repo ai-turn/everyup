@@ -1,5 +1,5 @@
 import { incidentBands, incidentSpans, type ChartIncident } from '../../components/charts/incidentSpans';
-import { useEffect, useId, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 // recharts는 차트가 첫 화면인 상세 페이지의 라우트 lazy 청크(App.tsx)에만 들어간다. 목록·개요는 받지 않는다.
 // 여기서 한 번 더 쪼개면 페이지 청크 → recharts 청크로 내려받기가 직렬이 될 뿐이다.
 // react-doctor-disable-next-line prefer-dynamic-import
@@ -13,16 +13,17 @@ import {
   cardTooltipProps, CardTooltip, useHoverOwner, useChartKeyboard, useChartTheme, yAxisProps, type ChartTheme, type LevelMark, type TooltipPayloadItem,
   plotInset, type Point, type SpanLabel, HeroGlow, tierLabel, tierLine, tierStyle, SELECTED_AREA,
 } from '../../components/charts';
-import { api, type AgentEvent, type ApiRequestStatBucket, type ApiRequestStats } from '../../services/api';
+import { api, type AgentEvent, type ApiRequestStatBucket } from '../../services/api';
 import { TimeRangePicker } from '../../components/common/TimeRangePicker';
 import { ContainerName, LoadErrorBanner, type GlobalTimeRange } from '../../components/common';
-import { getErrorMessage } from '../../utils/errors';
-import { formatClock, withUnit } from '../../utils/incidentFormat';
+import { staleClass, useHeldQuery } from '../../hooks/useHeldQuery';
+import { formatClock, formatDateTimeRange, withUnit } from '../../utils/incidentFormat';
 import { deployEvent } from '../docker/containerValues';
 import { useRequestWindow, type RequestWindow } from './useRequestQuery';
 import { RANGE_BUCKETS, RANGE_LABEL, errorRateFigure, errorRateText, fewRequestsText } from './requestInsights';
 import { agentSummary, directSummary, type SummaryFetch } from './recentRequestStatus';
 import { RecentRequestStrip } from './RecentRequests';
+import { X } from 'lucide-react';
 
 /**
  * 요청 상태의 표지 — 로그 레벨과 같은 문법(LEVEL_MARK, DESIGN §1.5): 5xx 채움, 4xx 테두리, 2xx 옅은 채움(`fill-neutral`), 3xx·기타 빗금(`wait`).
@@ -107,7 +108,7 @@ interface ChartPoint {
   prevP95: number | null;
 }
 
-type StatsFetch = (params: { from: string; to?: string; bucketMins: number }) => Promise<ApiRequestStats>;
+const NO_BUCKETS: ApiRequestStatBucket[] = [];
 
 function ServiceRequestTrends({
   source,
@@ -121,17 +122,8 @@ function ServiceRequestTrends({
 }: SharedProps & { source: RequestTrendSource }) {
   const [localRange, setLocalRange] = useState<GlobalTimeRange>('6h');
   const range = controlledRange ?? localRange;
-  const [buckets, setBuckets] = useState<ApiRequestStatBucket[]>([]);
-  const [prevBuckets, setPrevBuckets] = useState<ApiRequestStatBucket[]>([]);
-  const [deploys, setDeploys] = useState<AgentEvent[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [retryKey, setRetryKey] = useState(0);
   const fallbackWindow = useRequestWindow(range, refreshKey);
   const window = controlledWindow ?? fallbackWindow;
-  const timeWindow = useMemo<[number, number]>(() => [Date.parse(window.from), Date.parse(window.to)], [window]);
-  const bucketMins = RANGE_BUCKETS[range];
-  const bucketMs = bucketMins * 60_000;
   const patterns = useId().replace(/[^\w-]/g, '');
   const syncId = useId();
   const hover = useHoverOwner<'count' | 'errors' | 'latency'>();
@@ -139,43 +131,36 @@ function ServiceRequestTrends({
   const agentId = source.kind === 'agent' ? source.agentId : '';
   const serviceKey = source.kind === 'agent' ? source.serviceKey : undefined;
   const observedServiceId = source.kind === 'direct' ? source.observedServiceId : '';
-  const fetchStats = useMemo<StatsFetch>(() => (params) => (sourceKind === 'direct'
-    ? api.getObservedServiceRequestStats(observedServiceId, params)
-    : serviceKey
-      ? api.getAgentServiceRequestStats(agentId, serviceKey, params)
-      : api.getAgentRequestStats(agentId, params)), [sourceKind, observedServiceId, serviceKey, agentId]);
   const fetchSummary = useMemo<SummaryFetch>(() => sourceKind === 'direct' ? directSummary(observedServiceId) : agentSummary(agentId, serviceKey),
     [sourceKind, observedServiceId, serviceKey, agentId]);
 
-  useEffect(() => {
-    let active = true;
-    const load = async () => {
-      // A refresh keeps the previous chart until the new data lands instead of flashing the skeleton.
-      setError(null);
-      const { from, to } = window;
-      const current = fetchStats({ from, to, bucketMins });
-      // Non-critical — no overlay when last week is missing or fails.
-      fetchStats({
-        from: new Date(Date.parse(from) - WEEK_MS).toISOString(),
-        to: new Date(Date.parse(to) - WEEK_MS).toISOString(),
-        bucketMins,
-      }).then(result => { if (active) setPrevBuckets(result.buckets); }, () => { if (active) setPrevBuckets([]); });
+  const load = useCallback(async () => {
+    const { from, to } = window;
+    const bucketMins = RANGE_BUCKETS[range];
+    const stats = (params: { from: string; to: string }) => sourceKind === 'direct'
+      ? api.getObservedServiceRequestStats(observedServiceId, { ...params, bucketMins })
+      : serviceKey
+        ? api.getAgentServiceRequestStats(agentId, serviceKey, { ...params, bucketMins })
+        : api.getAgentRequestStats(agentId, { ...params, bucketMins });
+    const lastWeek = (time: string) => new Date(Date.parse(time) - WEEK_MS).toISOString();
+    // 지난주와 배포는 없어도 차트를 그린다. 함께 기다려야 기간을 바꿀 때 막대·지난주·배포가 한꺼번에 바뀐다.
+    const [current, previous, deploys] = await Promise.all([
+      stats({ from, to }),
+      stats({ from: lastWeek(from), to: lastWeek(to) }).then(result => result.buckets, () => NO_BUCKETS),
       // Deploy markers: "did this start before or after the rollout?" Agent sources only.
-      if (sourceKind === 'agent') {
-        api.getAgentDeploys(agentId, { from, key: serviceKey }).then(d => { if (active) setDeploys(d ?? []); }, () => { if (active) setDeploys([]); });
-      }
-      try {
-        const result = await current;
-        if (active) setBuckets(result.buckets);
-      } catch (error) {
-        if (active) setError(getErrorMessage(error));
-      } finally {
-        if (active) setLoading(false);
-      }
-    };
-    void load();
-    return () => { active = false; };
-  }, [agentId, serviceKey, sourceKind, window, bucketMins, fetchStats, retryKey]);
+      sourceKind === 'agent' ? api.getAgentDeploys(agentId, { from, key: serviceKey }).then(d => d ?? [], (): AgentEvent[] => []) : [],
+    ]);
+    return { buckets: current.buckets, prevBuckets: previous, deploys, window, range };
+  }, [agentId, serviceKey, observedServiceId, sourceKind, window, range]);
+  const { data: held, stale, error, retry, retrying } = useHeldQuery(load, JSON.stringify([sourceKind, agentId, serviceKey, observedServiceId]), range);
+  const plotRef = useRef<HTMLDivElement>(null);
+
+  // 축·간격·기간 이름은 지금 고른 기간이 아니라 받은 자료의 것이다. 응답을 기다리는 동안 이전 합계에 새 기간 이름이 붙었다.
+  const { buckets, prevBuckets } = held ?? { buckets: NO_BUCKETS, prevBuckets: NO_BUCKETS };
+  const shownWindow = held?.window ?? window;
+  const timeWindow = useMemo<[number, number]>(() => [Date.parse(shownWindow.from), Date.parse(shownWindow.to)], [shownWindow]);
+  const bucketMins = RANGE_BUCKETS[held?.range ?? range];
+  const bucketMs = bucketMins * 60_000;
 
   const theme = useChartTheme();
 
@@ -210,7 +195,8 @@ function ServiceRequestTrends({
   const kbd = useChartKeyboard(data.length);
   const kbdPoint = kbd.index === null ? undefined : data[kbd.index];
 
-  const pick = onSelectBucket && ((t: number) => onSelectBucket(selectedAt === t ? undefined : t));
+  // 이전 기간의 막대는 간격이 달라 고르지 못한다.
+  const pick = stale || !onSelectBucket ? undefined : (t: number) => onSelectBucket(selectedAt === t ? undefined : t);
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === 'Enter' && kbdPoint && pick) { event.preventDefault(); pick(kbdPoint.t); return; }
     kbd.onKeyDown(event);
@@ -223,19 +209,20 @@ function ServiceRequestTrends({
 
   const nowLine = <RecentRequestStrip fetchSummary={fetchSummary} refreshKey={refreshKey} />;
   const title = '요청 추이';
-  if (loading) {
-    return <div className="page-stack">{nowLine}<ChartCard as="h2" title={title}><ChartSkeleton height={PANES_HEIGHT} /></ChartCard></div>;
-  }
-  if (error) {
-    return <div className="page-stack">{nowLine}<ChartCard as="h2" title={title}><LoadErrorBanner inline title="요청 추이를 불러오지 못했습니다" message={error}
-      onRetry={() => { setLoading(true); setRetryKey(key => key + 1); }} /></ChartCard></div>;
+  const picker = !controlledRange && <TimeRangePicker value={range} onChange={setLocalRange} />;
+  const failure = error !== null && <LoadErrorBanner inline title={held ? '최신 요청 추이를 불러오지 못했습니다' : '요청 추이를 불러오지 못했습니다'} message={held ? '이전에 불러온 정보입니다.' : error}
+    retryLabel="요청 추이 다시 불러오기" onRetry={retry} retrying={retrying} />;
+  // 이전 기간에 요청이 없었으면 남길 그림이 없다. 새 기간도 비었다고 말하지 않게 자리만 둔다.
+  if (!held || (stale && buckets.length === 0)) {
+    return <div className="page-stack">{nowLine}<ChartCard as="h2" title={title} right={failure && picker}>{failure || <ChartSkeleton height={PANES_HEIGHT} />}</ChartCard></div>;
   }
   if (buckets.length === 0) {
     // 자기 기간 선택을 가진 차트(Docker 전체 추이)는 비어도 선택을 남긴다. 선택이 차트와 함께 사라져 6시간이 비면 넓혀 볼 길이 없었다.
-    return <div className="page-stack">{nowLine}{empty && !controlledRange
-      ? <div className="space-y-label"><div className="flex justify-end"><TimeRangePicker value={range} onChange={setLocalRange} /></div>{empty}</div>
+    return <div className="page-stack">{nowLine}{failure}{empty && picker
+      ? <div className="space-y-label"><div className="flex justify-end">{picker}</div>{empty}</div>
       : empty}</div>;
   }
+  const { deploys } = held;
 
   // Latency only exists when some bucket has timed requests — access-log-only
   // services (no duration) get the volume panel alone.
@@ -252,11 +239,23 @@ function ServiceRequestTrends({
   const maxCount = Math.max(0, ...data.map((d) => d.count), ...prevCounts);
   const maxLatency = Math.max(0, ...data.flatMap((d) => (d.p95 === null ? [] : [d.p95])), ...prevP95s);
   // 기간 합계는 차트 머리의 통계다. 위 띠의 "최근 10분"과 기준이 다르다는 것을 수치 앞의 기간 이름이 말한다(띠는 24px, 이 줄은 13px).
-  const stats = <ChartStats period={`최근 ${RANGE_LABEL[range]}`} items={[
+  const stats = <ChartStats period={`최근 ${RANGE_LABEL[held.range]}`} items={[
     { label: '요청', value: totalCount.toLocaleString(), unit: '건' },
     fewRequests ? { label: '오류', value: totalErrors.toLocaleString(), unit: '건' } : { label: '오류율', ...errorRateFigure(totalErrors, totalCount) },
     ...(anyLatency ? [{ label: 'p95 최대', value: maxP95.toLocaleString(), unit: 'ms' }] : []),
   ]} />;
+  // 구간을 고르면 같은 자리가 그 구간의 시각과 값이 된다. 아래 표와 목록도 이 구간으로 좁아진다.
+  const picked = selectedAt === undefined ? undefined : data.find((row) => row.t === selectedAt);
+  const selection = selectedAt !== undefined && <div role="group" aria-label="선택한 구간" className="flex items-start gap-2 @md:items-center">
+    <ChartStats period={`선택한 구간 ${formatDateTimeRange(selectedAt, selectedAt + bucketMs)}`} items={picked ? [
+      { label: '요청', value: picked.count.toLocaleString(), unit: '건' },
+      picked.count === 0 || fewRequestsText(picked.count, picked.errors) !== null ? { label: '오류', value: picked.errors.toLocaleString(), unit: '건' } : { label: '오류율', ...errorRateFigure(picked.errors, picked.count) },
+      ...(picked.p95 === null ? [] : [{ label: 'p95', value: picked.p95.toLocaleString(), unit: 'ms' }]),
+    ] : []} />
+    {/* 누르면 버튼이 사라진다. 포커스를 차트로 옮겨 다른 구간을 바로 고를 수 있다. */}
+    <button type="button" aria-label="구간 선택 해제" onClick={() => { onSelectBucket?.(undefined); plotRef.current?.focus(); }}
+      className="-my-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-control text-text-muted hover:bg-hover-fill hover:text-text"><X className="size-3.5" /></button>
+  </div>;
   const countAxis = niceYAxis(Math.max(maxCount, MIN_COUNT_SCALE), '건');
   // 이름표(범례 칩 대신): 플롯 위 줄에 업타임 장애·배포·재시작, 지난주 점선 끝에 `지난주`. 상태 분류는 단 이름 줄에 있다.
   const prevCount = data.map((d): Point => [d.t, d.prevCount]);
@@ -306,11 +305,12 @@ function ServiceRequestTrends({
   return (
     <div className="page-stack">
       {nowLine}
-      <ChartCard as="h2" title={title} compactHeader={Boolean(controlledRange)} unit={`건 / ${bucketMins}분`} right={controlledRange ? stats : <TimeRangePicker value={range} onChange={setLocalRange} />}
+      <ChartCard as="h2" title={title} compactHeader={Boolean(controlledRange)} unit={`건 / ${bucketMins}분`} right={picker || selection || stats}
         description={controlledRange ? undefined : stats}>
         <div className="space-y-label">
-          <div tabIndex={0} role="group" aria-label={`요청 추이. 좌우 방향키로 시점별 값을 읽습니다.${pick ? ' Enter로 그 구간만 표시합니다.' : ''}`}
-            className="relative rounded-lg" style={pick ? { cursor: 'pointer' } : undefined} onKeyDown={onKeyDown} onBlur={kbd.onBlur}>
+          {failure}
+          <div ref={plotRef} tabIndex={0} role="group" aria-busy={stale} aria-label={`요청 추이. 좌우 방향키로 시점별 값을 읽습니다.${pick ? ' Enter로 그 구간만 표시합니다.' : ''}`}
+            className={`relative rounded-lg ${staleClass(stale)}`} style={pick ? { cursor: 'pointer' } : undefined} onKeyDown={onKeyDown} onBlur={kbd.onBlur}>
             <div className={`${PANE_TITLE_CLASS} flex flex-wrap gap-x-3`} style={{ marginLeft: Y_WIDTH + BAR_MARGIN.left }}>
               <p>요청(건)</p>
               {shownClasses.map((cls) => <span key={cls.key} className={`inline-flex items-center gap-1 ${cls.key === 'c5' ? 'text-crit-text' : cls.key === 'c4' ? 'text-attn-text' : ''}`}>

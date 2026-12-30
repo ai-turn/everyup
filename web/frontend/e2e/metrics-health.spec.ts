@@ -92,7 +92,11 @@ test('the metrics tab puts the app with a breached metric first and names it', a
   await expect(metricTargetPicker(page)).toHaveText('전체');
   const targets = page.getByRole('tabpanel').getByRole('heading', { level: 2 });
   await expect(targets).toHaveText(['zz-billing-api', 'waiting-worker']);
-  await expect(page.locator('[data-metrics-board]').getByRole('link', { name: /^zz-billing-api 응답 시간/ })).toBeVisible();
+  // 링크를 누르면 도착한 카드가 포커스를 받고 테두리로 보인다.
+  await page.locator('[data-metrics-board]').getByRole('link', { name: /^zz-billing-api 응답 시간/ }).click();
+  const arrived = page.locator('[data-arrived]');
+  await expect(arrived).toBeFocused();
+  await expect(arrived).toHaveCSS('outline-style', 'solid');
   await targets.first().getByRole('link').click();
   await expect(page.getByRole('heading', { level: 1, name: 'zz-billing-api', exact: true })).toBeVisible();
 });
