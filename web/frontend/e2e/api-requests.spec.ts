@@ -29,6 +29,8 @@ interface ApiState {
   /** 앱 연결로 만든 앱의 데이터. */
   createdSignals?: ObservedService['signals'];
   beforeRequests?: (url: URL) => Promise<void>;
+  /** 요청 추이, 오류 유형, Endpoint의 응답을 붙잡는다. */
+  beforeSummaries?: Promise<void>;
   queries: URL[];
 }
 
@@ -53,6 +55,7 @@ async function mockApi(page: Page, state: ApiState) {
       await route.fulfill({ status: 503, json: { success: false, error: { code: 'DATABASE_ERROR' } } });
       return;
     }
+    if (/\/request-(stats|errors|endpoints)$/.test(path)) await state.beforeSummaries;
     // 그 밖의 요청(서버 화면이 함께 불러오는 모니터, 인프라, 로그 요약 등)은 빈 목록이다. 이 서버에는 앱 하나만 있다.
     let data: unknown = [];
     if (path === '/servers') data = [server];
@@ -82,7 +85,11 @@ async function mockApi(page: Page, state: ApiState) {
       { method: 'GET', path: '/orders/:id', count: 35, errorCount: 2, p50: 20, p95: 20, p99: 20, timed: 34 },
       { method: 'POST', path: '/orders', count: 1, errorCount: 0, p50: 9, p95: 9, p99: 9, timed: 1 },
     ], total: 2, count: 36, errorCount: 2 };
-    else if (path.startsWith('/traces/')) data = { traceId: path.split('/').at(-1), spans: [], logs: [], apiRequests: [] };
+    else if (path.startsWith('/traces/')) {
+      const traceId = path.split('/').at(-1);
+      data = { traceId, spans: [], logs: [], apiRequests: (state.requests ?? []).filter(row => row.traceId === traceId) };
+    }
+    else if (path.endsWith('/traces')) data = (state.requests ?? []).map(row => ({ traceId: row.traceId, name: row.path, kind: 'SERVER', serviceName: service.name, startTime: row.createdAt, durationMs: row.durationMs, spanCount: 1, errorCount: 0 }));
     else if (path.endsWith('/requests')) {
       await state.beforeRequests?.(url);
       const rows = (state.requests ?? []).filter(row => (!url.searchParams.get('errorsOnly') || row.isError)
@@ -448,6 +455,46 @@ test('an endpoint or error group opens its recent requests in place and leads to
   expect(new URL(page.url()).searchParams.get('pathTemplate')).toBe('/orders/:id');
   // 열린 행은 그대로다.
   await expect(endpoint).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('the trace panel leads to the filtered list and stays there while the charts above arrive', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  let release = () => {};
+  const state: ApiState = { requests: requestRows(), received: true, queries: [], beforeSummaries: new Promise<void>(resolve => { release = resolve; }) };
+  await mockApi(page, state);
+  const heading = page.getByRole('region', { name: '전체 요청' }).getByRole('heading', { name: '전체 요청' });
+  const top = async () => Math.round((await heading.boundingBox())!.y);
+  const jump = page.getByRole('dialog', { name: '트레이스 상세' }).getByRole('button', { name: 'API 요청 1건 보기' });
+
+  // 다른 탭에서 온다. 위의 차트와 표는 아직 비어 있다.
+  await page.goto('./servers/server-1/apps/api-test?tab=traces');
+  await page.getByRole('tabpanel').getByRole('button', { name: /\/orders\/3/ }).first().click();
+  await jump.click();
+  await expect(heading).toBeFocused();
+  await expect(page.getByText('조건에 맞는 요청 1건')).toBeVisible();
+  const arrived = await top();
+  expect(arrived).toBeLessThan(150);
+  release();
+  await expect(page.getByRole('table', { name: '오류 유형 목록' })).toBeAttached();
+  await expect(page.getByRole('button', { name: 'GET /orders/:id 최근 요청', exact: true })).toBeAttached();
+  expect(Math.abs(await top() - arrived)).toBeLessThanOrEqual(2);
+  await expect(heading).toBeFocused();
+
+  // 같은 탭에서 연 패널의 링크도 목록으로 내려간다. 위로 올라간 뒤 같은 링크를 다시 눌러도 같다.
+  for (let i = 0; i < 2; i += 1) {
+    await page.getByRole('main').evaluate(main => { main.scrollTop = 0; });
+    const endpoint = page.getByRole('button', { name: 'GET /orders/:id 최근 요청', exact: true });
+    if (await endpoint.getAttribute('aria-expanded') !== 'true') await endpoint.click();
+    await page.getByRole('table', { name: 'GET /orders/:id 최근 요청', exact: true }).last().getByRole('button').first().click();
+    await jump.click();
+    await expect(heading).toBeFocused();
+    await expect.poll(top).toBe(arrived);
+  }
+
+  // 조건 없이 연 탭은 맨 위에서 시작한다.
+  await page.goto('./servers/server-1/apps/api-test?tab=requests');
+  await expect(page.getByRole('region', { name: '전체 요청' })).toContainText('전체 35건');
+  expect(await page.getByRole('main').evaluate(main => main.scrollTop)).toBe(0);
 });
 
 test('opened requests hold their place while loading, retry in place and say when nothing is left', async ({ page }) => {

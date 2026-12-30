@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigationType, useParams } from 'react-router-dom';
 import { Button, FOLD_SUMMARY, FoldChevron, SearchInput, type GlobalTimeRange } from '../../components/common';
 import { api, type ApiRequest } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
@@ -8,7 +8,7 @@ import { formatDateTimeRange } from '../../utils/incidentFormat';
 import { TracePanel, type TraceTarget } from '../traces/components/TracePanel';
 import { AgentServiceRequestTrends, DirectServiceRequestTrends } from './ServiceRequestTrends';
 import { ApiRequestResults } from './ApiRequestResults';
-import { statusRange, useRequestQuery, useRequestWindow, type RequestWindow } from './useRequestQuery';
+import { ALL_REQUESTS_HASH, statusRange, useRequestQuery, useRequestWindow, type RequestWindow } from './useRequestQuery';
 import { ApiEndpointTable } from './ApiEndpointTable';
 import { ApiErrorGroupTable } from './ApiErrorGroupTable';
 import { RANGE_BUCKETS, bucketWindow, type RequestGroup, type RequestIncident } from './requestInsights';
@@ -59,6 +59,13 @@ function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter,
   if (shownSearch !== search) { setShownSearch(search); setDraft(search); }
   const searchRef = useRef<HTMLInputElement>(null);
   const resultsRef = useRef<HTMLHeadingElement>(null);
+  // 거른 목록을 여는 링크(규칙 위반 화면의 `모두 보기`, 트레이스 패널의 `API 요청 N건 보기`)는 목록에서 시작한다. 같은 링크를 다시 눌러도 내려가도록 key를 본다.
+  // 뒤로 가기는 MainLayout이 보던 위치를 되살린다. 위의 차트와 표가 늦게 와도 브라우저의 스크롤 앵커가 제목을 그 자리에 둔다.
+  const location = useLocation();
+  const navigationType = useNavigationType();
+  const linked = location.hash === ALL_REQUESTS_HASH;
+  const arrived = linked && navigationType !== 'POP';
+  useEffect(() => { if (arrived) goToSection(resultsRef.current, true); }, [arrived, location.key]);
 
   const filtered = Boolean(search || errorsOnly || traceId || status || method || pathTemplate || errorMessage !== undefined || selectedAt !== undefined);
   const pageSize = filtered ? 25 : 10;
@@ -120,7 +127,7 @@ function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter,
     <ApiEndpointTable source={target} window={scope} series={window} bucketMins={bucketMins} refreshKey={refreshKey} onOpenTrace={setActiveTraceId} onShowAll={showAll} />
 
     {/* 검색·필터는 그것이 거르는 "전체 요청" 제목 아래에 둔다 — 제목 위에 있으면 위의 Endpoint 표를 거르는 것처럼 읽혔다. */}
-    <ApiRequestResults headingRef={resultsRef} pageSize={pageSize} toolbar={<>
+    <ApiRequestResults headingRef={resultsRef} fillScreen={linked} pageSize={pageSize} toolbar={<>
     <div className="flex flex-wrap items-center gap-3">
       {/* 눌림은 채움·안쪽 선과 아이콘(✓)으로 말한다. 빨간 글자만으로는 켜졌는지 갈리지 않았다(색만으로 전달). */}
       <Button variant="secondary" aria-pressed={errorsOnly}

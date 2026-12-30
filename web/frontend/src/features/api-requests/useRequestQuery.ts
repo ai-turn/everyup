@@ -2,6 +2,9 @@ import { useCallback, useMemo } from 'react';
 import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
 import type { GlobalTimeRange } from '../../components/common';
 
+/** 거른 `전체 요청`을 여는 링크의 `#앵커`. 필터를 바꾸면 주소에서 사라진다(setSearchParams가 앵커를 남기지 않는다). */
+export const ALL_REQUESTS_HASH = '#all-requests';
+
 export interface RequestWindow { from: string; to: string }
 
 export function requestRange(value: string | null): GlobalTimeRange {

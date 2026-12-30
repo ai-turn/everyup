@@ -101,8 +101,21 @@ test('the alert link page shows how it went wrong: the record and the trend', as
   await page.goto('./incidents/b-2');
   await expect(page.locator('[data-chart-label]').getByText(/기준 초과 · /).first()).toBeVisible();
   await page.getByRole('table', { name: /오류 유형/ }).getByRole('button').first().click();
+  // 데모의 실패한 요청은 트레이스까지 이어진다.
+  await page.getByRole('table', { name: /최근 요청$/ }).first().getByRole('button', { name: /트레이스 상세 열기, POST 503$/ }).first().click();
+  await expect(page.getByRole('dialog', { name: '트레이스 상세' })).toContainText('inventory.internal deadline exceeded');
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /^요청 \d+건 모두 보기$/ }).first().click();
   await expect(page).toHaveURL(/\/apps\/observed_mock_orders\?tab=requests&range=1h&.*status=/);
+  // 거른 목록에서 시작한다. 뒤로·앞으로 가기로 열면 목록으로 끌어 내리지 않는다.
+  const heading = page.getByRole('heading', { name: '전체 요청' });
+  await expect(heading).toBeFocused();
+  await expect.poll(async () => (await heading.boundingBox())!.y).toBeLessThan(150);
+  await page.goBack();
+  await expect(page.getByRole('table', { name: /오류 유형/ })).toBeVisible();
+  await page.goForward();
+  await expect(page.getByRole('table', { name: 'API 요청 목록' })).toBeVisible();
+  await expect(heading).not.toBeFocused();
 });
 
 test('a firing rule and its delivery link to the target and the incident', async ({ page }) => {

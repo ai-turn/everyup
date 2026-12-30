@@ -57,7 +57,7 @@ function ApiRequestRow({ request: req, onSelect }: { request: ApiRequest; onSele
   </tr>;
 }
 
-export function ApiRequestResults({ requests, total, page, pageSize, loading, error, filtered, emptyState, period, toolbar, headingRef, onRetry, onClear, onPageChange, onSelect }: {
+export function ApiRequestResults({ requests, total, page, pageSize, loading, error, filtered, emptyState, period, toolbar, headingRef, fillScreen, onRetry, onClear, onPageChange, onSelect }: {
   requests: ApiRequest[]; total: number; page: number; pageSize: number; loading: boolean; error: string | null; filtered: boolean;
   /** 트레이스를 한 번도 받지 않은 앱의 안내. 한산한 앱의 "이 기간에 없음"과 구분한다. */
   emptyState?: ReactNode;
@@ -67,6 +67,8 @@ export function ApiRequestResults({ requests, total, page, pageSize, loading, er
   toolbar?: ReactNode;
   /** 오류 유형·Endpoint의 `모두 보기`가 내려오는 제목. */
   headingRef?: RefObject<HTMLHeadingElement | null>;
+  /** 링크가 이 목록에서 시작한다. 요청이 적어도 제목이 화면 위쪽까지 올라오도록 높이를 잡는다. */
+  fillScreen?: boolean;
   onRetry: () => void; onClear: () => void; onPageChange: (page: number) => void; onSelect: (traceId: string) => void;
 }) {
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
@@ -103,7 +105,7 @@ export function ApiRequestResults({ requests, total, page, pageSize, loading, er
   // 개수·불러오는 중을 늘 있는 한 줄(role=status)이 말한다. 줄을 새로 끼우면 화면 낭독기가 바뀐 결과를 읽지 않았다.
   // 전체 건수는 위 요청 추이의 합계와 같으므로 조건을 걸었을 때만 화면에 보인다.
   const count = loading ? '' : error ? '' : `${filtered ? '조건에 맞는 요청' : '전체'} ${total.toLocaleString()}건`;
-  return <section aria-label="전체 요청" className="space-y-heading">
+  return <section aria-label="전체 요청" className={`space-y-heading ${fillScreen ? 'min-h-[calc(100dvh-10rem)]' : ''}`}>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 ref={headingRef} tabIndex={-1} className="scroll-mt-5 type-section-title text-text">전체 요청</h2>
       <p role="status" className="type-caption tabular-nums text-text-muted">
