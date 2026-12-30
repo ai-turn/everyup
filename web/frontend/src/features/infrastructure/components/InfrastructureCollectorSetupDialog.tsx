@@ -12,6 +12,7 @@ import { DockerHostNote } from '../../connections/DockerHostNote';
 import { APPLY_SCOPE, KEY_SHOWN_ONCE, connectAction, connectReady } from '../../connections/connectCopy';
 import { InfrastructureCollectorSetupResult } from './InfrastructureCollectorSetupResult';
 import { useUncopiedKeyGuard } from '../../../hooks/useUncopiedKeyGuard';
+import { useLeaveGuard } from '../../../hooks/useLeaveGuard';
 import { X } from 'lucide-react';
 
 export function InfrastructureCollectorSetupDialog({
@@ -70,7 +71,8 @@ export function InfrastructureCollectorSetupDialog({
   };
   // 키를 받은 뒤에는 닫기·완료 모두, 키를 복사하기 전이면 먼저 묻는다.
   const key = useUncopiedKeyGuard(Boolean(setup));
-  const close = key.guard(onClose);
+  const leave = useLeaveGuard(!setup && !submitting && source !== null);
+  const close = setup ? key.guard(onClose) : () => leave.dismiss(onClose);
 
   return (
     // Backdrop click is supplemental; Escape and the labelled close/cancel buttons are keyboard equivalents.
@@ -109,6 +111,7 @@ export function InfrastructureCollectorSetupDialog({
         </form>
       )}
       {key.confirm}
+      {leave.dialog}
     </dialog>
   );
 }

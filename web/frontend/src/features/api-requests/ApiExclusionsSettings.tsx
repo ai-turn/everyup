@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { Button, FOLD_SUMMARY, FoldChevron, Textarea } from '../../components/common';
+import { useLeaveGuard, withinTab } from '../../hooks/useLeaveGuard';
 import { api } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
 
@@ -9,6 +10,7 @@ export function ApiExclusionsSettings({ serviceId, paths, onSaved }: { serviceId
   const [saved, setSaved] = useState(() => paths.join('\n'));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const leave = useLeaveGuard(draft !== saved && !saving, withinTab);
   const save = async () => {
     setSaving(true);
     setError(null);
@@ -28,7 +30,7 @@ export function ApiExclusionsSettings({ serviceId, paths, onSaved }: { serviceId
   };
   // 접힘 줄은 머리말의 `연결 정보`와 같은 모양이다(브라우저 기본 ▼ 대신 꺾쇠). 편집은 672px 안에 두고 저장·취소는 왼쪽이다:
   // 전체 폭 입력의 오른쪽 끝 저장은 입력 시작선에서 1000px 넘게 떨어졌고, 같은 화면 수집 레벨 편집과 반대편이었다.
-  return <details className="group">
+  return <><details className="group">
     <summary className={FOLD_SUMMARY}>API 요청 제외 경로 {paths.length}개<FoldChevron /></summary>
     <div className="mt-2 max-w-2xl space-y-heading">
       <p className="max-w-2xl type-body text-text-muted">입력한 경로의 요청은 앞으로 API 요청으로 저장하지 않습니다. 한 줄에 하나씩 입력하세요. 끝에 *를 붙이면 그 경로로 시작하는 요청을 모두 제외합니다. 트레이스는 계속 저장합니다.</p>
@@ -39,5 +41,5 @@ export function ApiExclusionsSettings({ serviceId, paths, onSaved }: { serviceId
         <Button size="sm" variant="quiet" onClick={() => { setDraft(saved); setError(null); }} disabled={draft === saved}>취소</Button>
       </div>
     </div>
-  </details>;
+  </details>{leave.dialog}</>;
 }

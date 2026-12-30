@@ -169,7 +169,7 @@ export function MaintenanceDialog({ initial, mode, targets, onRetryTargets, onCl
   // 시작 칸에 들어올 때의 길이. 시작을 옮기는 동안(다 지우고 다시 쓰는 동안에도) 이 길이로 종료를 옮긴다.
   const length = useRef<number | undefined>(undefined);
   useModalDialog(true, dialogRef);
-  const leave = useLeaveGuard(hasChanges(draft, initial));
+  const leave = useLeaveGuard(hasChanges(draft, initial) && !saving);
 
   const update = (patch: Partial<MaintenanceInput>, clear: (keyof DraftErrors)[]) => {
     setDraft((current) => ({ ...current, ...patch }));

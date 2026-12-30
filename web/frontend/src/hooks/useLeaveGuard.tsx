@@ -11,6 +11,10 @@ export type DismissGuard = (close: () => void) => void;
  */
 export const DismissGuardContext = createContext<RefObject<DismissGuard | null> | null>(null);
 
+/** 같은 화면의 같은 탭 안에서 쿼리만 바뀌는 이동(기간, 필터). 탭 본문에 있는 폼은 그대로 남으므로 묻지 않는다(`allow`에 넘긴다). */
+export const withinTab: BlockerFunction = ({ currentLocation: from, nextLocation: to }) =>
+  from.pathname === to.pathname && new URLSearchParams(from.search).get('tab') === new URLSearchParams(to.search).get('tab');
+
 /** 확인 창에서 화면마다 다른 문구. 넘기지 않으면 입력 폼의 말이다. 제목과 확정 버튼은 어디서나 같다. */
 export interface LeaveCopy { message: string; cancelLabel: string }
 
