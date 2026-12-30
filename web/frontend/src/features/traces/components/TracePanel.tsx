@@ -1,12 +1,13 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { Button, CopyButton, ExpandToggle, ICON_ACTION_SM, IconButton, LoadErrorBanner, ContainerName, Tooltip, Truncate } from '../../../components/common';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Button, CopyButton, ExpandToggle, ICON_ACTION_SM, IconButton, LoadErrorBanner, ContainerName, Tooltip, Truncate, parseTimeRange, type GlobalTimeRange } from '../../../components/common';
 import { copyOrWarn as copy } from '../../../hooks/useClipboardCopy';
 import { useOverlay, SCRIM_PANEL, backdropDismiss } from '../../../hooks/useOverlay';
 import { getErrorMessage } from '../../../utils/errors';
 import { api, TraceDetail, TraceSpan, TraceSpanEvent, LogEntry, ApiRequest } from '../../../services/api';
 import { LEVEL_BASE, LEVEL_TEXT } from '../../logs/logLevelStyle';
+import { rangeIncluding } from '../../incidents/incidentRange';
 import { ALL_REQUESTS_HASH, statusClass } from '../../api-requests/useRequestQuery';
 import { SPAN_KIND_TEXT, spanBarColor } from '../spanKind';
 import { appPath } from '../../servers/serverPaths';
@@ -17,6 +18,8 @@ import { Globe, LoaderCircle, Lock, ScrollText, ShieldCheck, X } from 'lucide-re
 interface TracePanelProps {
   traceId: string;
   target: TraceTarget;
+  /** 보던 기간. 주지 않으면 주소의 `?range=`다. */
+  range?: GlobalTimeRange;
   onClose: () => void;
 }
 
@@ -26,9 +29,9 @@ export type TraceTarget =
 
 // 직접 연결한 앱은 그 앱의 페이지(지금 주소의 서버)에서 다른 탭으로 간다.
 // 서버를 모르면 옛 주소로 보낸다. LegacyTargetRedirect가 앱을 조회해 그 서버로 바꾼다.
-function traceTargetPath(target: TraceTarget, tab: 'logs' | 'requests', traceId: string, serverId?: string): string {
+function traceTargetPath(target: TraceTarget, tab: 'logs' | 'requests', traceId: string, range: GlobalTimeRange, serverId?: string): string {
   // API 요청 탭은 목록이 화면 아래라 거기서 시작한다. 로그 탭은 목록이 차트 바로 아래다.
-  const query = `traceId=${encodeURIComponent(traceId)}${tab === 'requests' ? ALL_REQUESTS_HASH : ''}`;
+  const query = `traceId=${encodeURIComponent(traceId)}&range=${range}${tab === 'requests' ? ALL_REQUESTS_HASH : ''}`;
   if (target.kind === 'agent') {
     return `${containerPath(target.agentId, target.serviceKey)}?tab=${tab}&${query}`;
   }
@@ -230,18 +233,21 @@ function formatCapturedHeadersCopy(item: CapturedHeaders): string {
   return lines.filter(Boolean).join('\n');
 }
 
-export function TracePanel({ traceId, target, onClose }: TracePanelProps) {
+export function TracePanel({ traceId, target, range, onClose }: TracePanelProps) {
 
   const navigate = useNavigate();
   const { serverId } = useParams<{ serverId?: string }>();
+  const [searchParams] = useSearchParams();
   const [data, setData] = useState<TraceDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   const jumpTo = (tab: 'logs' | 'requests') => {
+    // 버튼이 말한 건수가 목록에 다 나오도록 가장 이른 것까지 들어가는 기간으로 연다.
+    const first = [...apiRequests, ...logs].map((row) => row.createdAt).reduce((a, b) => (Date.parse(b) < Date.parse(a) ? b : a));
     onClose();
-    navigate(traceTargetPath(target, tab, traceId, serverId));
+    navigate(traceTargetPath(target, tab, traceId, rangeIncluding(first, range ?? parseTimeRange(searchParams.get('range')) ?? '6h'), serverId));
   };
 
   const panelRef = useRef<HTMLDivElement>(null);
