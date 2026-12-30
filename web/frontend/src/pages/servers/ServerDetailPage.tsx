@@ -1,7 +1,7 @@
 import { tabIssue } from '../../features/servers/tabIssue';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ButtonLink, EmptyState, LoadErrorBanner, Tabs, parseTimeRange, tabId, tabPanelId, withRange, type TabItem } from '../../components/common';
+import { ButtonLink, EmptyState, LoadErrorBanner, Tabs, tabId, tabPanelId, type TabItem } from '../../components/common';
 import { useBreadcrumb } from '../../contexts/BreadcrumbContext';
 import { DockerContainersPanel } from '../../features/docker/DockerContainersPanel';
 import { useDockerActions } from '../../features/docker/useDockerActions';
@@ -24,13 +24,13 @@ import { setupGuide } from '../../features/services/setupGuide';
 import { useSetupStatus } from '../../features/services/useSetupStatus';
 import type { CollectorSetupStatus } from '../../services/api/agents';
 import { partialFailureMessage, useServers } from '../../features/servers/useServers';
+import { tabSearch, type ServerTab, type TabSearches } from '../../features/servers/tabSearch';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 import { useSpinAction } from '../../hooks/useSpinAction';
 import { RefreshCwOff, SearchX } from 'lucide-react';
 import { DetailSkeleton } from '../../components/skeleton';
 
 // 컨테이너 탭은 Docker Collector가 있는 서버에만 있다(ADR 0012).
-type ServerTab = 'overview' | 'containers' | ServerCapability;
 const ID_PREFIX = 'server';
 
 /** 직접 연결(앱, OpenTelemetry Collector)로도 받는 기능. Docker 설정 가이드가 이미 받는 것을 더하라고 하지 않는다. */
@@ -75,6 +75,9 @@ export function ServerDetailPage() {
 
   // 키를 빠르게 연달아 누르면 다음 키가 새 주소로 다시 그려지기 전에 온다. 아직 그려지지 않은 키보드 이동을 기억한다.
   const pendingKeyboard = useRef<string | null>(null);
+  // 탭마다 떠날 때의 주소 쿼리. 같은 이름(`q`, `page`, `status`)이 탭마다 다른 뜻이라 합치지 않고 따로 둔다.
+  const searches = useRef<TabSearches>({});
+  useEffect(() => { searches.current = {}; }, [serverId]);
   useEffect(() => { pendingKeyboard.current = null; }, [location]);
 
   const { rows, error, failed, updatedAt, reload, poll, refresh: joinRefresh, busy, loaded, loading, forgetTarget } = useServers({ includeDocker: true });
@@ -205,16 +208,25 @@ export function ServerDetailPage() {
   // 이전 목록으로 그린 기능은 stale이다. unknown은 이전 목록도 없을 때뿐이다.
   const tabProps = (key: ServerCapability): ServerCapabilityTabProps => ({
     row, onChanged: reload, onRetry: () => void reload(), refreshToken, actionSlot, autoRefresh, forgetTarget,
-    unknown: row.unknownCapabilities.includes(key), stale: Boolean(error) || row.staleCapabilities.includes(key),
+    unknown: capabilityUnverified(row, key) && !row.staleCapabilities.includes(key), stale: Boolean(error) || row.staleCapabilities.includes(key),
   });
+
+  // 앱·컨테이너 데이터 탭은 컨테이너 목록만 실패하면 마지막으로 불러온 목록으로 그린다. 이전 목록도 없으면 탭 안에서 말한다.
+  const dataTab = active === 'logs' || active === 'api' || active === 'metrics';
+  const failures = failed.map((item) => item.label === '컨테이너' && dataTab && row.knownContainers.length > 0 ? { ...item, stale: true } : item);
+  const toldInTab = ({ label, stale }: (typeof failed)[number]) => !stale && (FAILURE_TABS[label]?.includes(active)
+    || (label === 'Docker Collector' && (active === 'containers' || (dataTab && capabilityUnverified(row, active))))
+    || (label === '컨테이너' && row.targets.docker && dataTab && dockerCollects(row.targets, active)
+      && (active === 'logs' || (active === 'metrics' && capabilityTargets(row.targets, active).length === 0))));
 
   // 탭을 바꾸면 주소가 바뀌어 뒤로 가기로 돌아올 수 있다. 선택된 탭을 다시 누르면 그 탭의 첫 화면이다.
   // 화살표 키로 연달아 옮기면 기록 하나를 덮어써서, 뒤로 가기 한 번이면 키보드 탐색을 시작한 탭으로 돌아간다.
   const open = (tab: ServerTab, source?: 'keyboard') => {
     const path = tab === 'overview' ? serverPath(row.server.id) : serverPath(row.server.id, tab);
-    // 고른 기간은 탭을 옮겨도 남는다. 기간이 없는 탭(개요, 컨테이너, 업타임)은 읽지 않고 주소에만 둔다.
-    const range = tab === active ? undefined : parseTimeRange(new URLSearchParams(location.search).get('range'));
-    const next = range ? withRange(path, range) : path;
+    // 다른 탭으로 가면 그 탭에서 보던 조건(앱, 검색, 레벨, 쪽)을 되살린다. 선택된 탭을 다시 누르면 조건 없는 첫 화면이다.
+    if (tab !== active) searches.current[active] = location.search;
+    const search = tab === active ? '' : tabSearch(tab, active, location.search, searches.current);
+    const next = search ? `${path}?${search}` : path;
     // 쿼리가 있거나 대상 화면이면 같은 탭을 눌러도 쿼리 없는 첫 화면으로 간다(설계 6.4절).
     if (next === (pendingKeyboard.current ?? `${location.pathname}${location.search}`)) return;
     const keyboard = source === 'keyboard';
@@ -231,8 +243,8 @@ export function ServerDetailPage() {
         docker={row.targets.docker ? { primary: dockerActions.primary, menuItems: dockerActions.menuItems } : undefined} />
       <div className="space-y-heading">
       {error && <LoadErrorBanner title="서버 정보를 새로 불러오지 못했습니다" message={`이전에 불러온 정보입니다. ${error}`} onRetry={reload} retrying={loading} />}
-      {!error && failed.length > 0 && !failed.every((item) => !item.stale && FAILURE_TABS[item.label]?.includes(active)) && (
-        <LoadErrorBanner role="status" title="일부 정보를 불러오지 못했습니다" message={partialFailureMessage(failed)} onRetry={reload} retrying={loading} />
+      {!error && failed.length > 0 && !failures.every(toldInTab) && (
+        <LoadErrorBanner role="status" title="일부 정보를 불러오지 못했습니다" message={partialFailureMessage(failures)} onRetry={reload} retrying={loading} />
       )}
       {/* 탭 줄이 넘쳐 가로로 스크롤하는 좁은 화면에서는 조작 자리가 탭 줄 아래 한 줄로 내려간다(모바일은 폭 전체, 목록 복귀
           링크가 왼쪽 끝, 조작이 오른쪽 끝). 비어 있으면 높이가 없다. */}
@@ -246,14 +258,14 @@ export function ServerDetailPage() {
       <div ref={panelRef} tabIndex={-1} role="tabpanel" id={tabPanelId(ID_PREFIX, active)} aria-labelledby={tabId(ID_PREFIX, active)}>
         {active === 'overview'
           // Docker 설정 가이드는 서버 전체의 일이다. 끝나기 전에는 개요 맨 위, 끝나면 개요 블록 뒤로 내려가 한 줄로 접힌다(소유자 결정 4).
-          ? <ServerOverviewTab row={row} onConnectApp={() => setConnectingApp(true)} refreshToken={refreshToken + pollCount} onRetry={() => void reload()} onInstallDocker={row.targets.docker ? undefined : () => setInstallingDocker(true)}
+          ? <ServerOverviewTab row={row} onConnectApp={() => setConnectingApp(true)} refreshToken={refreshToken + pollCount} onRetry={() => void reload()} onInstallDocker={row.targets.docker || row.dockerUnknown ? undefined : () => setInstallingDocker(true)}
               setupSettled={guideSettled}
               setupGuide={(actions) => row.targets.docker && <MonitoringSetupPanel overviewActions={actions} agent={row.targets.docker} services={row.targets.containers} setupStatus={setup.data} setupStatusError={setup.error}
                 onInstall={dockerActions.openInstall} onInstrument={dockerActions.openInstrumentation} onAddCapability={dockerActions.addCapability}
                 collectedElsewhere={DIRECT_CAPABILITIES.filter((key) => capabilityTargets(row.targets, key).length > 0)} />} />
           : active === 'containers' ? (row.targets.docker ? <DockerContainersPanel serverId={row.server.id} agentId={row.targets.docker.id} containers={row.targets.containers}
               issues={row.issues.filter((issue) => issue.kind === 'container' && issue.state === 'error')} failed={row.containersUnknown}
-              installing={environmentState(row.targets.docker) === 'install'} onRetry={() => void reload()} refreshToken={refreshToken + pollCount} /> : null)
+              installing={environmentState(row.targets.docker) === 'install'} onRetry={() => void reload()} refreshToken={refreshToken + pollCount} /> : <LoadErrorBanner inline title="컨테이너를 불러오지 못했습니다" onRetry={() => void reload()} retrying={loading} />)
           : active === 'uptime' ? <ServerUptimeTab {...tabProps(active)} />
             : active === 'infrastructure' ? <ServerInfrastructureTab {...tabProps(active)} onUseDockerHost={() => dockerActions.addCapability('infrastructure')} />
               // 로그·API 요청·메트릭 탭이 같은 컴포넌트라, 탭을 바꿀 때 이전 탭의 상태(대화 상자 등)가 남지 않게 새로 그린다.

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, ButtonLink, ContainerName, EmptyState, LoadErrorBanner, NowBlock, ResourceTable, Section, StatusLight, Tooltip, Truncate, type MetricCell } from '../../../components/common';
+import { Button, ButtonLink, ContainerName, EmptyState, LoadErrorBanner, NowBlock, ResourceTable, Section, StatusLight, Tooltip, Truncate, withRange, type MetricCell } from '../../../components/common';
 import { useInfraMetrics } from '../../../hooks/useInfra';
 import { formatMetricValue } from '../../../components/charts/chartTheme';
 import type { ChartData } from '../../../types/infra';
@@ -154,15 +154,18 @@ function RecentErrorLogs({ row, refreshToken }: { row: ServerRow; refreshToken: 
   const lines = (summary ?? []).filter((s) => s.latest).sort((a, b) => Date.parse(b.latest!.createdAt) - Date.parse(a.latest!.createdAt)).slice(0, 5);
   const errors = (summary ?? []).reduce((sum, s) => sum + s.error, 0);
   const dated = hasDatedTimes(lines.map((s) => s.latest!.createdAt));
+  // 이 구역은 24시간을 본다. 누른 로그가 도착한 목록의 첫 줄이 되게 같은 기간과 그 로그의 레벨로 연다.
   // 컨테이너 로그는 그 컨테이너의 로그 탭으로 간다. 목록에 없는 컨테이너(지워진 것)는 서버의 로그 탭으로 간다.
+  const allLogs = withRange(serverPath(serverId, 'logs'), '24h');
   const target = (s: LogServiceSummary) => {
-    if (s.serviceId) return appPath(serverId, s.serviceId, 'logs');
-    const container = row.targets.containers.find((candidate) => candidate.name === s.serviceName);
-    return container ? `${containerPath(serverId, container.key)}?tab=logs&range=24h` : serverPath(serverId, 'logs');
+    const shown = `range=24h&level=${s.latest!.level}`;
+    if (s.serviceId) return `${appPath(serverId, s.serviceId, 'logs')}&${shown}`;
+    const container = row.knownContainers.find((candidate) => candidate.name === s.serviceName);
+    return container ? `${containerPath(serverId, container.key)}?tab=logs&${shown}` : allLogs;
   };
   return (
     <Section label="최근 오류 로그" title="최근 오류 로그" meta={summary ? `24시간 · 오류 ${errors}건, 앱·컨테이너 ${(summary ?? []).filter(service => service.latest).length}개` : undefined}
-      actions={<Link to={serverPath(serverId, 'logs')} className={OPEN_LINK}>로그 보기</Link>}>
+      actions={<Link to={allLogs} className={OPEN_LINK}>로그 보기</Link>}>
       {summary === undefined ? <Skeleton className="h-24 rounded-md" label="최근 오류 로그 불러오는 중…" />
         : summary === null ? <div className="border-t border-border pt-3"><LoadErrorBanner inline title="로그를 불러오지 못했습니다" onRetry={() => { setSummary(undefined); setAttempt((n) => n + 1); }} /></div>
           // 한 번도 로그를 받지 않았으면 오류가 없는지 아직 모른다.
