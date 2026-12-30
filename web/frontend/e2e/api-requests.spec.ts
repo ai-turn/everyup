@@ -497,6 +497,41 @@ test('the trace panel leads to the filtered list and stays there while the chart
   expect(await page.getByRole('main').evaluate(main => main.scrollTop)).toBe(0);
 });
 
+for (const takeover of [false, true]) {
+  test(takeover ? 'going back never fights a reader who scrolls while the data is late' : 'going back returns to the place even when the data is late', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const state: ApiState = { requests: requestRows(), received: true, queries: [] };
+    await mockApi(page, state);
+    const main = page.getByRole('main');
+    const top = () => main.evaluate(element => Math.round(element.scrollTop));
+    const list = page.getByRole('table', { name: 'API 요청 목록' });
+    await page.goto('./servers/server-1/apps/api-test?tab=requests');
+    await expect(list).toBeVisible();
+    await expect(page.getByRole('table', { name: '오류 유형 목록' })).toBeVisible();
+    await main.evaluate(element => { element.scrollTop = 450; });
+    await expect.poll(top).toBe(450);
+    await page.getByRole('navigation').getByRole('link', { name: /^서버/ }).first().click();
+    await expect(page.getByRole('heading', { level: 1, name: /^서버/ })).toBeVisible();
+    expect(await top()).toBe(0);
+
+    let release = () => {};
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    state.beforeSummaries = gate;
+    state.beforeRequests = () => gate;
+    await page.goBack();
+    await expect(page.getByRole('region', { name: '전체 요청' })).toBeAttached();
+    if (takeover) {
+      await main.hover();
+      await page.mouse.wheel(0, -3000);
+      await expect.poll(top).toBe(0);
+    }
+    release();
+    await expect(list).toBeAttached();
+    await expect(page.getByRole('table', { name: '오류 유형 목록' })).toBeAttached();
+    await expect.poll(top).toBe(takeover ? 0 : 450);
+  });
+}
+
 test('opened requests hold their place while loading, retry in place and say when nothing is left', async ({ page }) => {
   let release = () => {};
   const gate = new Promise<void>(resolve => { release = resolve; });
