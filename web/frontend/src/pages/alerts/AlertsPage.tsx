@@ -1,14 +1,18 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
 import { toast } from 'react-hot-toast';
 import { getErrorMessage } from '../../utils/errors';
-import { api, type NotificationChannel, type AlertRule, type NotificationChannelHealth } from '../../services/api';
+import { api, type NotificationChannel, type AlertRule } from '../../services/api';
 import { AlertsDesktopView } from '../../features/alerts/components/AlertsDesktopView';
 import { AlertsMobileView } from '../../features/alerts/components/AlertsMobileView';
+import { useAutoRefresh } from '../../hooks/useAutoRefresh';
+import { useSpinAction } from '../../hooks/useSpinAction';
+import { useAlertsData } from '../../features/alerts/useAlertsData';
+import type { HistoryRefreshProps } from '../../features/alerts/components/NotificationHistoryTab';
 import { useIsAdmin } from '../../contexts/AuthContext';
 import { useIsMobile } from '../../hooks/useMediaQuery';
-import { ConfirmDialog } from '../../components/common';
+import { ConfirmDialog, RefreshStatus } from '../../components/common';
 import { alertTargetInitial, parseAlertTarget } from '../../features/alerts/alertTarget';
 import { FormSidePanel } from '../../components/common/FormSidePanel';
 import type { ChannelTestOutcome } from '../../features/alerts/components/ChannelHealthMeta';
@@ -17,6 +21,9 @@ import { AlertRuleForm, type AlertRuleFormInitial } from '../../features/alerts/
 import { DeleteRuleDialog, type RuleAddRequest } from '../../features/alerts/components/AlertRulesTab';
 
 type TabType = 'channels' | 'rules' | 'history';
+
+/** 규칙과 이력 목록의 조건(useRuleFilters, NotificationHistoryTab). */
+const LIST_CONDITIONS = ['q', 'status', 'type', 'severity', 'sort', 'dir', 'channel', 'period', 'page'];
 
 /**
  * 채널 삭제의 결과. 서버는 규칙과 채널의 연결을 함께 지우고(ON DELETE CASCADE), 채널이 하나도 남지 않은 규칙은 켜진 채널 전체로 보낸다
@@ -49,20 +56,15 @@ export function AlertsPage() {
   const isAdmin = useIsAdmin();
   const alertTarget = useMemo(() => parseAlertTarget(searchParams), [searchParams]);
 
-  const [activeTab, setActiveTab] = useState<TabType>(() => parseTabParam(searchParams.get('tab')));
-  const [channels, setChannels] = useState<NotificationChannel[]>([]);
-  const [rules, setRules] = useState<AlertRule[]>([]);
-  const [channelHealth, setChannelHealth] = useState<Record<string, NotificationChannelHealth>>({});
-  const [isLoading, setIsLoading] = useState(true);
-  const [rulesLoading, setRulesLoading] = useState(true);
+  const activeTab = parseTabParam(searchParams.get('tab'));
+  const data = useAlertsData();
+  const { rules, channels, health, reloadChannels } = data;
   // 모바일은 규칙 표(AlertRulesTab)를 쓰지 않으므로 생성 폼 패널을 여기서 띄운다.
   const [mobileRuleFormOpen, setMobileRuleFormOpen] = useState(false);
   const [mobileRuleSubmitting, setMobileRuleSubmitting] = useState(false);
   const [togglingIds, setTogglingIds] = useState<Set<string>>(new Set());
   const [testingIds, setTestingIds] = useState<Set<string>>(new Set());
   const [testResults, setTestResults] = useState<Record<string, ChannelTestOutcome>>({});
-  const [channelsError, setChannelsError] = useState<string | null>(null);
-  const [rulesError, setRulesError] = useState<string | null>(null);
   const [ruleAddRequest, setRuleAddRequest] = useState<RuleAddRequest | null>(null);
   const [mobileRuleInitial, setMobileRuleInitial] = useState<AlertRuleFormInitial | undefined>(undefined);
   // 모바일 규칙 카드의 수정·삭제(A-06). 수정은 목록 행에 없는 channelIds까지 받으려고 규칙을 다시 읽는다.
@@ -71,51 +73,37 @@ export function AlertsPage() {
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  // --- Data fetching ---
-  const loadChannels = async () => {
-    setChannelsError(null);
-    try {
-      const data = await api.getNotificationChannels();
-      setChannels(data);
-    } catch (error) {
-      setChannelsError(getErrorMessage(error));
-    } finally {
-      setIsLoading(false);
+  // --- 갱신 ---
+  // 보고 있는 탭의 자료만 다시 받는다. 이력은 조건이 이력 탭에 있어 신호만 보낸다.
+  const [autoRefresh, setAutoRefresh] = useState(true);
+  const [historyToken, setHistoryToken] = useState(0);
+  const [historyState, setHistoryState] = useState<Parameters<HistoryRefreshProps['onRefreshState']>[0]>({ updatedAt: null, failed: false });
+  const reloadTab = (tab: TabType) => {
+    if (tab === 'channels') reloadChannels();
+    else if (tab === 'history') setHistoryToken((token) => token + 1);
+    else {
+      void rules.reload();
+      // 규칙의 채널 칸이 비어 있는 까닭이면 함께 다시 받는다.
+      if (channels.error) reloadChannels();
     }
   };
-
-  const loadChannelHealth = async () => {
-    try {
-      const data = await api.getNotificationChannelHealth(7);
-      const map: Record<string, NotificationChannelHealth> = {};
-      for (const h of data) map[h.channelId] = h;
-      setChannelHealth(map);
-    } catch {
-      // health is non-critical
-    }
-  };
-
-  const loadRules = async () => {
-    setRulesError(null);
-    try {
-      const data = await api.getAlertRules();
-      setRules(data);
-    } catch (error) {
-      setRulesError(getErrorMessage(error));
-    } finally {
-      setRulesLoading(false);
-    }
-  };
-
+  const refresh = () => reloadTab(activeTab);
+  useAutoRefresh(refresh, 30_000, autoRefresh);
+  const { spinning, trigger: handleRefresh } = useSpinAction(refresh);
+  // 다른 탭을 보는 동안에는 갱신하지 않았으므로 탭을 열면 바로 한 번 다시 받는다. 이력 탭은 열릴 때 스스로 불러온다.
+  const shownTab = useRef(activeTab);
   useEffect(() => {
-    loadChannels();
-    loadChannelHealth();
-    loadRules();
-  }, []);
-
-  useEffect(() => {
-    setActiveTab(parseTabParam(searchParams.get('tab')));
-  }, [searchParams]);
+    if (shownTab.current === activeTab) return;
+    shownTab.current = activeTab;
+    if (activeTab !== 'history') reloadTab(activeTab);
+  });
+  const older = (a: Date | null, b: Date | null) => a && b ? (a < b ? a : b) : null;
+  const refreshState = activeTab === 'rules' ? { updatedAt: rules.updatedAt, failed: rules.error !== null }
+    : activeTab === 'channels' ? { updatedAt: older(channels.updatedAt, health.updatedAt), failed: (channels.error ?? health.error) !== null }
+    : historyState;
+  const refreshStatus = (refreshState.updatedAt || refreshState.failed) && (
+    <RefreshStatus {...refreshState} onRefresh={handleRefresh} refreshing={spinning} autoRefresh={autoRefresh} onAutoRefreshChange={setAutoRefresh} />
+  );
 
   // `new=metric&metricName=…`(메트릭 단독 보기의 `알림 추가`)는 미리 채운 규칙 폼을 연다.
   // 연 뒤에는 URL에서 지워 새로고침해도 다시 열리지 않게 한다. 대상(target…)은 목록 필터로 남긴다.
@@ -140,20 +128,26 @@ export function AlertsPage() {
     return next;
   });
 
-  const handleSetActiveTab = (tab: TabType) => {
-    setActiveTab(tab);
-    setSearchParams((next) => { next.set('tab', tab); return next; });
-  };
+  // 탭마다 조건이 다르고 이름(status, type, q)이 겹친다. 떠나는 탭의 조건은 간직했다가 그 탭을 다시 열 때 돌려준다.
+  const tabConditions = useRef<Partial<Record<TabType, [string, string][]>>>({});
+  const handleSetActiveTab = (tab: TabType) => setSearchParams((next) => {
+    const from = parseTabParam(next.get('tab'));
+    if (from !== tab) {
+      tabConditions.current[from] = [...next].filter(([key]) => LIST_CONDITIONS.includes(key));
+      LIST_CONDITIONS.forEach((key) => next.delete(key));
+      tabConditions.current[tab]?.forEach(([key, value]) => next.set(key, value));
+    }
+    next.set('tab', tab);
+    return next;
+  });
 
   // --- Handlers ---
   const handleToggleChannel = async (id: string) => {
     setTogglingIds(prev => new Set(prev).add(id));
     try {
-      const result = await api.toggleNotificationChannel(id);
-      setChannels(prev =>
-        prev.map(ch => ch.id === id ? { ...ch, isEnabled: result.isEnabled } : ch)
-      );
-      toast.success(result.isEnabled ? '채널을 켰습니다' : '채널을 껐습니다');
+      const { isEnabled } = await api.toggleNotificationChannel(id);
+      channels.change(rows => rows.map(channel => channel.id === id ? { ...channel, isEnabled } : channel));
+      toast.success(`${channels.data?.find(channel => channel.id === id)?.name ?? ''} 채널을 ${isEnabled ? '켰습니다' : '껐습니다'}`.trim());
     } catch (error) {
       toast.error(getErrorMessage(error));
     } finally {
@@ -176,7 +170,7 @@ export function AlertsPage() {
       await api.deleteNotificationChannel(pendingDeleteId);
       toast.success('채널을 삭제했습니다');
       setPendingDeleteId(null);
-      refreshChannels();
+      reloadChannels();
     } catch (error) {
       toast.error(getErrorMessage(error));
     } finally {
@@ -185,7 +179,7 @@ export function AlertsPage() {
   };
 
   const pendingDeleteChannel = pendingDeleteId
-    ? channels.find(c => c.id === pendingDeleteId) ?? null
+    ? channels.data?.find(c => c.id === pendingDeleteId) ?? null
     : null;
 
   const handleTestChannel = async (id: string) => {
@@ -207,12 +201,12 @@ export function AlertsPage() {
     }
   };
 
-  const handleToggleRule = async (id: string) => {
+  const handleToggleRule = async ({ id, name }: AlertRule) => {
     setTogglingIds(prev => new Set(prev).add(id));
     try {
-      const result = await api.toggleAlertRule(id);
-      setRules(prev => prev.map(rule => rule.id === id ? { ...rule, isEnabled: result.isEnabled } : rule));
-      toast.success(result.isEnabled ? '규칙을 켰습니다' : '규칙을 껐습니다');
+      const { isEnabled } = await api.toggleAlertRule(id);
+      rules.change(rows => rows.map(rule => rule.id === id ? { ...rule, isEnabled } : rule));
+      toast.success(`${name} 규칙을 ${isEnabled ? '켰습니다' : '껐습니다'}`);
     } catch (error) {
       toast.error(getErrorMessage(error));
     } finally {
@@ -222,11 +216,6 @@ export function AlertsPage() {
         return next;
       });
     }
-  };
-
-  const refreshChannels = () => {
-    loadChannels();
-    loadChannelHealth();
   };
 
   const handleAddChannel = () => {
@@ -262,7 +251,7 @@ export function AlertsPage() {
       await api.deleteAlertRule(pendingDeleteRuleId);
       toast.success('규칙을 삭제했습니다');
       setPendingDeleteRuleId(null);
-      void loadRules();
+      void rules.reload();
     } catch (error) {
       toast.error(getErrorMessage(error));
     } finally {
@@ -270,13 +259,14 @@ export function AlertsPage() {
     }
   };
   // --- Render ---
+  const history = { refreshToken: historyToken, onRefreshState: setHistoryState };
   const deleteDialog = (
     <ConfirmDialog
       isOpen={pendingDeleteChannel !== null}
       onClose={() => setPendingDeleteId(null)}
       onConfirm={confirmDeleteChannel}
       title={`${pendingDeleteChannel?.name ?? ''} 채널을 삭제할까요?`}
-      message={channelDeleteConsequence(pendingDeleteId, rulesError ? null : rules)}
+      message={channelDeleteConsequence(pendingDeleteId, rules.data ?? null)}
       confirmLabel="채널 삭제"
       variant="danger"
       isProcessing={isDeleting}
@@ -287,14 +277,12 @@ export function AlertsPage() {
     return (
       <>
         <AlertsMobileView
-          channels={channels}
-          channelHealth={channelHealth}
-          rules={rules}
+          data={data}
           alertTarget={alertTarget}
-          isLoading={isLoading}
-          rulesLoading={rulesLoading}
           activeTab={activeTab}
           setActiveTab={handleSetActiveTab}
+          refresh={refreshStatus}
+          history={history}
           onAddChannel={handleAddChannel}
           onAddRule={() => { setMobileEditRule(null); setMobileRuleInitial(alertTargetInitial(alertTarget)); setMobileRuleFormOpen(true); }}
           onEditRule={(rule) => void openMobileRuleEdit(rule)}
@@ -308,8 +296,6 @@ export function AlertsPage() {
           togglingIds={togglingIds}
           testingIds={testingIds}
           testResults={testResults}
-          errors={{ channels: channelsError, rules: rulesError }}
-          onRetry={{ channels: refreshChannels, rules: loadRules }}
         />
         <FormSidePanel
           open={mobileRuleFormOpen}
@@ -319,15 +305,15 @@ export function AlertsPage() {
         >
           <AlertRuleForm
             rule={mobileEditRule ?? undefined}
-            channels={channels}
+            channels={channels.data ?? []}
             initial={mobileRuleInitial}
-            onSuccess={() => { closeMobileRuleForm(); void loadRules(); }}
+            onSuccess={() => { closeMobileRuleForm(); void rules.reload(); }}
             onCancel={closeMobileRuleForm}
             onSubmittingChange={setMobileRuleSubmitting}
           />
         </FormSidePanel>
         <DeleteRuleDialog
-          rule={pendingDeleteRuleId === null ? null : rules.find(rule => rule.id === pendingDeleteRuleId) ?? { name: pendingDeleteRuleId }}
+          rule={pendingDeleteRuleId === null ? null : rules.data?.find(rule => rule.id === pendingDeleteRuleId) ?? { name: pendingDeleteRuleId }}
           onClose={() => setPendingDeleteRuleId(null)}
           onConfirm={confirmDeleteRule}
           isProcessing={isDeleting}
@@ -340,18 +326,12 @@ export function AlertsPage() {
   return (
     <>
       <AlertsDesktopView
-        channels={channels}
-        channelHealth={channelHealth}
-        rules={rules}
-        isLoading={isLoading}
-        rulesLoading={rulesLoading}
-        channelsError={channelsError}
-        rulesError={rulesError}
-        onRetryChannels={refreshChannels}
-        onReloadRules={() => void loadRules()}
+        data={data}
         onToggleRule={handleToggleRule}
         activeTab={activeTab}
         setActiveTab={handleSetActiveTab}
+        refresh={refreshStatus}
+        history={history}
         togglingIds={togglingIds}
         testingIds={testingIds}
         testResults={testResults}
@@ -359,7 +339,6 @@ export function AlertsPage() {
         onRuleAddRequestHandled={() => setRuleAddRequest(null)}
         alertTarget={alertTarget}
         onClearTarget={clearTarget}
-        onChannelsChanged={refreshChannels}
         onDeleteChannel={handleDeleteChannel}
         onToggleChannel={handleToggleChannel}
         onTestChannel={handleTestChannel}

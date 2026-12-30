@@ -1,5 +1,6 @@
 import { useListSearch } from '../../../hooks/useListSearch';
-import { useState, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useLoaded } from '../../../hooks/useLoaded';
+import { useCallback, useState, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { formatAgo } from '../../../utils/incidentFormat';
 import { Button, ButtonLink, EmptyState, FilterChips, Pagination, SearchInput, ListSkeleton, ListToolbar, Select, StatusLight, FOLD_ABOVE, HIDE_BELOW } from '../../../components/common';
@@ -17,7 +18,6 @@ import { RuleTargetLink } from './RuleTargetName';
 import { format } from 'date-fns';
 import { useListView } from '../../../hooks/useListView';
 import { useIsMobile } from '../../../hooks/useMediaQuery';
-import { getErrorMessage } from '../../../utils/errors';
 import { LoadErrorBanner } from '../../../components/common';
 import { StatusShape } from '../../../components/common/StatusShape';
 import { Tooltip, Truncate } from '../../../components/common/Tooltip';
@@ -37,15 +37,17 @@ const HISTORY_TYPE_LABELS: Record<string, string> = {
 };
 
 const HISTORY_TYPE_FILTERS = [
-  { value: 'endpoint,uptime', label: '업타임' },
-  { value: 'api_request', label: 'API 요청' },
-  { value: 'log', label: '로그' },
-  { value: 'otel_metric', label: '메트릭' },
-  { value: 'resource', label: '인프라' },
-  { value: 'system', label: '시스템' },
+  { value: 'uptime', types: 'endpoint,uptime', label: '업타임' },
+  { value: 'api_request', types: 'api_request', label: 'API 요청' },
+  { value: 'log', types: 'log', label: '로그' },
+  { value: 'otel_metric', types: 'otel_metric', label: '메트릭' },
+  { value: 'resource', types: 'resource', label: '인프라' },
+  { value: 'system', types: 'system', label: '시스템' },
 ];
 
 const PAGE_SIZE = 25;
+const PAGE_PARAM = ['page'] as const;
+const NO_HISTORY: NotificationHistory[] = [];
 
 const typeLabel = (type: string) => HISTORY_TYPE_LABELS[type] ?? type;
 
@@ -62,6 +64,13 @@ interface NotificationHistoryTabProps {
   onAddChannel?: () => void;
   /** 거를 것도 없는 빈 이력인지가 바뀔 때 알린다. 부모가 보기 전환을 숨긴다. */
   onNothingSentChange?: (nothingSent: boolean) => void;
+}
+
+/** 머리말의 갱신 상태와 이력 탭을 잇는다. 이력은 조건이 이 탭에 있어 스스로 불러온다. */
+export interface HistoryRefreshProps {
+  /** 바뀔 때마다 지금 조건으로 다시 불러온다. */
+  refreshToken: number;
+  onRefreshState: (state: { updatedAt: Date | null; failed: boolean }) => void;
 }
 
 const PERIOD_LABELS: Record<PeriodDays, string> = { 1: '최근 24시간', 7: '최근 7일', 30: '최근 30일' };
@@ -176,85 +185,70 @@ function HistoryCard({ item, rules, names }: { item: SentAlert; rules: AlertRule
   </article>;
 }
 
-export function NotificationHistoryTab({ channels, rules, noChannels, onAddChannel, onNothingSentChange }: NotificationHistoryTabProps) {
+export function NotificationHistoryTab({ channels, rules, noChannels, onAddChannel, onNothingSentChange, refreshToken, onRefreshState }: NotificationHistoryTabProps & HistoryRefreshProps) {
   const { view } = useListView();
   // 행의 대상 이름과 링크는 규칙 표와 같은 이름 목록에서 만든다.
   const names = useTargetNames();
 
-  const [history, setHistory] = useState<NotificationHistory[]>([]);
-  const [counts, setCounts] = useState<Record<StatusFilter, number> | null>();
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
-
-  const { params, setParam, clearFilters: clearListFilters } = useListSearch();
+  const { params, query: search, setQuery: setSearch, setParam, setValues, clearFilters: clearListFilters } = useListSearch(PAGE_PARAM);
   const status = params.get('status');
   const statusFilter: StatusFilter | null = status === 'sent' || status === 'failed' ? status : null;
-  const setStatusFilter = (status: StatusFilter | null) => setParam('status', status);
-  const [typeFilter, setTypeFilter] = useState('all');
-  const channelFilter = params.get('channel') ?? 'all';
-  const [periodDays, setPeriodDays] = useState<PeriodDays>(7);
-  const [search, setSearch] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [page, setPage] = useState(1);
+  const typeFilter = HISTORY_TYPE_FILTERS.find(({ value }) => value === params.get('type'));
+  const channelFilter = params.get('channel') ?? undefined;
+  const periodDays: PeriodDays = params.get('period') === '1' ? 1 : params.get('period') === '30' ? 30 : 7;
+  const page = Math.max(1, Math.floor(Number(params.get('page'))) || 1);
+  // 쪽을 뺀 조건을 바꾸면 useListSearch가 쪽을 지워 첫 쪽부터 본다.
+  const setPage = (value: number) => setValues({ page: value > 1 ? String(value) : null });
+  const [debouncedSearch, setDebouncedSearch] = useState(search.trim());
 
   useEffect(() => {
     const handle = setTimeout(() => setDebouncedSearch(search.trim()), 300);
     return () => clearTimeout(handle);
   }, [search]);
 
-  // Any filter change resets to page 1
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- 기존 패턴. i18n 제거로 린트가 이 컴포넌트를 분석하게 되면서 드러났을 뿐, 별건으로 정리한다.
-    setPage(1);
-  }, [statusFilter, typeFilter, channelFilter, periodDays, debouncedSearch]);
-
-  useEffect(() => {
-    let cancelled = false;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- 위와 동일. 페치 시작 시 로딩 플래그를 세우는 기존 동작 유지.
-    setLoading(true);
-    api.getNotificationHistory({
-      status: statusFilter ?? undefined,
-      alert_type: typeFilter === 'all' ? undefined : typeFilter,
-      channel_id: channelFilter === 'all' ? undefined : channelFilter,
-      q: debouncedSearch || undefined,
-      from: new Date(Date.now() - periodDays * 86400_000).toISOString(),
-      limit: PAGE_SIZE,
-      offset: (page - 1) * PAGE_SIZE,
-    })
-      .then(response => {
-        if (cancelled) return;
-        setHistory(response.items || []);
-        setTotal(response.total || 0);
-        setError(null);
-      })
-      // 실패를 빈 이력으로 보이지 않는다 — 그 자리에 다시 시도 배너를 띄운다(A-05).
-      .catch(requestError => { if (!cancelled) setError(getErrorMessage(requestError)); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, [statusFilter, typeFilter, channelFilter, periodDays, debouncedSearch, page, reloadKey]);
-
+  const alertType = typeFilter?.types;
+  const query = useCallback((status: StatusFilter | null, limit: number, offset: number) => api.getNotificationHistory({
+    status: status ?? undefined,
+    alert_type: alertType,
+    channel_id: channelFilter,
+    q: debouncedSearch || undefined,
+    from: new Date(Date.now() - periodDays * 86400_000).toISOString(),
+    limit,
+    offset,
+  }), [alertType, channelFilter, debouncedSearch, periodDays]);
+  // 받은 목록에 그 조건을 함께 둔다. 다른 조건의 목록은 불러오는 동안 흐리게만 남고, 실패하면 보이지 않는다.
+  const conditions = JSON.stringify([statusFilter, alertType, channelFilter, debouncedSearch, periodDays, page]);
+  const list = useLoaded(useCallback(async () => {
+    const response = await query(statusFilter, PAGE_SIZE, (page - 1) * PAGE_SIZE);
+    return { conditions, items: response.items ?? [], total: response.total || 0 };
+  }, [query, statusFilter, page, conditions]));
   // 상태 칩의 개수는 다른 필터(유형, 채널, 기간, 검색)를 따르고 상태 선택은 따르지 않는다(서버 목록의 상태 칩과 같다).
   // 이력은 서버가 쪽을 나누므로 같은 조건의 건수(total)를 상태마다 한 건짜리 요청으로 받는다.
+  const countsLoad = useLoaded(useCallback(async () => {
+    const [sent, failed] = await Promise.all((['sent', 'failed'] as const).map(async (status) => (await query(status, 1, 0)).total || 0));
+    return { query, sent, failed };
+  }, [query]));
+  // 건수를 모르면 0이라고 말하지 않는다. 목록 쪽 오류 배너가 실패를 알린다. undefined는 아직 모르는 것, null은 받지 못한 것이다.
+  const counts = countsLoad.data && (!countsLoad.error || countsLoad.data.query === query) ? countsLoad.data : countsLoad.error ? null : undefined;
+
+  const { reload: reloadList, updatedAt, error } = list, { reload: reloadCounts } = countsLoad;
+  const seenToken = useRef(refreshToken);
   useEffect(() => {
-    let cancelled = false;
-    const countOf = (status: 'sent' | 'failed') => api.getNotificationHistory({
-      status,
-      alert_type: typeFilter === 'all' ? undefined : typeFilter,
-      channel_id: channelFilter === 'all' ? undefined : channelFilter,
-      q: debouncedSearch || undefined,
-      from: new Date(Date.now() - periodDays * 86400_000).toISOString(),
-      limit: 1,
-      offset: 0,
-    }).then(response => response.total || 0);
-    Promise.all([countOf('sent'), countOf('failed')])
-      .then(([sent, failed]) => { if (!cancelled) setCounts({ sent, failed }); })
-      // 건수를 모르면 0이라고 말하지 않는다. 목록 쪽 오류 배너가 실패를 알린다.
-      .catch(() => { if (!cancelled) setCounts(null); });
-    return () => { cancelled = true; };
-  }, [typeFilter, channelFilter, periodDays, debouncedSearch, reloadKey]);
+    if (seenToken.current === refreshToken) return;
+    seenToken.current = refreshToken;
+    void reloadList();
+    void reloadCounts();
+  }, [refreshToken, reloadList, reloadCounts]);
+  useEffect(() => { onRefreshState({ updatedAt, failed: error !== null }); }, [updatedAt, error, onRefreshState]);
+
+  const stale = list.data !== undefined && list.data.conditions !== conditions;
+  const shown = stale && error ? undefined : list.data;
+  const history = shown?.items ?? NO_HISTORY;
+  const total = shown?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  // 보던 쪽이 없어졌으면(이력 정리, 주소를 직접 고침) 마지막 쪽을 본다.
+  const beyond = !stale && !error && page > totalPages;
+  useEffect(() => { if (beyond) setPage(totalPages); });
 
   // 발송 행을 알림 단위로 묶은 다음 날짜별로 나눈다. 표는 묶음마다 <tbody>와 그 머리 칸(scope=rowgroup)이고, 카드는 묶음마다 <section>이다.
   const groups = useMemo(() => {
@@ -274,15 +268,13 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
   const span = useVisibleColumnCount(tableRef, 6, view !== 'card' && history.length > 0);
 
   // 필터를 건 빈 결과는 "보낸 적이 없다"가 아니다. 기간만 걸렸으면 그 기간 동안 없다고 말한다.
-  const filtered = statusFilter !== null || typeFilter !== 'all' || channelFilter !== 'all' || debouncedSearch !== '';
+  const filtered = statusFilter !== null || typeFilter !== undefined || channelFilter !== undefined || debouncedSearch !== '';
   // 채널이 하나도 없고 기본 조건(최근 7일, 거르기 없음)에서 보낸 것도 없으면 거를 것이 없다: 검색·선택 줄을 두지 않는다(alerts#14).
   // 채널이 있으면 남긴다: 7일 동안 없어도 기간을 30일로 넓혀 볼 길이 있어야 한다. 보기 전환도 같은 조건으로 숨는다(AlertsDesktopView).
   const nothingSent = Boolean(noChannels && counts && counts.sent + counts.failed === 0 && !filtered && periodDays === 7);
   useEffect(() => { onNothingSentChange?.(nothingSent); }, [nothingSent, onNothingSentChange]);
   const clearFilters = () => {
-    clearListFilters(['status', 'channel']);
-    setTypeFilter('all');
-    setSearch('');
+    clearListFilters(['status', 'channel', 'type']);
     setDebouncedSearch('');
   };
   const empty = filtered
@@ -290,7 +282,8 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
     : <HistoryEmpty title={`${PERIOD_LABELS[periodDays]} 동안 보낸 알림이 없습니다`} noChannels={noChannels} onAddChannel={onAddChannel} />;
 
   // 상태 칩의 건수까지 온 뒤에 바꾼다. 칩이 없는 빈 이력에서 목록이 한 번 더 움직이지 않는다.
-  const body = (loading || counts === undefined) && history.length === 0 ? <ListSkeleton label="발송 이력" view={view} />
+  const body = shown === undefined ? (error ? null : <ListSkeleton label="발송 이력" view={view} />)
+    : history.length === 0 && (counts === undefined || stale || beyond) ? <ListSkeleton label="발송 이력" view={view} />
     : history.length === 0 ? empty
     : view === 'card' ? <HistoryCards groups={groups} rules={rules} names={names} /> : (
       // 열 역할(DESIGN.md §4.5): 규칙·메시지는 글자 열, 나머지는 고정 열. 좁아지면 채널(@4xl)은 규칙 아래 줄로, 심각도(@3xl)는 상태 아래로 접힌다.
@@ -328,34 +321,34 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
       {/* 검색과 선택이 한 줄, 상태 칩은 그 아래 줄이다(규칙 탭과 같음). 칩이 선택 사이에 끼면 넘칠 때 어색하게 접혔다(alerts#53). */}
       {!nothingSent && <div className="space-y-lead">
         {/* 휴대폰(목록 폭 @xl 미만)에서는 유형·채널·기간이 검색 옆 `필터` 버튼 아래로 접힌다(감사 로그와 같다). */}
-        <ListToolbar foldActiveCount={[typeFilter !== 'all', channelFilter !== 'all', periodDays !== 7].filter(Boolean).length} search={
+        <ListToolbar foldActiveCount={[typeFilter !== undefined, channelFilter !== undefined, periodDays !== 7].filter(Boolean).length} search={
           <SearchInput
             value={search}
             onChange={e => setSearch(e.target.value)}
             onClear={() => setSearch('')}
             // 건수는 줄(알림)이 아니라 발송 단위다. 거른 결과 수를 검색창이 말한다(화면 낭독기에도, alerts#102).
-            resultCount={loading ? undefined : `발송 ${total.toLocaleString('ko-KR')}건`}
+            resultCount={shown === undefined || stale ? undefined : `발송 ${total.toLocaleString('ko-KR')}건`}
             placeholder="메시지 검색" aria-label="알림 메시지 검색"
           />
         }>
           {/* 선택 상자의 이름은 지금 값이 아니라 무엇을 고르는지다(alerts#17). */}
           <Select
             aria-label="유형"
-            value={typeFilter}
-            onChange={e => setTypeFilter(e.target.value)}
+            value={typeFilter?.value ?? ''}
+            onChange={e => setParam('type', e.target.value || null)}
             wrapperClassName="w-full @xl:w-36"
           >
-            <option value="all">전체 유형</option>
+            <option value="">전체 유형</option>
             {HISTORY_TYPE_FILTERS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
           </Select>
 
           <Select
             aria-label="채널"
-            value={channelFilter}
-            onChange={e => setParam('channel', e.target.value === 'all' ? null : e.target.value)}
+            value={channelFilter ?? ''}
+            onChange={e => setParam('channel', e.target.value || null)}
             wrapperClassName="w-full @xl:w-36"
           >
-            <option value="all">전체 채널</option>
+            <option value="">전체 채널</option>
             {channels.map(ch => (
               <option key={ch.id} value={ch.id}>{ch.name}</option>
             ))}
@@ -364,7 +357,7 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
           <Select
             aria-label="기간"
             value={periodDays}
-            onChange={e => setPeriodDays(Number(e.target.value) as PeriodDays)}
+            onChange={e => setParam('period', e.target.value === '7' ? null : e.target.value)}
             wrapperClassName="col-span-2 w-full @xl:w-36"
           >
             <option value={1}>최근 24시간</option>
@@ -373,7 +366,7 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
           </Select>
         </ListToolbar>
         {/* 거를 것이 없으면(성공·실패 모두 0, 상태를 고르지 않음) 칩을 두지 않는다: `성공 0 · 실패 0`만 남았다. */}
-        {(counts === undefined || (counts && (counts.sent + counts.failed > 0 || statusFilter))) && <FilterChips ariaLabel="상태 필터" value={statusFilter} onChange={setStatusFilter}
+        {(counts === undefined || (counts && (counts.sent + counts.failed > 0 || statusFilter))) && <FilterChips ariaLabel="상태 필터" value={statusFilter} onChange={(value) => setParam('status', value)}
           options={[
             // 라벨과 모양은 행의 상태(historyStatus)와 같고, 개수는 발송 단위다. 0건이면 FilterChips가 같은 모양을 흐리게 그린다(§5.4).
             { value: 'failed', label: historyStatus('failed').label, count: counts?.failed, tone: historyStatus('failed').tone },
@@ -381,9 +374,9 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
           ]} />}
       </div>}
 
-      {error && <LoadErrorBanner title="발송 이력을 불러오지 못했습니다" message={error} onRetry={() => setReloadKey(key => key + 1)} />}
-      {/* 쪽·필터를 바꾸는 동안 앞 목록을 흐리게 남긴다(API 요청과 같다). 지우면 누른 쪽 버튼이 사라져 포커스를 잃고 화면이 위로 튀었다. */}
-      {!error && <div aria-busy={loading} className={`transition-opacity ${loading && history.length > 0 ? 'opacity-60' : ''}`}>
+      {error && <LoadErrorBanner title="발송 이력을 불러오지 못했습니다" message={error} onRetry={() => { void reloadList(); void reloadCounts(); }} retrying={list.pending} />}
+      {/* 쪽·필터를 바꾸는 동안 앞 목록을 흐리게 남긴다(API 요청과 같다). 같은 조건의 자동 갱신은 흐리게 하지 않는다. 지우면 누른 쪽 버튼이 사라져 포커스를 잃고 화면이 위로 튀었다. */}
+      <div aria-busy={list.pending} className={`transition-opacity ${stale && history.length > 0 ? 'opacity-60' : ''}`}>
         {body}
 
         {/* 쪽은 발송 단위로 나눈다. 줄은 알림 단위라 줄 수와 다르므로 무엇을 센 것인지 적는다. 글자는 표의 칸처럼 16px 안에 선다. */}
@@ -401,7 +394,7 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
             />
           </div>
         )}
-      </div>}
+      </div>
     </div>
   );
 }
