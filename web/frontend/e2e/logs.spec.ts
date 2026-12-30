@@ -1,14 +1,13 @@
 import { expect, test } from '@playwright/test';
 
 test.describe('logs page', () => {
-  test('lists directly connected services only and a recurring error opens its own logs', async ({ page }) => {
+  test('lists apps and containers and a recurring error opens its own logs', async ({ page }) => {
     await page.goto('./logs?view=card');
 
-    const cards = page.locator('section', { has: page.getByRole('heading', { name: '앱', exact: true }) }).getByRole('link');
-    await expect(cards.first()).toContainText('checkout-api');
-    await expect(cards.first()).toContainText('Connection timeout to upstream service: auth.internal:8080 after 5000ms');
-    // Docker Collector logs stay in their Docker Environment (ADR 0007).
-    await expect(cards.filter({ hasText: 'payment-worker' })).toHaveCount(0);
+    const cards = page.locator('section', { has: page.getByRole('heading', { name: '앱과 컨테이너', exact: true }) }).getByRole('link');
+    await expect(cards.filter({ hasText: 'checkout-api' })).toContainText('Connection timeout to upstream service: auth.internal:8080 after 5000ms');
+    // 개요의 `오류 로그`와 수가 같도록 컨테이너도 함께 보인다.
+    await expect(cards.filter({ hasText: 'payment-worker' })).toHaveAttribute('href', /\/containers\/shop%3Apayment-worker\?tab=logs&range=24h$/);
 
     // 반복 패턴은 상위 5개만 먼저 보인다 — 이 패턴은 그 아래라 펼친다.
     const pattern = page.getByRole('table', { name: '자주 발생한 오류·경고' }).getByRole('row').filter({ hasText: 'Connection timeout to upstream service' });

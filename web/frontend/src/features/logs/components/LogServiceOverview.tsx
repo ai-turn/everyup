@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { useKeptState } from '../../../hooks/useKeptState';
 import { formatAgo } from '../../../utils/incidentFormat';
 import { Tooltip } from '../../../components/common/Tooltip';
 import { Link } from 'react-router-dom';
@@ -9,7 +10,7 @@ import { LEVEL_BASE, LEVEL_TEXT } from '../logLevelStyle';
 import type { LogHistogramBucket, LogServiceSummary } from '../../../services/api';
 import type { LogPatternRow, LogServiceRow } from '../logServiceRows';
 
-// 앱 로그, 서버 로그 탭, Docker 환경 상세가 같은 서비스별 24시간 요약·반복 패턴을 그린다.
+// 전체 로그, 서버 로그 탭, Docker 환경 상세가 같은 서비스별 24시간 요약·반복 패턴을 그린다.
 
 const HOUR_MS = 60 * 60 * 1000;
 const SPARKLINE_MIN_SCALE = 10;
@@ -169,7 +170,7 @@ function PatternCell({ pattern, row, windowStart, returnTo }: LogPatternRow & { 
 
 const PATTERN_PREVIEW = 5;
 
-export function LogServiceOverview({ rows, patterns, span, view, returnTo, title, noun, viewToggle, hideListHeader, onRetryPatterns }: {
+export function LogServiceOverview({ rows, patterns, span, view, returnTo, title, noun, meta, viewToggle, onRetryPatterns }: {
   rows: LogServiceRow[];
   /** null이면 패턴만 불러오지 못한 상태 — 서비스 목록은 그대로 그린다. */
   patterns: LogPatternRow[] | null;
@@ -177,22 +178,23 @@ export function LogServiceOverview({ rows, patterns, span, view, returnTo, title
   view: 'card' | 'grid';
   returnTo: string;
   title: string;
-  /** 행이 가리키는 대상의 이름(개수 문구, 이름 열). 서버 화면은 앱, 컨테이너 탭은 컨테이너라고 부른다. */
+  /** 이름 열의 머리. */
   noun: string;
+  /** 제목 옆에서 기간 뒤에 붙는 말(`컨테이너 14개`, `오류 196건`). */
+  meta: string;
   /** 보기 전환 — 제목 줄 오른쪽에 둔다. */
   viewToggle?: ReactNode;
-  hideListHeader?: boolean;
   /** 패턴만 불러오지 못했을 때 다시 시도 */
   onRetryPatterns?: () => void;
 }) {
   const statusRows = rows.map(row => ({ ...row, collection: collectionOf(row.summary, span[0]) }));
   const reserveSubtitle = statusRows.some(row => Boolean(row.subtitle));
   // 패턴은 상위 몇 개만 먼저 — 20행이 이어지면 페이지 대부분을 차지해 위의 서비스 목록이 묻혔다.
-  const [showAllPatterns, setShowAllPatterns] = useState(false);
+  const [showAllPatterns, setShowAllPatterns] = useKeptState('patterns', false);
   const shownPatterns = patterns && !showAllPatterns ? patterns.slice(0, PATTERN_PREVIEW) : patterns;
   return (
     <div className="flex flex-col gap-section">
-      <Section title={title} hideHeader={hideListHeader} meta={`최근 24시간 · ${noun} ${rows.length}개`} actions={viewToggle}>
+      <Section title={title} meta={`최근 24시간 · ${meta}`} actions={viewToggle}>
         {view === 'card' ? <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">{statusRows.map(row => <LogCard key={row.key} row={row} window={span} returnTo={returnTo} reserveSubtitle={reserveSubtitle} />)}</div> :
           <ResourceTable rows={statusRows} rowKey={row => row.key} ariaLabel={`${title} 표`} columns={[
             // 이름은 행의 주인공이라 자르지 않고 줄을 바꾼다(§4.5 글자 열). 부제(런타임 등)는 한 줄로 두고 잘리면 힌트.

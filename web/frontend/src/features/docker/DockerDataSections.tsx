@@ -89,7 +89,7 @@ export function DockerLogsSection({ serverId, agentId, containers, refreshKey }:
     <div className="space-y-heading">
       {error && <LoadErrorBanner role="status" title="컨테이너 로그 요약을 새로 불러오지 못했습니다" message={`이전에 불러온 정보입니다. ${error}`} onRetry={retry} />}
       <LogServiceOverview rows={overview.rows} patterns={data?.patterns === null ? null : overview.patterns} span={overview.span} view={view} returnTo={returnTo}
-        title="컨테이너 로그" noun="컨테이너" onRetryPatterns={retry} viewToggle={<ListViewToggle view={view} onChange={setView} />} />
+        title="컨테이너 로그" noun="컨테이너" meta={`컨테이너 ${overview.rows.length}개`} onRetryPatterns={retry} viewToggle={<ListViewToggle view={view} onChange={setView} />} />
     </div>
   );
 }

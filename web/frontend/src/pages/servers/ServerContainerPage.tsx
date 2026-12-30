@@ -7,7 +7,7 @@ import { api, type AgentServiceFlat, type ConnectedAgent, type InfrastructureRes
 import { ContainerDetailView } from '../../features/docker/ContainerDetailView';
 import type { DetailTab } from '../../features/docker/ContainerTabs';
 import { listBack } from '../../features/targets/listBack';
-import { serverPath } from '../../features/servers/serverPaths';
+import { ALL_LOGS_PATH, serverPath } from '../../features/servers/serverPaths';
 import { useMergedServerRedirect } from '../../features/servers/useMergedServerRedirect';
 import { getErrorMessage } from '../../utils/errors';
 import { RefreshCwOff, SearchX } from 'lucide-react';
@@ -46,10 +46,11 @@ function ContainerDetail({ serverId, serviceKey }: { serverId: string; serviceKe
   // 키를 빠르게 연달아 누르면 다음 키가 새 주소로 다시 그려지기 전에 오므로 아직 그려지지 않은 키보드 이동을 기억한다.
   const pendingKeyboard = useRef(false);
   useEffect(() => { pendingKeyboard.current = false; }, [location]);
-  // 컨테이너 탭이나 로그 탭의 목록에서 열었으면 복귀 링크가 그 목록이다. 탭을 바꾸면 state가 사라지므로 처음 것을 기억한다.
+  // 컨테이너 탭, 로그 탭, 전체 로그의 목록에서 열었으면 복귀 링크가 그 목록이다. 탭을 바꾸면 state가 사라지므로 처음 것을 기억한다.
   const [back] = useState(() => listBack(location.state, [
     { path: serverPath(serverId, 'containers'), label: '컨테이너 목록' },
     { path: serverPath(serverId, 'logs'), label: '컨테이너 목록' },
+    { path: ALL_LOGS_PATH, label: '전체 로그' },
   ]));
 
   const [found, setFound] = useState<Found | null>(null);

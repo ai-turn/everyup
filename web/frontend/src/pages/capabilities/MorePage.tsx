@@ -6,10 +6,10 @@ import { ALL_LOGS_PATH } from '../../features/servers/serverPaths';
 import { ChevronRight, ScrollText } from 'lucide-react';
 
 // 모바일 셸(Header + BottomNavMobile)에서 사이드바를 대신한다 — 하단 내비에 없는 섹션은 전부 여기 나온다.
-// 앱 로그는 사이드바에 없는 서버 섹션의 화면이라(설계 6.6) 모바일에서는 여기서 들어간다.
+// 전체 로그는 사이드바에 없는 서버 섹션의 화면이라(설계 6.6) 모바일에서는 여기서 들어간다.
 // 섹션의 하위 페이지(환경 설정의 점검 시간·사용자 등)는 사이드바처럼 카드 아래에 들여 쓴다.
 const LINKS: (NavTarget & Pick<NavSection, 'children'>)[] = [
-  { to: ALL_LOGS_PATH, label: '앱 로그', icon: ScrollText },
+  { to: ALL_LOGS_PATH, label: '전체 로그', icon: ScrollText },
   ...NAV_SECTIONS.filter((section) => section.mobile === 'more'),
 ];
 
@@ -20,7 +20,7 @@ export function MorePage() {
     <div>
       <PageHeader title="더보기" />
       {/* 줄의 hover 바탕은 본문 폭에서 끝난다(§4.5). 묶음 사이(16px)는 줄 안 간격보다 넓어 묶음이 갈린다. */}
-      {/* 한 열이다. 두 열이면 넓은 화면에서 왼쪽 열은 `앱 로그` 한 줄, 오른쪽 열은 다섯 줄이라 높이가 크게 어긋났다(2026-12-18). */}
+      {/* 한 열이다. 두 열이면 넓은 화면에서 왼쪽 열은 `전체 로그` 한 줄, 오른쪽 열은 다섯 줄이라 높이가 크게 어긋났다(2026-12-18). */}
       <div className="grid grid-cols-1 gap-y-heading">
         {LINKS.map((link) => {
           const children = visibleChildren(link, isAdmin);

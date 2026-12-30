@@ -44,7 +44,7 @@ test.describe('demo', () => {
     // 원인은 그 서버의 이상을 모두 잇는다. 사용률은 기준과 함께 적는다.
     await expect(rows.filter({ hasText: 'db-primary-01' })).toContainText('메모리 84.6%(기준 70%)');
 
-    // 앱 로그는 요약 띠의 오류 로그 제목에서 간다.
+    // 전체 로그는 요약 띠의 오류 로그 제목에서 간다.
     await expect(summary(page).getByRole('link', { name: '오류 로그 · 24시간', exact: true })).toHaveAttribute('href', /\/logs$/);
 
     // 최근 장애의 행에도 부모(서버)의 이름이 있다.
@@ -56,29 +56,27 @@ test.describe('demo', () => {
     await expect(history.getByText('진행 중', { exact: true })).toHaveCount(0);
   });
 
-  test('the more page leads to app logs, and an app opened there returns to it', async ({ page }) => {
-    // 서버의 로그 탭은 고른 앱의 로그라(2026-12-10) 앱 로그로 가는 링크가 없다. 더보기, 개요의 오류 로그, 검색이 간다.
+  test('the more page leads to all logs, and an app opened there returns to it', async ({ page }) => {
+    // 서버의 로그 탭은 고른 앱의 로그라(2026-12-10) 전체 로그로 가는 링크가 없다. 더보기, 개요의 오류 로그, 검색이 간다.
     await page.goto('./more');
-    await page.getByRole('link', { name: /^앱 로그/ }).click();
+    await page.getByRole('link', { name: /^전체 로그/ }).click();
     await expect(page).toHaveURL(/\/logs$/);
-    // 직접 연결한 앱만 나온다. 제목이 그 범위를 말하므로 컨테이너 로그 안내 문장은 없다.
-    await expect(page.getByRole('heading', { level: 1, name: '앱 로그' })).toBeVisible();
-    await expect(page.getByText('컨테이너의 로그는 그 서버의 로그 탭에 있습니다.')).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1, name: '전체 로그' })).toBeVisible();
 
     // 앱은 자기 페이지가 있다. 좁은 화면의 복귀 링크는 앱을 연 목록이다(넓은 화면은 크럼과 뒤로 가기, Docker 서비스 상세와 같다).
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.getByRole('table', { name: '앱 표' }).locator('a[data-row-link]').first().click();
+    await page.getByRole('table', { name: '앱과 컨테이너 표' }).locator('a[data-row-link][href*="/apps/"]').first().click();
     await expect(page).toHaveURL(/\/servers\/[^/]+\/apps\/[^/?]+\?tab=logs/);
     const header = page.locator('#main-content header').first();
     await expect(header.getByRole('link', { name: '앱 목록', exact: true })).toHaveCount(0);
-    await header.getByRole('link', { name: '앱 로그', exact: true }).click();
+    await header.getByRole('link', { name: '전체 로그', exact: true }).click();
     await expect(page).toHaveURL(/\/logs$/);
 
     // 서버의 로그 탭에서 연 앱 페이지에는 복귀 링크가 없다(목록이 아니다). 크럼과 뒤로 가기가 돌아간다.
     await page.goto(`./servers/${EDGE}/logs`);
     await page.locator('[data-app-scope]').getByRole('link', { name: '앱 정보', exact: true }).click();
     await expect(page).toHaveURL(/\/servers\/[^/]+\/apps\/[^/?]+\?tab=logs$/);
-    await expect(header.getByRole('link', { name: '앱 로그', exact: true })).toHaveCount(0);
+    await expect(header.getByRole('link', { name: '전체 로그', exact: true })).toHaveCount(0);
   });
 
   test('the first button of an empty server opens the monitor dialog once', async ({ page }) => {

@@ -116,7 +116,7 @@ test('an app list that failed from the first load still says it could not be loa
   state.failures.add('/observed-services');
   await page.goto('./servers/s1/logs');
   await expect(panel(page).getByText('로그 연결 정보를 불러오지 못했습니다')).toBeVisible();
-  await expect(page.getByRole('table', { name: '앱 표' })).toHaveCount(0);
+  await expect(page.getByRole('table', { name: /표$/ })).toHaveCount(0);
   await expect(tablist(page).getByRole('tab', { name: /^로그/ })).toContainText('확인 불가');
 });
 

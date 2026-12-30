@@ -3,7 +3,7 @@ import { expect, test, type Locator } from '@playwright/test';
 const menus = [
   // 옛 업타임 목록은 서버 업타임 탭의 모니터 목록이 대신한다(모니터가 둘인 서버).
   ['servers/server_mock_edge_host_01/uptime', '업타임 모니터'],
-  ['logs', '앱 표'],
+  ['logs', '앱과 컨테이너 표'],
   // 옛 인프라, API 요청, 메트릭 목록은 서버 목록이 대신한다.
   ['servers', '서버 목록'],
   // 옛 Docker 환경 목록과 상세의 서비스 표는 서버 목록과 Docker 서버의 컨테이너 탭이 대신한다(ADR 0012).
