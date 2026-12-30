@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { Button, EmptyState, HEAD_CELL, HEAD_CELL_END, LoadErrorBanner, NoValue, Pagination, Tooltip, Truncate } from '../../components/common';
 import type { ApiRequest } from '../../services/api';
 import { statusClass } from './useRequestQuery';
@@ -7,49 +7,57 @@ import { tableRowLinkHandlers } from '../../utils/tableRowLink';
 import { Globe } from 'lucide-react';
 import { Skeleton } from '../../components/skeleton';
 
-/** 응답 시간이 없는 요청(access log만 있는 서비스)의 까닭. 표 칸과 접힌 줄이 같은 말을 쓴다. */
-const NOT_MEASURED = '측정하지 않음';
+/** 요청의 메서드와 경로. 트레이스가 있으면 경로가 트레이스 패널을 여는 버튼이다. 트레이스 링크(버튼 높이)가 없는 행도 같은 높이 — 행마다 높이가 달라 목록이 들쭉날쭉했다. */
+export function RequestPath({ request: req, onSelect }: { request: ApiRequest; onSelect: (traceId: string) => void }) {
+  const traceId = req.traceId;
+  return (
+    <div className={`flex min-h-8 min-w-0 items-baseline gap-2 max-sm:min-h-11 [&_button]:-my-1.5 max-sm:[&_button]:-my-3 ${traceId ? 'pt-1.5 max-sm:pt-3' : 'pt-2 max-sm:pt-3.5'}`}>
+      <span className="shrink-0 font-mono text-text-muted">{req.method.toUpperCase()}</span>
+      {/* 긴 경로는 말줄임하고, 잘렸을 때만 버튼 자기 포커스·hover로 전체 경로를 읽는다(Tooltip overflow). */}
+      {/* 경로 뒤 `오류` 글자는 없앴다: 오류 유형은 4xx도 세는데 이 글자는 5xx에만 붙어 엇갈렸다. 상태 코드 색이 4xx·5xx를 가른다(2026-12-19).
+          버튼의 -ml-3은 이 감싸개가 갖는다:
+          버튼에 있으면 감싸개가 버튼보다 12px 좁아지고 max-w-full(감싸개의 100%)이 경로를 그만큼 잘라 `/v1/ord…`가 되었다(2026-12-13). */}
+      {traceId ? <div className="-ml-3 min-w-0"><Tooltip content={req.path} overflow><Button type="button" variant="text" size="sm" data-row-link onClick={() => onSelect(traceId)}
+        aria-label={`${req.path} 트레이스 상세 열기, ${req.method.toUpperCase()} ${req.statusCode}`}
+        aria-haspopup="dialog"
+        className="group min-w-0 max-w-full">
+        <span data-overflow className="truncate font-mono underline-offset-2 group-hover:underline group-focus-visible:underline">{req.path}</span>
+      </Button></Tooltip></div>
+        : <span className="min-w-0 break-all font-mono text-text">{req.path}</span>}
+    </div>
+  );
+}
+
+/** 응답 시간. 없는 요청(access log만 있는 서비스)은 까닭을 말한다. */
+export function RequestDuration({ request }: { request: ApiRequest }) {
+  return request.durationMs > 0 ? withUnit(request.durationMs.toLocaleString(), 'ms') : <NoValue reason="측정하지 않음" />;
+}
 
 function ApiRequestRow({ request: req, onSelect }: { request: ApiRequest; onSelect: (traceId: string) => void }) {
   const traceId = req.traceId;
   const time = formatDateTime(req.createdAt);
-  const duration = req.durationMs > 0 ? withUnit(req.durationMs.toLocaleString(), 'ms') : null;
   // 칸은 위쪽 맞춤이다. 숫자는 첫 칸의 첫 줄(버튼 높이 32px)과 같은 높이의 줄 가운데에 서서 오류 문장이 붙은 행에서도 첫 줄이 한 높이다.
   const numberCell = 'hidden whitespace-nowrap px-4 py-1.5 text-right tabular-nums @xl:table-cell';
   const firstLine = 'flex min-h-8 items-center justify-end';
   // 트레이스가 있는 행만 행 어디를 눌러도 트레이스를 연다(§4.5 data-row-link). 없는 행은 hover 채움도 두지 않는다.
   return <tr {...(traceId ? tableRowLinkHandlers : {})} className={`border-t border-border align-top ${traceId ? 'table-row-link transition-colors hover:bg-surface-hover' : ''}`}>
     <td className="min-w-0 px-4 py-1.5">
-      {/* 트레이스 링크(버튼 높이)가 없는 행도 같은 높이 — 행마다 높이가 달라 목록이 들쭉날쭉했다. */}
-      <div className="flex min-h-8 min-w-0 items-baseline gap-2 pt-1.5 max-sm:min-h-11 max-sm:pt-3 [&_button]:-my-1.5 max-sm:[&_button]:-my-3">
-        <span className="shrink-0 font-mono text-text-muted">{req.method.toUpperCase()}</span>
-        {/* 긴 경로는 말줄임하고, 잘렸을 때만 버튼 자기 포커스·hover로 전체 경로를 읽는다(Tooltip overflow). */}
-        {/* 경로 뒤 `오류` 글자는 없앴다: 오류 유형은 4xx도 세는데 이 글자는 5xx에만 붙어 엇갈렸다. 상태 코드 색이 4xx·5xx를 가른다(2026-12-19).
-            버튼의 -ml-3은 이 감싸개가 갖는다:
-            버튼에 있으면 감싸개가 버튼보다 12px 좁아지고 max-w-full(감싸개의 100%)이 경로를 그만큼 잘라 `/v1/ord…`가 되었다(2026-12-13). */}
-        {traceId ? <div className="-ml-3 min-w-0"><Tooltip content={req.path} overflow><Button type="button" variant="text" size="sm" data-row-link onClick={() => onSelect(traceId)}
-          aria-label={`${req.path} 트레이스 상세 열기, ${req.method.toUpperCase()} ${req.statusCode}`}
-          aria-haspopup="dialog"
-          className="group min-w-0 max-w-full">
-          <span data-overflow className="truncate font-mono underline-offset-2 group-hover:underline group-focus-visible:underline">{req.path}</span>
-        </Button></Tooltip></div>
-          : <span className="min-w-0 break-all font-mono text-text">{req.path}</span>}
-      </div>
+      <RequestPath request={req} onSelect={onSelect} />
       {/* 실패 원인(span status message). 두 줄까지 보이고, 잘리면 포커스·hover·탭으로 전체 문장을 읽는다. */}
       {req.error && <div className="pb-1.5"><Truncate as="p" lines={2} text={req.error} className="font-mono text-text" /></div>}
       <div className="pb-1.5 flex flex-wrap gap-x-3 gap-y-1 type-caption-stack tabular-nums text-text-muted @3xl:hidden">
         <span className={`@xl:hidden ${statusClass(req.statusCode)}`}>{req.statusCode}</span>
-        <span className="@xl:hidden">응답 시간 {duration ?? <NoValue reason={NOT_MEASURED} />}</span>
+        <span className="@xl:hidden">응답 시간 <RequestDuration request={req} /></span>
         <span>{time}</span>
       </div>
     </td>
     <td className={`${numberCell} ${statusClass(req.statusCode)}`}><span className={firstLine}>{req.statusCode}</span></td>
-    <td className={`${numberCell} text-text`}><span className={firstLine}>{duration ?? <NoValue reason={NOT_MEASURED} />}</span></td>
+    <td className={`${numberCell} text-text`}><span className={firstLine}><RequestDuration request={req} /></span></td>
     <td className="hidden whitespace-nowrap px-4 py-1.5 text-right tabular-nums text-text-muted @3xl:table-cell"><span className={firstLine}>{time}</span></td>
   </tr>;
 }
 
-export function ApiRequestResults({ requests, total, page, pageSize, loading, error, filtered, emptyState, period, toolbar, onRetry, onClear, onPageChange, onSelect }: {
+export function ApiRequestResults({ requests, total, page, pageSize, loading, error, filtered, emptyState, period, toolbar, headingRef, onRetry, onClear, onPageChange, onSelect }: {
   requests: ApiRequest[]; total: number; page: number; pageSize: number; loading: boolean; error: string | null; filtered: boolean;
   /** 트레이스를 한 번도 받지 않은 앱의 안내. 한산한 앱의 "이 기간에 없음"과 구분한다. */
   emptyState?: ReactNode;
@@ -57,6 +65,8 @@ export function ApiRequestResults({ requests, total, page, pageSize, loading, er
   period: string;
   /** 이 목록을 거르는 검색·필터 — 제목 아래, 표 위에 놓인다. */
   toolbar?: ReactNode;
+  /** 오류 유형·Endpoint의 `모두 보기`가 내려오는 제목. */
+  headingRef?: RefObject<HTMLHeadingElement | null>;
   onRetry: () => void; onClear: () => void; onPageChange: (page: number) => void; onSelect: (traceId: string) => void;
 }) {
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
@@ -95,7 +105,7 @@ export function ApiRequestResults({ requests, total, page, pageSize, loading, er
   const count = loading ? '' : error ? '' : `${filtered ? '조건에 맞는 요청' : '전체'} ${total.toLocaleString()}건`;
   return <section aria-label="전체 요청" className="space-y-heading">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 className="type-section-title text-text">전체 요청</h2>
+      <h2 ref={headingRef} tabIndex={-1} className="scroll-mt-5 type-section-title text-text">전체 요청</h2>
       <p role="status" className="type-caption tabular-nums text-text-muted">
         <span className={filtered ? undefined : 'sr-only'}>{count}</span>{loading && <span className="sr-only">API 요청을 불러오는 중…</span>}
       </p>

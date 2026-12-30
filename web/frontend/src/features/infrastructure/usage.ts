@@ -1,5 +1,6 @@
 import type { CollectionStatus } from '../../components/common';
 import type { InfrastructureResource } from '../../services/api';
+import { goToSection } from '../../utils/goToSection';
 import { isCollectorFresh } from '../../utils/operationalStatus';
 
 // 사용률의 확인 필요 선. 알림 임계값(사용자가 규칙에서 정함)과는 별개인 화면용 선이다.
@@ -27,9 +28,7 @@ export const infraTrendId = (seriesKey: string) => `infra-trend-${seriesKey}`;
 
 /** 사용률 차트 카드로 옮겨 가 포커스한다. 휴대폰에서 메모리 차트는 CPU 차트 아래라 원인 글자와 차트가 멀다. */
 export function goToInfraTrend(seriesKey: string) {
-  const card = document.getElementById(infraTrendId(seriesKey));
-  card?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
-  card?.focus({ preventScroll: true });
+  goToSection(document.getElementById(infraTrendId(seriesKey)));
 }
 
 /** 확인 필요 선을 넘은 가장 높은 사용률의 차트 계열 키(systemTransform의 cpu·memUsage·diskUsage). 넘은 것이 없으면 없다. */

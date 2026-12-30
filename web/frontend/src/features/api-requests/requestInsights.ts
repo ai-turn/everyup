@@ -107,6 +107,9 @@ export const expandLabel = (shown: number, total: number) => total > shown ? `�
 export interface ErrorGroupKey { method: string; path: string; statusCode: number; message: string }
 export const groupKey = (group: ErrorGroupKey) => JSON.stringify([group.method, group.path, group.statusCode, group.message]);
 
+/** 펼친 행의 요청을 고르는 조건. 상태 코드와 메시지가 없으면 그 Endpoint의 모든 요청이다. */
+export type RequestGroup = Pick<ErrorGroupKey, 'method' | 'path'> & Partial<Pick<ErrorGroupKey, 'statusCode' | 'message'>>;
+
 /** 차트의 장애 띠 하나: 업타임 모니터의 진행 중 장애. 누르면 그 모니터 페이지(장애 이력)로 간다. */
 export interface RequestIncident { id: string; name: string; startedAt: string; to: string }
 

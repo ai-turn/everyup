@@ -1,34 +1,36 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { Button, HEAD_CELL, HEAD_CELL_END, LoadErrorBanner, NoValue, Tooltip } from '../../components/common';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Button, ExpandToggle, HEAD_CELL, HEAD_CELL_END, LoadErrorBanner, NoValue, useVisibleColumnCount } from '../../components/common';
 import { Sparkline } from '../../components/charts';
 import { api, type ApiEndpointStat, type ApiEndpointStats } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
 import { withUnit } from '../../utils/incidentFormat';
 import { tableRowLinkHandlers } from '../../utils/tableRowLink';
 import type { TraceTarget } from '../traces/components/TracePanel';
-import { ATTENTION_ERROR_RATE, errorRateText, expandLabel, fillSlots } from './requestInsights';
+import { GroupRequests } from './GroupRequests';
+import { ATTENTION_ERROR_RATE, errorRateText, expandLabel, fillSlots, type RequestGroup } from './requestInsights';
+import { useOpenRows } from './useOpenRows';
 import type { RequestWindow } from './useRequestQuery';
 import { Skeleton } from '../../components/skeleton';
 
 const LIMIT = 10;
 
-export interface EndpointKey { method: string; path: string }
-
+const endpointKey = (row: ApiEndpointStat) => `${row.method} ${row.path}`;
 const rate = (row: ApiEndpointStat) => row.count > 0 ? row.errorCount / row.count * 100 : 0;
 const p95 = (row: ApiEndpointStat) => row.timed > 0 ? withUnit(row.p95.toLocaleString(), 'ms') : null;
 
 /**
  * "어느 API가 문제인가"에 답하는 표. 서버가 오류 수 → p95 순으로 앞의 200개까지 준다. p95 추이는 조회 기간 전체의 구간별 값이고,
  * 요청·오류율·p95는 `window`(차트에서 고른 구간이 있으면 그 구간)의 값이다. 언제 어떤 오류가 났는지는 위 오류 유형이 말한다.
- * Endpoint 버튼으로 고르면 아래 요청 목록이 그 method + template로 걸러진다(경로 검색 q는 부분 일치라 /orders가 /orders/:id/cancel까지 잡는다).
+ * 행을 누르면 그 자리에서 그 method + template의 최근 요청이 펼쳐진다(GroupRequests).
  */
-export function ApiEndpointTable({ source, window, series, bucketMins, refreshKey, selected, onSelect }: {
+export function ApiEndpointTable({ source, window, series, bucketMins, refreshKey, onOpenTrace, onShowAll }: {
   source: TraceTarget; window: RequestWindow; series: RequestWindow; bucketMins: number; refreshKey: number;
-  selected?: EndpointKey; onSelect: (endpoint: EndpointKey | null) => void;
+  onOpenTrace: (traceId: string) => void;
+  /** 펼친 요청 아래의 `모두 보기`. */
+  onShowAll: (group: RequestGroup) => void;
 }) {
   const [result, setResult] = useState<{ data: ApiEndpointStats | null; error: string | null; loading: boolean; scope: string }>({ data: null, error: null, loading: true, scope: '' });
   const [retryKey, setRetryKey] = useState(0);
-  const [expanded, setExpanded] = useState(false);
   const agentId = source.kind === 'agent' ? source.agentId : '';
   const serviceKey = source.kind === 'agent' ? source.serviceKey : '';
   const observedServiceId = source.kind === 'direct' ? source.observedServiceId : '';
@@ -54,6 +56,9 @@ export function ApiEndpointTable({ source, window, series, bucketMins, refreshKe
   }, [agentId, serviceKey, observedServiceId, window, series, scope, bucketMins, refreshKey, retryKey]);
 
   const rows = result.data?.endpoints ?? [];
+  const rowsView = useOpenRows(rows, endpointKey, LIMIT);
+  const tableRef = useRef<HTMLTableElement>(null);
+  const span = useVisibleColumnCount(tableRef, 6, rows.length > 0);
   const total = result.data?.total ?? 0;
   // 제목(h2)은 불러오는 중·실패에도 남긴다. 제목이 상태마다 생겼다 사라지면 제목 탐색과 화면 자리가 흔들렸다.
   const frame = (meta: ReactNode, body: ReactNode) => <section aria-label="Endpoint" className="space-y-heading">
@@ -72,39 +77,27 @@ export function ApiEndpointTable({ source, window, series, bucketMins, refreshKe
   }
   if (rows.length === 0) return result.scope ? frame(null, <p className="type-body text-text-muted">이 구간에 요청 없음</p>) : null; // 아래 요청 목록의 빈 상태가 설명한다
 
-  const isSelected = (row: ApiEndpointStat) => row.method === selected?.method && row.path === selected?.path;
-  const selectedIndex = rows.findIndex(isSelected);
-  const shown = expanded || selectedIndex >= LIMIT ? rows : rows.slice(0, LIMIT);
-  const pick = (row: ApiEndpointStat) => onSelect(isSelected(row) ? null : { method: row.method, path: row.path });
-
-  // 칸은 위쪽 맞춤이고 숫자는 첫 칸의 버튼(32px, 휴대폰 44px)과 같은 높이의 줄 가운데에 선다: 접힌 p95 줄이 붙은 행에서도 첫 줄이 한 높이다.
+  // 칸은 위쪽 맞춤이고 값은 끝 칸의 펼침 버튼(32px, 휴대폰 44px)과 같은 높이의 줄 가운데에 선다: 접힌 p95 줄이 붙은 행에서도 첫 줄이 한 높이다.
   const numberCell = 'whitespace-nowrap px-4 py-1.5 text-right tabular-nums';
   const firstLine = (value: ReactNode) => <span className="flex min-h-8 items-center justify-end max-sm:min-h-11">{value}</span>;
   return frame(result.scope === scope ? `${total.toLocaleString()}개, 오류 많은 순` : <span className="sr-only">Endpoint 요약을 불러오는 중…</span>, <div className="@container table-bleed">
-      <table aria-label="Endpoint 목록" className="w-full table-fixed border-b border-border type-caption">
+      <table ref={tableRef} aria-label="Endpoint 목록" className="w-full table-fixed border-b border-border type-caption">
         <thead><tr>
           {/* 섹션 제목이 이미 `Endpoint`라 첫 열 머리는 내용 이름(경로)이다. */}
           <th scope="col" className={HEAD_CELL}>경로</th>
-          <th scope="col" className={`w-20 sm:w-24 ${HEAD_CELL_END}`}>요청</th>
-          <th scope="col" className={`w-24 ${HEAD_CELL_END}`}>오류율</th>
+          <th scope="col" className={`w-18 sm:w-24 ${HEAD_CELL_END}`}>요청</th>
+          <th scope="col" className={`w-20 sm:w-24 ${HEAD_CELL_END}`}>오류율</th>
           <th scope="col" className={`hidden w-24 @xl:table-cell ${HEAD_CELL_END}`}>p95</th>
           <th scope="col" className={`hidden w-32 @3xl:table-cell ${HEAD_CELL_END}`}>p95 추이</th>
+          <th scope="col" className="w-12 sm:w-16"><span className="sr-only">펼치기</span></th>
         </tr></thead>
-        <tbody>{shown.map(row => {
-          const active = isSelected(row);
+        <tbody>{rowsView.shown.map(row => {
+          const open = rowsView.isOpen(row);
+          const group = { method: row.method, path: row.path };
           const latency = p95(row) ?? <NoValue reason="측정하지 않음" />;
-          return <tr key={`${row.method} ${row.path}`} {...tableRowLinkHandlers} className={`table-row-link border-t border-border align-top transition-colors ${active ? 'bg-surface-hover' : 'hover:bg-surface-hover'}`}>
+          return <Fragment key={endpointKey(row)}><tr {...tableRowLinkHandlers} className="table-row-link border-t border-border align-top transition-colors hover:bg-surface-hover">
             <td className="min-w-0 px-4 py-1.5">
-              {/* 고른 행은 채움만이 아니라 경로의 밑줄과 굵기로도 말한다: 채움은 hover와 같고 강제 색상 모드에서 지워진다. */}
-              <Tooltip content={`${row.method} ${row.path}`} overflow>
-                <Button type="button" variant="text" size="sm" data-row-link aria-pressed={active}
-                  aria-label={`${row.method} ${row.path} 요청만 보기`}
-                  onClick={() => pick(row)}
-                  className="group -ml-3 min-w-0 max-w-full gap-2">
-                  <span className="shrink-0 font-mono font-normal text-text-muted">{row.method}</span>
-                  <span data-overflow className={`truncate font-mono underline-offset-2 group-hover:underline group-focus-visible:underline ${active ? 'underline decoration-2' : ''}`}>{row.path}</span>
-                </Button>
-              </Tooltip>
+              <span className="flex min-h-8 items-center max-sm:min-h-11"><span className="flex min-w-0 items-baseline gap-2 font-mono"><span className="shrink-0 text-text-muted">{row.method}</span><span className="min-w-0 break-all text-text">{row.path}</span></span></span>
               <p className="pb-1.5 tabular-nums text-text-muted @xl:hidden">p95 {latency}</p>
             </td>
             <td className={`${numberCell} text-text`}>{firstLine(row.count.toLocaleString())}</td>
@@ -112,11 +105,18 @@ export function ApiEndpointTable({ source, window, series, bucketMins, refreshKe
             <td className={`${numberCell} ${rate(row) >= ATTENTION_ERROR_RATE ? 'text-crit-text' : 'text-text'}`}>{firstLine(errorRateText(row.errorCount, row.count))}</td>
             <td className={`hidden ${numberCell} text-text @xl:table-cell`}>{firstLine(latency)}</td>
             <td className="hidden px-4 py-1.5 @3xl:table-cell">{firstLine(row.timed > 0 ? <Sparkline values={fillSlots(row.series, series, bucketMins, point => point.p95 > 0 ? point.p95 : null, null)} /> : <NoValue reason="측정하지 않음" />)}</td>
-          </tr>;
+            <td className="py-1.5 pr-1 text-right sm:pr-4">
+              <ExpandToggle data-row-link expanded={open} label={`${endpointKey(row)} 최근 요청`} onClick={() => rowsView.toggle(row)} />
+            </td>
+          </tr>
+          {open && <tr><td colSpan={span} className="@2xl:pr-4 @2xl:pl-8">
+            <GroupRequests source={source} window={window} count={row.count} onOpenTrace={onOpenTrace} group={group} onShowAll={() => onShowAll(group)} />
+          </td></tr>}
+          </Fragment>;
         })}</tbody>
       </table>
-      {rows.length > LIMIT && selectedIndex < LIMIT && <div className="py-2">
-        <Button variant="ghost" size="sm" aria-expanded={expanded} className="px-4" onClick={() => setExpanded(value => !value)}>{expanded ? '상위 10개만 보기' : expandLabel(rows.length, total)}</Button>
+      {rows.length > LIMIT && <div className="py-2">
+        <Button variant="ghost" size="sm" aria-expanded={rowsView.expanded} className="px-4" onClick={rowsView.toggleExpanded}>{rowsView.expanded ? '상위 10개만 보기' : expandLabel(rows.length, total)}</Button>
       </div>}
     </div>);
 }

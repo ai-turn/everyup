@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { Button, FOLD_SUMMARY, FoldChevron, SearchInput, type GlobalTimeRange } from '../../components/common';
 import { api, type ApiRequest } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
+import { goToSection } from '../../utils/goToSection';
 import { formatDateTimeRange } from '../../utils/incidentFormat';
 import { TracePanel, type TraceTarget } from '../traces/components/TracePanel';
 import { AgentServiceRequestTrends, DirectServiceRequestTrends } from './ServiceRequestTrends';
@@ -10,7 +11,7 @@ import { ApiRequestResults } from './ApiRequestResults';
 import { statusRange, useRequestQuery, useRequestWindow, type RequestWindow } from './useRequestQuery';
 import { ApiEndpointTable } from './ApiEndpointTable';
 import { ApiErrorGroupTable } from './ApiErrorGroupTable';
-import { RANGE_BUCKETS, bucketWindow, type ErrorGroupKey, type RequestIncident } from './requestInsights';
+import { RANGE_BUCKETS, bucketWindow, type RequestGroup, type RequestIncident } from './requestInsights';
 import { runtimeLabel } from '../services/runtimeLabels';
 import { serverPath } from '../servers/serverPaths';
 import { Check, CircleAlert, X } from 'lucide-react';
@@ -57,6 +58,7 @@ function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter,
   const [shownSearch, setShownSearch] = useState(search);
   if (shownSearch !== search) { setShownSearch(search); setDraft(search); }
   const searchRef = useRef<HTMLInputElement>(null);
+  const resultsRef = useRef<HTMLHeadingElement>(null);
 
   const filtered = Boolean(search || errorsOnly || traceId || status || method || pathTemplate || errorMessage !== undefined || selectedAt !== undefined);
   const pageSize = filtered ? 25 : 10;
@@ -90,10 +92,11 @@ function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter,
     searchRef.current?.focus();
   };
   const target: TraceTarget = source.kind === 'direct' ? { kind: 'direct', observedServiceId: source.observedServiceId } : { kind: 'agent', agentId: source.agentId, serviceKey: source.serviceKey };
-  // 오류 유형 하나 = Endpoint + 상태 코드 + 메시지. Endpoint 표는 코드·메시지 없이 고른다.
-  const exactCode = status && !status.endsWith('xx') ? Number(status) : undefined;
-  const selectedGroup: ErrorGroupKey | undefined = method && pathTemplate && exactCode !== undefined && errorMessage !== undefined ? { method, path: pathTemplate, statusCode: exactCode, message: errorMessage } : undefined;
-  const selectedEndpoint = method && pathTemplate && exactCode === undefined ? { method, path: pathTemplate } : undefined;
+  // 펼친 행의 `모두 보기`. 버튼이 말한 건수가 그대로 나오도록 걸려 있던 다른 조건은 푼다(고른 구간은 건수에 이미 들어 있다).
+  const showAll = ({ method, path, statusCode, message }: RequestGroup) => {
+    update({ method, pathTemplate: path, status: statusCode === undefined ? null : String(statusCode), errorMessage: message ?? null, errorsOnly: null, q: null, traceId: null, page: null });
+    goToSection(resultsRef.current);
+  };
   const trends = source.kind === 'direct'
     ? <DirectServiceRequestTrends observedServiceId={source.observedServiceId} refreshKey={refreshKey} range={range} window={window} incidents={incidents}
         selectedAt={selectedAt} onSelectBucket={(next) => update({ at: next === undefined ? null : String(next), page: null })} />
@@ -112,16 +115,12 @@ function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter,
       </div>}
     </div>
 
-    <ApiErrorGroupTable source={target} window={scope} series={window} bucketMins={bucketMins} refreshKey={refreshKey}
-      selected={selectedGroup}
-      onSelect={group => update({ method: group?.method ?? null, pathTemplate: group?.path ?? null, status: group ? String(group.statusCode) : null, errorMessage: group?.message ?? null, page: null })} />
+    <ApiErrorGroupTable source={target} window={scope} series={window} bucketMins={bucketMins} refreshKey={refreshKey} onOpenTrace={setActiveTraceId} onShowAll={showAll} />
 
-    <ApiEndpointTable source={target} window={scope} series={window} bucketMins={bucketMins} refreshKey={refreshKey}
-      selected={selectedEndpoint}
-      onSelect={endpoint => update({ method: endpoint?.method ?? null, pathTemplate: endpoint?.path ?? null, status: null, errorMessage: null, page: null })} />
+    <ApiEndpointTable source={target} window={scope} series={window} bucketMins={bucketMins} refreshKey={refreshKey} onOpenTrace={setActiveTraceId} onShowAll={showAll} />
 
     {/* 검색·필터는 그것이 거르는 "전체 요청" 제목 아래에 둔다 — 제목 위에 있으면 위의 Endpoint 표를 거르는 것처럼 읽혔다. */}
-    <ApiRequestResults pageSize={pageSize} toolbar={<>
+    <ApiRequestResults headingRef={resultsRef} pageSize={pageSize} toolbar={<>
     <div className="flex flex-wrap items-center gap-3">
       {/* 눌림은 채움·안쪽 선과 아이콘(✓)으로 말한다. 빨간 글자만으로는 켜졌는지 갈리지 않았다(색만으로 전달). */}
       <Button variant="secondary" aria-pressed={errorsOnly}
