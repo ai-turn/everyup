@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigationType, useParams } from 'react-router-dom';
 import { Button, FOLD_SUMMARY, FoldChevron, SearchInput, type GlobalTimeRange } from '../../components/common';
-import { api, type ApiRequest } from '../../services/api';
-import { getErrorMessage } from '../../utils/errors';
+import { api } from '../../services/api';
+import { useHeldQuery } from '../../hooks/useHeldQuery';
 import { goToSection } from '../../utils/goToSection';
-import { formatDateTimeRange } from '../../utils/incidentFormat';
 import { TracePanel, type TraceTarget } from '../traces/components/TracePanel';
 import { AgentServiceRequestTrends, DirectServiceRequestTrends } from './ServiceRequestTrends';
 import { ApiRequestResults } from './ApiRequestResults';
@@ -14,7 +13,7 @@ import { ApiErrorGroupTable } from './ApiErrorGroupTable';
 import { RANGE_BUCKETS, bucketWindow, type RequestGroup, type RequestIncident } from './requestInsights';
 import { runtimeLabel } from '../services/runtimeLabels';
 import { serverPath } from '../servers/serverPaths';
-import { Check, CircleAlert, X } from 'lucide-react';
+import { Check, CircleAlert } from 'lucide-react';
 
 interface SharedProps {
   refreshKey: number;
@@ -40,14 +39,14 @@ function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter,
   const { search, errorsOnly, page, traceId: queryTraceId, status, method, pathTemplate, errorMessage, at, update } = useRequestQuery();
   const traceId = traceFilter ?? queryTraceId;
   const { serverId } = useParams<{ serverId?: string }>();
-  const [result, setResult] = useState<{ rows: ApiRequest[]; total: number; loading: boolean; error: string | null }>({ rows: [], total: 0, loading: true, error: null });
-  const [retryKey, setRetryKey] = useState(0);
   const [activeTraceId, setActiveTraceId] = useState<string | null>(null);
   const fallbackWindow = useRequestWindow(range, refreshKey);
   const window = controlledWindow ?? fallbackWindow;
   const bucketMins = RANGE_BUCKETS[range];
   // 고른 구간은 조회 기간 안에 있어야 한다. 기간을 바꿔 벗어난 선택(옛 주소)은 없는 것으로 본다.
-  const selectedAt = at !== undefined && at >= Date.parse(window.from) && at < Date.parse(window.to) ? at : undefined;
+  // 짧은 기간에서 고른 구간은 긴 기간의 막대에 맞춰 내린다. 맞추지 않으면 차트에 없는 구간이 선택된다.
+  const slot = at === undefined ? NaN : Math.floor(at / (bucketMins * 60_000)) * bucketMins * 60_000;
+  const selectedAt = slot >= Date.parse(window.from) && slot < Date.parse(window.to) ? slot : undefined;
   const scope = useMemo(() => selectedAt === undefined ? window : bucketWindow(selectedAt, bucketMins), [selectedAt, window, bucketMins]);
   const sourceKind = source.kind;
   const agentId = source.kind === 'agent' ? source.agentId : '';
@@ -70,28 +69,18 @@ function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter,
   const filtered = Boolean(search || errorsOnly || traceId || status || method || pathTemplate || errorMessage !== undefined || selectedAt !== undefined);
   const pageSize = filtered ? 25 : 10;
 
-  useEffect(() => {
-    let active = true;
-    const load = async () => {
-      setResult(previous => ({ ...previous, loading: true, error: null }));
-      try {
-        const params = { errorsOnly, search: search || undefined, traceId, method, pathTemplate, errorMessage, ...statusRange(status), ...scope, limit: pageSize, offset: (page - 1) * pageSize };
-        const response = sourceKind === 'direct'
-          ? await api.getObservedServiceRequests(observedServiceId, params)
-          : await api.getAgentServiceRequests(agentId, serviceKey, params);
-        if (!active) return;
-        if (page > 1 && response.data.length === 0) {
-          update({ page: null });
-          return;
-        }
-        setResult({ rows: response.data, total: response.total, loading: false, error: null });
-      } catch (error) {
-        if (active) setResult({ rows: [], total: 0, loading: false, error: getErrorMessage(error) });
-      }
-    };
-    void load();
-    return () => { active = false; };
-  }, [sourceKind, agentId, serviceKey, observedServiceId, search, errorsOnly, traceId, method, pathTemplate, errorMessage, status, page, pageSize, scope, refreshKey, retryKey, update]);
+  const filters = JSON.stringify({ errorsOnly, search: search || undefined, traceId, method, pathTemplate, errorMessage, ...statusRange(status) });
+  const load = useCallback(async () => {
+    const params = { ...JSON.parse(filters), ...scope, limit: pageSize, offset: (page - 1) * pageSize };
+    const { data: rows, total } = await (sourceKind === 'direct'
+      ? api.getObservedServiceRequests(observedServiceId, params)
+      : api.getAgentServiceRequests(agentId, serviceKey, params));
+    return { rows, total, page, pageSize };
+  }, [sourceKind, agentId, serviceKey, observedServiceId, filters, page, pageSize, scope]);
+  const result = useHeldQuery(load, JSON.stringify([sourceKind, agentId, serviceKey, observedServiceId]), JSON.stringify([filters, range, selectedAt, page]), refreshKey);
+  // 기간이 좁아지거나 요청이 지워져 마지막 쪽을 넘었으면 첫 쪽으로 간다.
+  const pastEnd = !result.stale && page > 1 && result.data?.rows.length === 0;
+  useEffect(() => { if (pastEnd) update({ page: null }); }, [pastEnd, update]);
 
   // 필터 해제를 누르면 그 버튼이 사라진다. 포커스를 검색창으로 옮겨 다음 검색을 바로 이어 간다.
   const clear = () => {
@@ -110,24 +99,14 @@ function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter,
     : <AgentServiceRequestTrends agentId={source.agentId} serviceKey={source.serviceKey} refreshKey={refreshKey} range={range} window={window} incidents={incidents}
         selectedAt={selectedAt} onSelectBucket={(next) => update({ at: next === undefined ? null : String(next), page: null })} />;
   return <div className="space-y-section">
-    <div className="page-stack">
-      {trends}
-      {/* 차트에서 선택한 구간은 아래 세 블록 모두에 걸린다. 칩이 그 구간을 말하고, 지우면 전체 기간으로 돌아간다. */}
-      {selectedAt !== undefined && <div role="group" aria-label="선택한 구간" className="flex flex-wrap items-center gap-2 type-caption text-text">
-        <span className="inline-flex h-6 items-center gap-1 rounded-full surface-raised pl-2.5 pr-1 type-label-sm tabular-nums">
-          {formatDateTimeRange(selectedAt, selectedAt + bucketMins * 60_000)}
-          <button type="button" aria-label="구간 선택 해제" onClick={() => update({ at: null, page: null })}
-            className="inline-flex size-5 items-center justify-center rounded-full text-text-faint hover:bg-hover-fill hover:text-text"><X className="size-3" /></button>
-        </span>
-      </div>}
-    </div>
+    {trends}
 
     <ApiErrorGroupTable source={target} window={scope} series={window} bucketMins={bucketMins} refreshKey={refreshKey} onOpenTrace={setActiveTraceId} onShowAll={showAll} />
 
     <ApiEndpointTable source={target} window={scope} series={window} bucketMins={bucketMins} refreshKey={refreshKey} onOpenTrace={setActiveTraceId} onShowAll={showAll} />
 
     {/* 검색·필터는 그것이 거르는 "전체 요청" 제목 아래에 둔다 — 제목 위에 있으면 위의 Endpoint 표를 거르는 것처럼 읽혔다. */}
-    <ApiRequestResults headingRef={resultsRef} fillScreen={linked} pageSize={pageSize} toolbar={<>
+    <ApiRequestResults headingRef={resultsRef} fillScreen={linked} toolbar={<>
     <div className="flex flex-wrap items-center gap-3">
       {/* 눌림은 채움·안쪽 선과 아이콘(✓)으로 말한다. 빨간 글자만으로는 켜졌는지 갈리지 않았다(색만으로 전달). */}
       <Button variant="secondary" aria-pressed={errorsOnly}
@@ -143,7 +122,7 @@ function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter,
       </form>
     </div>
     {filtered && <div role="group" aria-label="적용한 요청 필터" className="flex flex-wrap items-center gap-2 type-caption text-text">
-      {selectedAt !== undefined && <span className="tabular-nums">구간: {formatDateTimeRange(selectedAt, selectedAt + bucketMins * 60_000)}</span>}
+      {selectedAt !== undefined && <span>선택한 구간의 요청만</span>}
       {pathTemplate && <span className="break-all font-mono">Endpoint: {method} {pathTemplate}</span>}
       {search && <span className="wrap-anywhere">경로: {search}</span>}
       {status && <span>상태 코드: {status}</span>}
@@ -152,10 +131,9 @@ function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter,
       {traceId && <span className="break-all">트레이스 ID: <span className="font-mono">{traceId}</span></span>}
       <Button variant="ghost" size="sm" onClick={clear}>필터 해제</Button>
     </div>}
-    </>} requests={result.rows} total={result.total} page={page} loading={result.loading} error={result.error}
-      filtered={filtered} emptyState={emptyState} period={`최근 ${range.slice(0, -1)}시간`} onClear={clear} onRetry={() => setRetryKey(key => key + 1)}
+    </>} result={result} page={page} filtered={filtered} emptyState={emptyState} period={`최근 ${range.slice(0, -1)}시간`} onClear={clear}
       onPageChange={value => update({ page: value === 1 ? null : String(value) })} onSelect={setActiveTraceId} />
-    {!result.loading && !result.error && !filtered && result.rows.length === 0 && !emptyState && <details className="group">
+    {result.data?.rows.length === 0 && !result.stale && !result.error && !filtered && !emptyState && <details className="group">
       <summary className={FOLD_SUMMARY}>수집 설정 안내<FoldChevron /></summary>
       <div className="mt-4 max-w-2xl space-y-heading">
         <p className="type-body text-text-muted">API 요청 목록에는 method와 HTTP 상태 코드가 있는 SERVER span만 표시합니다. 다른 span만 받으면 목록이 비어 있습니다.</p>

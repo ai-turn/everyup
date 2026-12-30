@@ -108,3 +108,26 @@ test('a late response for the previous filter does not replace the current list 
   await expect(page.getByText('late answer')).toHaveCount(0);
   await expect(page.locator('section').filter({ hasText: '24시간 합계' }).last()).not.toContainText('warn');
 });
+
+test('the search and the page stay in the address, and turning the page keeps the focus', async ({ page }) => {
+  await mockLogs(page, {});
+  await page.route(/\/observed-services\/logs-test\/logs\?/, async (route) => {
+    const offset = Number(new URL(route.request().url()).searchParams.get('offset') ?? 0);
+    await route.fulfill({ json: { success: true, data: { data: [{ ...log, message: `row ${offset}` }], total: 40 } } });
+  });
+  await page.goto(`./servers/${server.id}/logs/${service.id}?range=24h`);
+  const search = page.getByRole('textbox', { name: '로그 메시지 검색' });
+  await search.fill('timeout');
+  await search.press('Enter');
+  await expect(page).toHaveURL(/logQ=timeout/);
+  await expect(page.getByText('row 0', { exact: true })).toBeVisible();
+  const next = page.getByRole('button', { name: '다음', exact: true });
+  await next.press('Enter');
+  await expect(page.getByText('row 25', { exact: true })).toBeVisible();
+  // 마지막 쪽이라 버튼이 비활성이 되어도 포커스는 그 자리에 있다.
+  await expect(next).toBeDisabled();
+  await expect(next).toBeFocused();
+  await page.reload();
+  await expect(page.getByText('row 25', { exact: true })).toBeVisible();
+  await expect(search).toHaveValue('timeout');
+});

@@ -16,7 +16,7 @@ import {
 import { chartCardClass } from '../../../components/charts/chartTheme';
 import { useBreakpoint } from '../../../hooks/useMediaQuery';
 import { api, type LogEntry, type LogHistogramBucket, type LogLevel } from '../../../services/api';
-import { getErrorMessage } from '../../../utils/errors';
+import { staleClass, useHeldQuery } from '../../../hooks/useHeldQuery';
 import { TracePanel } from '../../traces/components/TracePanel';
 import { LogLine, LOG_DETAIL_INDENT, LOG_DETAIL_INDENT_DATED, LOG_LIST, LOG_ROW } from './LogLine';
 import { LogRangeControl } from '../logRangeControl';
@@ -94,13 +94,14 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
   window: [number, number];
   bucketMs: number;
   activeBucket: number | null;
-  onPick: (bucketStart: number) => void;
+  /** 이전 기간의 막대가 남아 있는 동안에는 없다. */
+  onPick?: (bucketStart: number) => void;
 }) {
   const theme = useChartTheme();
   const patterns = useId();
   const hovered = useRef<number | undefined>(undefined);
   const syncHovered = useCallback((t: number | undefined) => { hovered.current = t; }, []);
-  const pick = () => { if (hovered.current !== undefined) onPick(hovered.current); };
+  const pick = () => { if (hovered.current !== undefined) onPick?.(hovered.current); };
 
   // The server returns only buckets that had logs; an absent one is zero logs.
   const data = fillBuckets(
@@ -121,7 +122,7 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
       const step = e.key === 'ArrowRight' ? 1 : -1;
       setKbd((i) => i === null ? data.length - 1 : Math.min(data.length - 1, Math.max(0, i + step)));
     } else if (e.key === 'Enter') {
-      if (kbdBucket) onPick(kbdBucket.t); else pick();
+      if (kbdBucket) onPick?.(kbdBucket.t); else pick();
     } else if (e.key === 'Escape') {
       setKbd(null);
     }
@@ -338,12 +339,7 @@ function ServiceLogsPanel(props: Props) {
   const directServiceId = 'observedServiceId' in props ? props.observedServiceId : undefined;
   const agentId = 'agentId' in props ? props.agentId : undefined;
   const serviceKey = 'serviceKey' in props ? props.serviceKey : undefined;
-  const [logs, setLogs] = useState<LogEntry[]>([]);
   const [activeTraceId, setActiveTraceId] = useState<string | null>(null);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-  const [inputValue, setInputValue] = useState('');
   // Exact match on one structured attribute, set by clicking it on a row.
   const [attrFilter, setAttrFilter] = useState<{ key: string; value: string } | null>(null);
   // One recurring error, set by following it from the logs page (?pattern=).
@@ -351,118 +347,85 @@ function ServiceLogsPanel(props: Props) {
   const pattern = searchParams.get('pattern') ?? undefined;
   // 레벨도 주소에 둔다: 장애 화면이 오류 로그만 거른 목록을 연다(?level=error).
   const level = LOG_LEVELS.find(({ value }) => value === searchParams.get('level'))?.value ?? '';
-  const clearParam = (name: 'pattern' | 'traceId') => {
-    setSearchParams(params => { params.delete(name); return params; }, { replace: true });
-    setPage(1);
-  };
-  const [histogram, setHistogram] = useState<{ buckets: LogHistogramBucket[]; window: [number, number] }>({ buckets: [], window: [0, 1] });
+  // 검색어와 쪽도 주소에 둔다: 새로고침해도 남고 링크로 넘길 수 있다. API 요청 탭의 `q`·`page`와 한 주소를 나눠 쓰므로(앱·컨테이너 페이지) 이름을 가른다.
+  const search = searchParams.get('logQ') ?? '';
+  const requestedPage = Number(searchParams.get('logPage'));
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 1 ? requestedPage : 1;
+  // 조건을 바꾸면 쪽은 처음으로 돌아간다(changes가 쪽을 정하지 않으면).
+  const update = useCallback((changes: Record<string, string | null> = {}) => setSearchParams(params => {
+    for (const [name, value] of Object.entries({ logPage: null, ...changes })) {
+      if (value) params.set(name, value); else params.delete(name);
+    }
+    return params;
+  }, { replace: true }), [setSearchParams]);
+  // 검색창은 입력을 스스로 쥐고, 주소의 검색어가 바뀌면(필터 해제) 따라간다.
+  const [inputValue, setInputValue] = useState(search);
+  const [shownSearch, setShownSearch] = useState(search);
+  if (shownSearch !== search) { setShownSearch(search); setInputValue(search); }
   // A histogram bucket picked by click/Enter narrows the list to that slice.
   // Tied to the range it was picked in, so switching range drops it.
   const [picked, setPicked] = useState<{ from: number; range: GlobalTimeRange } | null>(null);
   const activeBucket = picked?.range === range ? picked.from : null;
   const bucketMs = RANGE_BUCKET[range].bucketMins * 60_000;
+  // 새로고침하면 꺼진다.
   const [live, setLive] = useState(false);
-  const [page, setPage] = useState(1);
-  // 조회 실패를 따로 둔다 — 실패 후 빈 목록이 '수집된 로그가 없습니다'로 읽혀 장애를 가렸다.
-  // stale = 실시간 갱신 실패: 이전 행은 남기되 최신이 아님을 표시한다.
-  const [loadError, setLoadError] = useState<{ message: string; stale: boolean } | null>(null);
-  const [histogramFailed, setHistogramFailed] = useState(false);
-
   // One filter set for the list and the histogram — built twice, traceId reached
   // only the list and the histogram counted every log.
-  const filters = {
+  const filters = JSON.stringify({
     level: level || undefined,
     search: search || undefined,
     attrKey: attrFilter?.key,
     attrValue: attrFilter?.value,
     traceId,
     fingerprint: pattern,
-  };
+  });
 
   const searchRef = useRef<HTMLInputElement>(null);
-  // 지금 화면의 조건. 먼저 보낸 조회가 늦게 오면 이전 조건의 결과이므로 버린다. 요청마다 버리지 않고 조건으로 견준다:
-  // 5초마다 다시 받는 실시간에서는 5초보다 느린 응답이 다음 요청에 밀려 끝내 보이지 않는다.
-  const volumeKey = JSON.stringify([directServiceId, agentId, serviceKey, level, search, attrFilter, range, traceId, pattern]);
-  const queryKey = JSON.stringify([volumeKey, page, activeBucket]);
-  const lastQuery = useRef<string | null>(null);
-  const lastVolume = useRef<string | null>(null);
-  const fetch = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true);
-    try {
-      const params = {
-        ...filters,
-        // A trace's logs are found by id, not by time — a trace older than the
-        // header range would otherwise come up empty.
-        from: traceId ? undefined : activeBucket === null ? rangeFrom(range) : new Date(activeBucket).toISOString(),
-        to: traceId || activeBucket === null ? undefined : new Date(activeBucket + bucketMs).toISOString(),
-        limit: PAGE_SIZE,
-        offset: (page - 1) * PAGE_SIZE,
-      };
-      const res = directServiceId
-        ? await api.getObservedServiceLogs(directServiceId, params)
-        : await api.getAgentServiceLogs(agentId!, serviceKey!, params);
-      if (lastQuery.current !== queryKey) return;
-      // The header range is a prop, so a narrower window can strand us past the
-      // last page; fall back to the first rather than showing an empty table.
-      if ((res?.data?.length ?? 0) === 0 && (res?.total ?? 0) > 0 && page > 1) {
-        setPage(1);
-        return;
-      }
-      setLogs(res?.data ?? []);
-      setTotal(res?.total ?? 0);
-      setLoadError(null);
-    } catch (err) {
-      if (lastQuery.current !== queryKey) return;
-      // 화면 안에 실패 상태를 그리므로 토스트는 쓰지 않는다. 조건·기간이 바뀐 조회가 실패하면
-      // 이전 행은 다른 조건의 결과라 비운다.
-      if (!silent) { setLogs([]); setTotal(0); }
-      setLoadError({ message: getErrorMessage(err), stale: silent });
-    } finally {
-      if (lastQuery.current === queryKey) setLoading(false);
-    }
-  }, [agentId, directServiceId, serviceKey, refreshKey, level, search, attrFilter, range, page, traceId, pattern, activeBucket]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // 머리말의 30초 갱신(refreshKey만 바뀜)은 조용히 다시 받는다. 뼈대로 바꾸면 펼친 행이 접히고 목록이 뛰었다.
-  // 조건·기간·쪽이 바뀐 조회만 뼈대를 보인다(이전 행은 다른 조건의 결과다).
-  useEffect(() => {
-    const silent = lastQuery.current === queryKey;
-    lastQuery.current = queryKey;
-    fetch(silent);
-  }, [fetch]); // eslint-disable-line react-hooks/exhaustive-deps
+  const subject = JSON.stringify([directServiceId, agentId, serviceKey]);
+  const loadLogs = useCallback(async () => {
+    const params = {
+      ...JSON.parse(filters),
+      // A trace's logs are found by id, not by time — a trace older than the
+      // header range would otherwise come up empty.
+      from: traceId ? undefined : activeBucket === null ? rangeFrom(range) : new Date(activeBucket).toISOString(),
+      to: traceId || activeBucket === null ? undefined : new Date(activeBucket + bucketMs).toISOString(),
+      limit: PAGE_SIZE,
+      offset: (page - 1) * PAGE_SIZE,
+    };
+    const res = directServiceId
+      ? await api.getObservedServiceLogs(directServiceId, params)
+      : await api.getAgentServiceLogs(agentId!, serviceKey!, params);
+    return { logs: res?.data ?? [], total: res?.total ?? 0, page };
+  }, [agentId, directServiceId, serviceKey, filters, traceId, range, page, activeBucket, bucketMs]);
+  const list = useHeldQuery(loadLogs, subject, JSON.stringify([filters, range, page, activeBucket]), refreshKey);
+  const { logs, total, page: shownPage } = list.data ?? { logs: [], total: 0, page: 1 };
+  // 이전 조건의 결과가 비었으면 남길 행이 없다. 새 조건도 비었다고 말하지 않게 뼈대를 둔다.
+  const loading = list.error === null && (!list.data || (list.stale && logs.length === 0));
+  // 기간이 좁아지거나 로그가 지워져 마지막 쪽을 넘었으면 첫 쪽으로 간다.
+  const pastEnd = !list.stale && page > 1 && list.data?.logs.length === 0;
+  useEffect(() => { if (pastEnd) update(); }, [pastEnd, update]);
 
   // Volume histogram — follows the header range and the view filters. One trace's
   // logs fall in a bar or two of a range-wide chart, so it is left out then.
-  const fetchHistogram = useCallback(() => {
-    const r = RANGE_BUCKET[range];
+  const loadVolume = useCallback(async () => {
+    const { hours, bucketMins } = RANGE_BUCKET[range];
     const to = Date.now();
-    const from = to - r.hours * 3600 * 1000;
-    if (traceId) {
-      setHistogram({ buckets: [], window: [from, to] });
-      return;
-    }
-    const params = { ...filters, from: new Date(from).toISOString(), bucketMins: r.bucketMins };
-    const request = directServiceId
+    const from = to - hours * 3600 * 1000;
+    const params = { ...JSON.parse(filters), from: new Date(from).toISOString(), bucketMins };
+    const buckets = traceId ? [] : await (directServiceId
       ? api.getObservedServiceLogHistogram(directServiceId, params)
-      : api.getAgentServiceLogHistogram(agentId!, serviceKey!, params);
-    request
-      .then((b) => { if (lastVolume.current !== volumeKey) return; setHistogram({ buckets: b ?? [], window: [from, to] }); setHistogramFailed(false); })
-      .catch(() => { if (lastVolume.current !== volumeKey) return; setHistogram({ buckets: [], window: [from, to] }); setHistogramFailed(true); });
-  }, [agentId, directServiceId, serviceKey, level, search, attrFilter, pattern, traceId, range, refreshKey]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    lastVolume.current = volumeKey;
-    fetchHistogram();
-  }, [fetchHistogram]); // eslint-disable-line react-hooks/exhaustive-deps
+      : api.getAgentServiceLogHistogram(agentId!, serviceKey!, params));
+    return { buckets: buckets ?? [], window: [from, to] as [number, number], bucketMs: bucketMins * 60_000 };
+  }, [agentId, directServiceId, serviceKey, filters, traceId, range]);
+  const volume = useHeldQuery<{ buckets: LogHistogramBucket[]; window: [number, number]; bucketMs: number }>(loadVolume, subject, JSON.stringify([filters, range]), refreshKey);
 
   // Live tail: 5s silent polling of both list and histogram.
+  const refreshList = list.refresh, refreshVolume = volume.refresh;
   useEffect(() => {
     if (!live) return;
-    const id = setInterval(() => {
-      fetch(true);
-      fetchHistogram();
-    }, 5_000);
+    const id = setInterval(() => { refreshList(); refreshVolume(); }, 5_000);
     return () => clearInterval(id);
-  }, [live, fetch, fetchHistogram]);
+  }, [live, refreshList, refreshVolume]);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const dated = hasDatedTimes(logs.map((log) => log.createdAt));
@@ -473,8 +436,8 @@ function ServiceLogsPanel(props: Props) {
   const hasConditions = !!(search || level || attrFilter || pattern || traceId || activeBucket !== null);
   // 필터 해제를 누르면 그 버튼이 사라진다. 포커스를 검색창으로 옮겨 다음 검색을 바로 이어 간다.
   const clearConditions = () => {
-    setSearch(''); setInputValue(''); setAttrFilter(null); setPicked(null); setPage(1);
-    if (pattern || traceId || level) setSearchParams(params => { ['pattern', 'traceId', 'level'].forEach(name => params.delete(name)); return params; }, { replace: true });
+    setInputValue(''); setAttrFilter(null); setPicked(null);
+    update({ logQ: null, pattern: null, traceId: null, level: null });
     searchRef.current?.focus();
   };
   // 칩을 눌러 필터 하나를 풀면 칩이 사라진다. 포커스를 검색창으로 옮긴다.
@@ -482,14 +445,10 @@ function ServiceLogsPanel(props: Props) {
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setSearch(inputValue);
-    setPage(1);
+    update({ logQ: inputValue });
   };
 
-  const pickLevel = (v: LogLevel | '') => {
-    setSearchParams(params => { if (v) params.set('level', v); else params.delete('level'); return params; }, { replace: true });
-    setPage(1);
-  };
+  const pickLevel = (v: LogLevel | '') => update({ level: v });
   return (
     <div className="space-y-heading">
       {/* Filters */}
@@ -516,7 +475,7 @@ function ServiceLogsPanel(props: Props) {
             aria-label="로그 메시지 검색"
             value={inputValue}
             onChange={e => setInputValue(e.target.value)}
-            onClear={() => { setSearch(''); setInputValue(''); setPage(1); }}
+            onClear={() => { setInputValue(''); update({ logQ: null }); }}
             // 휴대폰의 검색창은 레벨·실시간과 한 줄이라 약 110px이다. 예시 문구는 잘려 `예: connection r…`가 되었다.
             placeholder={wide ? '예: connection refused' : '메시지 검색'}
           />
@@ -529,7 +488,7 @@ function ServiceLogsPanel(props: Props) {
             variant="ghost"
             size="sm"
             className="max-w-full min-w-0 font-mono max-sm:order-last"
-            onClick={() => { setAttrFilter(null); setPage(1); afterChipRemoved(); }}
+            onClick={() => { setAttrFilter(null); update(); afterChipRemoved(); }}
           >
             <Truncate text={`${attrFilter.key}=${attrFilter.value}`} /><span className="sr-only"> 필터 해제</span>
             <X />
@@ -538,7 +497,7 @@ function ServiceLogsPanel(props: Props) {
 
         {/* Active pattern filter, set by following a recurring error from the logs page */}
         {pattern && (
-          <Button variant="ghost" size="sm" className="max-sm:order-last" onClick={() => { clearParam('pattern'); afterChipRemoved(); }}>
+          <Button variant="ghost" size="sm" className="max-sm:order-last" onClick={() => { update({ pattern: null }); afterChipRemoved(); }}>
             <span>선택한 패턴만</span><span className="sr-only"> 필터 해제</span>
             <X />
           </Button>
@@ -546,7 +505,7 @@ function ServiceLogsPanel(props: Props) {
 
         {/* Active trace filter, set by following a trace's logs link */}
         {traceId && (
-          <Button variant="ghost" size="sm" className="max-sm:order-last" onClick={() => { clearParam('traceId'); afterChipRemoved(); }}>
+          <Button variant="ghost" size="sm" className="max-sm:order-last" onClick={() => { update({ traceId: null }); afterChipRemoved(); }}>
             <span>트레이스 <span className="font-mono">{traceId.slice(0, 8)}</span>의 로그만</span><span className="sr-only"> 필터 해제</span>
             <X />
           </Button>
@@ -558,7 +517,7 @@ function ServiceLogsPanel(props: Props) {
             variant="ghost"
             size="sm"
             className="max-sm:order-last"
-            onClick={() => { setPicked(null); setPage(1); afterChipRemoved(); }}
+            onClick={() => { setPicked(null); update(); afterChipRemoved(); }}
           >
             <span className="tabular-nums">{formatDateTimeRange(activeBucket, activeBucket + bucketMs)}</span><span className="sr-only"> 구간 필터 해제</span>
             <X />
@@ -567,45 +526,48 @@ function ServiceLogsPanel(props: Props) {
 
         {/* Live tail: 5s silent polling while on. 눌림은 Button의 aria-pressed 모양(SELECTED_CELL)과 점의 모양(꽉 찬 원 / 점선 원)으로 말한다. 점 색만으로는 갈리지 않았다. */}
         {wide && onRangeChange && <TimeRangePicker value={range} onChange={onRangeChange} />}
-        <Button variant="secondary" className="max-sm:order-3" aria-pressed={live} onClick={() => { setLive(v => !v); setPage(1); }} title="5초마다 자동 갱신">
+        <Button variant="secondary" className="max-sm:order-3" aria-pressed={live} onClick={() => { setLive(v => !v); update(); }} title="5초마다 자동 갱신">
           <StatusShape tone={live ? 'healthy' : 'idle'} size={8} />
           실시간
         </Button>
       </div>
 
       {/* Volume histogram — stacked per-level counts over the header range */}
-      {histogramFailed && (
-        <LoadErrorBanner role="status" title="로그 발생량을 불러오지 못했습니다" retryLabel="로그 발생량 다시 불러오기" onRetry={fetchHistogram} />
+      {volume.error !== null && (
+        <LoadErrorBanner role="status" title={volume.data ? '최신 로그 발생량을 불러오지 못했습니다' : '로그 발생량을 불러오지 못했습니다'} message={volume.data ? '이전에 불러온 정보입니다.' : undefined} retryLabel="로그 발생량 다시 불러오기" onRetry={volume.retry} retrying={volume.retrying} />
       )}
       {/* 첫 로드: 차트 자리를 미리 둔다. 장애가 있으면 플롯 위 이름표 줄(22px)까지다. 휴대폰은 접힌 한 줄이라 두지 않는다. */}
-      {histogram.window[0] === 0 && !histogramFailed && !traceId && (
+      {!volume.data && volume.error === null && !traceId && (
         <div aria-hidden="true" className="max-sm:hidden"><ChartCard as="h2" title="로그 발생량" compactHeader><ChartSkeleton height={CHART_STRIP_HEIGHT + (props.incidents?.length ? 22 : 0)} /></ChartCard></div>
       )}
-      {histogram.buckets.length > 0 && (
-        <LogVolumeHistogram
-          incidents={props.incidents}
-          buckets={histogram.buckets}
-          window={histogram.window}
-          bucketMs={bucketMs}
-          activeBucket={activeBucket}
-          onPick={(from) => { setPicked({ from, range }); setPage(1); }}
-        />
+      {/* 합계의 기간, 막대 간격, 축은 지금 고른 기간이 아니라 받은 자료의 것이다. */}
+      {!traceId && volume.data && volume.data.buckets.length > 0 && (
+        <div aria-busy={volume.stale} className={staleClass(volume.stale)}>
+          <LogVolumeHistogram
+            incidents={props.incidents}
+            buckets={volume.data.buckets}
+            window={volume.data.window}
+            bucketMs={volume.data.bucketMs}
+            activeBucket={activeBucket}
+            onPick={volume.stale ? undefined : (from) => { setPicked({ from, range }); update(); }}
+          />
+        </div>
       )}
 
       {/* 개수·불러오는 중을 늘 있는 한 줄(role=status)이 말한다. 불러오는 동안에도 보여서 개수가 온 뒤 목록이 밀리지 않는다. 줄을 상태마다 새로 끼우면 화면 낭독기가 바뀐 결과를 읽지 않았다.
           빈 결과와 실패는 아래 빈 상태·배너가 말한다. */}
       <div className="space-y-label">
-        <p role="status" className={`type-caption tabular-nums text-text-faint ${loading || total > 0 ? '' : 'sr-only'}`}>
-          {loading
+        <p role="status" className={`type-caption tabular-nums text-text-faint ${loading || list.stale || total > 0 ? '' : 'sr-only'}`}>
+          {loading || (list.stale && list.error === null)
             ? '로그를 불러오는 중…'
             : total > 0
-              ? `${total.toLocaleString()}건 중 ${((page - 1) * PAGE_SIZE + 1).toLocaleString()}~${Math.min(page * PAGE_SIZE, total).toLocaleString()}`
+              ? `${total.toLocaleString()}건 중 ${((shownPage - 1) * PAGE_SIZE + 1).toLocaleString()}~${Math.min(shownPage * PAGE_SIZE, total).toLocaleString()}`
               : ''}
         </p>
 
         {/* Live refresh failed — keep the rows, say they are no longer current */}
-        {loadError?.stale && logs.length > 0 && (
-          <LoadErrorBanner role="status" title="최신 로그를 불러오지 못했습니다" message="아래는 이전 조회 결과입니다." onRetry={() => void fetch()} />
+        {list.error !== null && list.data && (
+          <LoadErrorBanner role="status" title="최신 로그를 불러오지 못했습니다" message="아래는 이전 조회 결과입니다." onRetry={list.retry} retrying={list.retrying} />
         )}
 
         {/* List */}
@@ -615,8 +577,8 @@ function ServiceLogsPanel(props: Props) {
               <Skeleton key={i} className="h-10 rounded-md" />
             ))}
           </div>
-        ) : logs.length === 0 && loadError ? (
-          <LoadErrorBanner title="로그를 불러오지 못했습니다" message={loadError.message} onRetry={() => void fetch()} />
+        ) : !list.data ? (
+          <LoadErrorBanner title="로그를 불러오지 못했습니다" message={list.error} onRetry={list.retry} retrying={list.retrying} />
         ) : logs.length === 0 && !hasConditions && props.emptyState ? (
           props.emptyState
         ) : logs.length === 0 ? (
@@ -626,14 +588,15 @@ function ServiceLogsPanel(props: Props) {
             action={hasConditions ? { label: '필터 해제', onClick: clearConditions } : undefined} />
         ) : (
           // 개요의 최근 로그와 같은 목록 틀이다(LogLine): 행 사이 선, 글자는 본문 정렬선에서 시작한다.
-          <div className={LOG_LIST}>
+          // 새 결과가 올 때까지 이전 행을 흐리게 남긴다. 뼈대로 바꾸면 화면이 짧아져 스크롤이 맨 위로 가고 쪽 버튼의 포커스가 사라졌다.
+          <div aria-busy={list.stale} className={`${LOG_LIST} ${staleClass(list.stale)}`}>
             {repeatLogs(logs).map(group => (
               <LogRow
                 key={group[0].id}
                 logs={group}
                 dated={dated}
                 onOpenTrace={setActiveTraceId}
-                onFilterAttribute={(key, value) => { setAttrFilter({ key, value }); setPage(1); }}
+                onFilterAttribute={(key, value) => { setAttrFilter({ key, value }); update(); }}
               />
             ))}
             {totalPages > 1 && (
@@ -642,7 +605,7 @@ function ServiceLogsPanel(props: Props) {
                 <Pagination
                   page={page}
                   totalPages={totalPages}
-                  onChange={p => { setPage(p); if (p > 1) setLive(false); }}
+                  onChange={p => { update({ logPage: p > 1 ? String(p) : null }); if (p > 1) setLive(false); }}
                   previousLabel="이전"
                   nextLabel="다음"
                 />
