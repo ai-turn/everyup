@@ -38,6 +38,9 @@ test('an outage makes its monitor the hero: no response, since when, a labelled 
   await card.getByRole('group', { name: '기간' }).getByRole('button', { name: '24시간' }).click();
   await expect(card.locator('[data-hero-value]')).toHaveText('응답 없음');
   expect(state.requests.slice(before).filter((request) => request.path === '/metrics/history')).toEqual([]);
+  // 고른 기간은 주소에 있어 새로고침해도 남는다.
+  await page.reload();
+  await expect(card.getByRole('button', { name: '24시간' })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('all healthy: the lowest 90-day monitor is the hero with its latest value and the period average', async ({ page }) => {

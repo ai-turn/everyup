@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
 import { CELL_SECONDARY, ContainerName, EmptyState, FilterChips, List, ListMore, ListRow, ListViewToggle, LoadErrorBanner, NoValue, ResourceCardHeader, ResourceTable, Section, Tooltip, Truncate } from '../../components/common';
 import { ResolvedMark, StatusShape } from '../../components/common/StatusShape';
+import { useKeptState } from '../../hooks/useKeptState';
 import { useListView } from '../../hooks/useListView';
 import { api, type AgentEvent, type AgentIncident, type AgentServiceFlat, type OtelServiceMetric } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
@@ -90,7 +91,7 @@ function SideState<T>({ value, error, label, failTitle, empty, onRetry, children
 
 /** 다섯 건을 먼저 보이고 나머지는 펼친다. */
 function Preview<T>({ rows, noun, children }: { rows: T[]; noun: string; children: (rows: T[]) => ReactNode }) {
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useKeptState(noun, false);
   return <>
     {children(all ? rows : rows.slice(0, HISTORY_PREVIEW))}
     {rows.length > HISTORY_PREVIEW && (

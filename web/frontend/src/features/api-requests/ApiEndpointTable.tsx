@@ -56,7 +56,7 @@ export function ApiEndpointTable({ source, window, series, bucketMins, refreshKe
   }, [agentId, serviceKey, observedServiceId, window, series, scope, bucketMins, refreshKey, retryKey]);
 
   const rows = result.data?.endpoints ?? [];
-  const rowsView = useOpenRows(rows, endpointKey, LIMIT);
+  const rowsView = useOpenRows(rows, endpointKey, LIMIT, 'endpoints');
   const tableRef = useRef<HTMLTableElement>(null);
   const span = useVisibleColumnCount(tableRef, 6, rows.length > 0);
   const total = result.data?.total ?? 0;

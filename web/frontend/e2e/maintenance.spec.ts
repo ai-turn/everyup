@@ -110,6 +110,9 @@ test('past windows are read-only and can be made again; weekly windows show the 
   await page.goto('./settings/maintenance');
   const tabs = page.getByRole('group', { name: '점검 구분' });
   await tabs.getByRole('button', { name: /^지난 점검/ }).click();
+  // 탭은 주소에 남아 새로고침해도 그대로다.
+  await expect(page).toHaveURL(/tab=past/);
+  await page.reload();
   const row = page.getByRole('row').filter({ hasText: '메일 릴레이 인증서 교체' });
   await row.getByRole('button', { name: /더보기/ }).click();
   await expect(page.getByRole('menuitem', { name: '수정' })).toHaveCount(0);

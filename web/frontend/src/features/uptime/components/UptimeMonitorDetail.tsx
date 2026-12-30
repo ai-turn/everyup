@@ -4,6 +4,7 @@ import { toast } from 'react-hot-toast';
 import { Link } from 'react-router-dom';
 import { Button, ButtonLink, ConfirmDialog, EmptyState, FOLD_ABOVE, HEAD_CELL, HIDE_BELOW, LoadErrorBanner, NowBlock, OverflowMenu, STATUS_GROUP, SegmentedControl, StatCard, StatusLight, Tooltip, Truncate, type GlobalTimeRange, type OverflowMenuItem, type StatusMark, type StatusTone } from '../../../components/common';
 import { useAutoRefresh } from '../../../hooks/useAutoRefresh';
+import { useKeptState } from '../../../hooks/useKeptState';
 import { useHeldToken } from '../../../hooks/useHeldToken';
 import { api, type Acknowledgement, type AlertRule, type MonitorMaintenance, type TimelineIncident, type UptimeMonitor, type UptimeMonitorInput, type UptimeMonitorMetric } from '../../../services/api';
 import { getErrorMessage } from '../../../utils/errors';
@@ -97,7 +98,7 @@ function OutageHistory({ rows, current, selectedDate, filter, onFilterChange: se
   ackCell: (incident: TimelineIncident) => ReactNode;
 }) {
   const headingId = useId();
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useKeptState('history', false);
   const visible = (rows ?? []).filter((row) => (filter === 'all' || row.kind === filter)
     && (!selectedDate || onDate(row, selectedDate)));
   const shown = expanded ? visible : visible.slice(0, HISTORY_ROWS);

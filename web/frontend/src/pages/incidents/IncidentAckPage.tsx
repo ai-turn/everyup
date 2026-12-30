@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { CircleAlert, LoaderCircle } from 'lucide-react';
-import { ButtonLink, DetailMeta, EmptyState, LoadErrorBanner, PageHeader, StatusLight, withRange, type GlobalTimeRange } from '../../components/common';
+import { ButtonLink, DetailMeta, EmptyState, LoadErrorBanner, PageHeader, StatusLight, parseTimeRange, withRange, type GlobalTimeRange } from '../../components/common';
 import { STATUS_TEXT } from '../../components/common/statusTone';
 import { serverPath } from '../../features/servers/serverPaths';
 import { IncidentCompareRow } from '../../features/incidents/IncidentCompareRow';
@@ -20,6 +20,7 @@ import { InfraTrends } from '../../features/infrastructure/components/InfraTrend
 import { MonitorResponseTimeChart } from '../../features/uptime/components/MonitorResponseTimeChart';
 import { useInfraMetrics } from '../../hooks/useInfra';
 import { useBreadcrumb } from '../../contexts/BreadcrumbContext';
+import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
 import { api, type IncidentView } from '../../services/api';
 import { TracePanel, type TraceTarget } from '../../features/traces/components/TracePanel';
 import { ApiError, getErrorMessage } from '../../utils/errors';
@@ -57,8 +58,10 @@ function IncidentAckView({ id, ack }: { id: string; ack: boolean }) {
   const request = useRef<{ attempt: number; result: ReturnType<typeof fetchIncident> }>(null);
   const [actionHost, setActionHost] = useState<HTMLSpanElement | null>(null);
   const [openedAt] = useState(Date.now);
-  // null = 장애가 시작한 때부터 지금까지 들어가는 가장 짧은 기간
-  const [range, setRange] = useState<GlobalTimeRange | null>(null);
+  // 고른 기간은 주소에 둔다. 없으면 장애가 시작한 때부터 지금까지 들어가는 가장 짧은 기간이다.
+  const [params, setParams] = useLiveSearchParams();
+  const range = parseTimeRange(params.get('range'));
+  const setRange = (next: GlobalTimeRange) => setParams((current) => { current.set('range', next); return current; });
   // 알림 섹션의 화면이다(navSections의 aliases): 경로는 `알림 / 장애`, 사이드바는 알림을 고른다.
   useBreadcrumb([{ label: '장애' }]);
 

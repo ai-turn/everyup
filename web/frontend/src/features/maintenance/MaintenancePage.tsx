@@ -34,7 +34,9 @@ export function MaintenancePage() {
   const [targets, setTargets] = useState<Targets>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [tab, setTab] = useState<Tab>('current');
+  // 고른 탭은 주소에 둔다: 새로고침과 뒤로 가기에서 보던 탭이 남는다.
+  const tab: Tab = params.get('tab') === 'past' ? 'past' : 'current';
+  const setTab = useCallback((next: Tab) => setParams((current) => { if (next === 'past') current.set('tab', next); else current.delete('tab'); return current; }), [setParams]);
   const [dialog, setDialog] = useState<DialogState>(null);
   const [deleting, setDeleting] = useState<MaintenanceWindow | null>(null);
   const [processing, setProcessing] = useState(false);
@@ -90,7 +92,7 @@ export function MaintenancePage() {
     // 창을 먼저 닫고 알린다. 목록을 다시 받는 동안 창이 열려 있으면 결과가 창 안에 떴다가 바로 닫혔다.
     // 저장한 점검은 언제나 진행 중이거나 예정이다(끝난 시간으로는 저장되지 않는다). 지난 탭에서 만들어도 보이게 그 탭으로 간다.
     setDialog(null);
-    setTab('current');
+    if (tab !== 'current') setTab('current');
     toast.success(dialog?.editing ? '점검을 저장했습니다' : '점검을 추가했습니다');
     await load();
   };
