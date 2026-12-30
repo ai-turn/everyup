@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useBreakpoint } from '../../hooks/useMediaQuery';
 import { ControlDefaultsContext } from './controlSize';
@@ -34,6 +34,8 @@ const COMPACT_CONTROLS = { size: 'sm' } as const;
 export function DetailMeta({ status, connection, fields = [], collapseOnMobile = false, collapseLabel = '정보', collapsed = false, inlineSummary = false, oneLine = false }: DetailMetaProps) {
   // 조작 크기(터치 44px)는 화면 폭으로 고른다. 2열 배치는 놓인 자리의 폭(@container)으로 고른다: 머리말 오른쪽 칸(aside)이 폭을 나눠 쓴다.
   const narrow = !useBreakpoint('sm');
+  const [open, setOpen] = useState(false);
+  const contentId = useId();
   const fieldList = fields.length > 0 ? (
     // 읽기 전용 행은 32px이다. 조작이 든 행은 조작 높이(넓은 화면 sm 32px, 터치 화면 44px)가 행을 정한다. 모든 행을 40/44px로 두면
     // 속성 6개가 264px를 차지해 390px에서 탭 본문이 첫 화면 밖으로 밀렸다(2026-12-18 점검 M).
@@ -53,28 +55,34 @@ export function DetailMeta({ status, connection, fields = [], collapseOnMobile =
     </div>
     </ControlDefaultsContext.Provider>
   ) : null;
-  const fieldsContent = fieldList && (collapsed || (collapseOnMobile && narrow) ? (
-        // 접힌 속성은 요약 줄의 높이(32px)가 이미 상태 줄과 띄운다. 거기에 8px을 더하면 상태 줄 → 요약 → 본문 간격이 비슷해져
-        // 요약 줄이 어느 쪽에 속하는지 읽히지 않았다.
-        <details className={`group ${inlineSummary || oneLine ? 'min-w-0 max-w-full open:basis-full' : status && collapsed ? '-mt-label' : ''}`}>
-          <summary className={`${FOLD_SUMMARY} max-w-full ${inlineSummary || oneLine ? 'sm:min-h-5 type-caption text-text-muted' : ''}`}>
+  const inline = inlineSummary || oneLine;
+  const folds = collapsed || (collapseOnMobile && narrow);
+  // `<details>`가 아니라 버튼과 내용으로 나눈다: 한 줄 머리말에서 details는 펼치면 통째로 다음 줄로 내려가, 누른 버튼이 줄 맨 앞으로 옮겨 갔다.
+  // 버튼은 제자리에 남고 내용만 아래에서 한 줄 전체를 쓴다.
+  const fieldsContent = fieldList && (folds ? <>
+        <div className="max-w-full min-w-0">
+          <button type="button" aria-expanded={open} aria-controls={contentId} onClick={() => setOpen(!open)}
+            className={`${FOLD_SUMMARY} max-w-[calc(100%+1rem)] ${inline ? 'sm:min-h-5 type-caption text-text-muted' : ''}`}>
             <span className="shrink-0">{collapseLabel}</span>
             {/* 접힌 동안만 속성 이름을 적는다. 펼치면 바로 아래 라벨이 같은 말을 한다. 한 줄을 넘으면 자른다. */}
-            {collapsed && !inlineSummary && !oneLine && <span className="min-w-0 truncate type-caption text-text-muted group-open:hidden"><span className="sr-only">: </span>{fields.map(field => field.label).join(', ')}</span>}
-            <FoldChevron />
-          </summary>
+            {collapsed && !inline && !open && <span className="min-w-0 truncate type-caption text-text-muted"><span className="sr-only">: </span>{fields.map(field => field.label).join(', ')}</span>}
+            <FoldChevron open={open} />
+          </button>
+        </div>
+        <div id={contentId} hidden={!open} className="min-w-0 basis-full">
           {oneLine && connection}
           {fieldList}
-        </details>
-      ) : fieldList);
+        </div>
+      </> : fieldList);
   if (oneLine) return <div className={STATUS_LINE}>{status}{fieldsContent}</div>;
   return (
     <div className="space-y-label">
       {status && <div className="flex min-h-5 flex-wrap items-center gap-x-3 gap-y-2 type-caption text-text-muted">{status}</div>}
       {inlineSummary
         ? <div className="flex flex-wrap items-center gap-x-4">{connection}{fieldsContent}</div>
-        : <>{connection}{fieldsContent}</>}
-
+        // 접힌 속성은 요약 줄의 높이(32px)가 이미 상태 줄과 띄운다. 거기에 8px을 더하면 상태 줄 → 요약 → 본문 간격이 비슷해져
+        // 요약 줄이 어느 쪽에 속하는지 읽히지 않았다.
+        : <>{connection}{fieldsContent && folds ? <div className={status && collapsed ? '-mt-label' : ''}>{fieldsContent}</div> : fieldsContent}</>}
     </div>
   );
 }
@@ -84,15 +92,15 @@ export function DetailMeta({ status, connection, fields = [], collapseOnMobile =
  * 잘리는 곳은 글자보다 4px 바깥이라 포커스 링은 남는다.
  */
 const STATUS_LINE = '-ml-3.5 flex min-h-5 min-w-0 flex-wrap items-center gap-x-3.5 gap-y-2 type-caption text-text-muted [clip-path:inset(-4px_-4px_-4px_9px)] *:pl-3.5';
-/** 앞 묶음과 세로선으로 나뉘는 묶음. 조작 묶음(일시정지)에는 주지 않는다. */
+/** 앞 묶음과 세로선으로 나뉘는 묶음. 조작 묶음(알림 켜기)에는 주지 않는다. */
 export const STATUS_GROUP = 'max-w-full min-w-0 border-l border-border';
 
 /**
- * 접고 펴는 줄(`<details>`의 summary): 13/500 한 줄 + 오른쪽 꺾쇠, hover 채움. 브라우저 기본 ▼ 표지는 쓰지 않는다.
- * DetailMeta와 API 제외 경로처럼 상세 안의 접힘이 같은 모양이다. 꺾쇠는 `group`이 붙은 details에서 돈다.
+ * 접고 펴는 줄(`<details>`의 summary, DetailMeta의 버튼): 13/500 한 줄 + 오른쪽 꺾쇠, hover 채움. 브라우저 기본 ▼ 표지는 쓰지 않는다.
+ * DetailMeta와 API 제외 경로처럼 상세 안의 접힘이 같은 모양이다. 꺾쇠는 `group`이 붙은 details에서 돌고, 버튼은 `open`을 넘긴다.
  */
 export const FOLD_SUMMARY = '-mx-2 flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 rounded-md px-2 type-label text-text transition-colors hover:bg-hover-fill active:bg-press-fill sm:min-h-8 [&::-webkit-details-marker]:hidden';
 
-export function FoldChevron() {
-  return <ChevronDown className="shrink-0 text-text-faint transition-transform group-open:rotate-180 motion-reduce:transition-none" />;
+export function FoldChevron({ open = false }: { open?: boolean }) {
+  return <ChevronDown className={`shrink-0 text-text-faint transition-transform group-open:rotate-180 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />;
 }

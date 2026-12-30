@@ -6,7 +6,7 @@ import type { UptimeMonitor } from '../../../services/api';
 import { formatDuration, formatFullDateTime } from '../../../utils/incidentFormat';
 import { tableRowLinkHandlers } from '../../../utils/tableRowLink';
 import { CELL_SECONDARY, HEAD_CELL, HEAD_CELL_END, STACKED_HEAD } from '../../../components/common/tableColumns';
-import { checkHistoryNote, ongoingOutage, uptimeState } from '../uptimeState';
+import { checkHistoryNote, ongoingOutage } from '../uptimeState';
 import { formatUptimePair, latencyText, monitorAddress as address, uptimeText } from '../monitorKind';
 import { RecentUptimeChecks } from './RecentUptimeChecks';
 import { UptimeMonitorStatusBadge } from './UptimeMonitorStatusBadge';
@@ -15,6 +15,7 @@ import { Pause, Play } from 'lucide-react';
 
 interface Props {
   view: 'grid' | 'card';
+  /** 그릴 순서대로 받는다. */
   monitors: UptimeMonitor[];
   error: boolean;
   returnTo: string;
@@ -26,8 +27,6 @@ interface Props {
   selected: ReadonlySet<string>;
   onSelect: (ids: string[], checked: boolean) => void;
 }
-
-const stateOrder = { down: 0, waiting: 1, maintenance: 2, up: 3, paused: 4 } as const;
 
 function MonitorStatus({ monitor, error }: { monitor: UptimeMonitor; error: boolean }) {
   const incident = ongoingOutage(monitor, error);
@@ -66,7 +65,7 @@ export function UptimeTargets(props: Props) {
   const { view, error, returnTo, hrefFor } = props;
   // 읽기 전용 계정에게는 행의 일시정지·재개와 카드 선택을 두지 않는다(DESIGN.md §4.11). 눌러도 서버가 막는 조작이 켜져 보였다.
   const isAdmin = useIsAdmin();
-  const targets = [...props.monitors].sort((a, b) => stateOrder[uptimeState(a)] - stateOrder[uptimeState(b)]);
+  const targets = props.monitors;
   // 선택은 카드와 표 두 보기가 같다(일괄 일시정지·재개·삭제). 표가 기본 보기인데 선택이 카드에만 있어 일괄 작업이 숨어 있었다.
   const checkbox = (monitor: UptimeMonitor) => (
     <input type="checkbox" aria-label={`${monitor.name} 선택`} checked={props.selected.has(monitor.id)}

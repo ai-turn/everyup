@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { AlertRule } from '../../services/api';
-import { alertRuleNewPath, alertRulesPath, alertTargetInitial, alertTargetPath, coversOutage, matchesAlertTarget, parseAlertTarget, thresholdRules, type AlertTarget } from './alertTarget';
+import { alertRuleNewPath, alertRulesPath, alertTargetInitial, alertTargetPath, coversOutage, matchesAlertTarget, parseAlertTarget, ruleAppliesTo, thresholdRules, type AlertTarget } from './alertTarget';
 import type { TargetNames } from './ruleDisplay';
 
 const targets: AlertTarget[] = [
   { kind: 'direct', serviceId: 'svc 1' },
   { kind: 'agent', agentId: 'a1', serviceKey: 'web/api' },
   { kind: 'infrastructure', resourceId: 'res-1' },
+  { kind: 'monitor', serviceId: 'svc 1' },
 ];
 
 const query = (path: string) => new URLSearchParams(path.split('?')[1]);
@@ -54,6 +55,33 @@ describe('matchesAlertTarget', () => {
     const target = targets[1];
     expect(matchesAlertTarget(rule({ agentId: 'a1', serviceKey: 'web/api' }), target)).toBe(true);
     expect(matchesAlertTarget(rule({ agentId: 'a2', serviceKey: 'web/api' }), target)).toBe(false);
+  });
+});
+
+// 백엔드의 규칙 조회(repository_alert_rule.go)와 같은 범위인지 유형마다 본다.
+describe('ruleAppliesTo', () => {
+  const rule = (patch: Partial<AlertRule>) => patch as AlertRule;
+  const kinds = (row: AlertRule) => targets.filter((target) => ruleAppliesTo(row, target)).map((target) => target.kind);
+
+  it('counts rules on every target where the backend judges them', () => {
+    expect(kinds(rule({ type: 'service', metric: 'http_status' }))).toEqual(['agent', 'monitor']);
+    expect(kinds(rule({ type: 'service', metric: 'container_down' }))).toEqual(['agent']);
+    expect(kinds(rule({ type: 'service', metric: 'cert_days_left' }))).toEqual(['monitor']);
+    expect(kinds(rule({ type: 'log', metric: 'log_level' }))).toEqual(['direct', 'agent']);
+    expect(kinds(rule({ type: 'log', metric: 'api_status_code' }))).toEqual(['direct', 'agent']);
+    expect(kinds(rule({ type: 'service', metric: 'otel_metric' }))).toEqual(['direct', 'agent']);
+    expect(kinds(rule({ type: 'resource', metric: 'cpu' }))).toEqual(['infrastructure']);
+    expect(kinds(rule({ type: 'request', metric: 'error_rate' }))).toEqual([]);
+    expect(kinds(rule({ type: 'resource', metric: 'cpu', isSystem: true }))).toEqual([]);
+  });
+
+  it('includes rules on the whole Docker server for its containers, but not rules on another target', () => {
+    const container = targets[1];
+    expect(ruleAppliesTo(rule({ type: 'log', metric: 'log_level', agentId: 'a1' }), container)).toBe(true);
+    expect(ruleAppliesTo(rule({ type: 'request', metric: 'error_rate', agentId: 'a1' }), container)).toBe(true);
+    expect(ruleAppliesTo(rule({ type: 'resource', metric: 'cpu', agentId: 'a1' }), container)).toBe(false);
+    expect(ruleAppliesTo(rule({ type: 'log', metric: 'log_level', agentId: 'a2' }), container)).toBe(false);
+    expect(ruleAppliesTo(rule({ type: 'service', metric: 'http_status', serviceId: 'other' }), targets[3])).toBe(false);
   });
 });
 

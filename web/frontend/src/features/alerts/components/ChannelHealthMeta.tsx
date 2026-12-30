@@ -2,8 +2,8 @@ import { Link } from 'react-router-dom';
 import { channelAlertsPath } from '../alertPaths';
 import { Tooltip } from '../../../components/common/Tooltip';
 import { formatAgo } from '../../../utils/incidentFormat';
-import { StatusLight } from '../../../components/common';
-import type { NotificationChannelHealth } from '../../../services/api';
+import { LoadErrorBanner, StatusLight } from '../../../components/common';
+import type { AlertsData, ChannelHealth } from '../useAlertsData';
 import { CircleCheck, Clock, ListChecks } from 'lucide-react';
 
 /** 저장된 채널의 `테스트` 결과. 테스트는 이력에 남지 않으므로 이 화면에 있는 동안 채널 행에 남긴다(A-12). */
@@ -20,14 +20,25 @@ export function ChannelTestResult({ result }: { result?: ChannelTestOutcome }) {
   );
 }
 
+/** 알림 채널 탭의 조회 실패. 채널과 발송 현황은 함께 다시 부르므로 안내도 하나다. */
+export function ChannelsLoadError({ data: { channels, health, reloadChannels } }: { data: AlertsData }) {
+  const error = channels.error ?? health.error;
+  if (!error) return null;
+  return <LoadErrorBanner title={`${channels.error ? '알림 채널' : '채널별 발송 현황'}을 불러오지 못했습니다`} message={error}
+    onRetry={reloadChannels} retrying={channels.pending || health.pending} />;
+}
+
 interface Props {
   channelId: string;
-  health?: NotificationChannelHealth;
+  /** 모든 채널의 발송 현황. 받지 못했으면 undefined다. */
+  health: ChannelHealth | undefined;
   compact?: boolean;
 }
 
-export function ChannelHealthMeta({ channelId, health, compact = false }: Props) {
-
+export function ChannelHealthMeta({ channelId, health: all, compact = false }: Props) {
+  // 모르는 것을 `발송 이력 없음`, `규칙 0개`라고 하지 않는다.
+  if (!all) return <p className="type-control text-text-muted">발송 현황 확인 불가</p>;
+  const health = all[channelId];
   const sent = health?.successCount ?? 0;
   const failed = health?.failedCount ?? 0;
   const total = sent + failed;

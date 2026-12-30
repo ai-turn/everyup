@@ -32,6 +32,20 @@ test('summary counts filter the list by state and keep it in the URL', async ({ 
   await expect(page).not.toHaveURL(/status=/);
 });
 
+// 일시정지한 모니터가 맨 아래로 내려가면 같은 자리를 다시 눌렀을 때 다른 모니터가 멈췄다.
+test('a paused monitor stays in its row and in the filter until the filter changes', async ({ page }) => {
+  await threeMonitors(page);
+  await page.goto('./servers/server-1/uptime?status=down');
+  const chip = (name: RegExp) => page.getByRole('group', { name: '상태 필터' }).getByRole('button', { name });
+  await page.getByRole('button', { name: 'Down API 일시정지' }).click();
+  await expect(page.getByText('Down API 모니터를 일시정지했습니다')).toBeVisible();
+  await expect(chip(/장애/)).toHaveText(/0$/);
+  await expect(rowNames(page)).toHaveText(['Down API']);
+  await expect(page.getByRole('button', { name: 'Down API 재개' })).toBeEnabled();
+  await chip(/장애/).click();
+  await expect(rowNames(page)).toHaveText(['Up API', 'Down API', 'Paused API']);
+});
+
 test('bulk pause only touches selected active monitors', async ({ page }) => {
   const state = await threeMonitors(page);
   await page.goto('./servers/server-1/uptime?view=card');

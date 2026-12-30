@@ -6,7 +6,7 @@ const kpiLabels = (page: Page) => page.getByRole('region', { name: /^(업타임|
 test('a Docker service shows how it is connected and where to change it', async ({ page }) => {
   await page.goto('./servers/agent_demo_01/containers/shop%3Aapi');
   // 제목 아래 한 줄이 방식을 말하고, 연결 줄은 접힌 컨테이너 정보 안에 있다.
-  await page.locator('summary', { hasText: '컨테이너 정보' }).click();
+  await page.getByRole('button', { name: '컨테이너 정보' }).click();
   // 서버 이름은 크럼에 있으므로 연결 줄의 세부는 Docker Collector가 모으는 데이터 유형이다(ADR 0012).
   await expect(page.getByRole('navigation', { name: '현재 위치' })).toHaveText(/^서버.*prod-server.*api$/);
   const connection = page.locator('[data-connection="docker"]:visible');

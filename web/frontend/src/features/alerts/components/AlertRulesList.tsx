@@ -19,7 +19,7 @@ export type SortDir = 'asc' | 'desc';
 
 /** 행마다 붙는 켜기·수정·삭제. 표와 카드가 같은 동작을 쓴다. */
 export interface RuleRowActions {
-  onToggle: (id: string) => void;
+  onToggle: (rule: AlertRule) => void;
   togglingIds: Set<string>;
   onEdit: (rule: AlertRule) => void;
   onDelete: (id: string) => void;
@@ -64,7 +64,7 @@ export function RuleFiring({ rule, inline = false }: { rule: AlertRule; inline?:
 function RuleToggle({ rule, actions }: { rule: AlertRule; actions: RuleRowActions }) {
   return <ViewerLock><Toggle
     checked={rule.isEnabled}
-    onChange={() => actions.onToggle(rule.id)}
+    onChange={() => actions.onToggle(rule)}
     busy={actions.togglingIds.has(rule.id)}
     title={rule.isEnabled ? '끄기' : '켜기'}
     ariaLabel={rule.name}

@@ -37,6 +37,36 @@ test.describe('summaries are filter chips whose counts follow the other filters'
     await expect(page.getByRole('table', { name: '알림 규칙 표' }).locator('tbody tr')).toHaveCount(count);
   });
 
+  // 끈 규칙이 바로 아래로 내려가면 같은 자리를 다시 눌렀을 때 다른 규칙이 꺼졌다.
+  test('alert rules: a switched rule stays put, and each tab keeps its own conditions in the URL', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('./alerts?tab=rules');
+    const rows = page.getByRole('table', { name: '알림 규칙 표' }).locator('tbody tr');
+    const firing = chips(page).getByRole('button', { name: /^발동 중/ });
+    const count = Number((await firing.textContent())!.match(/(\d+)$/)![1]);
+    await firing.click();
+    await expect(rows).toHaveCount(count);
+    const toggle = rows.first().getByRole('switch');
+    const name = (await toggle.getAttribute('aria-label'))!;
+    await toggle.click();
+    await expect(page.getByRole('status').filter({ hasText: `${name} 규칙을 껐습니다` })).toBeAttached();
+    await expect(firing).toHaveText(new RegExp(`${count - 1}$`));
+    await expect(rows).toHaveCount(count);
+    await toggle.click();
+    await expect(page.getByRole('status').filter({ hasText: `${name} 규칙을 켰습니다` })).toBeAttached();
+    await expect(rows.first().getByRole('switch', { name, exact: true })).toHaveAttribute('aria-checked', 'true');
+
+    await page.getByRole('tab', { name: /^발송 이력/ }).click();
+    await expect(page).not.toHaveURL(/status=/);
+    await page.getByRole('combobox', { name: '기간', exact: true }).click();
+    await page.getByRole('option', { name: '최근 30일', exact: true }).click();
+    await page.reload();
+    await expect(page.getByRole('combobox', { name: '기간', exact: true })).toHaveText('최근 30일');
+    await page.goBack();
+    await expect(page).toHaveURL(/tab=rules&status=firing/);
+    await expect(firing).toHaveAttribute('aria-pressed', 'true');
+  });
+
   test('notification history: status chips count the filtered history', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('./alerts?tab=history');

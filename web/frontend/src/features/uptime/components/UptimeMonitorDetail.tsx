@@ -196,10 +196,10 @@ function checkMethod(monitor: UptimeMonitor): string {
   ).filter(Boolean).join(' · ');
 }
 
-// 일시정지/재개 — 상태에 따라 아이콘·라벨이 바뀐다. 상태 바로 옆에 둔다(DESIGN.md §4.1, 상태 전환은 meta 줄).
+// 일시정지/재개. 제목 줄의 오른쪽 조작이라 상태 줄의 길이가 바뀌어도 제자리이고, 두 글자의 폭이 같아 다시 누르면 되돌아간다(DESIGN.md §4.1).
 function ActiveToggleButton({ active, disabled, loading, onClick }: { active: boolean; disabled: boolean; loading: boolean; onClick: () => void }) {
   return (
-    <Button size="sm" variant="ghost" disabled={disabled} loading={loading} onClick={onClick}>
+    <Button collapseLabel variant="secondary" data-active-toggle="" className="sm:min-w-24" disabled={disabled} loading={loading} onClick={onClick}>
       {active ? <Pause /> : <Play />}
       {active ? '일시정지' : '재개'}
     </Button>
@@ -309,6 +309,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
     try {
       const latest = await readLatest(() => api.getUptimeMonitor(monitor.id), monitor.isActive ? '일시정지' : '재개').catch(goneThenRethrow);
       await api.updateUptimeMonitor(latest.id, monitorInput(latest, { isActive: !monitor.isActive }));
+      toast.success(`${monitor.name} 모니터를 ${monitor.isActive ? '일시정지' : '재개'}했습니다`);
       await load();
       await onChanged?.();
     } catch (actionError) {
@@ -372,7 +373,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
         title={monitor.name}
         crumbs={crumbs}
         back={back}
-        // 제목 아래 한 줄: 상태 | 주소 | 방식과 수정 | 최근 체크, 그리고 조작(일시정지, 알림 켜기). 진행 중 장애의 내용은 아래 장애 카드에만 있다.
+        // 제목 아래 한 줄: 상태 | 주소 | 방식과 수정 | 최근 체크, 그리고 알림 켜기. 진행 중 장애의 내용은 아래 장애 카드에만 있다.
         status={<>
           <span className={`${STATUS_GROUP} inline-flex flex-wrap items-center gap-x-3 gap-y-1`}>
             {errors.monitor ? <StatusLight tone="idle" label="확인 불가" /> : <UptimeMonitorStatusBadge monitor={monitor} header />}
@@ -386,15 +387,13 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
           <span className={`${STATUS_GROUP} inline-flex flex-wrap items-center gap-x-3 empty:hidden`}>
             <UptimeLatestCheck monitor={monitor} metrics={metrics} resultHidden={outage !== undefined && monitor.status === 'unhealthy'} />
           </span>
-          <span className="inline-flex flex-wrap items-center gap-x-2">
-            <span className="inline-flex"><ViewerLock><ActiveToggleButton active={monitor.isActive} disabled={actionsDisabled} loading={processing} onClick={() => void toggleActive()} /></ViewerLock></span>
-            {monitor.isActive && <span className="inline-flex empty:hidden"><OutageAlertOff key={monitor.id} monitor={monitor} initialRules={alertRules ?? null} /></span>}
-          </span>
+          {monitor.isActive && <span className="inline-flex empty:hidden"><OutageAlertOff key={monitor.id} monitor={monitor} initialRules={alertRules ?? null} /></span>}
         </>}
         // 확인할 장애가 있으면 확인 처리가 먼저다. 옮기기와 삭제는 더보기다(DESIGN.md §4.13).
         actions={<>
           {outage?.id !== undefined && !ackOf(outage) && <span ref={setAckActionHost} className="contents" />}
-          <ButtonLink collapseLabel variant="secondary" to={alertRulesPath({ kind: 'direct', serviceId: monitor.id })}>
+          <ViewerLock><ActiveToggleButton active={monitor.isActive} disabled={actionsDisabled} loading={processing} onClick={() => void toggleActive()} /></ViewerLock>
+          <ButtonLink collapseLabel variant="secondary" to={alertRulesPath({ kind: 'monitor', serviceId: monitor.id })}>
             <Bell />알림 규칙
           </ButtonLink>
           <OverflowMenu items={[
