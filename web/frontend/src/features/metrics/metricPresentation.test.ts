@@ -102,4 +102,7 @@ describe('summary headline counts only metrics that have a threshold', () => {
   it('undecided metrics never read as all clear', () => {
     expect(summaryHeadline({ count: 3, breached: 0, unset: 0, unknown: 1 }).tone).toBe('neutral');
   });
+  it('failed thresholds never read as nothing over', () => {
+    expect(summaryHeadline({ count: 3, breached: 0, unset: 0, unknown: 3, rulesFailed: true })).toEqual({ text: '기준 초과 여부 확인 불가', tone: 'neutral' });
+  });
 });

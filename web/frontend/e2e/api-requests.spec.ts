@@ -406,10 +406,36 @@ test('the last-ten-minutes strip judges the last ten minutes and the chart bucke
     await expect.poll(() => query().get('from')).toBe(new Date(BUCKET_START).toISOString());
     expect(Date.parse(query().get('seriesTo')!) - Date.parse(query().get('seriesFrom')!)).toBe(6 * 3_600_000);
   }
-  await expect(page.getByRole('group', { name: '선택한 구간' })).toBeVisible();
+  // 고른 구간의 요약이 기간 요약의 자리를 대신한다.
+  await expect(page.getByRole('group', { name: '선택한 구간' })).toContainText('4건');
+  await expect(page.getByText('최근 6시간', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('region', { name: '오류 유형' })).toContainText('upstream unavailable');
-  await page.getByRole('button', { name: '구간 선택 해제', exact: true }).click();
+  await page.getByRole('button', { name: '구간 선택 해제', exact: true }).press('Enter');
   expect(new URL(page.url()).searchParams.has('at')).toBe(false);
+  await expect(chart).toBeFocused();
+});
+
+test('old figures keep their own range name until the new ones arrive, and a failed refresh leaves them', async ({ page }) => {
+  const state: ApiState = { requests: requestRows(), received: true, queries: [] };
+  await mockApi(page, state);
+  await page.goto('./servers/server-1/api/api-test');
+  const old = page.getByText('최근 6시간', { exact: true });
+  await expect(old).toBeVisible();
+  let release = () => {};
+  state.beforeSummaries = new Promise<void>(resolve => { release = resolve; });
+  const day = page.getByRole('button', { name: '24시간', exact: true });
+  await day.click();
+  await expect(day).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => state.queries.filter(url => url.pathname.endsWith('/request-stats')).length).toBeGreaterThan(2);
+  await expect(old).toBeVisible();
+  await expect(page.getByText('최근 24시간', { exact: true })).toHaveCount(0);
+  release();
+  await expect(page.getByText('최근 24시간', { exact: true })).toBeVisible();
+  await expect(old).toHaveCount(0);
+  state.failStats = true;
+  await page.getByRole('button', { name: '새로고침', exact: true }).click();
+  await expect(page.getByText('최신 요청 추이를 불러오지 못했습니다', { exact: true })).toBeVisible();
+  await expect(page.getByText('최근 24시간', { exact: true })).toBeVisible();
 });
 
 test('an endpoint or error group opens its recent requests in place and leads to the filtered list', async ({ page }) => {

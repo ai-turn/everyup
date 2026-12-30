@@ -46,6 +46,10 @@ for (const [server, sections] of [
       await page.goto(`./servers/${server}`);
       await expect(page.getByRole('region', { name: '진행 중 장애' })).toHaveCount(scenario === 'attention' ? 1 : 0);
       await expect(page.getByRole('tabpanel').getByRole('heading', { level: 2 })).toContainText([...sections]);
+      // 24시간 안의 오류를 보이므로 링크도 24시간으로 연다. 6시간으로 열면 누른 로그가 없었다.
+      const logLinks = page.getByRole('region', { name: '최근 오류 로그' }).getByRole('link');
+      await expect(logLinks.first()).toBeVisible();
+      for (const href of await logLinks.evaluateAll((links) => links.map((link) => link.getAttribute('href')))) expect(href).toContain('range=24h');
     }
   });
 }

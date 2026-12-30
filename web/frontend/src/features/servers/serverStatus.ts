@@ -121,6 +121,12 @@ export interface ServerRow {
   containers: StatusTone | null;
   /** 컨테이너 목록을 불러오지 못했다. 컨테이너 0개나 `발견한 컨테이너 없음`이 아니라 확인 불가다(§2.8). */
   containersUnknown: boolean;
+  /** 마지막으로 불러온 컨테이너 목록. 지금 목록을 불러오지 못했을 때 로그·요청·메트릭이 어느 컨테이너의 것인지 말하는 데만 쓰고, 상태 판정에는 쓰지 않는다. */
+  knownContainers: AgentServiceFlat[];
+  /** Docker Collector 목록을 불러오지 못해 이 서버에 있는지 모른다. `연결 전`이나 설치 안내를 보이지 않는다. */
+  dockerUnknown: boolean;
+  /** 확인하지 못한 대상이 있다. 사이드바의 서버 수가 마지막으로 확인한 상태를 쓴다(countServerStates). */
+  unverified: boolean;
   cpu?: number; memory?: number; disk?: number;
   /** 소속 모니터들의 90일 업타임 가운데 가장 낮은 값. 대표 업타임이다(2026-12-19 오너 결정, DESIGN.md §4.7). */
   uptime?: number;
@@ -301,6 +307,8 @@ export function buildServerRows(input: {
   agents?: ConnectedAgent[] | null;
   /** Docker 서비스(컨테이너) 목록. null은 조회 실패: 컨테이너 상태를 판정하지 않는다. */
   services?: AgentServiceFlat[] | null;
+  /** 마지막으로 불러온 컨테이너 목록(ServerRow.knownContainers). */
+  lastServices?: AgentServiceFlat[] | null;
   /** null은 조회 실패, 없으면 이 화면이 쓰지 않는 값이다(errorLogs를 만들지 않고 불러오지 못한 것으로도 보지 않는다). */
   logSummaries?: LogServiceSummary[] | null;
   /** 모든 앱의 메트릭 목록(기준 초과 판정용). null은 조회 실패: 수신 여부만으로 판정한다. */
@@ -337,6 +345,8 @@ export function buildServerRows(input: {
     // Docker Collector의 호스트도 서버 ID를 가진다(ADR 0012). Docker 서버를 불러오지 않는 화면에서는 그 서버가 없어 붙지 않는다.
     const infrastructure = input.infrastructure?.find((resource) => resource.serverId === server.id);
     const docker = input.agents?.find((agent) => agent.serverId === server.id);
+    // 이 서버에 Docker Collector가 있는지는 Collector 목록만 안다.
+    const dockerUnknown = input.agents === null;
     const containers = docker ? input.services?.filter((service) => service.agentId === docker.id) ?? [] : [];
     // Docker Collector 자체의 상태: 설치 전은 대기, 보고가 끊기면 확인 필요(environmentState, 목록·머리말과 같은 판정).
     const dockerState = docker ? environmentState(docker) : undefined;
@@ -425,7 +435,7 @@ export function buildServerRows(input: {
       ...(!input.monitors || (!known.monitors && monitors.length > 0) ? ['업타임'] : []),
       ...(!input.infrastructure || (!known.infrastructure && infrastructure) ? ['인프라'] : []),
       // 컨테이너 목록을 불러오지 못하면 컨테이너가 정상이라고 하지 않는다.
-      ...(docker && input.services === null ? ['컨테이너'] : []),
+      ...(dockerUnknown ? ['Docker Collector'] : docker && input.services === null ? ['컨테이너'] : []),
       ...(!input.apps ? ['앱'] : known.apps ? [] : SERVER_CAPABILITIES
         .filter(({ key }) => key !== 'uptime' && key !== 'infrastructure' && apps.some((app) => app.signals.includes(SIGNAL_OF[key as 'logs' | 'api' | 'metrics'])))
         .map(({ label }) => label)),
@@ -466,8 +476,11 @@ export function buildServerRows(input: {
         api: worst([...appsWith('api').map((app) => (apiApps.some(({ issue }) => issue.id === app.id) ? 'warn' : appState(app).state)), ...(dockerCollectsHere('api') ? [apiDocker.length > 0 ? 'warn' : dockerTone!] : [])]),
         metrics: worst([...appsWith('metrics').map((app) => (breachedOf(app).length > 0 ? 'warn' : appState(app).state)), ...(dockerCollectsHere('metrics') ? [dockerTone === 'healthy' && metricsDocker ? 'warn' : dockerTone!] : [])]),
       },
-      containers: docker ? (input.services ? worst([dockerTone!, ...containers.map(containerTone)]) : dockerTone) : null,
-      containersUnknown: Boolean(docker) && input.services === null,
+      containers: docker ? (input.services ? worst([dockerTone!, ...containers.map(containerTone)]) : dockerTone) : dockerUnknown ? 'idle' : null,
+      containersUnknown: dockerUnknown || (Boolean(docker) && input.services === null),
+      knownContainers: docker ? (input.services ?? input.lastServices ?? []).filter((service) => service.agentId === docker.id) : [],
+      dockerUnknown,
+      unverified: unverified.length > 0,
       cpu: current.infrastructure?.cpuUsage,
       memory: current.infrastructure?.memoryUsage,
       disk: current.infrastructure?.diskUsage,
@@ -501,9 +514,10 @@ export function buildServerRows(input: {
   }).sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state] || a.server.name.localeCompare(b.server.name));
 }
 
-/** 이 기능의 상태를 지금 알 수 없다: 목록을 불러오지 못했거나 이전에 불러온 목록이다. */
+/** 이 기능의 상태를 지금 알 수 없다: 목록을 불러오지 못했거나 이전에 불러온 목록이다. 직접 연결한 앱이 없으면 Docker Collector가 모으는지도 알아야 한다. */
 export const capabilityUnverified = (row: ServerRow, capability: ServerCapability) =>
-  row.unknownCapabilities.includes(capability) || row.staleCapabilities.includes(capability);
+  row.unknownCapabilities.includes(capability) || row.staleCapabilities.includes(capability)
+  || (row.dockerUnknown && row.capabilities[capability] === null && capability !== 'uptime' && capability !== 'infrastructure');
 
 // 서버 목록 검색(ServersPage). 서버 이름이 아니라 소속 대상이 일치하면 그 대상의 이름을 돌려준다.
 export function matchServerTargets(row: ServerRow, query: string, catalog: ObservedServiceMetricName[]): string[] | null {

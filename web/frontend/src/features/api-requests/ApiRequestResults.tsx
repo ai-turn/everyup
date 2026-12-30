@@ -4,6 +4,7 @@ import type { ApiRequest } from '../../services/api';
 import { statusClass } from './useRequestQuery';
 import { formatDateTime, withUnit } from '../../utils/incidentFormat';
 import { tableRowLinkHandlers } from '../../utils/tableRowLink';
+import { staleClass, type useHeldQuery } from '../../hooks/useHeldQuery';
 import { Globe } from 'lucide-react';
 import { Skeleton } from '../../components/skeleton';
 
@@ -57,8 +58,10 @@ function ApiRequestRow({ request: req, onSelect }: { request: ApiRequest; onSele
   </tr>;
 }
 
-export function ApiRequestResults({ requests, total, page, pageSize, loading, error, filtered, emptyState, period, toolbar, headingRef, fillScreen, onRetry, onClear, onPageChange, onSelect }: {
-  requests: ApiRequest[]; total: number; page: number; pageSize: number; loading: boolean; error: string | null; filtered: boolean;
+export function ApiRequestResults({ result, page, filtered, emptyState, period, toolbar, headingRef, fillScreen, onClear, onPageChange, onSelect }: {
+  result: ReturnType<typeof useHeldQuery<{ rows: ApiRequest[]; total: number; page: number; pageSize: number }>>;
+  /** 고른 쪽. 받은 목록의 쪽(`result.data.page`)은 응답이 온 뒤에 바뀐다. */
+  page: number; filtered: boolean;
   /** 트레이스를 한 번도 받지 않은 앱의 안내. 한산한 앱의 "이 기간에 없음"과 구분한다. */
   emptyState?: ReactNode;
   /** 빈 상태가 말하는 기간(`최근 6시간`). */
@@ -69,16 +72,20 @@ export function ApiRequestResults({ requests, total, page, pageSize, loading, er
   headingRef?: RefObject<HTMLHeadingElement | null>;
   /** 링크가 이 목록에서 시작한다. 요청이 적어도 제목이 화면 위쪽까지 올라오도록 높이를 잡는다. */
   fillScreen?: boolean;
-  onRetry: () => void; onClear: () => void; onPageChange: (page: number) => void; onSelect: (traceId: string) => void;
+  onClear: () => void; onPageChange: (page: number) => void; onSelect: (traceId: string) => void;
 }) {
+  const { data: held, stale, error, retry, retrying } = result;
+  const { rows: requests, total, page: shownPage, pageSize } = held ?? { rows: [], total: 0, page: 1, pageSize: 1 };
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const failure = error !== null && <LoadErrorBanner inline title={held ? '최신 API 요청을 불러오지 못했습니다' : 'API 요청을 불러오지 못했습니다'} message={held ? '이전에 불러온 정보입니다.' : error} onRetry={retry} retrying={retrying} />;
   // 다시 불러오는 동안 이전 표를 흐리게 남긴다. 표를 뼈대로 바꾸면 행 안의 포커스가 body로 떨어지고 화면이 뛰었다.
-  const refreshing = loading && requests.length > 0;
+  // 이전 조건의 결과가 비었으면 남길 표가 없다. 새 조건도 비었다고 말하지 않게 자리만 둔다.
+  const loading = error === null && (!held || stale);
   let content: ReactNode;
-  if (loading && !refreshing) {
+  if (loading && requests.length === 0) {
     content = <Skeleton className="h-48 rounded-xl" />;
-  } else if (error) {
-    content = <LoadErrorBanner inline title="API 요청을 불러오지 못했습니다" message={error} onRetry={onRetry} />;
+  } else if (!held) {
+    content = failure;
   } else if (requests.length === 0) {
     content = !filtered && emptyState ? emptyState : <EmptyState icon={Globe}
           title={filtered ? '조건에 맞는 요청이 없습니다' : `${period} 동안 받은 API 요청이 없습니다`}
@@ -86,7 +93,7 @@ export function ApiRequestResults({ requests, total, page, pageSize, loading, er
           action={filtered ? { label: '필터 해제', onClick: onClear } : undefined}
         />;
   } else {
-    content = <div aria-busy={refreshing} className={`@container table-bleed transition-opacity ${refreshing ? 'opacity-60' : ''}`}>
+    content = <div aria-busy={stale} className={`@container table-bleed ${staleClass(stale)}`}>
           <table aria-label="API 요청 목록" className="w-full table-fixed border-b border-border type-caption">
             <thead><tr>
               <th scope="col" className={HEAD_CELL}>요청</th>
@@ -97,14 +104,14 @@ export function ApiRequestResults({ requests, total, page, pageSize, loading, er
             <tbody>{requests.map(req => <ApiRequestRow key={req.id} request={req} onSelect={onSelect} />)}</tbody>
           </table>
           {totalPages > 1 && <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-            <p className="type-caption tabular-nums text-text-muted">{total.toLocaleString()}건 중 {((page - 1) * pageSize + 1).toLocaleString()}~{Math.min(page * pageSize, total).toLocaleString()}</p>
+            <p className="type-caption tabular-nums text-text-muted">{total.toLocaleString()}건 중 {((shownPage - 1) * pageSize + 1).toLocaleString()}~{Math.min(shownPage * pageSize, total).toLocaleString()}</p>
             <Pagination page={page} totalPages={totalPages} onChange={onPageChange} previousLabel="이전" nextLabel="다음" />
           </div>}
         </div>;
   }
   // 개수·불러오는 중을 늘 있는 한 줄(role=status)이 말한다. 줄을 새로 끼우면 화면 낭독기가 바뀐 결과를 읽지 않았다.
   // 전체 건수는 위 요청 추이의 합계와 같으므로 조건을 걸었을 때만 화면에 보인다.
-  const count = loading ? '' : error ? '' : `${filtered ? '조건에 맞는 요청' : '전체'} ${total.toLocaleString()}건`;
+  const count = loading || !held ? '' : `${filtered ? '조건에 맞는 요청' : '전체'} ${total.toLocaleString()}건`;
   return <section aria-label="전체 요청" className={`space-y-heading ${fillScreen ? 'min-h-[calc(100dvh-10rem)]' : ''}`}>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 ref={headingRef} tabIndex={-1} className="scroll-mt-5 type-section-title text-text">전체 요청</h2>
@@ -113,6 +120,7 @@ export function ApiRequestResults({ requests, total, page, pageSize, loading, er
       </p>
     </div>
     {toolbar}
+    {held && failure}
     {content}
   </section>;
 }

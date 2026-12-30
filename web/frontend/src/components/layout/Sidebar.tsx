@@ -78,11 +78,15 @@ const STATES: StatusTone[] = ['error', 'warn', 'healthy', 'idle'];
 function ServerStateNav({ states }: { states: ReturnType<typeof useServerStates> }) {
   return (
     <nav aria-labelledby="sidebar-server-states" className={BLOCK}>
-      <p id="sidebar-server-states" className={BLOCK_TITLE}>서버 상태</p>
+      {/* 실패한 동안의 수는 마지막으로 확인한 것이다. 줄어든 장애를 해결된 것으로 읽지 않게 제목 옆에서 말한다. */}
+      <div className={`flex items-baseline justify-between gap-2 ${BLOCK_TITLE}`}>
+        <p id="sidebar-server-states">서버 상태</p>
+        {states?.partial && <span className="text-text-muted">일부 확인 불가</span>}
+      </div>
       <div className="flex flex-col gap-nav">
         {STATES.map((state) => (
           <NavItem key={state} to={`${SERVERS_PATH}?status=${state}`} icon={<StatusShape tone={state} />} label={STATE_LABEL[state]}
-            value={<ServerCount count={states && states.filter((candidate) => candidate === state).length} />} />
+            value={<ServerCount count={states && states.states.filter((candidate) => candidate === state).length} />} />
         ))}
       </div>
     </nav>
@@ -185,7 +189,7 @@ export function Sidebar() {
                     icon={<section.icon size={18} />}
                     label={section.label}
                     active={current?.to === section.to && !child}
-                    value={section.to === SERVERS_PATH ? <ServerCount count={states && states.length} /> : undefined}
+                    value={section.to === SERVERS_PATH ? <ServerCount count={states && states.total} /> : undefined}
                     trailing={children.length > 0 && (
                       <button
                         type="button"

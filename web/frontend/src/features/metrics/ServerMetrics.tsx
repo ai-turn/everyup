@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
-import { EmptyState, Select, type GlobalTimeRange } from '../../components/common';
+import { EmptyState, LoadErrorBanner, Select, type GlobalTimeRange } from '../../components/common';
 import { api, type AgentServiceFlat, type ObservedService } from '../../services/api';
 import { MetricsBoard } from './ServiceMetricsTab';
 import { TARGET_NOUN, serverMetricTargets, targetFromParams, targetParams } from './metricPresentation';
@@ -11,9 +11,11 @@ import { ChartLine } from 'lucide-react';
  * 한 화면에 그린다. 대상 선택기로 하나만 좁히면 주소의 `?app=` 또는 `?container=`에 남고, 기간(`?range=`)은 대상을 바꿔도 남는다.
  * 선택기가 들어갈 줄(기간·연결 버튼)은 부르는 쪽의 범위 줄이다(`bar`).
  */
-export function ServerMetrics({ serverId, apps, agentId, containers, refreshKey, range, bar }: {
+export function ServerMetrics({ serverId, apps, agentId, containers, refreshKey, range, bar, onRetryContainers }: {
   serverId: string; apps: ObservedService[]; agentId?: string; containers: AgentServiceFlat[];
   refreshKey: number; range: GlobalTimeRange; bar: (picker: ReactNode) => ReactNode;
+  /** 컨테이너 목록을 불러오지 못했을 때만 준다. 그릴 대상이 없으면 메트릭이 없다고 하지 않고 다시 시도를 보인다. */
+  onRetryContainers?: () => void;
 }) {
   const [params, setParams] = useLiveSearchParams();
   const selectedKey = targetFromParams(params);
@@ -39,6 +41,7 @@ export function ServerMetrics({ serverId, apps, agentId, containers, refreshKey,
   return <div className="space-y-heading">
     {bar(picker)}
     {targets.length ? <MetricsBoard targets={selected ? [selected] : targets} range={range} refreshKey={refreshKey} />
+      : onRetryContainers ? <LoadErrorBanner inline title="컨테이너 목록을 불러오지 못했습니다" onRetry={onRetryContainers} />
       : loaded && <EmptyState icon={ChartLine} headingLevel="h2" title="아직 받은 메트릭이 없습니다" description="앱이나 컨테이너가 OpenTelemetry로 메트릭을 보내면 여기에 나타납니다." />}
   </div>;
 }

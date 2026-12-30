@@ -1,8 +1,9 @@
 import type { ChartIncident } from '../../components/charts/incidentSpans';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
 import { ButtonLink, ContainerName, DetailMeta, EmptyState, ListSkeleton, ListViewToggle, LoadErrorBanner, NoValue, ResourceTable, ResourceTableSkeleton, Section, StatusLight, TimeRangePicker, Tooltip, parseTimeRange, type GlobalTimeRange } from '../../components/common';
+import { staleClass, useHeldQuery } from '../../hooks/useHeldQuery';
 import { useInfraMetrics } from '../../hooks/useInfra';
 import { useListView } from '../../hooks/useListView';
 import { api, type AgentServiceFlat, type ApiRequestStatusSummary, type InfrastructureResource, type LogPattern, type LogServiceSummary } from '../../services/api';
@@ -55,7 +56,11 @@ export function DockerHostInfra({ resource, status, refreshKey, incidents }: { r
 }
 
 /** 컨테이너 로그의 24시간 요약과 반복 패턴. 패턴은 보조 정보라 그것만 실패하면 요약은 그대로 그린다. */
-export function DockerLogsSection({ serverId, agentId, containers, refreshKey }: { serverId: string; agentId: string; containers: AgentServiceFlat[]; refreshKey: number }) {
+export function DockerLogsSection({ serverId, agentId, containers, refreshKey, onRetryContainers }: {
+  serverId: string; agentId: string; containers: AgentServiceFlat[]; refreshKey: number;
+  /** 컨테이너 목록을 불러오지 못했을 때만 준다. 이전 목록도 없으면 로그가 없다고 하지 않고 다시 시도를 보인다. */
+  onRetryContainers?: () => void;
+}) {
   const { view, setView, returnTo } = useListView();
   const [data, setData] = useState<{ summaries: LogServiceSummary[]; patterns: LogPattern[] | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -80,6 +85,7 @@ export function DockerLogsSection({ serverId, agentId, containers, refreshKey }:
     data.patterns ?? [],
   ), [data, containers, agentId, serverId]);
   // 컨테이너가 없으면(설치 전) 열 이름만 남은 표 대신 기다리는 것을 말한다.
+  if (containers.length === 0 && onRetryContainers) return <LoadErrorBanner inline title="컨테이너 목록을 불러오지 못했습니다" onRetry={onRetryContainers} />;
   if (containers.length === 0) return <EmptyState icon={ScrollText} title="아직 수집된 컨테이너 로그가 없습니다" description="Docker Collector가 컨테이너를 감지하면 로그가 여기에 표시됩니다." headingLevel="h2" />;
   if (!overview) {
     if (error) return <LoadErrorBanner inline title="컨테이너 로그 요약을 불러오지 못했습니다" message={error} onRetry={retry} />;
@@ -119,28 +125,23 @@ function ContainerRequestTable({ agentId, serverId, containers, refreshKey, rang
   agentId: string; serverId: string; containers: AgentServiceFlat[]; refreshKey: number; range: GlobalTimeRange;
 }) {
   const window = useRequestWindow(range, refreshKey);
-  const [rows, setRows] = useState<ContainerRequestRow[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let alive = true;
+  const load = useCallback(async () => {
     // ponytail: 컨테이너마다 요약 한 번씩 부른다. 컨테이너가 수십 개가 되면 서버에 컨테이너별 집계 API를 둔다.
-    Promise.all(containers.map((service) => api.getRequestStatusSummary(agentId, service.key, window).then((summary) => {
-      const count = summary.count2xx + summary.count3xx + summary.count4xx + summary.count5xx + summary.countOther;
-      return { service, summary, count };
-    }))).then((next) => {
-      if (!alive) return;
-      setRows(next.filter((row) => row.count > 0).sort((a, b) => b.summary.errorCount - a.summary.errorCount || b.count - a.count));
-      setError(null);
-    }, (cause: unknown) => { if (alive) setError(getErrorMessage(cause)); });
-    return () => { alive = false; };
-  }, [agentId, containers, window, attempt]);
+    const rows = await Promise.all(containers.map(async (service): Promise<ContainerRequestRow> => {
+      const summary = await api.getRequestStatusSummary(agentId, service.key, window);
+      return { service, summary, count: summary.count2xx + summary.count3xx + summary.count4xx + summary.count5xx + summary.countOther };
+    }));
+    return { range, rows: rows.filter((row) => row.count > 0).sort((a, b) => b.summary.errorCount - a.summary.errorCount || b.count - a.count) };
+  }, [agentId, containers, window, range]);
+  const { data: held, stale, error, retry, retrying } = useHeldQuery(load, agentId, range);
+  const rows = held?.rows;
+  const failure = error !== null && <LoadErrorBanner inline title={held ? '최신 컨테이너별 요청을 불러오지 못했습니다' : '컨테이너별 요청을 불러오지 못했습니다'} message={held ? '이전에 불러온 정보입니다.' : error} retryLabel="컨테이너별 요청 다시 불러오기" onRetry={retry} retrying={retrying} />;
 
   const body = () => {
-    if (error && !rows) return <LoadErrorBanner inline title="컨테이너별 요청을 불러오지 못했습니다" message={error} onRetry={() => { setError(null); setAttempt((n) => n + 1); }} />;
+    if (!held && failure) return failure;
     if (!rows) return <ResourceTableSkeleton label="컨테이너별 요청" />;
-    return <ResourceTable rows={rows} rowKey={(row) => row.service.key} ariaLabel="컨테이너별 요청 표" columns={[
-      { key: 'name', label: '컨테이너', render: (row) => <Tooltip content={row.service.name} overflow><Link to={`${containerPath(serverId, row.service.key)}?tab=requests&range=${range}`} data-row-link className="block wrap-anywhere font-medium text-text"><ContainerName name={row.service.name} /></Link></Tooltip> },
+    return <div className="space-y-label">{failure}<div aria-busy={stale} className={staleClass(stale)}><ResourceTable rows={rows} rowKey={(row) => row.service.key} ariaLabel="컨테이너별 요청 표" columns={[
+      { key: 'name', label: '컨테이너', render: (row) => <Tooltip content={row.service.name} overflow><Link to={`${containerPath(serverId, row.service.key)}?tab=requests&range=${held.range}`} data-row-link className="block wrap-anywhere font-medium text-text"><ContainerName name={row.service.name} /></Link></Tooltip> },
       { key: 'count', label: '요청', className: 'w-20', align: 'right', render: (row) => <span className="text-text">{row.count.toLocaleString()}</span> },
       // 요청이 적으면 오류율 대신 건수다(`1건 중 1건 실패`, 상태 줄과 같은 기준).
       { key: 'errors', label: '오류율', className: 'w-36', align: 'right', render: (row) => {
@@ -151,9 +152,9 @@ function ContainerRequestTable({ agentId, serverId, containers, refreshKey, rang
       } },
       { key: 'p95', label: 'p95', className: 'w-24', align: 'right', hideBelow: '@xl', render: (row) => row.summary.timed > 0
         ? <span className="text-text">{withUnit(row.summary.p95.toLocaleString(), 'ms')}</span> : <NoValue reason="측정하지 않음" /> },
-    ]} />;
+    ]} /></div></div>;
   };
   // 요청이 있는 컨테이너가 없으면 위 차트의 빈 상태가 말한다.
-  if (rows && rows.length === 0) return null;
-  return <Section title="컨테이너별 요청" meta={rows ? `${rows.length}개, 오류 많은 순` : undefined}>{body()}</Section>;
+  if (rows && rows.length === 0 && !failure) return null;
+  return <Section title="컨테이너별 요청" meta={rows && !stale ? `${rows.length}개, 오류 많은 순` : undefined}>{body()}</Section>;
 }

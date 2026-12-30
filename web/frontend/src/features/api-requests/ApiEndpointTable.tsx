@@ -1,8 +1,8 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useRef, type ReactNode } from 'react';
 import { Button, ExpandToggle, HEAD_CELL, HEAD_CELL_END, LoadErrorBanner, NoValue, useVisibleColumnCount } from '../../components/common';
 import { Sparkline } from '../../components/charts';
-import { api, type ApiEndpointStat, type ApiEndpointStats } from '../../services/api';
-import { getErrorMessage } from '../../utils/errors';
+import { api, type ApiEndpointStat } from '../../services/api';
+import { staleClass, useHeldQuery } from '../../hooks/useHeldQuery';
 import { withUnit } from '../../utils/incidentFormat';
 import { tableRowLinkHandlers } from '../../utils/tableRowLink';
 import type { TraceTarget } from '../traces/components/TracePanel';
@@ -29,37 +29,26 @@ export function ApiEndpointTable({ source, window, series, bucketMins, refreshKe
   /** 펼친 요청 아래의 `모두 보기`. */
   onShowAll: (group: RequestGroup) => void;
 }) {
-  const [result, setResult] = useState<{ data: ApiEndpointStats | null; error: string | null; loading: boolean; scope: string }>({ data: null, error: null, loading: true, scope: '' });
-  const [retryKey, setRetryKey] = useState(0);
   const agentId = source.kind === 'agent' ? source.agentId : '';
   const serviceKey = source.kind === 'agent' ? source.serviceKey : '';
   const observedServiceId = source.kind === 'direct' ? source.observedServiceId : '';
   // 고른 구간의 시작. 구간을 고르지 않았으면 비어 있다.
   const scope = window.from !== series.from || window.to !== series.to ? window.from : '';
 
-  useEffect(() => {
-    let active = true;
-    const load = async () => {
-      setResult(previous => ({ ...previous, loading: true, error: null }));
-      try {
-        const params = { ...window, bucketMins, ...(scope ? { series } : {}) };
-        const data = await (observedServiceId
-          ? api.getObservedServiceRequestEndpoints(observedServiceId, params)
-          : api.getAgentServiceRequestEndpoints(agentId, serviceKey, params));
-        if (active) setResult({ data, error: null, loading: false, scope });
-      } catch (error) {
-        if (active) setResult({ data: null, error: getErrorMessage(error), loading: false, scope });
-      }
-    };
-    void load();
-    return () => { active = false; };
-  }, [agentId, serviceKey, observedServiceId, window, series, scope, bucketMins, refreshKey, retryKey]);
+  const load = useCallback(async () => {
+    const params = { ...window, bucketMins, ...(scope ? { series } : {}) };
+    const data = await (observedServiceId
+      ? api.getObservedServiceRequestEndpoints(observedServiceId, params)
+      : api.getAgentServiceRequestEndpoints(agentId, serviceKey, params));
+    return { data, window, series, bucketMins, scope };
+  }, [agentId, serviceKey, observedServiceId, window, series, scope, bucketMins]);
+  const { data: held, stale, error, retry, retrying } = useHeldQuery(load, JSON.stringify([agentId, serviceKey, observedServiceId]), `${bucketMins} ${scope}`, refreshKey);
 
-  const rows = result.data?.endpoints ?? [];
+  const rows = held?.data.endpoints ?? [];
   const rowsView = useOpenRows(rows, endpointKey, LIMIT, 'endpoints');
   const tableRef = useRef<HTMLTableElement>(null);
   const span = useVisibleColumnCount(tableRef, 6, rows.length > 0);
-  const total = result.data?.total ?? 0;
+  const total = held?.data.total ?? 0;
   // 제목(h2)은 불러오는 중·실패에도 남긴다. 제목이 상태마다 생겼다 사라지면 제목 탐색과 화면 자리가 흔들렸다.
   const frame = (meta: ReactNode, body: ReactNode) => <section aria-label="Endpoint" className="space-y-heading">
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -69,18 +58,14 @@ export function ApiEndpointTable({ source, window, series, bucketMins, refreshKe
     {body}
   </section>;
 
-  if (result.loading && !result.data) {
-    return frame(<span className="sr-only">Endpoint 요약을 불러오는 중…</span>, <Skeleton className="h-32 rounded-xl" />);
-  }
-  if (result.error) {
-    return frame(null, <LoadErrorBanner inline title="Endpoint 요약을 불러오지 못했습니다" message={result.error} retryLabel="Endpoint 다시 불러오기" onRetry={() => setRetryKey(key => key + 1)} />);
-  }
-  if (rows.length === 0) return result.scope ? frame(null, <p className="type-body text-text-muted">이 구간에 요청 없음</p>) : null; // 아래 요청 목록의 빈 상태가 설명한다
+  const failure = error !== null && <LoadErrorBanner inline title={held ? '최신 Endpoint 요약을 불러오지 못했습니다' : 'Endpoint 요약을 불러오지 못했습니다'} message={held ? '이전에 불러온 정보입니다.' : error} retryLabel="Endpoint 다시 불러오기" onRetry={retry} retrying={retrying} />;
+  if (!held) return failure ? frame(null, failure) : frame(<span className="sr-only">Endpoint 요약을 불러오는 중…</span>, <Skeleton className="h-32 rounded-xl" />);
+  if (rows.length === 0) return held.scope || failure ? frame(null, <>{failure}{held.scope && <p className="type-body text-text-muted">{stale ? 'Endpoint 요약을 불러오는 중…' : '이 구간에 요청 없음'}</p>}</>) : null; // 아래 요청 목록의 빈 상태가 설명한다
 
   // 칸은 위쪽 맞춤이고 값은 끝 칸의 펼침 버튼(32px, 휴대폰 44px)과 같은 높이의 줄 가운데에 선다: 접힌 p95 줄이 붙은 행에서도 첫 줄이 한 높이다.
   const numberCell = 'whitespace-nowrap px-4 py-1.5 text-right tabular-nums';
   const firstLine = (value: ReactNode) => <span className="flex min-h-8 items-center justify-end max-sm:min-h-11">{value}</span>;
-  return frame(result.scope === scope ? `${total.toLocaleString()}개, 오류 많은 순` : <span className="sr-only">Endpoint 요약을 불러오는 중…</span>, <div className="@container table-bleed">
+  return frame(!stale ? `${total.toLocaleString()}개, 오류 많은 순` : <span className="sr-only">Endpoint 요약을 불러오는 중…</span>, <>{failure}<div aria-busy={stale} className={`@container table-bleed ${staleClass(stale)}`}>
       <table ref={tableRef} aria-label="Endpoint 목록" className="w-full table-fixed border-b border-border type-caption">
         <thead><tr>
           {/* 섹션 제목이 이미 `Endpoint`라 첫 열 머리는 내용 이름(경로)이다. */}
@@ -104,13 +89,13 @@ export function ApiEndpointTable({ source, window, series, bucketMins, refreshKe
             {/* 오류율은 확인 필요 기준(최근 판정과 같은 20%) 이상일 때만 빨강이다. 오류가 있기만 하면 칠하던 때는 4.8%와 22.6%가 같은 빨강이라 급한 행을 고르지 못했다. */}
             <td className={`${numberCell} ${rate(row) >= ATTENTION_ERROR_RATE ? 'text-crit-text' : 'text-text'}`}>{firstLine(errorRateText(row.errorCount, row.count))}</td>
             <td className={`hidden ${numberCell} text-text @xl:table-cell`}>{firstLine(latency)}</td>
-            <td className="hidden px-4 py-1.5 @3xl:table-cell">{firstLine(row.timed > 0 ? <Sparkline values={fillSlots(row.series, series, bucketMins, point => point.p95 > 0 ? point.p95 : null, null)} /> : <NoValue reason="측정하지 않음" />)}</td>
+            <td className="hidden px-4 py-1.5 @3xl:table-cell">{firstLine(row.timed > 0 ? <Sparkline values={fillSlots(row.series, held.series, held.bucketMins, point => point.p95 > 0 ? point.p95 : null, null)} /> : <NoValue reason="측정하지 않음" />)}</td>
             <td className="py-1.5 pr-1 text-right sm:pr-4">
               <ExpandToggle data-row-link expanded={open} label={`${endpointKey(row)} 최근 요청`} onClick={() => rowsView.toggle(row)} />
             </td>
           </tr>
           {open && <tr><td colSpan={span} className="@2xl:pr-4 @2xl:pl-8">
-            <GroupRequests source={source} window={window} count={row.count} onOpenTrace={onOpenTrace} group={group} onShowAll={() => onShowAll(group)} />
+            <GroupRequests source={source} window={held.window} count={row.count} onOpenTrace={onOpenTrace} group={group} onShowAll={() => onShowAll(group)} />
           </td></tr>}
           </Fragment>;
         })}</tbody>
@@ -118,5 +103,5 @@ export function ApiEndpointTable({ source, window, series, bucketMins, refreshKe
       {rows.length > LIMIT && <div className="py-2">
         <Button variant="ghost" size="sm" aria-expanded={rowsView.expanded} className="px-4" onClick={rowsView.toggleExpanded}>{rowsView.expanded ? '상위 10개만 보기' : expandLabel(rows.length, total)}</Button>
       </div>}
-    </div>);
+    </div></>);
 }

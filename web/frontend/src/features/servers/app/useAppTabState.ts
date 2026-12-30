@@ -14,11 +14,12 @@ export function useAppTabState(app: ObservedService) {
   const requested = searchParams.get('tab');
   const tab: AppTab = isAppTab(requested) ? requested : DEFAULT_APP_TAB[appCapability(app)];
   const current = APP_TABS.find((item) => item.key === tab)!;
-  // 기간을 바꾸면 요청 목록의 쪽 번호를 버린다.
+  // 기간을 바꾸면 요청과 로그 목록의 쪽 번호를 버린다.
   const range: GlobalTimeRange = parseTimeRange(searchParams.get('range')) ?? '6h';
   const setRange = (next: GlobalTimeRange) => setSearchParams((params) => {
     params.set('range', next);
     params.delete('page');
+    params.delete('logPage');
     return params;
   });
 

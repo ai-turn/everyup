@@ -41,18 +41,22 @@ export function MetricsBoard({ targets, range, refreshKey }: CommonProps & { tar
   const query = useMetricQuery();
   const window = useMetricWindow(range, refreshKey);
   const [rules, setRules] = useState<AlertRule[] | null>();
+  const [rulesFailed, setRulesFailed] = useState(false);
+  const [rulesAttempt, setRulesAttempt] = useState(0);
   const pendingAnchor = useRef<string | null>(null);
   useEffect(() => {
     let live = true;
-    api.getAlertRules().then(rows => { if (live) setRules(rows ?? []); }, () => { if (live) setRules(null); });
+    api.getAlertRules().then(rows => { if (live) { setRules(rows ?? []); setRulesFailed(false); } },
+      // 이전 기준이 있으면 남기고, 새로 불러오지 못했다고 말한다.
+      () => { if (live) { setRules(old => old ?? null); setRulesFailed(true); } });
     return () => { live = false; };
-  }, [refreshKey]);
+  }, [refreshKey, rulesAttempt]);
   const data = useMetricBoardData(targets, window, refreshKey);
   const multi = targets.length > 1;
   const search = query.search.trim().toLowerCase();
   useEffect(() => {
     if (search || !pendingAnchor.current) return;
-    document.getElementById(pendingAnchor.current)?.focus();
+    focusCard(document.getElementById(pendingAnchor.current));
     pendingAnchor.current = null;
   }, [search]);
   // 판정은 여기서 한 번 계산한다. 상태 한 줄·정렬·차트가 같은 값을 읽는다(이전에는 차트가 판정해 effect로 올렸다).
@@ -78,7 +82,9 @@ export function MetricsBoard({ targets, range, refreshKey }: CommonProps & { tar
       // 판정은 p95나 증가량이 아닌 원본 표본을 기준과 비교한다.
       const { unit, factor } = metricDisplayUnit(meta.unit ?? '', Math.max(Math.abs(lead.value), Math.abs(rule.threshold)));
       const format = metricValueFormatter([lead.value * factor, rule.threshold * factor]);
-      return { ...entry, value: withUnit(format(lead.value * factor), unit), threshold: withUnit(format(rule.threshold * factor), unit) };
+      // 카드의 대표 수치는 분포면 p95, 누적 값이면 초당 증가량이다. 여기 값이 무엇인지 말하지 않으면 두 숫자가 어긋나 보인다.
+      const kind = meta.metricType === 'histogram' ? '평균 ' : meta.metricType === 'sum' ? '원본 값 ' : '';
+      return { ...entry, value: kind + withUnit(format(lead.value * factor), unit), threshold: withUnit(format(rule.threshold * factor), unit) };
     },
       { loading: state.loading, error: state.error, listed: !!state.health, now: state.health ? Date.parse(state.health.checkedAt) : undefined }, state.health ? visible.length : undefined);
     // 기준이 있는 메트릭은 표본을 읽어야 순위(복구)를 안다. 모르는 채 그리면 차트가 놓인 뒤에 자리를 바꿨다.
@@ -87,7 +93,7 @@ export function MetricsBoard({ targets, range, refreshKey }: CommonProps & { tar
   }));
   const live = Object.fromEntries(targets.map(t => [t.id, boards[t.id].report]));
   const summary = boardSummary(targets, live);
-  const headline = summaryHeadline({ count: summary.count, breached: summary.breached.length, unset: summary.unset, unknown: summary.unknown });
+  const headline = summaryHeadline({ count: summary.count, breached: summary.breached.length, unset: summary.unset, unknown: summary.unknown, rulesFailed: rules === null });
   const detail = query.metric === null ? undefined : query.metricTarget ? targets.find(t => t.id === query.metricTarget) : multi ? undefined : targets[0];
   const searching = search !== '';
   const noMatch = searching && targets.every(t => live[t.id].visible === 0);
@@ -106,7 +112,7 @@ export function MetricsBoard({ targets, range, refreshKey }: CommonProps & { tar
           if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
           event.preventDefault();
           const card = document.getElementById(anchor);
-          if (card?.getClientRects().length) card.focus();
+          if (card?.getClientRects().length) focusCard(card);
           else if (searching) {
             pendingAnchor.current = anchor;
             query.update({ metricSearch: null }, true);
@@ -117,8 +123,8 @@ export function MetricsBoard({ targets, range, refreshKey }: CommonProps & { tar
       {summary.stopped > 0 && <span>수신 끊김 {summary.stopped}개</span>}
       {summary.recovered > 0 && <span>최근 {Number.parseInt(range)}시간 동안 복구 {summary.recovered}개</span>}
       {headline.rest && <span>{headline.rest}</span>}
-      {summary.incomplete && <span>일부 메트릭 확인 중</span>}
-      {rules === null && <span>알림 기준 확인 불가 · 새로고침하세요</span>}
+      {summary.incomplete && rules !== null && <span>일부 메트릭 확인 중</span>}
+      {rulesFailed && <span>{rules === null ? '알림 기준을 불러오지 못했습니다' : '최신 알림 기준을 불러오지 못했습니다'} <button type="button" className="cursor-pointer link-underline text-text" onClick={() => setRulesAttempt(count => count + 1)}>다시 시도</button></span>}
     </p>}
     {/* 메트릭이 적으면 검색창을 두지 않는다. 한눈에 보이는 개수다. */}
     {(summary.count > 12 || searching) && <SearchInput value={query.search} onChange={event => query.update({ metricSearch: event.target.value }, true)} onClear={() => query.update({ metricSearch: null }, true)} placeholder="메트릭 이름 또는 설명 검색" aria-label="메트릭 이름 또는 설명 검색" wrapperClassName="w-full sm:w-80" />}
@@ -129,6 +135,14 @@ export function MetricsBoard({ targets, range, refreshKey }: CommonProps & { tar
         window={window} refreshKey={refreshKey} {...boards[target.id]} />)}
     </div>
   </div></SharedTimeCursor>;
+}
+
+/** 링크로 온 카드에 포커스와 테두리를 준다. 마우스로 눌러 온 포커스에는 브라우저가 테두리를 그리지 않아 어느 카드인지 알 수 없었다. */
+function focusCard(card: HTMLElement | null) {
+  if (!card) return;
+  card.dataset.arrived = '';
+  card.addEventListener('blur', () => { delete card.dataset.arrived; }, { once: true });
+  card.focus();
 }
 
 function readPins(storageKey: string): string[] {

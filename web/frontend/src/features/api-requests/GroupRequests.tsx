@@ -53,10 +53,9 @@ export function GroupRequests({ source, window, group, count, onOpenTrace, onSho
     return () => { active = false; };
   }, [agentId, serviceKey, observedServiceId, method, path, statusCode, message, window, retryKey]);
 
-  if (error) {
-    return <div className="border-t border-border p-4"><LoadErrorBanner inline title="최근 요청을 불러오지 못했습니다" message={error} retryLabel="최근 요청 다시 불러오기"
-      onRetry={() => { setError(null); setResult(null); setRetryKey(key => key + 1); }} /></div>;
-  }
+  const failure = error !== null && <div className="border-t border-border p-4"><LoadErrorBanner inline title={result ? '최신 요청을 불러오지 못했습니다' : '최근 요청을 불러오지 못했습니다'} message={result ? '이전에 불러온 정보입니다.' : error} retryLabel="최근 요청 다시 불러오기"
+    onRetry={() => { if (!result) setError(null); setRetryKey(key => key + 1); }} /></div>;
+  if (failure && !result) return failure;
   // 집계한 뒤에 보존 기간이 지나 지워진 요청은 목록에 없다.
   if (result?.rows.length === 0) return <p className="border-t border-border p-4 type-body text-text-muted">남아 있는 요청이 없습니다. 보존 기간이 지나 삭제되었을 수 있습니다.</p>;
 
@@ -65,7 +64,7 @@ export function GroupRequests({ source, window, group, count, onOpenTrace, onSho
   const rows: (ApiRequest | null)[] = result?.rows ?? Array.from({ length: Math.min(count, LIMIT) }, () => null);
   const endCell = 'hidden whitespace-nowrap px-4 py-1.5 text-right tabular-nums @xl:table-cell';
   const firstLine = 'flex min-h-8 items-center justify-end';
-  return <div className="@container border-t border-border">
+  return <>{failure}<div className="@container border-t border-border">
     {!result && <span role="status" className="sr-only">최근 요청을 불러오는 중…</span>}
     <table aria-label={`${method} ${path} 최근 요청`} aria-busy={!result} className="w-full table-fixed border-b border-border type-caption">
       <thead><tr>
@@ -98,5 +97,5 @@ export function GroupRequests({ source, window, group, count, onOpenTrace, onSho
     {total > LIMIT && <div className="py-2">
       <Button variant="ghost" size="sm" className="px-4" onClick={onShowAll}>요청 {total.toLocaleString()}건 모두 보기</Button>
     </div>}
-  </div>;
+  </div></>;
 }
