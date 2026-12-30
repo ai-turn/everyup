@@ -103,7 +103,7 @@ export function LogIngestLevels(source: Source) {
         <Button size="sm" onClick={() => void save()} loading={saving} disabled={!changed}>저장</Button>
         <Button size="sm" variant="quiet" onClick={() => setDraft(null)}>취소</Button>
       </div>
-      {/* 접힌 `연결 정보` 안에서는 창이 그려지지 않아 이동만 막힌다. */}
+      {/* 접힌 `연결 정보`(hidden) 안에서는 창이 그려지지 않아 이동만 막힌다. */}
       {createPortal(leave.dialog, document.body)}
     </div>
   );

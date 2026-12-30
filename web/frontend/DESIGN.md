@@ -1820,7 +1820,7 @@ Docker 서버 개요에는 컨테이너 응답률의 90일 대표 수치와 일�
 
 **`Field`** (`features/alerts/components/FormLayout.tsx`) — 라벨 + 입력 + 오류/힌트 한 묶음. 도움말(`hint`)은 읽는 문장이라 `type-body text-text-muted`다. `text-faint`는 메타·placeholder 전용이다(§1.3). `htmlFor`를 줄 때만 `<label>`로, 없으면 `<span>` 캡션으로 렌더한다(자식이 버튼 그리드면 `<label>`이 첫 버튼을 눌러버린다). 오류·도움말 id는 `htmlFor`가 없어도 만든다(`useId`). `htmlFor`가 있으면 같은 id의 자식에, 없으면 묶음 자식(`role="group"`·`radiogroup`)에 `aria-describedby`·`aria-invalid`(오류 때)·`aria-required`(radiogroup만)를 잇는다. 자식이 가진 `aria-describedby`는 뒤에 이어 붙이고 값이 없는 키는 넘기지 않는다(자식의 `aria-invalid`를 지우지 않는다). 대상 선택·임계값·메트릭 이름 같은 감싸개 컴포넌트는 받은 aria를 안쪽 입력에 넘긴다. 한글 라벨·힌트에 `uppercase`·`italic`을 걸지 않는다 — 한글에는 대문자가 없어 자간만 벌어지고, 기울임 글리프가 없어 브라우저가 가짜 기울임을 만든다.
 
-**펼친 내용은 바로 보인다** (2026-12-31). `<details>`를 눌러 펼쳤는데 내용이 창이나 화면의 아래 끝에 가려지면 보일 만큼만 스크롤한다. 내용이 보이는 영역보다 길면 누른 줄을 맨 위에 맞춘다. `useRevealOpened`가 `MainLayout`에서 모든 `<details>`를 맡으므로 화면마다 따로 처리하지 않는다. 오류 때문에 화면이 스스로 펼친 줄은 움직이지 않는다(포커스가 칸으로 간다).
+**펼친 내용은 바로 보인다** (2026-12-31). 접힘 줄(`<details>`, `aria-controls`가 있는 펼침 버튼)을 눌러 펼쳤는데 내용이 창이나 화면의 아래 끝에 가려지면 보일 만큼만 스크롤한다. 내용이 보이는 영역보다 길면 누른 줄을 맨 위에 맞춘다. `useRevealOpened`가 `MainLayout`에서 모든 접힘 줄을 맡으므로 화면마다 따로 처리하지 않는다. 오류 때문에 화면이 스스로 펼친 줄은 움직이지 않는다(포커스가 칸으로 간다).
 
 **자주 바꾸지 않는 설정은 접는다** (2026-11-30, 알림 채널 폼). 대부분이 기본값으로 쓰는 칸(Webhook의 `인증 헤더`, 이메일의 `연결 보안`·포트)은 `<details>`로 접고, 요약 줄에 제목(`type-label`)과 지금 값(`type-caption text-text-muted`, 예: `STARTTLS · 포트 587`, `없음`)을 둔다. 펼치지 않아도 무엇이 정해져 있는지 읽힌다. 안의 칸에 검증 오류가 있으면 펼친다(접힌 칸의 오류는 보이지 않는다). 필수 칸은 접지 않는다. 구현은 `FormLayout.tsx`의 `Advanced`다(알림 채널 폼의 인증 헤더·연결 보안, 알림 규칙 폼의 반복 알림). 요약 줄 끝에 `FoldChevron`을 두고 브라우저 기본 ▶ 표지는 숨기며, 지금 값은 `ml-2 type-caption text-text-muted`, 안쪽은 `mt-4 space-y-heading`이다.
 

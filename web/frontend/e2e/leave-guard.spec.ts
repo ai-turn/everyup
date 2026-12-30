@@ -109,7 +109,7 @@ test('typed app settings ask before leaving their tab, but not when only the ran
   await confirm(page).getByRole('button', { name: '저장하지 않고 이동' }).click();
   await expect(page).toHaveURL(/tab=logs/);
 
-  const connection = page.locator('summary', { hasText: '연결 정보' });
+  const connection = page.getByRole('button', { name: '연결 정보', exact: true });
   await connection.click();
   await page.getByRole('button', { name: '변경', exact: true }).click();
   await page.getByRole('checkbox', { name: 'debug' }).click();

@@ -18,7 +18,7 @@ Every direct target (uptime monitor, app, `otel-collector` infrastructure resour
 | ID | Name | Targets | attention, partial-failure | normal |
 |---|---|---|---|---|
 | `server_mock_edge_host_01` | edge-host-01 | infra `infra_mock_edge_01`; monitors `uptime_mock_store`, `uptime_mock_checkout`; apps `observed_mock_checkout` (logs), `observed_mock_orders` (logs, traces, metrics) | 장애 (Checkout API 응답 없음), also orders-api API 오류율 41.1% and 메모리 72.8% | 정상 (CPU 47.6%, 메모리 58.4%) |
-| `server_mock_db_primary_01` | db-primary-01 | infra `infra_mock_db_01`; app `observed_mock_catalog` (metrics); merged Docker Collector `agent_demo_05` (metrics only, containers `db/pgbouncer`, `db/backup-runner`) | 확인 필요 (메모리 84.6%) | 정상 (메모리 61.2%) |
+| `server_mock_db_primary_01` | db-primary-01 | infra `infra_mock_db_01`; app `observed_mock_catalog` (metrics); merged Docker Collector `agent_demo_05` (logs and metrics, containers `db/pgbouncer`, `db/backup-runner`) | 확인 필요 (메모리 84.6%) | 정상 (메모리 61.2%) |
 | `server_mock_payments_api` | payments-api | monitor `uptime_mock_payments`; app `observed_mock_payments` (traces, logs) | 정상 | 정상 |
 | `server_mock_inventory_api` | inventory-api | app `observed_mock_inventory` (logs, traces, metrics) | 정상 | 정상 |
 | `server_mock_public_status` | Public status | monitor `uptime_mock_status` | 정상 | 정상 |
