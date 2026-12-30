@@ -1,6 +1,6 @@
 import { environmentState } from '../services/environmentState';
 import { SERVER_CAPABILITIES, type ServerCapability } from './serverPaths';
-import { capabilityTargets, capabilityUnverified, type ServerMetric, type ServerRow } from './serverStatus';
+import { capabilityUnverified, type ServerMetric, type ServerRow } from './serverStatus';
 
 /**
  * 직접 연결한 대상이 있다: 업타임 모니터, 앱, OpenTelemetry Collector 인프라(Docker Collector의 호스트 메트릭은 빼고).
@@ -51,16 +51,6 @@ export function missingText(row: ServerRow): string {
   const missing = SERVER_CAPABILITIES.filter(({ key }) => COLUMN_SOURCES.has(key) && row.capabilities[key] === null && !capabilityUnverified(row, key));
   if (missing.length === 0 || missing.length === COLUMN_SOURCES.size) return '';
   return `${missing.map(({ label }) => label).join('·')} 미연결`;
-}
-
-/**
- * 오류 로그 열이 세지 않는 로그만 있다: 로그는 Docker Collector가 모으고, 열은 직접 연결한 앱의 로그만 센다.
- * 값을 모르는 것(`-`)도 연결하지 않은 것(빈칸)도 아니라서 칸은 `집계 제외`다(DESIGN.md §2.8, §4.5 서버 목록).
- */
-export function dockerLogsOnly(row: ServerRow): boolean {
-  return row.errorLogs === undefined && !row.unavailable.includes('errorLogs') && row.capabilities.logs !== null
-    && !(row.targets.docker && environmentState(row.targets.docker) === 'install')
-    && capabilityTargets(row.targets, 'logs').length === 0;
 }
 
 /** `-`의 뜻(툴팁): 연결은 했지만 이 열에 셀 값이 아직 없다. */

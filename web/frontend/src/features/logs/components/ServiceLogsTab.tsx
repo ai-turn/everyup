@@ -192,7 +192,8 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
                 theme={theme}
                 valueFormatter={(v) => v.toLocaleString('en-US')}
                 // The hint lives where the pointer already is, not as a sentence under the chart.
-                footer="누르면 이 구간의 로그만 표시합니다"
+                // 이미 고른 구간은 눌러도 바뀌는 것이 없어 안내하지 않는다. 해제는 위의 구간 칩이 한다.
+                footer={activeBucket === Number(label) ? undefined : '누르면 이 구간의 로그만 표시합니다'}
               /></CardTooltip>
             )} />
             <ActiveBucketSync onChange={syncHovered} />
@@ -209,7 +210,7 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
         {/* 키보드로 고른 구간 — 보이는 사용자와 스크린리더 모두에게 같은 문장 */}
         <ChartKeyboardReadout>
           {kbdBucket && `${formatDateTimeRange(kbdBucket.t, kbdBucket.t + bucketMs)} · ${
-            LEVEL_BAR.filter((l) => kbdBucket[l.key] > 0).map((l) => `${l.name} ${kbdBucket[l.key]}`).join(', ') || '0건'}. Enter로 이 구간만 보기`}
+            LEVEL_BAR.filter((l) => kbdBucket[l.key] > 0).map((l) => `${l.name} ${kbdBucket[l.key]}`).join(', ') || '0건'}${kbdBucket.t === activeBucket ? '' : '. Enter로 이 구간만 보기'}`}
         </ChartKeyboardReadout>
       </div>
     </ChartCard>
