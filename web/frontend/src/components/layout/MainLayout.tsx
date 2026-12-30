@@ -41,38 +41,70 @@ function DocumentTitle({ failureCount }: { failureCount: number }) {
   return null;
 }
 
+/** 되살린 위치를 붙잡는 시간. 이보다 늦게 온 데이터는 화면을 옮기지 않는다. */
+const HOLD_MS = 5_000;
+/** 사용자가 화면을 잡았다는 신호. 스크롤 막대를 끄는 것도 pointerdown이다. */
+const TAKEOVER = ['wheel', 'pointerdown', 'keydown'] as const;
+
+/**
+ * 데이터가 늦게 와 본문이 자라는 동안 `top`을 지킨다. 처음에는 짧아서 끝까지만 내려가고, 닿은 뒤에도 위쪽 데이터가 늦게 오면 브라우저의
+ * 스크롤 앵커가 위치를 옮기므로 닿았다고 멈추지 않는다. 사용자가 조작하거나 HOLD_MS가 지나면 `onEnd`를 부르고 그만둔다.
+ */
+function holdScroll(element: HTMLElement, top: number, onEnd: () => void) {
+  const observer = new ResizeObserver(() => { element.scrollTop = top; });
+  const stop = () => {
+    observer.disconnect();
+    clearTimeout(timer);
+    TAKEOVER.forEach((type) => window.removeEventListener(type, stop, true));
+    onEnd();
+  };
+  const timer = setTimeout(stop, HOLD_MS);
+  TAKEOVER.forEach((type) => window.addEventListener(type, stop, { capture: true, passive: true }));
+  element.scrollTop = top;
+  if (element.firstElementChild) observer.observe(element.firstElementChild);
+  return stop;
+}
+
 // 본문은 셸의 스크롤러 하나라 화면이 바뀌어도 스크롤 위치가 그대로 남았다(긴 목록 아래에서 연 상세가 중간부터 보였다).
-// 새 화면은 맨 위(주소에 #id가 있으면 그 요소), 뒤로·앞으로 가기는 그 기록에서 보던 위치로 돌아간다.
-// ponytail: 복원은 그 순간 그려진 높이까지다. 데이터를 늦게 받는 화면은 덜 내려간다. 필요하면 화면이 준비된 뒤 다시 맞춘다.
+// 새 화면은 맨 위(주소에 #id가 있으면 그 요소), 뒤로·앞으로 가기는 그 기록에서 보던 위치로 돌아가 데이터가 올 때까지 지킨다(holdScroll).
+// ponytail: 위치는 메모리에만 있다. 새로고침한 뒤의 뒤로 가기는 맨 위다. 필요하면 sessionStorage에 둔다.
 function useScrollOnNavigate(main: React.RefObject<HTMLElement | null>) {
   const { pathname, hash, key } = useLocation();
   const navigationType = useNavigationType();
   const positions = useRef(new Map<string, number>());
   const current = useRef(key);
   const screen = useRef(screenOf(pathname));
+  const hold = useRef<{ top: number; stop: () => void } | null>(null);
 
-  // 스크롤 이벤트는 그리기 단계에 오므로, 기록 키는 레이아웃 단계에서 미리 바꿔 둔다(줄어든 새 화면의 위치가 지난 기록에 덮이지 않게).
-  useLayoutEffect(() => { current.current = key; }, [key]);
   useEffect(() => {
     const element = main.current;
     if (!element) return;
-    const record = () => positions.current.set(current.current, element.scrollTop);
+    // 지키는 동안의 위치는 덜 내려간 자리일 수 있어 보던 위치를 덮어쓰지 않는다.
+    const record = () => { if (!hold.current) positions.current.set(current.current, element.scrollTop); };
     element.addEventListener('scroll', record, { passive: true });
     return () => element.removeEventListener('scroll', record);
   }, [main]);
 
+  // 스크롤 이벤트는 그리기 단계에 오므로, 기록 키는 레이아웃 단계에서 미리 바꿔 둔다(줄어든 새 화면의 위치가 지난 기록에 덮이지 않게).
   useLayoutEffect(() => {
-    const next = screenOf(pathname);
-    if (screen.current === next) return;
-    screen.current = next;
+    current.current = key;
     const element = main.current;
     if (!element) return;
+    const next = screenOf(pathname);
+    if (screen.current === next) {
+      // 같은 화면에서 주소만 바뀌었다(필터, 탭). 스크롤하지 않고 떠나도 새 기록에 지금 위치가 남게 한다.
+      positions.current.set(key, hold.current?.top ?? element.scrollTop);
+      return;
+    }
+    screen.current = next;
+    hold.current?.stop();
     const anchor = hash ? document.getElementById(decodeURIComponent(hash.slice(1))) : null;
-    if (navigationType === 'POP') element.scrollTop = positions.current.get(key) ?? 0;
-    else if (anchor) anchor.scrollIntoView({ block: 'start' });
+    const top = navigationType === 'POP' ? positions.current.get(key) ?? 0 : 0;
+    if (top > 0) hold.current = { top, stop: holdScroll(element, top, () => { hold.current = null; }) };
+    else if (anchor && navigationType !== 'POP') anchor.scrollIntoView({ block: 'start' });
     else element.scrollTop = 0;
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 화면이 바뀔 때만 맞춘다. 키·방식은 그때의 값을 읽는다.
-  }, [pathname]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 기록이 바뀔 때만 맞춘다. 주소·방식은 그때의 값을 읽는다.
+  }, [key]);
 }
 
 // 화면이 바뀌면 포커스를 본문으로 옮긴다. 사이드바 링크에 남겨 두면 낭독기는 화면이 바뀐 것을 모르고, 키보드는 본문까지 다시 Tab을 눌러야 했다.

@@ -206,7 +206,7 @@ function RequestEvidence({ source, path, range, incident }: { source: TraceTarge
       : <AgentServiceRequestTrends agentId={source.agentId} serviceKey={source.serviceKey} {...shared} />}
     <ApiErrorGroupTable source={source} window={window} series={window} bucketMins={RANGE_BUCKETS[range]} refreshKey={0} onOpenTrace={setTraceId}
       onShowAll={({ method, path: pathTemplate, statusCode, message = '' }) => navigate(`${withRange(path, range)}&${new URLSearchParams({ method, pathTemplate, status: String(statusCode), errorMessage: message })}${ALL_REQUESTS_HASH}`)} />
-    {traceId && <TracePanel traceId={traceId} target={source} onClose={() => setTraceId(null)} />}
+    {traceId && <TracePanel traceId={traceId} target={source} range={range} onClose={() => setTraceId(null)} />}
   </>;
 }
 
