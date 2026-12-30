@@ -5,14 +5,17 @@ import { containerPath } from '../docker/dockerPaths';
 import { ruleCategory, type TargetNames } from './ruleDisplay';
 
 export type AlertTarget =
+  // 앱. 규칙은 앱과 모니터를 모두 serviceId로 가리키지만, 전체 대상 규칙은 둘에 다르게 적용된다(ruleAppliesTo).
   | { kind: 'direct'; serviceId: string }
+  | { kind: 'monitor'; serviceId: string }
   | { kind: 'agent'; agentId: string; serviceKey: string }
   // 인프라 규칙은 리소스 id를 agentId에 담고 serviceKey를 비운다 (AlertRuleForm 인프라 대상 셀렉트).
   | { kind: 'infrastructure'; resourceId: string };
 
 export function parseAlertTarget(params: URLSearchParams): AlertTarget | null {
-  if (params.get('target') === 'direct' && params.get('serviceId')) {
-    return { kind: 'direct', serviceId: params.get('serviceId')! };
+  const kind = params.get('target');
+  if ((kind === 'direct' || kind === 'monitor') && params.get('serviceId')) {
+    return { kind, serviceId: params.get('serviceId')! };
   }
   if (params.get('target') === 'agent' && params.get('agentId') && params.get('serviceKey')) {
     return { kind: 'agent', agentId: params.get('agentId')!, serviceKey: params.get('serviceKey')! };
@@ -25,7 +28,7 @@ export function parseAlertTarget(params: URLSearchParams): AlertTarget | null {
 
 export function alertRulesPath(target: AlertTarget): string {
   const params = new URLSearchParams({ tab: 'rules', target: target.kind });
-  if (target.kind === 'direct') params.set('serviceId', target.serviceId);
+  if (target.kind === 'direct' || target.kind === 'monitor') params.set('serviceId', target.serviceId);
   else if (target.kind === 'infrastructure') params.set('resourceId', target.resourceId);
   else {
     params.set('agentId', target.agentId);
@@ -84,10 +87,29 @@ export function alertRuleNewPath(target: AlertTarget, initial: { category: 'metr
   return `/alerts?${params.toString()}`;
 }
 
+/** 이 대상 하나를 겨눈 규칙인가. 전체 대상 규칙은 들어가지 않는다(차트 기준선, 대상과 함께 지워질 규칙의 수). */
 export function matchesAlertTarget(rule: AlertRule, target: AlertTarget): boolean {
-  if (target.kind === 'direct') return rule.serviceId === target.serviceId;
+  if (target.kind === 'direct' || target.kind === 'monitor') return rule.serviceId === target.serviceId;
   if (target.kind === 'infrastructure') return rule.agentId === target.resourceId && !rule.serviceKey;
   return rule.agentId === target.agentId && rule.serviceKey === target.serviceKey;
+}
+
+/**
+ * 백엔드가 이 대상에 평가하는 규칙인가. 대상을 겨눈 규칙에 전체 대상 규칙과 Docker 서버 전체를 보는 규칙을 더한다.
+ * 범위는 `repository_alert_rule.go`의 GetEnabled… 조회와 같아야 한다. 켜졌는지는 보지 않는다.
+ */
+export function ruleAppliesTo(rule: AlertRule, target: AlertTarget): boolean {
+  if (rule.isSystem) return false;
+  if (matchesAlertTarget(rule, target)) return true;
+  const category = ruleCategory(rule);
+  if (target.kind === 'agent' && rule.agentId === target.agentId && !rule.serviceKey) return category === 'request' || category === 'log' || category === 'metric';
+  if (rule.serviceId || rule.agentId) return false;
+  if (target.kind === 'infrastructure') return category === 'resource';
+  // API 요청 규칙은 대상이 있어야 평가한다.
+  if (category === 'log' || category === 'metric') return target.kind !== 'monitor';
+  if (category !== 'endpoint') return false;
+  // 업타임 규칙은 모니터와 컨테이너에만 적용된다. 컨테이너에는 인증서가 없고, 모니터에는 컨테이너 장애가 없다.
+  return target.kind === 'monitor' ? rule.metric !== 'container_down' : target.kind === 'agent' && rule.metric !== 'cert_days_left';
 }
 
 /** 이 업타임 모니터의 장애(실패한 체크)를 알리는 규칙인가. 켜졌는지는 보지 않는다. */

@@ -139,7 +139,7 @@ export function ruleOfAlert(rule: AlertRule, sent: { hostId?: string; serviceId?
 
 /** 대상 필터 줄의 이름. */
 export function alertTargetName(target: AlertTarget, names: TargetNames): string {
-  if (target.kind === 'direct') {
+  if (target.kind === 'direct' || target.kind === 'monitor') {
     return directName(target.serviceId, names) ?? joinTargetParts(missingTarget(target.serviceId, names));
   }
   if (target.kind === 'infrastructure') {
