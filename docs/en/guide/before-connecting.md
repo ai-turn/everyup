@@ -77,8 +77,8 @@ The other signals can keep their defaults. See [Retention](../reference/web#rete
 ## Infrastructure rules to turn on {#infra-rules}
 
 - **Decide**: on the **알림 규칙** (Alert rules) tab of the **알림** (Notifications) screen, turn on **CPU 사용률 높음** (High CPU usage),
-  **메모리 사용률 높음** (High memory usage), and **디스크 공간 부족** (Low disk space), and connect a
-  [notification channel](./notifications).
+  **메모리 사용률 높음** (High memory usage), **디스크 공간 부족** (Low disk space), and **디스크가 곧 가득 참** (Disk full soon),
+  and connect a [notification channel](./notifications).
 - **Why first**: these rules start turned off, so until you turn them on, a full disk sends no alert.
 
 ## Alert when EveryUp itself stops {#everyup-down}

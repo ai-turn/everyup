@@ -290,9 +290,9 @@ To be alerted on other conditions, open the **알림 규칙** (Alert rules) tab 
 | **API 요청** (API requests) | 오류율 (error rate), 응답 시간 p95, 응답 시간 p99 (p95/p99 response time) | An app's error rate crosses a threshold. |
 | **로그** (Logs) | 로그 레벨 (log level), API 상태 코드 (API status code) | An `error` log arrives. |
 | **메트릭** (Metrics) | The name of an OpenTelemetry metric your app sends | `jvm.memory.used` crosses a threshold. |
-| **인프라** (Infrastructure) | CPU, 메모리 (memory), 디스크 (disk), 수신 끊김 (no data) | Disk usage goes above 90%, or a server stops sending data. |
+| **인프라** (Infrastructure) | CPU, 메모리 (memory), 디스크 (disk), 디스크 남은 시간 (time until the disk is full), 수신 끊김 (no data) | Disk usage goes above 90%, a disk will be full within a day, or a server stops sending data. |
 
-Three infrastructure rules (**CPU 사용률 높음** (High CPU usage), **메모리 사용률 높음** (High memory usage), **디스크 공간 부족** (Low disk space)) and the uptime rule
+Four infrastructure rules (**CPU 사용률 높음** (High CPU usage), **메모리 사용률 높음** (High memory usage), **디스크 공간 부족** (Low disk space), **디스크가 곧 가득 참** (Disk full soon)) and the uptime rule
 **인증서 만료 14일 이내** (Certificate expires within 14 days) exist from the start but are turned off.
 Turn them on with their toggles in the rule list if you want them. For the certificate rule, see
 [Certificate expiry alerts](./uptime-monitors#cert-expiry).
@@ -357,6 +357,27 @@ threshold, whatever the report interval. One normal value in between starts the 
 With an empty **대상** (Target), the rule also judges the server EveryUp Web runs on, and those alerts name it `EveryUp 서버` (EveryUp server).
 If a Collector is installed on that server too, two alerts can arrive for it: one as `EveryUp 서버` and one with the server's name.
 Pick a single server as the rule's **대상** to get only one.
+
+### Disk full soon {#disk-forecast}
+
+The rule works out when a disk will be full if it keeps growing as fast as it has lately, and alerts when the time left is at or
+under the limit. The limit is 24 hours; change it to 1-168 hours in the rule's **가득 찰 때까지 남은 시간** (Time until full).
+Each disk is judged on its own, so one that fills quickly alerts even when another disk is fuller.
+
+The title names the server, the disk, and the time left; the body gives the usage and how fast it grows:
+
+> [경고] web-01: /data 디스크가 약 5시간 뒤 가득 찹니다
+>
+> 현재 사용률은 86.2%이고, 시간당 2.4GB씩 늘고 있습니다
+
+(Warning, web-01: the /data disk will be full in about 5 hours. Usage is 86.2% and grows 2.4 GB an hour.)
+
+- Usage over the last 6 hours is checked every 10 minutes. For the first hour and a half after you connect a server, nothing is judged.
+- A disk under 60%, a disk that grew in one burst and stopped, and a disk whose logs are written and deleted in turn do not alert.
+  If the deletes are more than 6 hours apart, an alert can still arrive while the disk grows.
+- Each disk alerts once. The recovery follows when files are deleted, the disk is enlarged, or it stops growing. A nearly full disk
+  (95% or more) does not count as recovered just because it stopped growing.
+- The Docker Collector measures a single disk of the server, so its alerts do not name the disk.
 
 ### Firing state in the rule list
 
@@ -461,8 +482,8 @@ Repeats stop when any of these happens:
 | `점검 시작으로 반복 알림 중지` | Stopped because a maintenance window that silences alerts started; added to the last send's note |
 | `확인 알림` | Acknowledgement notice when the rule does not repeat or its repeats had already stopped |
 
-Only uptime rules repeat: CPU, memory, disk, and API request rules already re-alert every cooldown, the no-report rule
-alerts once, and log and metric rules send the same content at most once per window.
+Only uptime rules repeat: CPU, memory, disk, and API request rules already re-alert every cooldown, the no-report
+and disk-full-soon rules alert once, and log and metric rules send the same content at most once per window.
 
 **Restarting or upgrading EveryUp** does not interrupt an ongoing outage. An outage that was already sent is not sent
 again, its cooldown and acknowledgement carry over, and if it recovered in the meantime the recovery is sent. Only an
