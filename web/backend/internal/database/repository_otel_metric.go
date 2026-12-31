@@ -233,69 +233,6 @@ func (r *OtelMetricRepository) listPoints(f *models.OtelMetricFilter, limit int)
 	return points, rows.Err()
 }
 
-// LatestValuesByService returns the latest value of each metric every service
-// under the agent has exported since the cutoff — one row per
-// (service_name, metric_name), newest point per group. The caller picks each
-// service's representative metric from these. ponytail: a metric with multiple
-// attribute series collapses to whichever series holds the newest id; a glance
-// card doesn't need per-series aggregation.
-func (r *OtelMetricRepository) LatestValuesByService(agentID string, since time.Time) ([]models.OtelServiceMetric, error) {
-	rows, err := Reader.Query(`
-		SELECT service_name, metric_name, metric_type, unit, value
-		FROM otel_metrics
-		WHERE id IN (
-			SELECT MAX(id) FROM otel_metrics
-			WHERE agent_id = ? AND created_at >= ?
-			GROUP BY service_name, metric_name
-		)
-	`, agentID, since.UTC())
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []models.OtelServiceMetric
-	for rows.Next() {
-		var m models.OtelServiceMetric
-		if err := rows.Scan(&m.ServiceName, &m.MetricName, &m.MetricType, &m.Unit, &m.Value); err != nil {
-			return nil, err
-		}
-		out = append(out, m)
-	}
-	return out, rows.Err()
-}
-
-// LatestValuesByObservedService returns the newest value of every metric for
-// every direct Observed Service since the cutoff. Legacy service_id rows are
-// excluded by joining observed_services.
-func (r *OtelMetricRepository) LatestValuesByObservedService(since time.Time) ([]models.OtelServiceMetric, error) {
-	rows, err := Reader.Query(`
-		SELECT m.service_id, m.service_name, m.metric_name, m.metric_type, m.unit, m.value
-		FROM otel_metrics m
-		WHERE m.id IN (
-			SELECT MAX(points.id)
-			FROM otel_metrics points
-			JOIN observed_services target ON target.id = points.service_id
-			WHERE points.created_at >= ?
-			GROUP BY points.service_id, points.metric_name
-		)
-	`, since.UTC())
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []models.OtelServiceMetric
-	for rows.Next() {
-		var m models.OtelServiceMetric
-		if err := rows.Scan(&m.ServiceID, &m.ServiceName, &m.MetricName, &m.MetricType, &m.Unit, &m.Value); err != nil {
-			return nil, err
-		}
-		out = append(out, m)
-	}
-	return out, rows.Err()
-}
-
 // DeleteOlderThan removes metric points older than the cutoff.
 func (r *OtelMetricRepository) DeleteOlderThan(ctx context.Context, cutoff time.Time) (int64, error) {
 	return deleteBefore(ctx, "otel_metrics", "created_at", cutoff)

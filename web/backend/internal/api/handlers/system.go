@@ -97,6 +97,13 @@ func (h *SystemHandler) getInfoFromDB(c *fiber.Ctx, hostID string) error {
 		Network: models.NetInfo{In: metric.NetIn, Out: metric.NetOut},
 	}
 
+	// A Docker Collector's host.
+	cores, _, err := database.NewAgentRepository().HostCapacity(hostID)
+	if err != nil {
+		return internalError(c, "DATABASE_ERROR", err)
+	}
+	info.CPU.Cores = cores
+
 	// Populate static fields from the host record if available.
 	if host, _ := h.hostRepo.GetByID(hostID); host != nil {
 		info.Hostname = host.Name

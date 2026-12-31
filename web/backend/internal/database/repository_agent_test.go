@@ -91,7 +91,7 @@ func TestAgentRepositoryRoundTrip(t *testing.T) {
 	}
 	report := models.CapabilityReport{
 		CheckedAt:           agent.LastSeenAt,
-		Host:                models.HostCompatibility{OS: "Ubuntu 24.04 LTS", Arch: "amd64", KernelVersion: "6.8.0", BTF: true, Lockdown: "none"},
+		Host:                models.HostCompatibility{OS: "Ubuntu 24.04 LTS", Arch: "amd64", KernelVersion: "6.8.0", BTF: true, Lockdown: "none", CPUCores: 8, MemoryTotal: 16 << 30},
 		ContainerMonitoring: models.CapabilityStatus{State: "available"},
 		HostMetrics:         models.CapabilityStatus{State: "available"},
 		AutomaticTracing:    models.CapabilityStatus{State: "degraded", Reason: "observer_not_running"},
@@ -99,6 +99,12 @@ func TestAgentRepositoryRoundTrip(t *testing.T) {
 	}
 	if err := repo.UpdateCapabilityReport(agent.ID, report); err != nil {
 		t.Fatalf("UpdateCapabilityReport returned error: %v", err)
+	}
+	if cores, memory, err := repo.HostCapacity(agent.ID); err != nil || cores != 8 || memory != 16<<30 {
+		t.Fatalf("HostCapacity = %d, %d, %v", cores, memory, err)
+	}
+	if cores, memory, err := repo.HostCapacity("not-a-docker-host"); err != nil || cores != 0 || memory != 0 {
+		t.Fatalf("HostCapacity of another host = %d, %d, %v", cores, memory, err)
 	}
 
 	if err := repo.InsertEvents(agent.ID, []models.AgentEvent{{

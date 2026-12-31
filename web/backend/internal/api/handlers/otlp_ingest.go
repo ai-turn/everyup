@@ -357,7 +357,7 @@ func (h *OTLPIngestHandler) IngestMetrics(c *fiber.Ctx) error {
 	}
 	receivedServices := make(map[string]bool)
 	for _, row := range rows {
-		if principal.AgentID == "" || !containerUsageMetric(row.MetricName) {
+		if principal.AgentID == "" || !dockerCollectorMetric(row.MetricName) {
 			receivedServices[row.ServiceName] = true
 		}
 	}

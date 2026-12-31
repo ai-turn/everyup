@@ -58,6 +58,13 @@ func TestAgentDeploysFromServiceSync(t *testing.T) {
 		t.Errorf("second deploy at %v, want t0+30m", deploys[1].Time)
 	}
 
+	// Charts of the container's own usage also mark the crash that Docker restarted.
+	_, result = ts.doRequest(t, "GET", "/api/v1/agents/agent-dep/deploys?restarts=1&key=k-api&from="+t0.Add(-time.Minute).UTC().Format(time.RFC3339), nil, auth...)
+	json.Unmarshal(result.Data, &deploys)
+	if len(deploys) != 3 || deploys[1].Type != "restart" || !deploys[1].Time.Equal(t0.Add(20*time.Minute)) {
+		t.Errorf("with restarts = %+v, want the crash at t0+20m between the deploys", deploys)
+	}
+
 	// The window bound excludes older deploys.
 	_, result = ts.doRequest(t, "GET", "/api/v1/agents/agent-dep/deploys?from="+t0.Add(15*time.Minute).In(elsewhere).Format(time.RFC3339), nil, auth...)
 	json.Unmarshal(result.Data, &deploys)

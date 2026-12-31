@@ -14,7 +14,7 @@ import (
 )
 
 // The Docker Collector sends CPU and memory of every container. They show in the container's metrics, but
-// say nothing about its app: neither its metric on the card nor that the app's own metrics arrive.
+// say nothing about its app: they do not mean that the app sends metrics.
 func TestContainerUsageIsNotTheAppsMetric(t *testing.T) {
 	ts := setupTestServer(t)
 	auth := authHeader(ts.setupAdmin(t, "admin", "testpass123"))
@@ -65,12 +65,16 @@ func TestContainerUsageIsNotTheAppsMetric(t *testing.T) {
 			ScopeMetrics: []*metricspb.ScopeMetrics{{Metrics: metrics}},
 		}}})
 	}
-	read := func() (representative []models.OtelServiceMetric, received bool) {
+	get := func(path string, out any) {
 		t.Helper()
-		_, result := ts.doRequest(t, "GET", "/api/v1/agents/"+agent.ID+"/service-metrics", nil, auth...)
-		if err := json.Unmarshal(result.Data, &representative); err != nil {
-			t.Fatal(err)
+		_, result := ts.doRequest(t, "GET", "/api/v1/agents/"+agent.ID+path, nil, auth...)
+		if err := json.Unmarshal(result.Data, out); err != nil {
+			t.Fatalf("%s: %v", path, err)
 		}
+	}
+	appMetrics := func() (containers []string, received bool) {
+		t.Helper()
+		get("/metric-containers", &containers)
 		receipts, err := (&database.ConnectionSetupRepository{}).Receipts("agent", agent.ID)
 		if err != nil {
 			t.Fatal(err)
@@ -78,19 +82,43 @@ func TestContainerUsageIsNotTheAppsMetric(t *testing.T) {
 		for _, receipt := range receipts {
 			received = received || receipt.Signal == "metrics"
 		}
-		return representative, received
+		return containers, received
 	}
 
-	send("container.cpu.usage", "container.memory.usage")
-	if representative, received := read(); len(representative) != 0 || received {
-		t.Fatalf("usage alone: representative %+v, app metrics received %v", representative, received)
+	send("container.cpu.usage", "container.memory.usage", "container.cpu.throttled")
+	if containers, received := appMetrics(); len(containers) != 0 || received {
+		t.Fatalf("the Collector's own metrics alone: containers %v, app metrics received %v", containers, received)
 	}
 	names, err := database.NewOtelMetricRepository().ListNames(&models.OtelMetricFilter{AgentID: agent.ID, ServiceName: "shop/api"})
-	if err != nil || len(names) != 2 {
+	if err != nil || len(names) != 3 {
 		t.Fatalf("the container's metrics = %+v, %v", names, err)
 	}
+
+	if err := database.NewAgentRepository().UpdateCapabilityReport(agent.ID, models.CapabilityReport{CheckedAt: time.Now(), Host: models.HostCompatibility{CPUCores: 8, MemoryTotal: 16 << 30}}); err != nil {
+		t.Fatal(err)
+	}
+	var list struct {
+		Cores       int                           `json:"cores"`
+		MemoryTotal int64                         `json:"memoryTotal"`
+		Containers  []database.ContainerUsageLine `json:"containers"`
+	}
+	get("/container-usage", &list)
+	lines := list.Containers
+	if list.Cores != 8 || list.MemoryTotal != 16<<30 {
+		t.Fatalf("host = %d cores, %d bytes", list.Cores, list.MemoryTotal)
+	}
+	if len(lines) != 1 || lines[0].ServiceName != "shop/api" || lines[0].CPU == nil || lines[0].CPU.Now == nil || *lines[0].CPU.Now != 0.5 ||
+		len(lines[0].CPU.Values) != 72 || lines[0].CPU.Values[0] != nil || *lines[0].Memory.Values[71] != 0.5 {
+		t.Fatalf("usage lines = %+v", lines)
+	}
+	var usage database.ContainerUsage
+	get("/services/shop:api/usage?range=1h", &usage)
+	if len(usage.CPU) != 1 || len(usage.Memory) != 1 || usage.CPU[0][1] != 0.5 || time.Since(time.UnixMilli(int64(usage.CPU[0][0]))) > time.Minute {
+		t.Fatalf("usage = %+v", usage)
+	}
+
 	send("container.memory.usage", "process.cpu.utilization")
-	if representative, received := read(); len(representative) != 1 || representative[0].MetricName != "process.cpu.utilization" || !received {
-		t.Fatalf("with an app metric: representative %+v, received %v", representative, received)
+	if containers, received := appMetrics(); len(containers) != 1 || containers[0] != "shop/api" || !received {
+		t.Fatalf("with an app metric: containers %v, received %v", containers, received)
 	}
 }
