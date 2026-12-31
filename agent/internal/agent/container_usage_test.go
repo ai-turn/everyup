@@ -44,8 +44,8 @@ func TestUsageSkipsWhatItCannotJudge(t *testing.T) {
 	}
 }
 
-func TestUsageIsDueEveryTwoMinutes(t *testing.T) {
-	for _, tick := range []time.Duration{30 * time.Second, 2 * time.Minute} {
+func TestUsageIsDueEvery30Seconds(t *testing.T) {
+	for tick, want := range map[time.Duration]int{10 * time.Second: 40, 30 * time.Second: 40, 2 * time.Minute: 10} {
 		var s usageSampler
 		sent := 0
 		for at := time.Duration(0); at < 20*time.Minute; at += tick {
@@ -54,8 +54,8 @@ func TestUsageIsDueEveryTwoMinutes(t *testing.T) {
 				sent++
 			}
 		}
-		if sent != 10 {
-			t.Errorf("tick %v: %d samples in 20 minutes, want 10", tick, sent)
+		if sent != want {
+			t.Errorf("tick %v: %d samples in 20 minutes, want %d", tick, sent, want)
 		}
 	}
 }

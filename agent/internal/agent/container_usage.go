@@ -18,9 +18,9 @@ const (
 	cpuThrottledMetric = "container.cpu.throttled"
 )
 
-// containerUsageInterval keeps a day of 30 containers under 50 MB in Web's database (about 0.9 KB a point),
-// and two points inside the 5 minutes after which Web calls a metric stopped.
-const containerUsageInterval = 2 * time.Minute
+// containerUsageInterval is as short as the alert on a CPU limit needs. 30 containers add about 6 MB a day to
+// Web's database, and reading their counters costs the Collector about 4 CPU seconds an hour.
+const containerUsageInterval = 30 * time.Second
 
 // usageSampler turns Docker's cumulative counters into values of the time since the previous sample.
 type usageSampler struct {
