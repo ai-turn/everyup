@@ -13,8 +13,8 @@ const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
 // volume/failEvery: background request count and 1-in-N 500s, so the API list has a visible order
 // (defaults 64 and 17; 0 = no background 500s).
 // incident: the demo's live failure (attention scenario) — a dependency degrades over the last
-// `minutes`, so the listed routes fail more and more often with one message and slow down.
-interface Incident { minutes: number; routes: string[]; statusCode: number; message: string }
+// `minutes`, so the listed routes fail more and more often and slow down.
+interface Incident { minutes: number; routes: string[]; statusCode: number }
 const profiles: Record<string, { routes: string[]; operation: string; dependency: string; latency: number; volume?: number; failEvery?: number; incident?: Incident }> = {
   api: { routes: ['POST /api/v1/auth/login', 'GET /api/v1/users/:id', 'GET /api/v1/products'], operation: 'HTTP request completed', dependency: 'auth.internal', latency: 42 },
   postgres: { routes: [], operation: 'Checkpoint completed', dependency: 'replica-02', latency: 5 },
@@ -24,7 +24,7 @@ const profiles: Record<string, { routes: string[]; operation: string; dependency
   'orders-api': {
     routes: ['POST /v1/orders', 'GET /v1/orders/:id', 'POST /v1/orders/:id/cancel', 'GET /v1/orders'], operation: 'Order reservation completed', dependency: 'inventory.internal', latency: 86, volume: 420, failEvery: 60,
     // Checkout API's uptime outage (6 minutes ago) is the visible end of this: inventory.internal started timing out 26 minutes ago.
-    incident: { minutes: 26, routes: ['POST /v1/orders', 'POST /v1/orders/:id/cancel'], statusCode: 503, message: 'inventory.internal deadline exceeded after 1000ms' },
+    incident: { minutes: 26, routes: ['POST /v1/orders', 'POST /v1/orders/:id/cancel'], statusCode: 503 },
   },
   'inventory-api': { routes: ['GET /v1/inventory/:id', 'POST /v1/reservations', 'POST /v1/stock/reconcile'], operation: 'Stock reservation committed', dependency: 'inventory-db', latency: 32, volume: 40, failEvery: 0 },
   'search-api': { routes: ['GET /v1/search', 'GET /v1/suggestions', 'GET /v1/indexes/:id'], operation: 'Search query served', dependency: 'opensearch:9200', latency: 67, volume: 140, failEvery: 45 },
@@ -42,7 +42,15 @@ profiles['search/api'] = profiles['search-api'];
 profiles['inventory/api'] = profiles['inventory-api'];
 const profileOf = (name: string) => profiles[name] ?? profiles[name.slice(name.indexOf('/') + 1)];
 
+// dependency가 응답하지 않을 때 기다리는 시간. 메시지, 실패한 호출의 길이, 요청 시간이 모두 이 값에서 나온다.
+const timeoutMs = (latency: number) => Math.max(100, Math.round(latency * 12 / 100) * 100);
+/** 실패한 요청에서 dependency를 부르기 전후에 쓰는 시간(DB 조회 12ms, 캐시 4ms와 그 사이). */
+const FAILED_OVERHEAD_MS = 32;
+const REFUSED_MS = 2;
+
 const routeMethod = (route: string) => route.split(' ')[0];
+/** 로그는 요청이 끝날 때 남는다. */
+const endedAt = (createdAt: string, durationMs: number) => new Date(Date.parse(createdAt) + durationMs).toISOString();
 const routePath = (route: string) => route.split(' ')[1];
 /** `/v1/orders/:id` → `/v1/orders/4201`: 목록에 보이는 실제 경로. */
 const concretePath = (route: string, id: number) => routePath(route).replace(':id', String(id));
@@ -69,17 +77,25 @@ export function createServiceTelemetry(
   const profile = profileOf(serviceName);
   const baseId = (index + 1) * 10_000;
   const scope = { serviceId, serviceName, agentId };
+  const logs: LogEntry[] = seedLogs.map(log => ({ ...log, ...scope }));
   const requests: ApiRequest[] = seedRequests.map(row => ({ ...row, ...scope }));
   const traces: TraceDetail[] = seedTraces.map(trace => ({
     ...trace,
     spans: trace.spans.map(span => ({ ...span, serviceId, serviceName })),
     logs: [], apiRequests: [],
   }));
+  const timeout = timeoutMs(profile.latency);
+  const timeoutError = `${profile.dependency} deadline exceeded after ${timeout}ms`;
+  const refusedError = `${profile.dependency} connection refused`;
+  /** 연결 거부는 바로 끝나고, 나머지 실패는 제한 시간을 다 기다린다. */
+  const failedCallMs = (error: string) => error === refusedError ? REFUSED_MS : timeout;
   const hex = (id: number, length: number) => id.toString(16).padStart(length, '0');
-  /** 요청 하나(워커는 작업 하나)의 트레이스: 들어온 span 하나와 그 안에서 부른 셋. 실패하면 마지막 호출(dependency)이 원인이다. */
-  const addTrace = (id: number, route: string | undefined, failed: boolean, duration: number, createdAt: string, request?: ApiRequest) => {
+  /** 요청 하나(워커는 작업 하나)의 트레이스: 들어온 span 하나와 그 안에서 차례로 부른 셋. 실패하면 마지막 호출(dependency)이 원인이다. */
+  const addTrace = (id: number, route: string | undefined, error: string | undefined, duration: number, createdAt: string, request?: ApiRequest) => {
     const traceId = hex(id, 32), spanId = hex(id, 16);
     const start = new Date(createdAt).getTime() * 1_000_000;
+    // [시작, 길이] ms. 성공한 요청은 요청 시간을 나눠 갖는다.
+    const steps = error ? [[4, 12], [18, 4], [26, failedCallMs(error)]] : [[0.04, 0.15], [0.22, 0.05], [0.3, 0.6]].map(step => step.map(part => part * duration));
     traces.push({
       traceId, logs: [], apiRequests: request ? [request] : [],
       spans: [
@@ -87,18 +103,18 @@ export function createServiceTelemetry(
           id: id * 4, serviceId, serviceName, traceId, spanId,
           name: route ?? `${serviceName}.process`, kind: route ? 'SERVER' : 'CONSUMER',
           startUnixNano: start, endUnixNano: start + duration * 1_000_000, durationMs: duration,
-          statusCode: failed ? 'ERROR' : 'OK', createdAt,
+          statusCode: error ? 'ERROR' : 'OK', createdAt,
           attributes: request ? { 'http.request.method': request.method, 'http.route': request.pathTemplate, 'url.path': request.path, 'http.response.status_code': request.statusCode } : { 'messaging.system': 'kafka', 'messaging.destination.name': serviceName },
           resource: { 'service.name': serviceName, 'deployment.environment': 'demo' },
         },
         ...['SELECT records', 'cache.lookup', profile.dependency].map((operation, child) => ({
           id: id * 4 + child + 1, serviceId, serviceName, traceId,
           spanId: hex(id * 4 + child + 100, 16), parentSpanId: spanId,
-          name: operation, kind: 'CLIENT', startUnixNano: start + (child + 1) * 1_000_000,
-          endUnixNano: start + Math.round(duration * (child + 1) / 4) * 1_000_000,
-          durationMs: Math.max(1, Math.round(duration * (child + 1) / 4) - child - 1),
-          statusCode: failed && child === 2 ? 'ERROR' : 'OK',
-          statusMessage: failed && child === 2 ? request?.error ?? 'upstream deadline exceeded' : undefined,
+          name: operation, kind: 'CLIENT', startUnixNano: start + steps[child][0] * 1_000_000,
+          endUnixNano: start + (steps[child][0] + steps[child][1]) * 1_000_000,
+          durationMs: Math.round(steps[child][1]),
+          statusCode: error && child === 2 ? 'ERROR' : 'OK',
+          statusMessage: child === 2 ? error : undefined,
           attributes: child === 0 ? { 'db.system': 'postgresql', 'db.operation': 'SELECT' } : { 'server.address': child === 1 ? 'redis' : profile.dependency },
           createdAt,
         })),
@@ -108,18 +124,18 @@ export function createServiceTelemetry(
   for (let i = 0; i < 8; i += 1) {
     // 둘 중 하나(8분 전)는 최근 10분 안이라 평소 상태의 앱에는 두지 않는다(withIncident=false면 20분 전 하나만).
     const failed = i === 6 || (i === 2 && withIncident);
-    const duration = failed ? profile.latency * 12 : profile.latency + i * 7;
+    const duration = failed ? timeout + FAILED_OVERHEAD_MS : profile.latency + i * 7;
     const route = profile.routes[i % profile.routes.length];
     const createdAt = ago(2 + i * 3);
     const request: ApiRequest | undefined = route ? {
       ...scope, id: baseId + i, requestId: `${serviceId}-${i}`, method: routeMethod(route),
       path: concretePath(route, 4200 + i), pathTemplate: routePath(route),
       statusCode: failed ? 503 : 200, durationMs: duration, isError: failed,
-      error: failed ? profile.incident?.message ?? `${profile.dependency} deadline exceeded` : undefined,
+      error: failed ? timeoutError : undefined,
       traceId: hex(baseId + i, 32), spanId: hex(baseId + i, 16), clientIp: `10.42.${index}.${10 + i}`, createdAt,
     } : undefined;
     if (request) requests.push(request);
-    addTrace(baseId + i, route, failed, duration, createdAt, request);
+    addTrace(baseId + i, route, failed ? timeoutError : undefined, duration, createdAt, request);
   }
   const volume = profile.volume ?? 64;
   const failEvery = profile.failEvery ?? 17;
@@ -156,31 +172,38 @@ export function createServiceTelemetry(
       const failing = incident.routes.includes(route) && i % (progress > 0.6 ? 2 : progress > 0.3 ? 4 : 8) === 0;
       const statusCode = failing ? incident.statusCode : routeMethod(route) === 'POST' && routePath(route) === '/v1/orders' ? 201 : 200;
       const id = baseId + 5000 + i;
+      const error = failing ? (i % 16 === 0 ? refusedError : timeoutError) : undefined;
       const request: ApiRequest = {
         ...scope, id, requestId: `${serviceId}-incident-${i}`, method: routeMethod(route),
         path: concretePath(route, 9000 + i), pathTemplate: routePath(route), statusCode,
-        durationMs: failing ? profile.latency * 12 : Math.round(profile.latency * (1 + (incident.routes.includes(route) ? 2 * progress : 0.3 * progress)) + (i % 7) * 4),
-        isError: failing, error: failing ? (i % 16 === 0 ? `${profile.dependency} connection refused` : incident.message) : undefined,
+        durationMs: error ? failedCallMs(error) + FAILED_OVERHEAD_MS : Math.round(profile.latency * (1 + (incident.routes.includes(route) ? 2 * progress : 0.3 * progress)) + (i % 7) * 4),
+        isError: failing, error,
         ...(failing && { traceId: hex(id, 32), spanId: hex(id, 16) }),
         createdAt: ago(incident.minutes * (1 - progress)),
       };
       requests.push(request);
-      // 실패한 요청은 모두 트레이스가 있다: 오류 유형 → 요청 → 트레이스를 데모에서도 따라갈 수 있다.
-      if (failing) addTrace(id, route, true, request.durationMs, request.createdAt, request);
+      // 실패한 요청은 모두 트레이스와 오류 로그 한 건이 있다: 오류 유형 → 요청 → 트레이스 → 로그를 데모에서도 따라갈 수 있다.
+      if (error) {
+        addTrace(id, route, error, request.durationMs, request.createdAt, request);
+        logs.push({
+          ...scope, id, level: 'error', message: `${serviceName}: ${error}`, source: 'otlp', traceId: request.traceId, spanId: request.spanId,
+          metadata: { attributes: { 'service.name': serviceName, 'deployment.environment': 'demo', 'server.address': profile.dependency, 'http.route': request.pathTemplate } },
+          createdAt: endedAt(request.createdAt, request.durationMs),
+        });
+      }
     }
   }
-  const logs: LogEntry[] = seedLogs.map(log => ({ ...log, ...scope }));
   for (let i = 0; i < 144; i += 1) {
     const trace = traces[seedTraces.length + i % 8];
     const level = (i < 8 ? trace.spans[0].statusCode === 'ERROR' : i % 19 === 0) ? 'error' : i % 13 === 0 ? 'warn' : 'info';
-    const message = level === 'error' ? `${serviceName}: ${profile.dependency} deadline exceeded after ${profile.latency * 12}ms`
+    const message = level === 'error' ? `${serviceName}: ${timeoutError}`
       : level === 'warn' ? `${serviceName}: retry queue above threshold — ${20 + i} pending jobs`
         : `${profile.operation} — batch ${1000 + i}`;
     logs.push({
       ...scope, id: baseId + 1000 + i, level, message, source: 'otlp',
       traceId: i < 8 ? trace.traceId : undefined, spanId: i < 8 ? trace.spans[0].spanId : undefined,
       metadata: { attributes: { 'service.name': serviceName, 'deployment.environment': 'demo', 'server.address': profile.dependency, 'batch.id': 1000 + i } },
-      createdAt: i < 8 ? trace.spans[0].createdAt : ago(1 + i * 9),
+      createdAt: i < 8 ? endedAt(trace.spans[0].createdAt, trace.spans[0].durationMs) : ago(1 + i * 9),
     });
   }
   logs.sort((a, b) => b.createdAt.localeCompare(a.createdAt));

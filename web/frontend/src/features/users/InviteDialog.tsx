@@ -92,7 +92,7 @@ export function InviteDialog({ onClose, onInvited }: { onClose: () => void; onIn
       {leave.dialog}
       {key.confirm}
       {result ? (
-        <section ref={resultRef} tabIndex={-1} aria-labelledby={`${formId}-result`} className="space-y-item outline-none">
+        <section ref={resultRef} tabIndex={-1} aria-labelledby={`${formId}-result`} className="space-y-item">
           {result.link ? <>
             <p id={`${formId}-result`} className="type-body text-text"><span className="font-medium">{name}</span> 님을 초대했습니다. 링크를 전달하세요.</p>
             <LinkBox link={result.link} onCopied={key.markCopied} />

@@ -295,7 +295,7 @@ export function AuditLogPage() {
           {/* 건수 줄은 늘 있는 상태 영역이다: 거르기를 바꿔 결과 수가 바뀌면 화면 낭독기가 읽는다. 빈 상태 아래에는 `0건`을 되풀이하지 않는다.
               `더 보기`를 누르면 버튼이 사라지므로 포커스를 이 줄로 옮긴다. */}
           <div className="flex flex-wrap items-center gap-3">
-            <span ref={countRef} tabIndex={-1} role="status" className="type-caption text-text-faint outline-none">{countText}</span>
+            <span ref={countRef} tabIndex={-1} role="status" className="type-caption text-text-faint">{countText}</span>
             {page && more > 0 && limit < MAX_SHOWN && (
               <Button size="sm" variant="quiet" onClick={() => { setExpandedScope(scope); countRef.current?.focus(); }} disabled={loading}>{more.toLocaleString()}건 더 보기</Button>
             )}

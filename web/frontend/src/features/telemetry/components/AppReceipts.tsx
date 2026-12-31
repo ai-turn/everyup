@@ -36,7 +36,7 @@ export function AppReceipts({ app, signals = app.signals, logHint, questions, co
       setEnabling(false);
     }
   };
-  return <div ref={box} tabIndex={-1} className="outline-none"><TelemetryReceiptStatus path={`/observed-services/${app.id}/setup-status`} expected={APP_SIGNALS.filter(signal => signals.includes(signal))} heading={heading} since={since} questions={questions} collector={collector} check={check} onReceived={onReceived}
+  return <div ref={box} tabIndex={-1}><TelemetryReceiptStatus path={`/observed-services/${app.id}/setup-status`} expected={APP_SIGNALS.filter(signal => signals.includes(signal))} heading={heading} since={since} questions={questions} collector={collector} check={check} onReceived={onReceived}
     hints={logHint ? { ...APP_WAIT_HINT, logs: logHint } : APP_WAIT_HINT}
     enableAction={(signal) => <AdminOnly><Button size="sm" variant="secondary" loading={enabling} onClick={() => void enable(signal as TelemetrySignal)}>
       {connectAction(SIGNAL_TARGET[signal as TelemetrySignal])}

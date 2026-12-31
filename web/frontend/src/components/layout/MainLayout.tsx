@@ -202,7 +202,7 @@ export function MainLayout() {
               ref={mainRef}
               tabIndex={-1}
               data-scroll-y
-              className="relative min-w-0 flex-1 overflow-y-auto bg-bg outline-none scroll-pt-1 scroll-pb-[calc(var(--bottom-nav)+1rem)] has-[[data-sticky-submit]]:scroll-pb-[calc(var(--bottom-nav)+5rem)] lg:scroll-p-1 has-[[data-sticky-head]]:scroll-pt-8 lg:has-[[data-sticky-head]]:scroll-pt-8 lg:has-[[data-sticky-submit]]:scroll-pb-18 [scrollbar-gutter:stable]"
+              className="relative min-w-0 flex-1 overflow-y-auto bg-bg scroll-pt-1 scroll-pb-[calc(var(--bottom-nav)+1rem)] has-[[data-sticky-submit]]:scroll-pb-[calc(var(--bottom-nav)+5rem)] lg:scroll-p-1 has-[[data-sticky-head]]:scroll-pt-8 lg:has-[[data-sticky-head]]:scroll-pt-8 lg:has-[[data-sticky-submit]]:scroll-pb-18 [scrollbar-gutter:stable]"
             >
               <div className="group/page flex flex-col min-h-full pb-safe-bottom lg:pb-0">
                 {/* 제목은 상단 띠(64px) 바로 아래 4px에서 시작한다(2026-12-22 시안, DESIGN.md §3.3). */}

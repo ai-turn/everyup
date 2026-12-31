@@ -640,6 +640,14 @@ body {
     outline-offset: 2px;
   }
 
+  /* 포커스를 잠시 맡기만 하는 구역(패널·대화 상자·탭 내용·페이지 틀)에는 링을 그리지 않는다. 빈 곳을 누르면 포커스가 구역으로 가고,
+     그 뒤에 아무 키나 누르면 :focus-visible이 켜져 구역 전체에 테두리가 생겼다. tabindex="-1"은 화살표 키로 옮겨 다니는
+     탭·메뉴·선택지와 링크로 옮겨 간 제목에도 쓰이므로, 역할이 없거나 구역 역할인 틀만 고른다. */
+  dialog,
+  :is(main, section, div, p, span, g)[tabindex='-1']:is(:not([role]), [role='dialog'], [role='tabpanel'], [role='group'], [role='region'], [role='status'], [role='menu'], [role='listbox']) {
+    outline: none;
+  }
+
   /* 누를 수 있는 것은 손가락 커서다(Tailwind 4의 기본은 화살표). 컴포넌트마다 cursor-pointer를 붙인 버튼과 아닌 버튼이 섞여 있었다.
      이미 고른 탭·칸처럼 눌러도 바뀌지 않는 것은 컴포넌트가 cursor-default로 돌린다. */
   :where(button, summary, [role='button'], [role='option'], label:has(input:is([type='checkbox'], [type='radio']):enabled)):not(:disabled, [aria-disabled='true']) {
