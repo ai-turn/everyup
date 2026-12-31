@@ -1,5 +1,6 @@
-import { mockMetricQuery } from '../mocks/metricQuery';
-import { PAYMENT_RESTARTS } from '../mocks/demoMetrics';
+import { evenly, mockMetricQuery } from '../mocks/metricQuery';
+import { PAYMENT_RESTARTS, containerUsageAt } from '../mocks/demoMetrics';
+import { hostUsage, noise, queryWindow, sampleTimes, seedOf, spike, wander } from '../mocks/demoSignal';
 import { usersMock } from '../mocks/users';
 import { apiTokensMock } from '../mocks/apiTokens';
 import { auditMock } from '../mocks/audit';
@@ -10,7 +11,7 @@ import { auditMock } from '../mocks/audit';
  */
 
 import { mockLogEntries as allMockLogs, mockTraceIds } from '../mocks/logs/logs.mock';
-import { mockSystemInfo, mockSystemMetrics } from '../mocks/infra/resources.mock';
+import { mockSystemInfo } from '../mocks/infra/resources.mock';
 import { ApiError } from '../utils/errors';
 import { mockChannels } from '../mocks/alerts/channels.mock';
 import { getDemoScenario, type MockScenario } from '../mocks/demoScenario';
@@ -72,7 +73,6 @@ import type {
 
 // ?? System Resource Monitoring ????????????????????????????????????????????????
 
-// mockSystemInfo·mockSystemMetrics는 mocks/infra에 있다 — 게이지·추세 목업이 같은 값에서 나온다.
 
 // ?? Alert Rules ???????????????????????????????????????????????????????????????
 
@@ -238,7 +238,7 @@ const CONTAINER_DOWN_MINUTES = 11;
 const olderRules = ['direct-infra-cpu', 'api-p99', '1', 'db-memory', '3', 'orders-errors', 'billing-queue'];
 const demoSends: [ruleId: string, minutesAgo: number, failed?: boolean][] = [
   ['rule_uptime_mock_checkout', 6 - 1 / 60], ['preset-container-down', CONTAINER_DOWN_MINUTES], ['worker-queue', 22], ['orders-errors', 23 - 1 / 60], ['catalog-latency', 25], ['db-memory', 25 - 1 / 60],
-  ['billing-memory', 35], ['preset-disk-forecast', 130 - 1 / 60], ['pgbouncer-waiting', 170], ['billing-queue', 250], ['redis-memory', 815], ['2', 3 * 1440 - 1],
+  ['billing-memory', 35], ['preset-disk-forecast', 130 - 1 / 60], ['pgbouncer-waiting', 170], ['billing-queue', 245], ['redis-memory', 815], ['2', 3 * 1440 - 1],
   ...Array.from({ length: 24 }, (_, i): [string, number, boolean] => [olderRules[i % olderRules.length], 26 * 60 + i * 300, i % 11 === 0]),
 ];
 const demoSendIncidents: Record<string, string> = { 'db-memory': 'b-1', 'orders-errors': 'b-2', 'preset-disk-forecast': 'b-3', rule_uptime_mock_checkout: '1001' };
@@ -606,17 +606,13 @@ const mockDeploys: AgentEvent[] = [
   })),
 ];
 
-const DOCKER_USAGE = { cpu: 'container.cpu.usage', memory: 'container.memory.usage' } as const;
-/** 컨테이너의 CPU·메모리 표본. 데모를 오래 열어 두어도 마지막 표본이 지금이다. */
-function usageSamples(service: AgentServiceFlat, name: keyof typeof DOCKER_USAGE, hours: number): [number, number][] {
-  const points = endpointTelemetry(`/agents/${service.agentId}/services/${encodeURIComponent(service.key)}`)?.metricPoints[DOCKER_USAGE[name]] ?? [];
-  const shift = Date.now() - Date.parse(points[points.length - 1]?.createdAt ?? '');
-  return points.map((point): [number, number] => [Date.parse(point.createdAt) + shift, point.value]).filter(([t]) => t >= Date.now() - hours * 3_600_000
-    // 표본은 최근 1시간만 1분 간격이다. 더 긴 기간은 간격을 고르게 둔다.
-    && (hours <= 1 || Math.round((Date.now() - t) / 60_000) % 5 === 0));
+/** 컨테이너의 CPU·메모리 표본. */
+function usageSamples(service: AgentServiceFlat, name: 'cpu' | 'memory', window: [number, number]): [number, number][] {
+  const at = containerUsageAt(service.key, mockAgentServicesFlat.findIndex(row => row.agentId === service.agentId && row.key === service.key), name, getDemoScenario() !== 'normal');
+  return at ? sampleTimes(...window).times.map((t): [number, number] => [t, name === 'cpu' ? at(t) : Math.round(at(t))]) : [];
 }
-function mockUsageLine(service: AgentServiceFlat, name: keyof typeof DOCKER_USAGE): ContainerUsageLine | undefined {
-  const samples = usageSamples(service, name, 6);
+function mockUsageLine(service: AgentServiceFlat, name: 'cpu' | 'memory'): ContainerUsageLine | undefined {
+  const samples = usageSamples(service, name, [Date.now() - 6 * 3_600_000, Date.now()]);
   if (!samples.length) return undefined;
   const from = Date.now() - 6 * 3_600_000;
   const values = Array.from({ length: 72 }, (): number | null => null);
@@ -640,7 +636,7 @@ function filterMockLogs(rows: LogEntry[], endpoint: string): LogEntry[] {
   const query = new URLSearchParams(endpoint.split('?')[1] ?? '');
   const level = query.get('level');
   const search = query.get('search')?.toLowerCase();
-  const from = query.get('from');
+  const from = query.get('from'), to = query.get('to');
   const attrKey = query.get('attrKey');
   const attrValue = query.get('attrValue') ?? '';
   const traceId = query.get('traceId');
@@ -658,7 +654,7 @@ function filterMockLogs(rows: LogEntry[], endpoint: string): LogEntry[] {
     && (!traceId || log.traceId === traceId)
     && (!fingerprint || mockFingerprint(log) === fingerprint)
     && matchesAttribute(log)
-    && (!from || log.createdAt >= from));
+    && (!from || log.createdAt >= from) && (!to || log.createdAt <= to));
 }
 
 const mockAgentServiceLogs: LogEntry[] = [
@@ -791,10 +787,10 @@ function mockLogScopes(scenario: MockScenario, serverId = '', withDocker = false
   return [
     ...scenarioServices(scenario).filter(service => !serverId || (withDocker && dockerHere.has(service.agentId))).map(service => ({
       agentId: service.agentId, serviceName: service.name,
-      data: serviceTelemetry.get(`${service.agentId}/${service.key}`),
+      data: telemetryOf(`${service.agentId}/${service.key}`),
     })),
     ...scenarioObservedServices(scenario).filter(service => service.signals.includes('logs') && (!serverId || service.serverId === serverId)).map(service => ({
-      serviceId: service.id, serviceName: service.name, data: serviceTelemetry.get(service.id),
+      serviceId: service.id, serviceName: service.name, data: telemetryOf(service.id),
     })),
   ];
 }
@@ -855,7 +851,7 @@ function mockSettings(): AppSettings {
 }
 
 const mockLatencyHistory = (base: number, swing: number) =>
-  Array.from({ length: 24 }, (_, index) => Math.round(base + swing * Math.sin(index / 3) + (index % 5) * 2));
+  Array.from({ length: 24 }, (_, index) => Math.round(base + swing * noise(nowAgent - index * 1_800_000, base)));
 
 const mockUptimeMonitors: UptimeMonitor[] = [
   {
@@ -903,25 +899,28 @@ const timeoutFailure = (monitor: UptimeMonitor): Pick<UptimeMonitorMetric, 'erro
 
 // One day at the configured cadence: jitter, a short slowdown, a spike,
 // an eight-minute outage, and a separate ten-minute collection gap.
-function demoMonitorMetrics(monitor: UptimeMonitor, seed = 0): UptimeMonitorMetric[] {
+function demoMonitorMetrics(monitor: UptimeMonitor, seed = 0, [from, to]: [number, number] = [nowAgent - 86_400_000, nowAgent]): UptimeMonitorMetric[] {
   if (!monitor.isActive) return [];
   if (monitor.type === 'push') return monitor.lastPushAt ? [{ id: 30_000 + seed, serviceId: monitor.id, status: 'success', responseTime: 0, errorMessage: 'backup 2.3GB', checkedAt: monitor.lastPushAt }] : [];
   const step = monitor.interval * 1000;
   const store = monitor.id === 'uptime_mock_store';
-  return Array.from({ length: Math.ceil(86_400_000 / step) }, (_, index): UptimeMonitorMetric | null => {
+  const newest = Math.max(0, Math.ceil((nowAgent - to) / step));
+  return Array.from({ length: Math.max(0, Math.ceil((nowAgent - from) / step) - newest) }, (_, i): UptimeMonitorMetric | null => {
+    const index = newest + i;
     const minutes = index * step / 60_000;
     if (store && minutes >= 205 && minutes < 215) return null;
     const failed = ((store || monitor.id === 'uptime_mock_payments') && minutes >= 120 && minutes < 128) || (store && index === 90);
     const base = monitor.responseTime ?? 50;
-    const jitter = ((index * 17 + seed * 7) % 29 - 14) * Math.max(base * 0.008, 0.3);
+    const t = nowAgent - index * step;
+    const jitter = base * (0.12 * wander(t, seed) + 0.08 * noise(t, seed, 5_000) + 0.35 * spike(t, seed));
     const slowdown = store && minutes >= 40 && minutes < 60 ? 80 + index % 19 : 0;
-    const spike = store && minutes >= 90 && minutes < 94 ? 320 + index % 71 : 0;
+    const burst = store && minutes >= 90 && minutes < 94 ? 320 + index % 71 : 0;
     return {
       id: 10_000 + seed * 10_000 + index, serviceId: monitor.id,
-      status: failed ? 'failure' : 'success', responseTime: failed ? monitor.timeout : Math.max(0, Math.round(base + jitter + slowdown + spike)),
+      status: failed ? 'failure' : 'success', responseTime: failed ? monitor.timeout : Math.max(0, Math.round(base + jitter + slowdown + burst)),
       statusCode: monitor.type === 'http' && !failed ? 200 : undefined,
       ...(failed ? timeoutFailure(monitor) : {}),
-      checkedAt: new Date(nowAgent - index * step).toISOString(),
+      checkedAt: new Date(t).toISOString(),
     };
   }).filter((metric): metric is UptimeMonitorMetric => metric !== null);
 }
@@ -955,7 +954,7 @@ function mockResponseHistory(range: string, metrics = mockUptimeMetrics): Respon
 
 // 8분간의 연속 실패. 수집 공백은 장애 이력으로 만들지 않는다.
 const mockUptimeIncidents: TimelineIncident[] = [{
-  source: 'uptime', targetName: 'Storefront', targetPath: '/servers/server_mock_edge_host_01/monitors/uptime_mock_store',
+  id: 1002, source: 'uptime', targetName: 'Storefront', targetPath: '/servers/server_mock_edge_host_01/monitors/uptime_mock_store',
   startedAt: new Date(nowAgent - 128 * 60_000).toISOString(), endedAt: new Date(nowAgent - 120 * 60_000).toISOString(),
   durationSec: 480, active: false, message: timeoutMessage(mockUptimeMonitors[0]),
 }];
@@ -1128,7 +1127,7 @@ const mockObservedServices: ObservedService[] = [
     id: 'observed_mock_checkout',
     name: 'checkout-api',
     serverId: 'server_mock_edge_host_01',
-    signals: ['logs'],
+    signals: ['logs', 'traces'],
     logLevelFilter: ['error', 'warn', 'info'],
     isActive: true,
     apiKeyMasked: 'evup_****9f2a',
@@ -1198,13 +1197,22 @@ function repeatSeed(log: LogEntry, count: number): LogEntry[] {
   }));
 }
 
-const serviceTelemetry = new Map<string, DemoTelemetry>();
-// normal 시나리오의 앱·컨테이너 데이터: 진행 중 장애(orders-api의 inventory.internal 지연, 지금 기준을 넘는 메트릭, 멈춘 메트릭)가 없다.
-const calmTelemetry = new Map<string, DemoTelemetry>();
+// 앱·컨테이너의 2주 데이터는 처음 물을 때 만든다. `withIncident`가 아니면(normal 시나리오) 진행 중 장애(orders-api의 inventory.internal 지연,
+// 지금 기준을 넘는 메트릭, 멈춘 메트릭)가 없다.
+const telemetryBuilders = new Map<string, (withIncident: boolean) => DemoTelemetry>();
+const telemetryBuilt = new Map<string, DemoTelemetry>();
+function telemetryOf(key: string): DemoTelemetry | undefined {
+  const withIncident = getDemoScenario() !== 'normal', id = `${key}:${withIncident}`;
+  const build = telemetryBuilders.get(key);
+  if (build && !telemetryBuilt.has(id)) telemetryBuilt.set(id, build(withIncident));
+  return telemetryBuilt.get(id);
+}
+/** Storefront와 Payment endpoint가 응답하지 않던 8분(지난 장애). 그 서버의 앱도 함께 실패한다. */
+const pastOutage: [number, number] = [nowAgent - 128 * 60_000, nowAgent - 120 * 60_000];
 mockAgentServicesFlat.forEach((service, index) => {
   const api = service.agentId === 'agent_demo_01' && service.key === 'shop:api';
   const worker = service.agentId === 'agent_demo_01' && service.key === 'shop:payment-worker';
-  const telemetry = (withIncident: boolean) => createServiceTelemetry(
+  telemetryBuilders.set(`${service.agentId}/${service.key}`, (withIncident) => createServiceTelemetry(
     service.key, service.name, index, service.agentId,
     // 같은 오류가 여러 번 있어도 트레이스로 이어지는 로그는 그 요청의 한 건이다.
     (api ? mockAgentServiceLogs.filter(log => log.id !== 104) : worker ? [mockAgentServiceLogs[3]] : []).flatMap(log =>
@@ -1212,26 +1220,28 @@ mockAgentServicesFlat.forEach((service, index) => {
     api ? mockAgentServiceRequests.filter(request => request.id !== 203) : worker ? mockAgentServiceRequests.filter(request => request.id === 203) : [],
     api ? [mockTraceDetails[mockTraceIds.apiGatewayAuth], mockTraceDetails[consumerTraceId]] : worker ? [mockTraceDetails[mockTraceIds.paymentWebhook]] : [],
     withIncident,
-  );
-  serviceTelemetry.set(`${service.agentId}/${service.key}`, telemetry(true));
-  calmTelemetry.set(`${service.agentId}/${service.key}`, telemetry(false));
+    { host: service.agentName, outages: mockAgentIncidents.flatMap(row => row.endedAt && row.agentId === service.agentId && row.key === service.key ? [[Date.parse(row.startedAt), Date.parse(row.endedAt)]] : []) },
+  ));
 });
 mockObservedServices.forEach((service, index) => {
   // Keep the recognizable checkout error while giving every direct service its own data.
   const seeds = service.id === 'observed_mock_checkout'
     ? allMockLogs.filter(log => log.serviceId === '1').flatMap(log => repeatSeed(log, log.id === 1 ? 3 : 1).map(row => ({ ...row, traceId: undefined, spanId: undefined })))
     : [];
-  const telemetry = createServiceTelemetry(service.id, service.name, index + 20, undefined, seeds);
-  serviceTelemetry.set(service.id, telemetry);
-  const calm = createServiceTelemetry(service.id, service.name, index + 20, undefined, seeds, [], [], false);
-  calmTelemetry.set(service.id, calm);
+  telemetryBuilders.set(service.id, (withIncident) => createServiceTelemetry(service.id, service.name, index + 20, undefined, seeds, [], [], withIncident, {
+    host: findServer(service.serverId)?.name, outages: ['observed_mock_checkout', 'observed_mock_payments'].includes(service.id) ? [pastOutage] : [],
+  }));
 });
 
+function demoMetricQuery(endpoint: string) {
+  const query = new URLSearchParams(endpoint.split('?')[1]);
+  return mockMetricQuery(evenly(endpointTelemetry(endpoint)?.metricPoints[query.get('name') ?? ''] ?? [], query), query);
+}
 function endpointTelemetry(endpoint: string): DemoTelemetry | undefined {
   const direct = endpoint.match(/^\/observed-services\/([^/?]+)/);
   const docker = endpoint.match(/^\/agents\/([^/]+)\/services\/([^/?]+)/);
   const key = direct ? direct[1] : docker ? `${docker[1]}/${decodeURIComponent(docker[2])}` : undefined;
-  return key === undefined ? undefined : (getDemoScenario() === 'normal' && calmTelemetry.get(key)) || serviceTelemetry.get(key);
+  return key === undefined ? undefined : telemetryOf(key);
 }
 
 function endpointRequests(endpoint: string): ApiRequest[] {
@@ -1240,7 +1250,7 @@ function endpointRequests(endpoint: string): ApiRequest[] {
   if (endpoint.includes('/services/')) return [];
   const agent = endpoint.match(/^\/agents\/([^/]+)\//)?.[1];
   return filterMockRequests(mockAgentServicesFlat.filter(service => service.agentId === agent)
-    .flatMap(service => serviceTelemetry.get(`${agent}/${service.key}`)?.requests ?? []), endpoint);
+    .flatMap(service => telemetryOf(`${agent}/${service.key}`)?.requests ?? []), endpoint);
 }
 
 function groupRows(rows: ApiRequest[], key: (row: ApiRequest) => string) {
@@ -1304,7 +1314,7 @@ function mockRequestEndpoints(endpoint: string) {
 const awaitingFirstMetric = (id: string) => mockInfrastructureResources.some(row => row.id === id && !row.lastSeenAt);
 
 // 정상 운영 시나리오는 서버 목록과 개요 모두 문제가 없어야 한다. 사용률 경고(WARNING_PCT 70%)를 넘던 값과,
-// 차트의 흔들림(CPU ±12, 메모리 ±4, mockHostMetrics)이 70%에 닿던 값을 낮춘다. 다른 시나리오의 값은 그대로다.
+// 차트의 흔들림(demoSignal의 hostUsage)이 70%에 닿던 값을 낮춘다. 다른 시나리오의 값은 그대로다.
 const NORMAL_USAGE: Record<string, Pick<InfrastructureResource, 'cpuUsage' | 'memoryUsage'>> = {
   infra_mock_edge_01: { cpuUsage: 47.6, memoryUsage: 58.4 },
   infra_mock_db_01: { memoryUsage: 61.2 },
@@ -1342,27 +1352,25 @@ function mockHostMetrics(id: string, endpoint: string) {
   const range = query.get('range') ?? '6h';
   if (awaitingFirstMetric(id)) return { range, points: [] };
   const info = mockHostInfo(id);
-  const hours = range === '1h' ? 1 : range === '24h' ? 24 : 6;
+  const { times } = sampleTimes(...queryWindow(query, nowAgent));
+  const usageAt = hostUsage(info.hostname, { cpu: info.cpu.usage, memory: info.memory.usage, disk: info.disk.usage, netIn: info.network.in ?? 0, netOut: info.network.out ?? 0 }, nowAgent,
+    // 진행 중인 `메모리 80% 초과`가 시작한 때에 기준을 넘는다.
+    id === 'infra_mock_db_01' && getDemoScenario() !== 'normal' ? { start: dbBreachStart, threshold: 80 } : undefined);
   const filling = id === 'infra_mock_db_01' && getDemoScenario() !== 'normal';
   return { range, ...(filling && {
     diskForecasts: [{ mount: DEMO_DISK.mount, percent: DEMO_DISK.percent, bytesPerHour: DEMO_DISK.size * DEMO_DISK.perHour / 100, hoursLeft: (100 - DEMO_DISK.percent) / DEMO_DISK.perHour }],
-    ...(query.get('disk') === DEMO_DISK.mount && { disk: { mount: DEMO_DISK.mount, points: Array.from({ length: hours * 6 }, (_, i) => {
-      const hoursAgo = (hours * 6 - 1 - i) / 6;
-      return { timestamp: new Date(nowAgent - hoursAgo * 3_600_000).toISOString(), usage: demoDiskPercent(hoursAgo) };
-    }) } }),
-  }), points: mockSystemMetrics.points.map((point, i) => ({
-    ...point, timestamp: new Date(nowAgent - (71 - i) * hours * 3_600_000 / 71).toISOString(),
-    cpu: Math.max(0, Math.min(100, info.cpu.usage + Math.sin((i - 71) / 8) * 12)),
-    memUsage: Math.max(0, Math.min(100, info.memory.usage + Math.sin((i - 71) / 10) * 4)),
-    diskUsage: info.disk.usage - (71 - i) * 0.008,
-    loadAverage: info.cpu.cores * info.cpu.usage / 100,
-    swapUsed: info.memory.usage > 70 ? 128 * 1024 ** 2 : 0,
-    diskMount: '/',
-    netErrors: 0,
-    netDrops: info.memory.usage > 70 && i % 24 === 0 ? 1 : 0,
-    // 끝점이 현재 값(info)과 이어지게 — 차트는 마지막에 info를 덧붙인다.
-    netIn: (info.network.in ?? 0) + Math.sin((i - 71) / 7), netOut: (info.network.out ?? 0) + Math.sin((i - 71) / 9) * 0.4,
-  })) };
+    ...(query.get('disk') === DEMO_DISK.mount && { disk: { mount: DEMO_DISK.mount, points: times.map(t => ({ timestamp: new Date(t).toISOString(), usage: demoDiskPercent((nowAgent - t) / 3_600_000) })) } }),
+  }), points: times.map((t, i) => {
+    const usage = usageAt(t);
+    return {
+      timestamp: new Date(t).toISOString(), ...usage,
+      loadAverage: info.cpu.cores * usage.cpu / 100,
+      swapUsed: info.memory.usage > 70 ? 128 * 1024 ** 2 : 0,
+      diskMount: '/',
+      netErrors: 0,
+      netDrops: info.memory.usage > 70 && i % 60 === 0 ? 1 : 0,
+    };
+  }) };
 }
 
 const monitorData = new Map(mockUptimeMonitors.map((monitor, index) => {
@@ -1373,7 +1381,7 @@ const monitorData = new Map(mockUptimeMonitors.map((monitor, index) => {
   const today = summarizeChecks(monitor.id, metrics);
   const history = historyOf(!metrics.length ? [] : Array.from({ length: 90 }, (_, i) => ({ date: localDate(nowAgent - i * 86_400_000), uptime: i === 0 ? today.uptime : 100, status: i === 0 && today.failedChecks ? 'partial' as const : 'up' as const })));
   const summary = monthSummary(today, history);
-  const incidents: TimelineIncident[] = today.failedChecks ? [{ source: 'uptime', targetName: monitor.name, targetPath: `/servers/${monitor.serverId}/monitors/${monitor.id}`, startedAt: new Date(nowAgent - 128 * 60_000).toISOString(), endedAt: new Date(nowAgent - 120 * 60_000).toISOString(), durationSec: 480, active: false, message: timeoutMessage(monitor) }] : [];
+  const incidents: TimelineIncident[] = today.failedChecks ? [{ id: 1002 + index, source: 'uptime', targetName: monitor.name, targetPath: `/servers/${monitor.serverId}/monitors/${monitor.id}`, startedAt: new Date(nowAgent - 128 * 60_000).toISOString(), endedAt: new Date(nowAgent - 120 * 60_000).toISOString(), durationSec: 480, active: false, message: timeoutMessage(monitor) }] : [];
   return [monitor.id, { metrics, summary, history, incidents, failures: [] as UptimeMonitorMetric[] }] as const;
 }));
 
@@ -1457,7 +1465,7 @@ function serviceHistory(endpoint: string, scenario: MockScenario): ResponseHisto
     const start = first + i * bucketMs;
     const checks = serviceChecks(agentId, key, Math.max(start, since), Math.min(start + bucketMs, now), scenario);
     // 지연은 성공한 체크만 평균한다. 모두 실패한 버킷은 0이다. 원시 체크가 없는 모형이라 p95는 평균의 1.6배로 둔다(실제 API처럼 20회 이상만).
-    const latencyMs = checks.healthyChecks ? usualMs * (1 + Math.sin(start / 3_600_000) * 0.15) : 0;
+    const latencyMs = checks.healthyChecks ? usualMs * (1 + 0.14 * wander(start, seedOf(key)) + 0.25 * spike(start, seedOf(key))) : 0;
     return { time: new Date(start).toISOString(), latencyMs, uptimePct: checks.uptimePct, total: checks.totalChecks,
       p95Ms: checks.healthyChecks >= 20 ? Math.round(latencyMs * 1.6) : undefined, healthy: checks.healthyChecks };
   });
@@ -1597,11 +1605,13 @@ function breachEventsMock(breach: DemoBreach): IncidentEvent[] {
 }
 
 // 데모 장애의 서버를 백엔드(Compare)처럼 견준다: 체크 주기 30초, 세 번째 실패에 장애라 첫 실패는 1분 앞이다. 값은 링크가 여는 화면의 데모 데이터에서 센다.
-function incidentCompareMock(): IncidentCompare {
-  const failedFrom = outageStart - 60_000, normalUntil = failedFrom - 30_000;
-  const length = Math.min(60, Math.floor((Date.now() - 15_000 - failedFrom) / 60_000)) * 60_000;
+function incidentCompareMock(id: string, scenario: MockScenario): IncidentCompare {
+  const { incident, monitor } = findOutage(id, scenario) ?? incidentNotFound();
+  const failedFrom = Date.parse(incident.startedAt) - 60_000, normalUntil = failedFrom - 30_000;
+  const end = Math.min(Date.now() - 15_000, Date.parse(incident.endedAt ?? '') || Infinity);
+  const length = Math.min(60, Math.floor((end - failedFrom) / 60_000)) * 60_000;
   const spans = [normalUntil - length, failedFrom].map((from) => [from, from + length] as const);
-  const serverId = mockUptimeMonitors.find(monitor => monitor.id === outageMonitorId)?.serverId;
+  const serverId = monitor.serverId;
   const apps = mockObservedServices.filter(app => app.serverId === serverId);
   const window = ([from, to]: readonly [number, number]) => `?from=${new Date(from).toISOString()}&to=${new Date(to).toISOString()}`;
   const [requests, logs] = (['requests', 'logs'] as const).map((part) => apps.map((app) => {
@@ -1614,7 +1624,7 @@ function incidentCompareMock(): IncidentCompare {
     return { serviceId: app.id, before, after };
   }));
   const host = mockInfrastructureResources.find(resource => resource.serverId === serverId);
-  const points = host ? mockRouter<import('./api').SystemMetricsHistory>(`/hosts/${host.id}/system/metrics?range=1h`).points ?? [] : [];
+  const points = host ? mockRouter<import('./api').SystemMetricsHistory>(`/hosts/${host.id}/system/metrics${window([spans[0][0], spans[1][1]])}`).points ?? [] : [];
   const usage = (key: 'cpu' | 'memUsage') => {
     const [before, after] = spans.map(([from, to]) => {
       const values = points.filter(({ timestamp }) => Date.parse(timestamp) >= from && Date.parse(timestamp) < to).map(point => point[key]);
@@ -1627,31 +1637,41 @@ function incidentCompareMock(): IncidentCompare {
 
 // 알림의 확인 처리 링크(/incidents/:id)와 확인·해제. 데모의 사람은 로그인 없는 관리자다(mocks/users.ts의 1번).
 // 데모 장애의 기록: 시작, 첫 알림(두 채널), 확인했으면 확인과 확인 알림. 반복은 10분 뒤라 6분째인 데모에는 아직 없다.
-function incidentEventsMock(scenario: MockScenario): IncidentEvent[] {
-  const view = incidentAckMock(String(outageIncidentId), false, 'GET', scenario);
+function incidentEventsMock(id: string, scenario: MockScenario): IncidentEvent[] {
+  const view = incidentAckMock(id, false, 'GET', scenario);
   const at = (ms: number) => new Date(ms).toISOString();
   const rule = `${view.targetName} 장애`;
   return [
     { at: view.startedAt, kind: 'start', message: view.message },
-    { at: at(outageStart + 1000), kind: 'alert', rule, channels: ['Ops Telegram', '#incidents Slack'], note: '최초' },
-    ...(outageAck ? [
+    { at: at(Date.parse(view.startedAt) + 1000), kind: 'alert', rule, channels: ['Ops Telegram', '#incidents Slack'], note: '최초' },
+    ...(view.resolvedAt ? [
+      { at: view.resolvedAt, kind: 'recovered' as const },
+      { at: at(Date.parse(view.resolvedAt) + 1000), kind: 'recovery' as const, rule, channels: ['Ops Telegram', '#incidents Slack'] },
+    ] : outageAck ? [
       { at: outageAck.at, kind: 'ack' as const, ack: outageAck },
       { at: at(Date.parse(outageAck.at) + 1000), kind: 'notice' as const, rule, channels: ['Ops Telegram', '#incidents Slack'], note: `${outageAck.by} 님의 확인 처리로 반복 알림 중지` },
     ] : []),
   ];
 }
 
+const incidentNotFound = (): never => { throw new ApiError('incident not found', 'NOT_FOUND', 404); };
+/** 진행 중인 장애와 지난 업타임 장애를 번호로 찾는다. */
+function findOutage(id: string, scenario: MockScenario) {
+  for (const monitor of scenarioMonitors(scenario)) {
+    const incident = monitorIncidents(monitor).find(row => String(row.id) === id);
+    if (incident) return { incident, monitor };
+  }
+}
+
 function incidentAckMock(id: string, ack: boolean, method: string, scenario: MockScenario, body?: BodyInit | null): IncidentView {
   const breach = activeBreaches(scenario).find(row => row.id === id);
   if (breach) return breachAckMock(breach, ack, method);
-  const monitor = scenarioMonitors(scenario).find(({ id: monitorId }) => monitorId === outageMonitorId);
-  if (id !== String(outageIncidentId) || !monitor || monitor.status !== 'unhealthy') throw new ApiError('incident not found', 'NOT_FOUND', 404);
+  const { incident, monitor } = findOutage(id, scenario) ?? incidentNotFound();
   const source = typeof body === 'string' && (JSON.parse(body) as { source?: string }).source === 'link' ? 'link' : 'screen';
-  if (ack && method === 'POST') outageAck ??= { by: '데모 관리자', byUserId: 1, at: new Date().toISOString(), source };
+  if (ack && !incident.endedAt && method === 'POST') outageAck ??= { by: '데모 관리자', byUserId: 1, at: new Date().toISOString(), source };
   if (ack && method === 'DELETE') outageAck = undefined;
-  const incident = outageIncident(monitor);
   const server = findServer(monitor.serverId);
-  return { id, kind: 'outage', targetName: monitor.name, targetId: monitor.id, targetPath: incident.targetPath, message: incident.message, startedAt: incident.startedAt, ack: outageAck,
+  return { id, kind: 'outage', targetName: monitor.name, targetId: monitor.id, targetPath: incident.targetPath, message: incident.message, startedAt: incident.startedAt, resolvedAt: incident.endedAt, ack: incident.endedAt ? undefined : outageAck,
     severity: 'critical', serverId: server?.id, serverName: server?.name };
 }
 
@@ -1844,9 +1864,10 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
   const timelineRoute = endpoint.match(/^\/incidents\/([^/?]+)\/timeline$/);
   if (timelineRoute) {
     const breach = activeBreaches(scenario).find(row => row.id === timelineRoute[1]);
-    return (timelineRoute[1] === String(outageIncidentId) ? incidentEventsMock(scenario) : breach ? breachEventsMock(breach) : []) as T;
+    return (breach ? breachEventsMock(breach) : findOutage(timelineRoute[1], scenario) ? incidentEventsMock(timelineRoute[1], scenario) : []) as T;
   }
-  if (/^\/incidents\/[^/?]+\/compare$/.test(endpoint)) return incidentCompareMock() as T;
+  const compareRoute = /^\/incidents\/([^/?]+)\/compare$/.exec(endpoint);
+  if (compareRoute) return incidentCompareMock(compareRoute[1], scenario) as T;
   const incidentRoute = endpoint.match(/^\/incidents\/([^/?]+)(\/ack)?$/);
   if (incidentRoute && incidentRoute[1] !== 'timeline') return incidentAckMock(incidentRoute[1], Boolean(incidentRoute[2]), method, scenario, body) as T;
   const instrumentationCreate = endpoint.match(/^\/agents\/([^/]+)\/instrumentation-runs$/);
@@ -2313,7 +2334,7 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
       : metricHealth(endpointTelemetry(endpoint), rule => rule.agentId === docker?.[1] && rule.serviceKey === decodeURIComponent(docker?.[2] ?? ''));
     return { metrics, checkedAt: new Date().toISOString(), freshnessSeconds: 300 } as T;
   }
-  if (/^\/observed-services\/[^/]+\/otel-metrics\/query/.test(endpoint)) return mockMetricQuery(endpointTelemetry(endpoint)?.metricPoints[new URLSearchParams(endpoint.split('?')[1]).get('name') ?? ''] ?? [], new URLSearchParams(endpoint.split('?')[1])) as T;
+  if (/^\/observed-services\/[^/]+\/otel-metrics\/query/.test(endpoint)) return demoMetricQuery(endpoint) as T;
   if (/^\/observed-services\/[^/]+\/otel-metrics\/quantiles/.test(endpoint)) return (endpointTelemetry(endpoint) ? telemetryQuantiles(endpointTelemetry(endpoint)!, new URLSearchParams(endpoint.split('?')[1]).get('name') ?? '', new URLSearchParams(endpoint.split('?')[1])) : null) as T;
   if (/^\/observed-services\/[^/]+\/otel-metrics\/points/.test(endpoint)) return (endpointTelemetry(endpoint)?.metricPoints[new URLSearchParams(endpoint.split('?')[1]).get('name') ?? ''] ?? []) as T;
   if (/^\/observed-services\/[^/]+\/otel-metrics/.test(endpoint)) return (endpointTelemetry(endpoint)?.metricNames ?? []) as T;
@@ -2376,7 +2397,9 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
   const traceMatch = endpoint.match(/^\/traces\/([^/?]+)/);
   if (traceMatch) {
     const traceId = decodeURIComponent(traceMatch[1]);
-    return ([...serviceTelemetry.values()].flatMap(data => data.traces).find(trace => trace.traceId === traceId) ?? {
+    let found: TraceDetail | undefined;
+    for (const key of telemetryBuilders.keys()) if ((found = telemetryOf(key)?.traces.find(trace => trace.traceId === traceId))) break;
+    return (found ?? {
       traceId,
       spans: [],
       logs: [],
@@ -2418,7 +2441,7 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
   // /agents/:agentId/services/:key/traces
   if (/^\/agents\/[^/]+\/services\/[^/]+\/traces/.test(endpoint))
     return scopedTraceList(endpoint) as T;
-  if (/^\/agents\/[^/]+\/services\/[^/]+\/otel-metrics\/query/.test(endpoint)) return mockMetricQuery(endpointTelemetry(endpoint)?.metricPoints[new URLSearchParams(endpoint.split('?')[1]).get('name') ?? ''] ?? [], new URLSearchParams(endpoint.split('?')[1])) as T;
+  if (/^\/agents\/[^/]+\/services\/[^/]+\/otel-metrics\/query/.test(endpoint)) return demoMetricQuery(endpoint) as T;
   // /agents/:agentId/services/:key/otel-metrics/quantiles?name=...
   if (/^\/agents\/[^/]+\/services\/[^/]+\/otel-metrics\/quantiles/.test(endpoint))
     return (endpointTelemetry(endpoint) ? telemetryQuantiles(endpointTelemetry(endpoint)!, new URLSearchParams(endpoint.split('?')[1]).get('name') ?? '', new URLSearchParams(endpoint.split('?')[1])) : null) as T;
@@ -2458,8 +2481,8 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
   const usageMatch = endpoint.match(/^\/agents\/([^/]+)\/services\/([^/?]+)\/usage/);
   if (usageMatch) {
     const service = scenarioServices(scenario).find(row => row.agentId === usageMatch[1] && row.key === decodeURIComponent(usageMatch[2]));
-    const hours = parseInt(new URLSearchParams(endpoint.split('?')[1]).get('range') ?? '6h', 10);
-    return { ...hostCapacity(usageMatch[1]), cpu: service ? usageSamples(service, 'cpu', hours) : [], memory: service ? usageSamples(service, 'memory', hours) : [] } as T;
+    const window = queryWindow(new URLSearchParams(endpoint.split('?')[1]), Date.now());
+    return { ...hostCapacity(usageMatch[1]), cpu: service ? usageSamples(service, 'cpu', window) : [], memory: service ? usageSamples(service, 'memory', window) : [] } as T;
   }
   // /agents/:agentId/uptime — project-level rollup
   if (/^\/agents\/[^/]+\/uptime/.test(endpoint)) return agentUptime(endpoint, scenario) as T;
@@ -2469,7 +2492,7 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
     .map(row => ({ ...row, startedAt: fixtureTime(row.startedAt), endedAt: row.endedAt ? fixtureTime(row.endedAt) : undefined })) as T;
   // /agents/:agentId/metric-containers — 앱이 메트릭을 보낸 컨테이너. Docker Collector가 스스로 보내는 container.*는 세지 않는다.
   if (/^\/agents\/[^/]+\/metric-containers$/.test(endpoint)) return scenarioServices(scenario)
-    .filter(service => service.agentId === endpoint.split('/')[2] && serviceTelemetry.get(`${service.agentId}/${service.key}`)?.metricNames.some(metric => !metric.metricName.startsWith('container.')))
+    .filter(service => service.agentId === endpoint.split('/')[2] && telemetryOf(`${service.agentId}/${service.key}`)?.metricNames.some(metric => !metric.metricName.startsWith('container.')))
     .map(service => service.name) as T;
   // /agents
   if (endpoint.startsWith('/agents')) return scenarioAgents(scenario) as T;

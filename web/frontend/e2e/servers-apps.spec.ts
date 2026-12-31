@@ -7,19 +7,20 @@ import type { ObservedService, Server } from '../src/services/api';
 // 서버 구성은 src/mocks/SCENARIOS.md의 "Demo servers" 표를 따른다. mock은 쓰기 요청을 메모리에 반영하지만
 // page.goto는 앱을 새로 띄워 그 메모리를 버린다. 변경 뒤에는 앱 안에서(뒤로 가기, 링크, 탭) 이동한다.
 // 서버의 API 요청·메트릭 탭은 고른 앱의 데이터를 바로 보이고(2026-12-10), 앱은 자기 페이지도 있다(DESIGN.md §4.7 대상 상세).
-const EDGE = 'server_mock_edge_host_01';       // checkout-api(로그만), orders-api(로그, 트레이스, 메트릭)
+const EDGE = 'server_mock_edge_host_01';       // checkout-api(로그, 트레이스), orders-api(로그, 트레이스, 메트릭)
 const BATCH = 'server_mock_batch_host_01';     // notification-worker, billing-worker(둘 다 로그, 메트릭)
+const INVENTORY = 'server_mock_inventory_api'; // inventory-api 하나
 const EMPTY = 'server_mock_staging_empty';
 const panel = (page: Page) => page.getByRole('tabpanel').first();
 const appTabs = (page: Page) => page.getByRole('tablist', { name: '앱 데이터' });
 
 test('the API requests tab shows the requests of its one app right away and names the app', async ({ page }) => {
-  await page.goto(`./servers/${EDGE}/api`);
-  // 로그만 보내는 checkout-api는 API 요청 탭의 대상이 아니다. 앱이 하나라 앱 선택 없이 이름만 있다.
+  await page.goto(`./servers/${INVENTORY}/api`);
+  // 앱이 하나라 앱 선택 없이 이름만 있다.
   await expect(page.getByRole('table', { name: 'API 요청 목록' })).toBeVisible();
-  await expect(appScope(page).getByRole('link', { name: 'orders-api' })).toBeVisible();
+  await expect(appScope(page).getByRole('link', { name: 'inventory-api' })).toBeVisible();
   await expect(appPicker(page)).toHaveCount(0);
-  // orders-api는 최근 10분의 오류율이 기준을 넘었다. 그 말은 탭의 ▲와 오류율 칸이 하고, 앱 이름 옆은 수집 상태만 말한다.
+  // 앱 이름 옆은 수집 상태만 말한다.
   await expect(appScope(page).getByText('수집 중', { exact: true })).toBeVisible();
   await expect(appScope(page).getByText(/오류율|확인 필요/)).toHaveCount(0);
   await expect(appScope(page).getByText(/^마지막 수신 /)).toBeVisible();
@@ -29,9 +30,9 @@ test('the API requests tab shows the requests of its one app right away and name
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
 
   // 앱 이름은 그 앱의 페이지(연결 정보, 알림 규칙, 옮기기)로 간다.
-  await appScope(page).getByRole('link', { name: 'orders-api' }).click();
-  await expect(page).toHaveURL(new RegExp(`/servers/${EDGE}/apps/observed_mock_orders\\?tab=requests$`));
-  await expect(page.getByRole('heading', { level: 1, name: 'orders-api' })).toBeVisible();
+  await appScope(page).getByRole('link', { name: 'inventory-api' }).click();
+  await expect(page).toHaveURL(new RegExp(`/servers/${INVENTORY}/apps/observed_mock_inventory\\?tab=requests$`));
+  await expect(page.getByRole('heading', { level: 1, name: 'inventory-api' })).toBeVisible();
   await expect(appTabs(page).getByRole('tab', { selected: true })).toHaveText('API 요청');
   await expect(page.getByRole('table', { name: 'API 요청 목록' })).toBeVisible();
   // 옮기기는 머리말의 더보기 메뉴 안이다(DESIGN.md §4.1 상세 헤더).
@@ -109,22 +110,20 @@ test('requests and traces are two tabs of the app page, like a Docker service', 
 
 test('a data type the app does not send is a muted tab that offers to add it to this app', async ({ page }) => {
   await page.goto(`./servers/${EDGE}/apps/observed_mock_checkout`);
-  // checkout-api는 로그만 보낸다. 첫 탭은 받는 데이터(로그)다.
-  await expect(appTabs(page).getByRole('tab', { selected: true })).toHaveText('로그');
+  // checkout-api는 요청과 로그를 보낸다. 첫 탭은 받는 데이터다.
+  await expect(appTabs(page).getByRole('tab', { selected: true })).toHaveText('API 요청');
   await expect(appTabs(page).getByRole('tab', { name: /^메트릭/ })).toContainText('연결 전');
-  // 받지 않는 유형이 둘(API 요청, 메트릭)이라 연결 줄의 `데이터 연결`는 고르는 메뉴다. 고르면 그 탭으로 옮기면서 대화 상자를 연다.
+  // 받지 않는 유형이 메트릭 하나라 연결 줄의 `데이터 연결`이 그 탭으로 옮기면서 대화 상자를 바로 연다.
   await page.locator('[data-connection="otel"]:visible').getByRole('button', { name: '데이터 연결' }).click();
-  await expect(page.getByRole('menuitem')).toHaveText(['API 요청 연결', '메트릭 연결']);
-  await page.getByRole('menuitem', { name: 'API 요청 연결' }).click();
-  await expect(page).toHaveURL(/[?&]tab=requests/);
-  const dialog = page.getByRole('dialog', { name: 'API 요청 연결' });
+  await expect(page).toHaveURL(/[?&]tab=metrics/);
+  const dialog = page.getByRole('dialog', { name: '메트릭 연결' });
   await expect(dialog.getByText('이 앱만 · 앱 재시작 필요', { exact: true })).toBeVisible();
   // 이 앱에 더한다. 이름과 연결 방법을 묻지 않는다.
   await expect(dialog.getByRole('textbox')).toHaveCount(0);
   await expect(dialog.getByRole('group', { name: '연결 방법' })).toHaveCount(0);
   await expect(dialog.getByText('대상 앱 · checkout-api')).toBeVisible();
   await dialog.getByRole('button', { name: '연결', exact: true }).click();
-  await expect(dialog.getByRole('group', { name: '지울 환경 변수' })).toContainText('OTEL_TRACES_EXPORTER=none');
+  await expect(dialog.getByRole('group', { name: '지울 환경 변수' })).toContainText('OTEL_METRICS_EXPORTER=none');
   await expect(dialog.getByRole('region', { name: '데이터 수신 확인' })).toContainText('수신 대기');
 });
 
