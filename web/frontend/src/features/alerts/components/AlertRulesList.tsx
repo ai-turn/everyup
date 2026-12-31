@@ -13,7 +13,8 @@ import { RuleTargetLink } from './RuleTargetName';
 import { ChannelAvatars } from './ChannelAvatars';
 import { SeverityBadge } from './SeverityBadge';
 import { HEAD_CELL, HEAD_CELL_END } from '../../../components/common/tableColumns';
-import { SortButton, ariaSort, type SortDir } from '../../../components/common/SortButton';
+import { ariaSort, type SortDir } from '../../../components/common/ariaSort';
+import { SortButton } from '../../../components/common/SortButton';
 
 export type SortKey = 'firing' | 'severity' | 'name' | 'target' | 'category';
 

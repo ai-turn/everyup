@@ -2,7 +2,8 @@ import { Fragment, useLayoutEffect, useRef, type FocusEvent, type ReactNode } fr
 import { tableRowLinkHandlers } from '../../utils/tableRowLink';
 import { Skeleton } from '../skeleton/SkeletonBase';
 import { groupRows } from './tableGroups';
-import { SortButton, ariaSort, type SortDir } from './SortButton';
+import { ariaSort, type SortDir } from './ariaSort';
+import { SortButton } from './SortButton';
 import { GROUP_HEADER_CELL, HIDE_BELOW, STACKED_HEAD, isStacked, useVisibleColumnCount, type HideBelow } from './tableColumns';
 
 /** 표를 불러오는 동안의 자리. 머리 줄과 행 높이가 실제 표와 같아 다 불러온 뒤 아래 내용이 밀리지 않고, 화면 낭독기에는 불러오는 중이라고 알린다. */

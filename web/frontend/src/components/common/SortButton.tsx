@@ -1,9 +1,5 @@
 import { ArrowDown, ArrowUp } from 'lucide-react';
-
-export type SortDir = 'asc' | 'desc';
-
-/** 열 머리(`th`)의 정렬 방향. `null`은 이 열로 정렬하지 않은 것이다. */
-export const ariaSort = (dir: SortDir | null) => dir === null ? 'none' : dir === 'desc' ? 'descending' : 'ascending';
+import type { SortDir } from './ariaSort';
 
 /**
  * 열 머리의 정렬 버튼. 방향은 `th`의 `aria-sort`가 말하고 화살표는 보이는 표시일 뿐이다. 화살표는 정렬한 열에만 늘 보이고, 다른 열은 가리키거나
