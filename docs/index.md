@@ -16,8 +16,8 @@ hero:
 # 히어로 제목 위의 릴리스 소식 한 줄 (HomeNews.vue). 릴리스할 때 고친다.
 news:
   label: 새 버전
-  text: v1.13.2 · 트레이스 패널이 실패한 곳과 원인을 먼저 보여 줍니다
-  link: https://github.com/ai-turn/everyup/releases/tag/v1.13.2
+  text: v1.13.3 · 로그 목록에서 API와 상태 코드를 바로 볼 수 있습니다
+  link: https://github.com/ai-turn/everyup/releases/tag/v1.13.3
 
 carousel:
   - title: 개요
