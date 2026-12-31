@@ -198,33 +198,25 @@ func (r *LogRepository) Histogram(filter models.LogFilter, bucketMins int) ([]mo
 	return out, err
 }
 
-// attachLinkedRequests decorates logs with the earliest api_request matching
-// (service_id, trace_id). Runs as a separate query AFTER rows are closed so
-// it can't deadlock the single SQLite connection. Logs without trace_id are
-// skipped.
+// attachLinkedRequests decorates logs with the earliest api_request of the same
+// trace, taken from the log's own app or container when it has one: a trace that
+// crosses containers holds a request per container. Runs as a separate query
+// AFTER rows are closed so it can't deadlock the single SQLite connection. Logs
+// without trace_id are skipped.
 func attachLinkedRequests(logs []models.Log) error {
-	if len(logs) == 0 {
-		return nil
-	}
-
-	// Collect distinct (scope, trace_id) pairs from logs that have a trace. The
-	// scope is the legacy service_id, or the agent_id for agent-ingested logs.
-	type key struct{ scope, trace string }
+	// The scope is the service_id, or the agent_id for agent-ingested logs.
+	type key struct{ scope, service, trace string }
 	logScope := func(l models.Log) string {
 		if l.ServiceID != "" {
 			return l.ServiceID
 		}
 		return l.AgentID
 	}
-	keys := map[key]struct{}{}
 	traceIDs := map[string]struct{}{}
 	for _, l := range logs {
-		scope := logScope(l)
-		if l.TraceID == "" || scope == "" {
-			continue
+		if l.TraceID != "" && logScope(l) != "" {
+			traceIDs[l.TraceID] = struct{}{}
 		}
-		keys[key{scope, l.TraceID}] = struct{}{}
-		traceIDs[l.TraceID] = struct{}{}
 	}
 	if len(traceIDs) == 0 {
 		return nil
@@ -237,19 +229,17 @@ func attachLinkedRequests(logs []models.Log) error {
 		args = append(args, id)
 	}
 
-	// Earliest row per (scope, trace_id), where scope = service_id or agent_id.
-	// SQLite's "MIN aggregate companion" trick returns the row matching
-	// MIN(created_at) in the same GROUP BY.
+	// Earliest row per (service_id, agent_id, service_name, trace_id).
 	q := `
-		SELECT service_id, agent_id, trace_id, id, method, path, status_code, is_error
+		SELECT service_id, agent_id, COALESCE(service_name, ''), trace_id, id, method, path,
+		       COALESCE(NULLIF(path_template, ''), path), status_code, is_error
 		FROM (
-			SELECT service_id, agent_id, trace_id, id, method, path, status_code, is_error,
-			       created_at,
-			       MIN(created_at) OVER (PARTITION BY service_id, agent_id, trace_id) AS first_at
+			SELECT *, ROW_NUMBER() OVER (PARTITION BY service_id, agent_id, service_name, trace_id ORDER BY created_at, id) AS nth
 			FROM api_requests
 			WHERE trace_id IN (` + strings.Join(placeholders, ",") + `)
 		)
-		WHERE created_at = first_at
+		WHERE nth = 1
+		ORDER BY created_at, id
 	`
 	rows, err := DB.Query(q, args...)
 	if err != nil {
@@ -257,47 +247,35 @@ func attachLinkedRequests(logs []models.Log) error {
 	}
 	defer rows.Close()
 
-	type row struct {
-		method, path string
-		id           int64
-		status       int
-		isError      bool
-	}
-	byKey := map[key]row{}
+	// The empty service holds the earliest request of the whole trace.
+	byKey := map[key]*models.LinkedRequest{}
 	for rows.Next() {
-		var (
-			service, agent, trace, method, path string
-			id                                  int64
-			status, isErr                       int
-		)
-		if err := rows.Scan(&service, &agent, &trace, &id, &method, &path, &status, &isErr); err != nil {
+		var scope, agent, service, trace string
+		var r models.LinkedRequest
+		var isErr int
+		if err := rows.Scan(&scope, &agent, &service, &trace, &r.ID, &r.Method, &r.Path, &r.PathTemplate, &r.StatusCode, &isErr); err != nil {
 			return err
 		}
-		scope := service
 		if scope == "" {
 			scope = agent
 		}
-		k := key{scope, trace}
-		if _, ok := keys[k]; !ok {
-			continue
-		}
-		if _, dup := byKey[k]; dup {
-			continue
-		}
-		byKey[k] = row{method: method, path: path, id: id, status: status, isError: isErr == 1}
-	}
-
-	for i := range logs {
-		k := key{logScope(logs[i]), logs[i].TraceID}
-		if r, ok := byKey[k]; ok {
-			logs[i].LinkedRequest = &models.LinkedRequest{
-				ID:         r.id,
-				Method:     r.method,
-				Path:       r.path,
-				StatusCode: r.status,
-				IsError:    r.isError,
+		r.IsError = isErr == 1
+		for _, k := range []key{{scope, service, trace}, {scope, "", trace}} {
+			if _, dup := byKey[k]; !dup {
+				byKey[k] = &r
 			}
 		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	for i, l := range logs {
+		r := byKey[key{logScope(l), l.ServiceName, l.TraceID}]
+		if r == nil {
+			r = byKey[key{logScope(l), "", l.TraceID}]
+		}
+		logs[i].LinkedRequest = r
 	}
 	return nil
 }

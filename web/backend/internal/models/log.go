@@ -28,11 +28,12 @@ const (
 // trace_id+service_id of a Log row, attached for at-a-glance correlation in
 // log tables. Populated by LogRepository.GetAll via a batched lookup.
 type LinkedRequest struct {
-	ID         int64  `json:"id"`
-	Method     string `json:"method"`
-	Path       string `json:"path"`
-	StatusCode int    `json:"statusCode"`
-	IsError    bool   `json:"isError"`
+	ID           int64  `json:"id"`
+	Method       string `json:"method"`
+	Path         string `json:"path"`
+	PathTemplate string `json:"pathTemplate"`
+	StatusCode   int    `json:"statusCode"`
+	IsError      bool   `json:"isError"`
 }
 
 // Log represents a log entry
