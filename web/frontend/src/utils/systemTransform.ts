@@ -1,4 +1,4 @@
-import type { SystemInfo, SystemMetricsHistory } from '../services/api';
+import type { DiskForecast, SystemInfo, SystemMetricsHistory } from '../services/api';
 import type { GaugeData, ChartData, Resource } from '../types/infra';
 import { tierStyle } from '../components/charts/chartTheme';
 
@@ -112,6 +112,17 @@ function swapText(bytes: number) {
   return `${(bytes / 1024 ** 3).toFixed(1)} GiB`;
 }
 
+/**
+ * 곧 가득 찰 디스크의 한마디: `약 5시간 뒤 가득 참(시간당 2.4 GB 증가)`. 차트가 그 디스크의 것이면 이름과 사용률은 바로 옆에 있으므로 뺀다.
+ * 시간은 알림의 제목과 같게 읽힌다(web/backend internal/alerter/plain.go hoursAhead).
+ */
+export function diskForecastText({ mount, percent, bytesPerHour, hoursLeft }: DiskForecast, shownMount = ''): string {
+  const when = hoursLeft < 1 ? '1시간 안에' : hoursLeft < 48 ? `약 ${Math.round(hoursLeft)}시간 뒤` : `약 ${Math.round(hoursLeft / 24)}일 뒤`;
+  const gb = bytesPerHour / 1024 ** 3;
+  const rate = gb < 1 ? `${Math.max(1, Math.round(gb * 1024))}\u00a0MB` : `${gb.toFixed(1)}\u00a0GB`;
+  return `${mount && mount !== shownMount ? `${mount} ${percent.toFixed(1)}%, ` : ''}${when} 가득 참(시간당 ${rate} 증가)`;
+}
+
 // --- SystemMetricsHistory → ChartData[] ---
 export function historyToCharts(history: SystemMetricsHistory, currentInfo?: SystemInfo | null, range = history.range, now = Date.now()): ChartData[] {
   const points = history.points ?? [];
@@ -150,6 +161,10 @@ export function historyToCharts(history: SystemMetricsHistory, currentInfo?: Sys
   // Windows는 디스크가 드라이브 문자(`C:`)이고, 스왑이 페이지 파일이다.
   const windows = /^[A-Z]:/.test(latest?.diskMount ?? '');
 
+  // 알린 디스크의 차트. 가장 많이 찬 디스크와 다를 수 있어 용량(그 디스크의 것)은 함께 두지 않는다.
+  const disk = history.disk?.points.length ? history.disk : undefined;
+  const mount = disk?.mount || latest?.diskMount;
+
   // 세 사용률 차트는 같은 %라서 알림 규칙 임계선을 그대로 긋는다(InfraTrends).
   return [
     {
@@ -179,9 +194,13 @@ export function historyToCharts(history: SystemMetricsHistory, currentInfo?: Sys
       title: '디스크',
       unit: '%',
       yMax: 100,
-      caption: caption(latest?.diskMount ? { text: windows ? '드라이브' : '마운트', code: latest.diskMount } : undefined, currentInfo && formatCapacity(currentInfo.disk) || undefined),
+      caption: caption(
+        mount ? { text: windows ? '드라이브' : '마운트', code: mount } : undefined,
+        !disk && currentInfo && formatCapacity(currentInfo.disk) || undefined,
+        ...(history.diskForecasts ?? []).map((forecast) => ({ text: diskForecastText(forecast, mount), warning: true })),
+      ),
       window,
-      data,
+      data: disk ? disk.points.map((p) => ({ t: new Date(p.timestamp).getTime(), diskUsage: oneDecimal(p.usage) })) : data,
       series: [{ key: 'diskUsage', label: '사용률', color: LINE }],
     },
     {

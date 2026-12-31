@@ -118,6 +118,14 @@ describe('historyStatus', () => {
   });
 });
 
+describe('disk forecast rule', () => {
+  it('says how many hours are left, without a duration or cooldown', () => {
+    const forecast = rule({ metric: 'disk_forecast', operator: 'lte', threshold: 24, duration: 1, cooldown: 300 });
+    expect(compactTrigger(forecast)).toBe('디스크 남은 시간 24시간 이하');
+    expect(evaluationSummary(forecast)).toMatch(/^최근 6시간의 추이를 10분마다 평가.+디스크마다 한 번 발송$/);
+  });
+});
+
 describe('rule order', () => {
   it('puts firing rules first, then the most recently fired, then severity with symptoms before causes', () => {
     const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();

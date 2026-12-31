@@ -188,6 +188,7 @@ const METRIC_LABELS: Record<string, string> = {
   cpu: 'CPU',
   memory: '메모리',
   disk: '디스크',
+  disk_forecast: '디스크 남은 시간',
   status_change: '상태 변경',
   http_status: '체크 실패',
   response_time: '응답 시간',
@@ -257,7 +258,7 @@ function metricLabel(metric: string): string {
 }
 
 function thresholdValue(rule: AlertRule): string {
-  const unit = rule.metric === 'cert_days_left' ? '일' : rule.metric === 'response_time' || rule.metric === 'latency_p95' || rule.metric === 'latency_p99' ? 'ms' : ENDPOINT_METRICS.has(rule.metric) || rule.metric === 'log_level' || rule.metric === 'api_status_code' ? '' : '%';
+  const unit = rule.metric === 'cert_days_left' ? '일' : rule.metric === 'disk_forecast' ? '시간' : rule.metric === 'response_time' || rule.metric === 'latency_p95' || rule.metric === 'latency_p99' ? 'ms' : ENDPOINT_METRICS.has(rule.metric) || rule.metric === 'log_level' || rule.metric === 'api_status_code' ? '' : '%';
   return withUnit(String(rule.threshold), unit);
 }
 
@@ -303,6 +304,9 @@ export function evaluationSummary(rule: AlertRule): string {
   if (rule.metric === 'no_report') {
     return `${ruleMinutes(rule)} 동안 수신이 없으면 한 번 발송`;
   }
+  if (rule.metric === 'disk_forecast') {
+    return `최근 6시간의 추이를 10분마다 평가${DOT}디스크마다 한 번 발송`;
+  }
   return `${ruleMinutes(rule)} 동안 지속${DOT}${ruleCooldown(rule)} 쿨다운`;
 }
 
@@ -324,6 +328,9 @@ export function compactTrigger(rule: AlertRule): string {
   }
   if (rule.type === 'service') {
     return rule.duration > 1 ? `${conditionExpr(rule)}${DOT}${rule.duration}회 연속` : conditionExpr(rule);
+  }
+  if (rule.metric === 'disk_forecast') {
+    return conditionExpr(rule);
   }
   return `${conditionExpr(rule)}${DOT}${ruleMinutes(rule)} 지속`;
 }

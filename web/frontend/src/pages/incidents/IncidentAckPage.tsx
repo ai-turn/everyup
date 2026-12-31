@@ -1,6 +1,6 @@
 import { TimeRangePicker } from '../../components/common/TimeRangePicker';
 import type { ChartIncident } from '../../components/charts/incidentSpans';
-import { incidentRange } from '../../features/incidents/incidentRange';
+import { incidentRange, rangeIncluding } from '../../features/incidents/incidentRange';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
@@ -104,7 +104,8 @@ function IncidentAckView({ id, ack }: { id: string; ack: boolean }) {
   if (incident.kind === 'outage' && incident.ack && !incident.resolvedAt) return <Navigate to={incident.targetPath} replace />;
 
   const open = !incident.resolvedAt;
-  const chartRange = range ?? incidentRange(incident.startedAt, openedAt);
+  // 디스크가 차는 속도는 6시간의 추이로 계산하고 10분마다 남긴다. 1시간으로는 근거가 보이지 않는다.
+  const chartRange = range ?? (incident.disk === undefined ? incidentRange(incident.startedAt, openedAt) : rangeIncluding(incident.startedAt, '6h', openedAt));
   const status = incidentTone(incident);
   const startTone = incidentTone({ severity: incident.severity }).tone;
   const facts = incidentFacts(incident);
@@ -151,7 +152,7 @@ function IncidentAckView({ id, ack }: { id: string; ack: boolean }) {
               // 진행 중 구간의 띠는 지금까지 그린다. 차트는 지속 시간을 읽지 않는다.
               durationSec: 0, message: incident.message,
             }]} />
-          : incident.targetPath.startsWith('/infrastructure/') && <HostTrends hostId={incident.targetId} range={chartRange} onRangeChange={setRange} incident={{
+          : incident.targetPath.startsWith('/infrastructure/') && <HostTrends hostId={incident.targetId} disk={incident.disk} range={chartRange} onRangeChange={setRange} incident={{
             id: incident.id, name: incident.targetName, startedAt: incident.startedAt, endedAt: incident.resolvedAt,
             label: breachLabel(incident.metric), tone: startTone === 'warn' ? 'attn' : 'crit',
           }} />}
@@ -213,9 +214,9 @@ function RequestEvidence({ source, path, range, incident }: { source: TraceTarge
   </>;
 }
 
-function HostTrends({ hostId, range, onRangeChange, incident }: {
-  hostId: string; range: GlobalTimeRange; onRangeChange: (value: GlobalTimeRange) => void; incident: ChartIncident;
+function HostTrends({ hostId, disk, range, onRangeChange, incident }: {
+  hostId: string; disk?: string; range: GlobalTimeRange; onRangeChange: (value: GlobalTimeRange) => void; incident: ChartIncident;
 }) {
-  const { data, loading, error, retry } = useInfraMetrics(hostId, range);
+  const { data, loading, error, retry } = useInfraMetrics(hostId, range, 0, disk);
   return <InfraTrends controls={<TimeRangePicker value={range} onChange={onRangeChange} />} incidents={[incident]} hostId={hostId} charts={data?.charts} loading={loading} range={range} error={error} onRetry={retry} />;
 }

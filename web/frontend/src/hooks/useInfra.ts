@@ -22,7 +22,8 @@ const isNoData = (error: unknown) => error instanceof ApiError && error.code ===
  * 대상(hostId)이 바뀌면 이전 대상의 데이터는 버린다.
  */
 // 데모도 mockRouter를 거친다 — 고정 mock을 바로 돌려주면 모든 호스트가 같은 값을 보여 준다.
-export function useInfraMetrics(hostId: string, range = '6h', refreshKey = 0) {
+/** disk는 디스크 차트를 그 마운트 하나로 바꾼다(그 디스크로 알린 장애 화면). 없으면 가장 많이 찬 디스크다. */
+export function useInfraMetrics(hostId: string, range = '6h', refreshKey = 0, disk?: string) {
   const [data, setData] = useState<(InfraMetrics & { hostId: string }) | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -35,7 +36,7 @@ export function useInfraMetrics(hostId: string, range = '6h', refreshKey = 0) {
     let alive = true;
     Promise.all([
       api.getSystemInfo(hostId).catch(requestError => { if (isNoData(requestError)) return null; throw requestError; }),
-      api.getSystemMetricsHistory(hostId, range),
+      api.getSystemMetricsHistory(hostId, range, disk),
     ])
       .then(([info, history]) => {
         if (!alive) return;
@@ -45,7 +46,7 @@ export function useInfraMetrics(hostId: string, range = '6h', refreshKey = 0) {
       .catch(requestError => { if (alive) setError(getErrorMessage(requestError)); })
       .finally(() => { if (alive) setSettled(`${hostId}|${range}|${attempt}`); });
     return () => { alive = false; };
-  }, [hostId, range, refreshKey, attempt]);
+  }, [hostId, range, refreshKey, attempt, disk]);
 
   return {
     data: data?.hostId === hostId ? data : null,

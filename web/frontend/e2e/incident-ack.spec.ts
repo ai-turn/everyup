@@ -98,6 +98,10 @@ test('the alert link page shows how it went wrong: the record and the trend', as
   await page.getByRole('button', { name: '24시간', exact: true }).click();
   await expect(page.getByRole('button', { name: '24시간', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page).toHaveURL(/\/incidents\/[^/?]+\?range=24h$/);
+  // 디스크 남은 시간 규칙은 가장 많이 찬 디스크가 아니라 알린 디스크의 사용률이고, 속도를 계산한 6시간을 보인다.
+  await page.goto('./incidents/b-3');
+  await expect(page.getByRole('button', { name: '6시간', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-layout-card]').filter({ has: page.getByRole('group', { name: /^디스크 추이/ }) })).toContainText(/마운트 \/data.*약 12시간 뒤 가득 참\(시간당 14\.0\sGB 증가\)현재66\.4%/);
   // API 요청 규칙 위반은 그 앱의 요청 추이와 오류 유형이고, 오류 유형은 그 자리에서 펼쳐지며, 모두 보기가 그 오류로 거른 요청을 연다.
   await page.goto('./incidents/b-2');
   await expect(page.locator('[data-chart-label]').getByText(/기준 초과 · /).first()).toBeVisible();
@@ -122,12 +126,12 @@ test('the alert link page shows how it went wrong: the record and the trend', as
 test('a firing rule and its delivery link to the target and the incident', async ({ page }) => {
   await page.goto('./alerts?tab=rules');
   const rules = page.getByRole('table', { name: '알림 규칙 표' });
-  // 발동 중인 규칙이 맨 위이고 최근에 발동한 것부터다: 업타임 장애 → 컨테이너 장애 → 오류율 → 메모리.
-  for (const [index, name] of ['Checkout API 장애', '컨테이너 장애', 'Order API error rate', '메모리 80% 초과'].entries()) {
+  // 발동 중인 규칙이 맨 위이고 최근에 발동한 것부터다: 업타임 장애 → 컨테이너 장애 → 오류율 → 메모리 → 디스크.
+  for (const [index, name] of ['Checkout API 장애', '컨테이너 장애', 'Order API error rate', '메모리 80% 초과', '디스크가 곧 가득 참'].entries()) {
     await expect(rules.getByRole('row').nth(index + 1)).toContainText(name);
     await expect(rules.getByRole('row').nth(index + 1)).toContainText('발동 중');
   }
-  await expect(rules.getByRole('row').nth(5)).not.toContainText('발동 중');
+  await expect(rules.getByRole('row').nth(6)).not.toContainText('발동 중');
   await expect(rules.getByRole('row').nth(4).getByRole('link', { name: /db-primary-01/ })).toHaveAttribute('href', /\/servers\/[^/]+\/infrastructure$/);
 
   await page.getByRole('tab', { name: /^발송 이력/ }).click();

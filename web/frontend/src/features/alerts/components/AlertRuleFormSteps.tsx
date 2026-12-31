@@ -348,6 +348,21 @@ export function ConditionStep(props: StepProps & { onApplyRecommended: () => voi
             </FormStep>
         );
     }
+    // 디스크 남은 시간은 `이하`만 뜻이 있고(늘지 않는 디스크는 끝이 없다), 지속 시간은 최근 추이가 대신한다.
+    if (values.metric === 'disk_forecast') {
+        return (
+            <FormStep n={2} title="조건">
+                <div className="max-w-60">
+                    <Field htmlFor="rule-threshold" label="가득 찰 때까지 남은 시간" required error={errors.threshold?.message} hint="1~168시간">
+                        <ThresholdInput {...props} id="rule-threshold" />
+                    </Field>
+                </div>
+                <p className="type-body text-text-muted">
+                    최근 6시간 동안 늘어난 속도로 디스크마다 계산합니다. 사용률이 60%보다 낮거나 더 늘지 않는 디스크는 제외합니다. 알림은 한 번만 보내고, 가득 찰 위험이 사라지면 복구 알림을 보냅니다.
+                </p>
+            </FormStep>
+        );
+    }
     return (
         <FormStep n={2} title="조건">
             {/* 연산자는 80px, 값은 남는 폭이다. 횟수·기간은 좁으면 다음 줄 전체를 쓴다. 첫 열이 auto면 아래 줄의 횟수 칸
@@ -472,7 +487,7 @@ export function NotifyStep({ form, values, channels, customMessage, onCustomMess
  */
 function RepeatSection({ form, values }: Omit<StepProps, 'revalidate'>) {
     const { errors } = form.formState;
-    if (values.metric === 'no_report') return null;
+    if (values.metric === 'no_report' || values.metric === 'disk_forecast') return null;
     if (values.ruleCategory === 'resource' || values.ruleCategory === 'request') {
         return <p className="type-caption text-text-muted">장애를 확인 처리하면 복구될 때까지 알림을 다시 보내지 않습니다.</p>;
     }

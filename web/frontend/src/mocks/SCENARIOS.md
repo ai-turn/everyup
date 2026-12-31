@@ -58,6 +58,10 @@ The metrics capability of `db-primary-01` is 확인 필요 with the reason 기�
 
 Alert deliveries (`demoSends` in `mockRouter.ts`) follow the same data: in the last 24 hours only rules whose chart or outage crossed have a delivery, at the time it crossed; the other rules' deliveries start 26 hours ago. Container events use the start and end of `mockAgentIncidents`, a container's response history swings around its current response time, and a server's container uptime is the sum of its containers' daily checks. `demoData.test.ts` checks these.
 
+## Disk filling up
+
+`/data` of `db-primary-01` grows 2.8% an hour (66.4% now, full in about 12 hours) in every scenario but `normal`. The fullest disk of that server is still `/` (68.3%), so the lists show `/` and only the disk card says a word about `/data`. The rule `preset-disk-forecast` fired 130 minutes ago as breach `b-3` (`/incidents/b-3`), whose disk chart shows `/data`.
+
 ## Versions
 
 `/versions` (`mocks/versions.ts`) builds its rows from the demo's servers, containers and apps, so every place links to a page that exists. `agent_demo_02` never reported and the servers without an infrastructure connection send no list, so a search names them as not covered; `batch-host-01` is a Windows server; `shop/search` is an image without a package list. `외부 캐시` and `db-primary-01` have entries made by hand. The empty scenario has no rows.

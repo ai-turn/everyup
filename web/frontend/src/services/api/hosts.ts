@@ -32,6 +32,18 @@ export interface SystemMetricPoint {
 export interface SystemMetricsHistory {
   range: string;
   points: SystemMetricPoint[];
+  /** 곧 가득 찰 디스크만. 없으면 빈다. */
+  diskForecasts?: DiskForecast[];
+  /** `disk`로 물은 디스크 하나의 사용률. points에는 가장 많이 찬 디스크만 있다. */
+  disk?: { mount: string; points: { timestamp: string; usage: number }[] };
+}
+
+/** 최근에 늘어난 속도로 계산한 한 디스크의 앞날. mount는 디스크를 하나만 재는 서버에서 비어 있다. */
+export interface DiskForecast {
+  mount: string;
+  percent: number;
+  bytesPerHour: number;
+  hoursLeft: number;
 }
 
 export type InfrastructureAdapter = 'everyup-agent' | 'otel-collector';
@@ -71,9 +83,9 @@ export const hostsApi = {
   getSystemInfo: (hostId: string) =>
     request<SystemInfo>(`/hosts/${hostId}/system/info`),
 
-  getSystemMetricsHistory: (hostId: string, range?: string) => {
-    const query = range ? `?range=${range}` : '';
-    return request<SystemMetricsHistory>(`/hosts/${hostId}/system/metrics${query}`);
+  getSystemMetricsHistory: (hostId: string, range?: string, disk?: string) => {
+    const query = new URLSearchParams({ ...(range && { range }), ...(disk !== undefined && { disk }) }).toString();
+    return request<SystemMetricsHistory>(`/hosts/${hostId}/system/metrics${query && `?${query}`}`);
   },
 
   getInfrastructureResources: () =>
