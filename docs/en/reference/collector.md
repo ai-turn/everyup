@@ -59,7 +59,7 @@ See [Header & body capture](../guide/otel-instrumentation).
 
 ## Container CPU and memory {#container-usage}
 
-Every 2 minutes, the Docker Collector sends the CPU and memory usage of each running container to Web.
+Every 30 seconds, the Docker Collector sends the CPU and memory usage of each running container to Web.
 
 - The server's **컨테이너** (Containers) tab shows the current value and the last 6 hours for every container. Click the **CPU** or
   **메모리** (Memory) column name to put the heaviest containers first.
@@ -72,7 +72,7 @@ Metric alert rules can use the names below.
 
 | Metric | Value |
 | --- | --- |
-| `container.cpu.usage` | CPU cores used, averaged over the 2 minutes |
+| `container.cpu.usage` | CPU cores used, averaged over the 30 seconds |
 | `container.memory.usage` | Memory used, in bytes, without the file cache (`inactive_file`), as in `docker stats` |
 | `container.cpu.throttled` | Share of periods (%) in which the container was stopped at its CPU limit. Sent only for containers with a CPU limit. |
 
