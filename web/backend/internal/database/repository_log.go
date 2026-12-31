@@ -234,7 +234,8 @@ func attachLinkedRequests(logs []models.Log) error {
 		SELECT service_id, agent_id, COALESCE(service_name, ''), trace_id, id, method, path,
 		       COALESCE(NULLIF(path_template, ''), path), status_code, is_error
 		FROM (
-			SELECT *, ROW_NUMBER() OVER (PARTITION BY service_id, agent_id, service_name, trace_id ORDER BY created_at, id) AS nth
+			SELECT service_id, agent_id, service_name, trace_id, id, method, path, path_template, status_code, is_error, created_at,
+			       ROW_NUMBER() OVER (PARTITION BY service_id, agent_id, service_name, trace_id ORDER BY created_at, id) AS nth
 			FROM api_requests
 			WHERE trace_id IN (` + strings.Join(placeholders, ",") + `)
 		)
