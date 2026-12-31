@@ -278,7 +278,7 @@ func (r *ObservedServiceRepository) Delete(id string) error {
 		}
 		for _, statement := range []string{
 			`DELETE FROM alert_rules WHERE service_id = ?`,
-			`DELETE FROM traffic_slots WHERE source IN ('api_requests', 'logs') AND service_id = ?`,
+			`DELETE FROM traffic_slots WHERE source IN ('api_requests', 'logs', 'spans') AND service_id = ?`,
 			`DELETE FROM logs WHERE service_id = ? AND service_id != ''`, // the index covers only these
 			`DELETE FROM api_requests WHERE service_id = ?`,
 			`DELETE FROM spans WHERE service_id = ?`,
