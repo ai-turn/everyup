@@ -21,19 +21,9 @@ func NewLogHandler() *LogHandler {
 	}
 }
 
-func parseLogTimeQuery(value string) time.Time {
-	if value == "" {
-		return time.Time{}
-	}
-	parsed, err := time.Parse(time.RFC3339Nano, value)
-	if err != nil {
-		return time.Time{}
-	}
-	return parsed
-}
-
 // GetAll returns logs with filters and pagination
 func (h *LogHandler) GetAll(c *fiber.Ctx) error {
+	window := windowOf(c, 0)
 	filter := models.LogFilter{
 		ServiceID:   c.Query("serviceId"),
 		ServiceName: c.Query("serviceName"),
@@ -42,8 +32,8 @@ func (h *LogHandler) GetAll(c *fiber.Ctx) error {
 		TraceID:     c.Query("traceId"),
 		AttrKey:     c.Query("attrKey"),
 		AttrValue:   c.Query("attrValue"),
-		From:        parseLogTimeQuery(c.Query("from")),
-		To:          parseLogTimeQuery(c.Query("to")),
+		From:        window.From,
+		To:          window.To,
 	}
 
 	// Parse pagination
@@ -115,6 +105,7 @@ func (h *LogHandler) GetPatterns(c *fiber.Ctx) error {
 
 // GetByServiceID returns logs for a specific service
 func (h *LogHandler) GetByServiceID(c *fiber.Ctx) error {
+	window := windowOf(c, 0)
 	serviceID := c.Params("id")
 
 	filter := models.LogFilter{
@@ -124,8 +115,8 @@ func (h *LogHandler) GetByServiceID(c *fiber.Ctx) error {
 		TraceID:   c.Query("traceId"),
 		AttrKey:   c.Query("attrKey"),
 		AttrValue: c.Query("attrValue"),
-		From:      parseLogTimeQuery(c.Query("from")),
-		To:        parseLogTimeQuery(c.Query("to")),
+		From:      window.From,
+		To:        window.To,
 		Limit:     50,
 	}
 

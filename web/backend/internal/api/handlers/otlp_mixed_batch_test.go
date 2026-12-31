@@ -221,10 +221,10 @@ func TestContainerLogs_HistogramFollowsAttributeFilter(t *testing.T) {
 			Total int `json:"total"`
 		}
 		getJSON(t, d.ts, base+"/logs?"+query, &list, d.auth...)
-		var buckets []models.LogHistogramBucket
-		getJSON(t, d.ts, base+"/log-histogram?"+query, &buckets, d.auth...)
+		var histogram struct{ Buckets []models.LogHistogramBucket }
+		getJSON(t, d.ts, base+"/log-histogram?"+query, &histogram, d.auth...)
 		counted := 0
-		for _, b := range buckets {
+		for _, b := range histogram.Buckets {
 			counted += b.Error
 		}
 		if list.Total != want || counted != want {

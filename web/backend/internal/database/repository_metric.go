@@ -108,10 +108,8 @@ func (r *MetricRepository) GetRecentChecksBatch(limit int) (map[string][]models.
 	return result, rows.Err()
 }
 
-// GetSummary returns metric summary for a service. Checks taken during maintenance are left out.
-func (r *MetricRepository) GetSummary(serviceID string, duration time.Duration) (*models.MetricSummary, error) {
-	since := time.Now().Add(-duration)
-
+// GetSummary returns metric summary for a service in [from, to). Checks taken during maintenance are left out.
+func (r *MetricRepository) GetSummary(serviceID string, from, to time.Time) (*models.MetricSummary, error) {
 	var summary models.MetricSummary
 	summary.ServiceID = serviceID
 
@@ -119,8 +117,8 @@ func (r *MetricRepository) GetSummary(serviceID string, duration time.Duration) 
 		SELECT COALESCE(SUM(checks), 0), COALESCE(SUM(success), 0),
 			COALESCE(CAST(SUM(rt_sum) AS REAL) / NULLIF(SUM(rt_count), 0), 0),
 			COALESCE(MIN(rt_min), 0), COALESCE(MAX(rt_max), 0)
-		FROM (`+metricHoursSince+`)
-	`, metricHoursSinceArgs(serviceID, since)...).Scan(
+		FROM (`+metricHoursBetween+`)
+	`, metricHoursBetweenArgs(serviceID, from, to)...).Scan(
 		&summary.TotalChecks,
 		&summary.SuccessfulChecks,
 		&summary.AvgResponseTime,
@@ -429,27 +427,26 @@ func (r *MetricRepository) DeleteHoursBefore(cutoff time.Time) (int64, error) {
 	return result.RowsAffected()
 }
 
-// GetHistoryBuckets groups a monitor's checks since `since` into bucketMins-minute
-// buckets, oldest first. The latency average and p95 cover successful checks only — a
+// GetHistoryBuckets groups a monitor's checks in the window into buckets, oldest first. The latency average and p95 cover successful checks only — a
 // failed check's time is its timeout. Checks taken during maintenance are counted
 // apart (Maintenance) and left out of Total, UptimePct and the p95s.
-func (r *MetricRepository) GetHistoryBuckets(serviceID string, since time.Time, bucketMins int) (models.ResponseHistory, error) {
-	rows, err := DB.Query(`
+func (r *MetricRepository) GetHistoryBuckets(serviceID string, from, to time.Time, bucket time.Duration) (models.ResponseHistory, error) {
+	rows, err := Reader.Query(`
 		SELECT status, response_time, checked_at, maintenance_id IS NOT NULL
 		FROM metrics
-		WHERE service_id = ? AND checked_at >= ?
-		ORDER BY checked_at`, serviceID, since)
+		WHERE service_id = ? AND checked_at >= ? AND checked_at <= ?
+		ORDER BY checked_at`, serviceID, from.Local(), to.Local())
 	if err != nil {
 		return models.ResponseHistory{}, err
 	}
 	defer rows.Close()
 
-	type bucket struct {
+	type slot struct {
 		t                                  time.Time
 		total, success, sumMs, maintenance int
 		ms                                 []int
 	}
-	var buckets []*bucket
+	var buckets []*slot
 	var all []int
 	for rows.Next() {
 		var status string
@@ -459,10 +456,10 @@ func (r *MetricRepository) GetHistoryBuckets(serviceID string, since time.Time, 
 		if err := rows.Scan(&status, &ms, &at, &inMaintenance); err != nil {
 			return models.ResponseHistory{}, err
 		}
-		t := at.Truncate(time.Duration(bucketMins) * time.Minute)
+		t := at.Truncate(bucket)
 		// Rows arrive in time order, so a bucket only ever extends the last one.
 		if len(buckets) == 0 || !buckets[len(buckets)-1].t.Equal(t) {
-			buckets = append(buckets, &bucket{t: t})
+			buckets = append(buckets, &slot{t: t})
 		}
 		b := buckets[len(buckets)-1]
 		if inMaintenance {
@@ -492,7 +489,7 @@ func (r *MetricRepository) GetHistoryBuckets(serviceID string, since time.Time, 
 		}
 		points = append(points, p)
 	}
-	return models.ResponseHistory{Points: points, P95Ms: checkP95(all)}, nil
+	return models.ResponseHistory{StepSeconds: int(bucket / time.Second), Points: points, P95Ms: checkP95(all)}, nil
 }
 
 // minP95Checks: with fewer successful checks than this the p95 is in effect the
@@ -509,15 +506,15 @@ func checkP95(ms []int) *int {
 	return &p95
 }
 
-// GetFailuresSince returns a monitor's failed checks since `since`, newest first. Failures during
+// GetFailures returns a monitor's failed checks in the window, newest first. Failures during
 // maintenance are left out: the outage history shows them on the maintenance row.
-func (r *MetricRepository) GetFailuresSince(serviceID string, since time.Time, limit int) ([]models.Metric, error) {
+func (r *MetricRepository) GetFailures(serviceID string, from, to time.Time, limit int) ([]models.Metric, error) {
 	rows, err := DB.Query(`
 		SELECT id, service_id, status, response_time, COALESCE(status_code, 0), COALESCE(error_message, ''), COALESCE(error_detail, ''), checked_at
 		FROM metrics
-		WHERE service_id = ? AND status = 'failure' AND checked_at >= ? AND maintenance_id IS NULL
+		WHERE service_id = ? AND status = 'failure' AND checked_at >= ? AND checked_at <= ? AND maintenance_id IS NULL
 		ORDER BY checked_at DESC
-		LIMIT ?`, serviceID, since, limit)
+		LIMIT ?`, serviceID, from.Local(), to.Local(), limit)
 	if err != nil {
 		return nil, err
 	}

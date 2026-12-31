@@ -126,7 +126,7 @@ func (f DiskForecast) recovered(hours float64) bool {
 // forecastDisks is the forecast of every disk of a host. current is the newest report, which may not
 // be in the kept history yet; without one (a screen) the history's last sample is now.
 func forecastDisks(hostID string, now time.Time, current []models.DiskUsage) ([]DiskForecast, error) {
-	history, err := database.NewSystemMetricRepository().DiskHistory(hostID, now.Add(-forecastWindow-database.DiskSampleInterval))
+	history, err := database.NewSystemMetricRepository().DiskHistory(hostID, now.Add(-forecastWindow-database.DiskSampleInterval), now)
 	if err != nil {
 		return nil, err
 	}

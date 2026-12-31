@@ -30,7 +30,7 @@ export function ContainerUsageCards({ service, serverId, refreshKey }: { service
       value: nearLimit(now, limit) ? <span className="text-attn-text">{value}</span> : value,
       peak: samples.length ? `최대 ${withUnit(most.value, most.unit)}` : undefined,
       trend: samples.length ? {
-        points: splitGaps(samples.map(([t, v]) => ({ t, v }))).rows, window: [data.at - HOURS_6, data.at],
+        points: splitGaps(samples.map(([t, v]) => ({ t, v })), (data.usage.stepSeconds ?? 0) * 1000).rows, window: [data.at - HOURS_6, data.at],
         // 한도선 위에 이름표(20px)가 들어갈 자리를 둔다.
         yMax: limit ? Math.max(top, limit * 1.4) : top || 1, base: limit ? { value: limit, label: '한도' } : undefined,
       } : undefined,

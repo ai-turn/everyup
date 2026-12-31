@@ -67,24 +67,11 @@ func (h *MetricHandler) GetByServiceID(c *fiber.Ctx) error {
 func (h *MetricHandler) GetSummary(c *fiber.Ctx) error {
 	serviceID := c.Params("id")
 
-	// Get duration from query params (default 24h)
-	duration := 24 * time.Hour
-	if d := c.Query("duration"); d != "" {
-		switch d {
-		case "1h":
-			duration = time.Hour
-		case "6h":
-			duration = 6 * time.Hour
-		case "24h":
-			duration = 24 * time.Hour
-		case "7d":
-			duration = 7 * 24 * time.Hour
-		case "30d":
-			duration = 30 * 24 * time.Hour
-		}
+	window := windowOf(c, 24*time.Hour)
+	if length, err := parseRange(c.Query("duration")); err == nil && c.Query("from") == "" {
+		window.From = window.end().Add(-length)
 	}
-
-	summary, err := h.repo.GetSummary(serviceID, duration)
+	summary, err := h.repo.GetSummary(serviceID, window.From, window.end())
 	if err != nil {
 		return internalError(c, "DATABASE_ERROR", err)
 	}
@@ -106,11 +93,10 @@ func (h *MetricHandler) GetResponseHistory(c *fiber.Ctx) error {
 	return h.history(c, true)
 }
 
-// history buckets a monitor's checks with the same ranges and bucket sizes as
-// Docker service history.
+// history buckets a monitor's checks like the Docker service history.
 func (h *MetricHandler) history(c *fiber.Ctx, withP95 bool) error {
-	since, bucketMins := historyRange(c.Query("range", "24h"))
-	hist, err := h.repo.GetHistoryBuckets(c.Params("id"), time.Now().Add(-since), bucketMins)
+	window := windowOf(c, 24*time.Hour)
+	hist, err := h.repo.GetHistoryBuckets(c.Params("id"), window.From, window.end(), window.lineStep())
 	if err != nil {
 		return internalError(c, "DATABASE_ERROR", err)
 	}
@@ -118,18 +104,6 @@ func (h *MetricHandler) history(c *fiber.Ctx, withP95 bool) error {
 		return c.JSON(fiber.Map{"success": true, "data": hist})
 	}
 	return c.JSON(fiber.Map{"success": true, "data": hist.Points})
-}
-
-// historyRange maps a range query to its window and bucket size (1h 2분 · 6h 5분 · 24h 20분).
-func historyRange(r string) (time.Duration, int) {
-	switch r {
-	case "1h":
-		return time.Hour, 2
-	case "6h":
-		return 6 * time.Hour, 5
-	default: // 24h
-		return 24 * time.Hour, 20
-	}
 }
 
 // maxHistoryBatch caps how many monitors one batch request may ask for.
@@ -143,14 +117,13 @@ func (h *MetricHandler) GetHistoryBatch(c *fiber.Ctx) error {
 	if len(ids) > maxHistoryBatch {
 		return agentBadRequest(c, ErrCodeValidation, "too many ids")
 	}
-	since, bucketMins := historyRange(c.Query("range", "24h"))
-	from := time.Now().Add(-since)
+	window := windowOf(c, 24*time.Hour)
 	out := make(map[string][]models.ServiceHistoryPoint, len(ids))
 	for _, id := range ids {
 		if id == "" {
 			continue
 		}
-		hist, err := h.repo.GetHistoryBuckets(id, from, bucketMins)
+		hist, err := h.repo.GetHistoryBuckets(id, window.From, window.end(), window.lineStep())
 		if err != nil {
 			return internalError(c, "DATABASE_ERROR", err)
 		}

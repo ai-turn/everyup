@@ -42,7 +42,7 @@ func seedOrdersApi(t *testing.T, base time.Time) *database.ApiRequestRepository 
 func TestApiRequestRepo_RequestStats_StatusClasses(t *testing.T) {
 	base := time.Now().Truncate(time.Hour)
 	repo := seedOrdersApi(t, base)
-	result, err := repo.RequestStats(&models.ApiRequestFilter{ServiceID: "svc-orders"}, 5)
+	result, err := repo.RequestStats(&models.ApiRequestFilter{ServiceID: "svc-orders"}, 5*time.Minute)
 	if err != nil {
 		t.Fatalf("RequestStats: %v", err)
 	}
@@ -69,7 +69,7 @@ func TestApiRequestRepo_RequestStats_StatusClasses(t *testing.T) {
 func TestApiRequestRepo_ErrorGroups(t *testing.T) {
 	base := time.Now().Truncate(time.Hour)
 	repo := seedOrdersApi(t, base)
-	result, err := repo.ErrorGroups(&models.ApiRequestFilter{ServiceID: "svc-orders"}, 5)
+	result, err := repo.ErrorGroups(&models.ApiRequestFilter{ServiceID: "svc-orders"}, 5*time.Minute)
 	if err != nil {
 		t.Fatalf("ErrorGroups: %v", err)
 	}
@@ -106,15 +106,7 @@ func TestApiRequestRepo_ErrorGroups(t *testing.T) {
 func TestApiRequestRepo_EndpointStats_Series(t *testing.T) {
 	base := time.Now().Truncate(time.Hour)
 	repo := seedOrdersApi(t, base)
-	// Without bucketMins the table has no series (older callers keep their payload).
-	plain, err := repo.EndpointStats(&models.ApiRequestFilter{ServiceID: "svc-orders"}, 0)
-	if err != nil {
-		t.Fatalf("EndpointStats: %v", err)
-	}
-	if plain.Endpoints[0].Series != nil {
-		t.Errorf("series without bucketMins = %+v, want none", plain.Endpoints[0].Series)
-	}
-	result, err := repo.EndpointStats(&models.ApiRequestFilter{ServiceID: "svc-orders"}, 5)
+	result, err := repo.EndpointStats(&models.ApiRequestFilter{ServiceID: "svc-orders"}, 5*time.Minute)
 	if err != nil {
 		t.Fatalf("EndpointStats: %v", err)
 	}

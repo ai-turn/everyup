@@ -38,9 +38,9 @@ func addDiskUsage(hostID string, at time.Time, disks []models.DiskUsage) error {
 	return err
 }
 
-// DiskHistory is the kept usage of a host's disks since the given time, by mount, oldest first.
-func (r *SystemMetricRepository) DiskHistory(hostID string, since time.Time) (map[string][]models.DiskUsage, error) {
-	rows, err := Reader.Query(`SELECT at, mount, used, size FROM disk_usage WHERE host_id = ? AND at >= ? ORDER BY at`, hostID, since.Unix())
+// DiskHistory is the kept usage of a host's disks in the window, by mount, oldest first.
+func (r *SystemMetricRepository) DiskHistory(hostID string, from, to time.Time) (map[string][]models.DiskUsage, error) {
+	rows, err := Reader.Query(`SELECT at, mount, used, size FROM disk_usage WHERE host_id = ? AND at >= ? AND at <= ? ORDER BY at`, hostID, from.Unix(), to.Unix())
 	if err != nil {
 		return nil, err
 	}

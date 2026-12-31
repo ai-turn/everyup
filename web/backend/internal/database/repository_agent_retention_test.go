@@ -176,7 +176,7 @@ func TestServiceHistoryRetentionKeepsScreens(t *testing.T) {
 			out[name] = v
 		}
 		for _, days := range []int{7, 30, 90} {
-			all, err := repo.GetAllAgentIncidents(days, 100)
+			all, err := repo.GetAllAgentIncidents(time.Now().AddDate(0, 0, -days), time.Now(), 100)
 			must("incidents "+time.Duration(days).String(), incidentLines(all), err)
 			for _, id := range agents {
 				uptime, err := repo.GetAgentUptimeByDay(id, days)
@@ -241,7 +241,7 @@ func TestServiceHistoryRetentionKeepsScreens(t *testing.T) {
 	if got := downSince("stopped", "up"); !got.Equal(now) {
 		t.Errorf("a service that went down after the pause started at %v, want %v", got, now)
 	}
-	incidents, err := repo.GetAgentIncidents("stopped", 7, 20)
+	incidents, err := repo.GetAgentIncidents("stopped", time.Now().AddDate(0, 0, -7), time.Now(), 20)
 	if err != nil || len(incidents) != 2 || !incidents[0].Active || !incidents[1].StartedAt.Equal(stoppedStart) {
 		t.Errorf("incidents after the pause = %+v, err %v", incidents, err)
 	}

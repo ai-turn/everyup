@@ -20,7 +20,7 @@ func NewLogRepository() *LogRepository {
 
 // Create creates a new log entry
 func (r *LogRepository) Create(l *models.Log) error {
-	return insertLog(DB, l)
+	return r.CreateBatch([]*models.Log{l})
 }
 
 // CreateBatch stores an OTLP request atomically so a failed insert can be retried.
@@ -28,21 +28,23 @@ func (r *LogRepository) CreateBatch(logs []*models.Log) error {
 	if len(logs) == 0 {
 		return nil
 	}
-	return Transaction(func(tx *sql.Tx) error {
+	if err := Transaction(func(tx *sql.Tx) error {
 		for _, entry := range logs {
 			if err := insertLog(tx, entry); err != nil {
 				return err
 			}
 		}
 		return nil
-	})
+	}); err != nil {
+		return err
+	}
+	for _, entry := range logs {
+		checkedHours.changed("logs", entry.ServiceID, entry.AgentID, entry.ServiceName, entry.CreatedAt)
+	}
+	return nil
 }
 
-type logExecer interface {
-	Exec(string, ...interface{}) (sql.Result, error)
-}
-
-func insertLog(db logExecer, l *models.Log) error {
+func insertLog(db *sql.Tx, l *models.Log) error {
 	if l.Source == "" {
 		l.Source = models.LogSourceInternal
 	}
@@ -68,9 +70,16 @@ func insertLog(db logExecer, l *models.Log) error {
 func (r *LogRepository) GetAll(filter models.LogFilter) ([]models.Log, int, error) {
 	where, args := logScope(filter, true).where()
 	count := func() (int, string, []any, int, error) {
-		// Without another condition, a level's logs are counted in the kept slots.
-		if scope := logScope(filter, false); filter.Level != "" && scope.narrow == "" {
-			return keptPageWindow(scope, countLogs, func(p *logPiece) int { return (*p)[filter.Level] }, where, args, filter.From, filter.To, filter.Offset, filter.Limit)
+		// Without another condition, the logs are counted in the kept slots.
+		if scope := logScope(filter, false); scope.narrow == "" {
+			return keptPageWindow(scope, countLogs, func(p *logPiece) (n int) {
+				for level, of := range *p {
+					if filter.Level == "" || level == filter.Level {
+						n += of
+					}
+				}
+				return n
+			}, where, args, filter.From, filter.To, filter.Offset, filter.Limit)
 		}
 		return pageWindow("logs", where, args, filter.From, filter.To, filter.Offset, filter.Limit)
 	}
@@ -184,10 +193,10 @@ func logScope(filter models.LogFilter, withLevel bool) trafficScope {
 }
 
 // Histogram buckets per-level log counts over the filter window for the volume chart.
-func (r *LogRepository) Histogram(filter models.LogFilter, bucketMins int) ([]models.LogHistogramBucket, error) {
+func (r *LogRepository) Histogram(filter models.LogFilter, bucket time.Duration) ([]models.LogHistogramBucket, error) {
 	out := []models.LogHistogramBucket{}
 	// Kept slots hold every level, so one level is picked from them instead of counted again.
-	err := walkTraffic(logScope(filter, false), filter.From, filter.To, bucketLength(bucketMins, 10), countLogs, func(at time.Time, pieces []logPiece) {
+	err := walkTraffic(logScope(filter, false), filter.From, filter.To, bucket, countLogs, func(at time.Time, pieces []logPiece) {
 		b := models.LogHistogramBucket{Time: at}
 		total := 0
 		for _, piece := range pieces {
@@ -360,8 +369,5 @@ func (r *LogRepository) GetByTraceID(traceID string) ([]models.Log, error) {
 // DeleteOld deletes logs older than the specified duration
 func (r *LogRepository) DeleteOld(ctx context.Context, retention time.Duration) (int64, error) {
 	cutoff := time.Now().UTC().Add(-retention)
-	if err := deleteSlotsBefore("logs", cutoff); err != nil {
-		return 0, err
-	}
-	return deleteBefore(ctx, "logs", "created_at", cutoff)
+	return deleteTrafficBefore(ctx, "logs", cutoff)
 }

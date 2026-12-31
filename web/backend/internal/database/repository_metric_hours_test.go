@@ -50,7 +50,7 @@ type uptimeFigures struct {
 func readFigures(t *testing.T) uptimeFigures {
 	t.Helper()
 	repo := NewMetricRepository()
-	month, err := repo.GetSummary("a", 30*24*time.Hour)
+	month, err := repo.GetSummary("a", time.Now().AddDate(0, 0, -30), time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}

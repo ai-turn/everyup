@@ -2,6 +2,7 @@ package database
 
 import (
 	"math"
+	"slices"
 	"strings"
 	"time"
 )
@@ -55,29 +56,88 @@ type UsageSample [2]float64
 type ContainerUsage struct {
 	CPU    []UsageSample `json:"cpu"`    // cores
 	Memory []UsageSample `json:"memory"` // bytes
+	// Summary is over every sample, also those a long window leaves out.
+	Summary struct {
+		CPU    *UsageSummary `json:"cpu"`
+		Memory *UsageSummary `json:"memory"`
+	} `json:"summary"`
 }
 
-// ContainerUsage returns the samples of one container since the cutoff.
-func (r *OtelMetricRepository) ContainerUsage(agentID, name string, since time.Time) (*ContainerUsage, error) {
-	usage := &ContainerUsage{CPU: []UsageSample{}, Memory: []UsageSample{}}
-	err := usageSamples(agentID, name, since, func(_, metric string, sample UsageSample) {
+// UsageSummary is the average and the highest of a line, nil without a value.
+type UsageSummary struct {
+	Avg float64 `json:"avg"`
+	Max float64 `json:"max"`
+}
+
+type usageTotal struct {
+	sum, max float64
+	n        int
+}
+
+func (t *usageTotal) add(v float64) {
+	if t.n == 0 || v > t.max {
+		t.max = v
+	}
+	t.sum += v
+	t.n++
+}
+
+func (t usageTotal) summary(decimals int) *UsageSummary {
+	if t.n == 0 {
+		return nil
+	}
+	return &UsageSummary{Avg: roundTo(t.sum/float64(t.n), decimals), Max: roundTo(t.max, decimals)}
+}
+
+// ContainerUsage returns the samples of one container in the window: of each step those with the lowest and
+// the highest CPU and memory. Both lines have the same times.
+func (r *OtelMetricRepository) ContainerUsage(agentID, name string, from, to time.Time, step time.Duration) (*ContainerUsage, error) {
+	type row struct {
+		at          int64
+		cpu, memory *float64
+	}
+	var cpu, memory usageTotal
+	rows := []row{}
+	next := 0 // the metrics come one after the other, both in time order
+	err := usageSamples(agentID, name, from, to, func(_, metric string, sample UsageSample) {
+		at, value := int64(sample[0]), sample[1]
 		if metric == containerCPU {
-			usage.CPU = append(usage.CPU, sample)
+			cpu.add(value)
+			rows = append(rows, row{at: at, cpu: &value})
+			return
+		}
+		memory.add(value)
+		for next < len(rows) && rows[next].at < at {
+			next++
+		}
+		if next < len(rows) && rows[next].at == at {
+			rows[next].memory = &value
 		} else {
-			usage.Memory = append(usage.Memory, sample)
+			rows = slices.Insert(rows, next, row{at: at, memory: &value})
 		}
 	})
+	usage := &ContainerUsage{CPU: []UsageSample{}, Memory: []UsageSample{}}
+	usage.Summary.CPU, usage.Summary.Memory = cpu.summary(4), memory.summary(0)
+	for _, r := range thinRows(rows, step, func(r *row) time.Time { return time.UnixMilli(r.at) },
+		func(r *row) *float64 { return r.cpu }, func(r *row) *float64 { return r.memory }) {
+		if r.cpu != nil {
+			usage.CPU = append(usage.CPU, UsageSample{float64(r.at), *r.cpu})
+		}
+		if r.memory != nil {
+			usage.Memory = append(usage.Memory, UsageSample{float64(r.at), *r.memory})
+		}
+	}
 	return usage, err
 }
 
-func usageSamples(agentID, name string, since time.Time, each func(service, metric string, sample UsageSample)) error {
+func usageSamples(agentID, name string, from, to time.Time, each func(service, metric string, sample UsageSample)) error {
 	// From agent_services: with the name known, the index leads straight to the samples of the window.
 	rows, err := Reader.Query(`SELECT s.name, m.metric_name, p.at / 1000000, p.value
 		FROM agent_services s
 		CROSS JOIN otel_metric_series m ON m.agent_id = s.agent_id AND m.agent_id != '' AND m.service_name = s.name AND m.metric_name IN (?, ?)
-		CROSS JOIN otel_metric_points p ON p.series_id = m.id AND p.at >= ?
+		CROSS JOIN otel_metric_points p ON p.series_id = m.id AND p.at >= ? AND p.at <= ?
 		WHERE s.agent_id = ? AND (? = '' OR s.name = ?)
-		ORDER BY s.name, m.metric_name, p.at`, containerCPU, containerMemory, since.UnixNano(), agentID, name, name)
+		ORDER BY s.name, m.metric_name, p.at`, containerCPU, containerMemory, from.UnixNano(), to.UnixNano(), agentID, name, name)
 	if err != nil {
 		return err
 	}
@@ -117,7 +177,7 @@ type ContainerUsageLine struct {
 func (r *OtelMetricRepository) ContainerUsageLines(agentID string, from, now time.Time) ([]*ContainerUsageLine, error) {
 	out := []*ContainerUsageLine{}
 	steps := int(now.Sub(from) / usageLineStep)
-	err := usageSamples(agentID, "", from, func(service, metric string, sample UsageSample) {
+	err := usageSamples(agentID, "", from, now, func(service, metric string, sample UsageSample) {
 		if len(out) == 0 || out[len(out)-1].ServiceName != service {
 			out = append(out, &ContainerUsageLine{ServiceName: service})
 		}

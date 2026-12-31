@@ -30,33 +30,31 @@ type UptimeIncident struct {
 	ResolvedAt  *time.Time
 }
 
-// GetRecentUptimeIncidents returns uptime-monitor episodes started within the
-// window, newest first. Episodes that began before the window but are still
-// open are included — an outage running for a week is exactly what a timeline
-// must not hide.
-func (r *IncidentRepository) GetRecentUptimeIncidents(days, limit int) ([]UptimeIncident, error) {
-	return r.uptimeIncidents("", days, limit)
+// GetRecentUptimeIncidents returns the uptime-monitor episodes that overlap the
+// window, newest first: an outage that began a week before it is exactly what
+// a timeline must not hide.
+func (r *IncidentRepository) GetRecentUptimeIncidents(from, to time.Time, limit int) ([]UptimeIncident, error) {
+	return r.uptimeIncidents("", from, to, limit)
 }
 
 // GetUptimeIncidentsForService is GetRecentUptimeIncidents for one monitor.
-func (r *IncidentRepository) GetUptimeIncidentsForService(serviceID string, days, limit int) ([]UptimeIncident, error) {
-	return r.uptimeIncidents(serviceID, days, limit)
+func (r *IncidentRepository) GetUptimeIncidentsForService(serviceID string, from, to time.Time, limit int) ([]UptimeIncident, error) {
+	return r.uptimeIncidents(serviceID, from, to, limit)
 }
 
 // uptimeIncidents filters by monitor when serviceID is non-empty.
-func (r *IncidentRepository) uptimeIncidents(serviceID string, days, limit int) ([]UptimeIncident, error) {
+func (r *IncidentRepository) uptimeIncidents(serviceID string, from, to time.Time, limit int) ([]UptimeIncident, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 20
 	}
-	since := time.Now().AddDate(0, 0, -days)
 	rows, err := DB.Query(`
 SELECT i.id, i.service_id, COALESCE(s.name, i.service_id), COALESCE(s.server_id, ''), COALESCE(i.message, ''), i.started_at, i.resolved_at,
 	i.acknowledged_at, i.acknowledged_by, i.acknowledged_by_user_id, i.ack_source
 FROM incidents i
 LEFT JOIN services s ON s.id = i.service_id
-WHERE (i.started_at >= ? OR i.resolved_at IS NULL) AND (? = '' OR i.service_id = ?)
+WHERE i.started_at <= ? AND (i.resolved_at IS NULL OR i.resolved_at >= ?) AND (? = '' OR i.service_id = ?)
 ORDER BY i.started_at DESC
-LIMIT ?`, since, serviceID, serviceID, limit)
+LIMIT ?`, to.Local(), from.Local(), serviceID, serviceID, limit)
 	if err != nil {
 		return nil, err
 	}

@@ -3,7 +3,6 @@ package handlers
 import (
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/aiturn/everyup/internal/alerter"
 	"github.com/aiturn/everyup/internal/database"
@@ -76,16 +75,8 @@ func (h *ApiRequestsHandler) List(c *fiber.Ctx) error {
 	if c.Query("errorsOnly") == "true" {
 		filter.ErrorsOnly = true
 	}
-	if v := c.Query("from"); v != "" {
-		if t, err := time.Parse(time.RFC3339, v); err == nil {
-			filter.From = t
-		}
-	}
-	if v := c.Query("to"); v != "" {
-		if t, err := time.Parse(time.RFC3339, v); err == nil {
-			filter.To = t
-		}
-	}
+	window := windowOf(c, 0)
+	filter.From, filter.To = window.From, window.To
 	if v := c.QueryInt("limit"); v > 0 {
 		if v > 200 {
 			v = 200

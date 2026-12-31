@@ -147,6 +147,7 @@ export function historyToCharts(history: SystemMetricsHistory, currentInfo?: Sys
   }
   // 차트의 시간 창은 이 데이터를 조회한 기간이다. 기간을 바꾸는 중에 옛 데이터를 새 기간의 축에 늘어놓지 않는다.
   const window: [number, number] = [now - rangeMs(range), now];
+  const step = (history.stepSeconds ?? 0) * 1000;
 
   const latest = points[points.length - 1];
   const counter = (key: 'netErrors' | 'netDrops', label: string) => {
@@ -176,6 +177,7 @@ export function historyToCharts(history: SystemMetricsHistory, currentInfo?: Sys
         text: `load ${latest.loadAverage.toFixed(2)}`, warning: Boolean(currentInfo?.cpu.cores && latest.loadAverage >= currentInfo.cpu.cores),
       }),
       window,
+      step,
       data,
       series: [{ key: 'cpu', label: '사용률', color: LINE }],
     },
@@ -187,6 +189,7 @@ export function historyToCharts(history: SystemMetricsHistory, currentInfo?: Sys
         text: `${windows ? '페이지 파일' : '스왑'} ${swapText(latest.swapUsed)}`, warning: previousSwap !== undefined && latest.swapUsed > previousSwap,
       }),
       window,
+      step,
       data,
       series: [{ key: 'memUsage', label: '사용률', color: LINE }],
     },
@@ -200,6 +203,7 @@ export function historyToCharts(history: SystemMetricsHistory, currentInfo?: Sys
         ...(history.diskForecasts ?? []).map((forecast) => ({ text: diskForecastText(forecast, mount), warning: true })),
       ),
       window,
+      step,
       data: disk ? disk.points.map((p) => ({ t: new Date(p.timestamp).getTime(), diskUsage: oneDecimal(p.usage) })) : data,
       series: [{ key: 'diskUsage', label: '사용률', color: LINE }],
     },
@@ -208,6 +212,7 @@ export function historyToCharts(history: SystemMetricsHistory, currentInfo?: Sys
       unit: kb ? 'KB/s' : 'MB/s',
       caption: caption(counter('netErrors', '오류'), counter('netDrops', '드롭')),
       window,
+      step,
       data,
       // 송신은 명도만이 아니라 선 모양(파선)으로도 수신과 가른다. 선 끝 이름표 견본도 같은 선이다.
       series: [

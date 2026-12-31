@@ -32,7 +32,7 @@ func TestMetricErrorDetailRoundTrip(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	got, err := repo.GetFailuresSince("mon", now.Add(-time.Hour), 10)
+	got, err := repo.GetFailures("mon", now.Add(-time.Hour), now.Add(time.Hour), 10)
 	if err != nil {
 		t.Fatal(err)
 	}

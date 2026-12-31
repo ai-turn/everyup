@@ -186,7 +186,7 @@ function TrendCard({
   const maxVal = allValues.length > 0 ? Math.max(...allValues) : 0;
   // 값이 0에 가까워도 측정한 값이다. 비어 있는 것은 측정값이 하나도 없을 때뿐이다.
   const isEmpty = allValues.length === 0;
-  const { rows, gaps } = splitGaps(chart.data);
+  const { rows, gaps } = splitGaps(chart.data, chart.step);
   const single = chart.series.length === 1 ? chart.series[0] : null;
   const gradientId = useId().replace(/[^\w-]/g, '');
   const kbd = useChartKeyboard(chart.data.length);

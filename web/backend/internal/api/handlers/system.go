@@ -115,14 +115,16 @@ func (h *SystemHandler) getInfoFromDB(c *fiber.Ctx, hostID string) error {
 
 // GetMetricsHistory returns time-series data for chart rendering.
 // Reads from the system_metrics DB table for all hosts (local and remote).
+// GET /hosts/:hostId/system/metrics?from=&to=&disk=
 func (h *SystemHandler) GetMetricsHistory(c *fiber.Ctx) error {
 	hostID := h.getHostID(c)
-	rangeStr := c.Query("range", "6h")
+	window := windowOf(c, 6*time.Hour)
 
-	data, err := getHistoryFromDB(h.metricRepo, hostID, rangeStr)
+	points, summary, err := h.metricRepo.GetHistory(hostID, window.From, window.end(), window.lineStep())
 	if err != nil {
 		return internalError(c, "HISTORY_FETCH_FAILED", err)
 	}
+	data := fiber.Map{"range": c.Query("range", "6h"), "stepSeconds": stepSeconds(window.lineStep()), "points": points, "summary": summary}
 	// Extras of the disk chart: an error in them must not take the charts away.
 	forecasts, err := alerter.SoonFullDisks(hostID, time.Now())
 	if err != nil {
@@ -132,29 +134,17 @@ func (h *SystemHandler) GetMetricsHistory(c *fiber.Ctx) error {
 	}
 	// ?disk= is the disk an alert is about. The points have the fullest one, which may be another.
 	if mount, asked := c.Queries()["disk"]; asked {
-		usage, err := h.diskUsage(hostID, mount, data["range"].(string))
+		history, err := h.metricRepo.DiskHistory(hostID, window.From, window.end())
 		if err != nil {
 			return internalError(c, "HISTORY_FETCH_FAILED", err)
 		}
-		data["disk"] = usage
+		points := []fiber.Map{}
+		for _, d := range history[mount] {
+			points = append(points, fiber.Map{"timestamp": d.At.UTC(), "usage": d.Percent()})
+		}
+		data["disk"] = fiber.Map{"mount": mount, "points": points}
 	}
 	return c.JSON(fiber.Map{"success": true, "data": data})
-}
-
-func (h *SystemHandler) diskUsage(hostID, mount, rangeStr string) (fiber.Map, error) {
-	length, err := time.ParseDuration(rangeStr)
-	if err != nil {
-		return nil, err
-	}
-	history, err := h.metricRepo.DiskHistory(hostID, time.Now().Add(-length))
-	if err != nil {
-		return nil, err
-	}
-	points := []fiber.Map{}
-	for _, d := range history[mount] {
-		points = append(points, fiber.Map{"timestamp": d.At.UTC(), "usage": d.Percent()})
-	}
-	return fiber.Map{"mount": mount, "points": points}, nil
 }
 
 // GetProcesses returns the top N processes.
@@ -181,37 +171,4 @@ func (h *SystemHandler) GetProcesses(c *fiber.Ctx) error {
 		return internalError(c, "PROCESS_FETCH_FAILED", err)
 	}
 	return c.JSON(fiber.Map{"success": true, "data": processes})
-}
-
-// getHistoryFromDB queries metrics history directly from DB for any host.
-func getHistoryFromDB(repo *database.SystemMetricRepository, hostID, rangeStr string) (fiber.Map, error) {
-	var duration   time.Duration
-	var bucketMins int
-
-	switch rangeStr {
-	case "1h":
-		duration   = 1 * time.Hour
-		bucketMins = 2
-	case "12h":
-		duration   = 12 * time.Hour
-		bucketMins = 10
-	case "24h":
-		duration   = 24 * time.Hour
-		bucketMins = 20
-	default:
-		duration   = 6 * time.Hour
-		bucketMins = 5
-		rangeStr   = "6h"
-	}
-
-	since := time.Now().Add(-duration)
-	points, err := repo.GetHistory(hostID, since, bucketMins)
-	if err != nil {
-		return nil, err
-	}
-
-	return fiber.Map{
-		"range":  rangeStr,
-		"points": points,
-	}, nil
 }

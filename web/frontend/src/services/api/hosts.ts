@@ -31,6 +31,8 @@ export interface SystemMetricPoint {
 
 export interface SystemMetricsHistory {
   range: string;
+  /** 서버가 측정값을 줄인 구간의 길이(초). */
+  stepSeconds?: number;
   points: SystemMetricPoint[];
   /** 곧 가득 찰 디스크만. 없으면 빈다. */
   diskForecasts?: DiskForecast[];

@@ -23,16 +23,20 @@ import (
 // finished ten-minute slots of busy apps are counted once and kept in traffic_slots. The rows stay the
 // truth: a kept slot counts only while the number of its rows and the sum of their ids still match,
 // which notices late arrivals, retention, deletes and rows written by an older version.
+//
+// A week of a busy app is six million rows, and even that comparison takes most of a second then. So the
+// longer windows are made of whole hours, kept in traffic_hours in the same way, and an hour that was
+// compared once is not compared again until this process writes or deletes a row of it (see hourChecks).
 const (
 	slotLength = 10 * time.Minute
 	// slotMinRows is where keeping a slot pays off: a smaller one is counted from its rows every time.
 	slotMinRows = 500
+	// hourMinRows is the same for an hour. Lower, because a long window has hundreds of them.
+	hourMinRows = 100
 	// slotMinWindow keeps short windows exact: up to this long, only the rows are read.
 	slotMinWindow = time.Hour
 	// slotSettle is how long after its end a slot still fills up: a request is stored after it ended.
 	slotSettle = time.Minute
-	// maxBucket bounds the bucket width a caller may ask for.
-	maxBucket = 7 * 24 * time.Hour
 )
 
 // migrateV92 adds the kept slots and the log indexes the screens need: a direct app's logs by time, and
@@ -97,14 +101,6 @@ func (s trafficScope) where() (string, []any) {
 // countFunc counts the rows matching where into a piece. coarse asks for the form that is kept.
 type countFunc[P any] func(where string, args []any, coarse bool) (piece P, rows, idSum int64, err error)
 
-// bucketLength turns a caller's bucketMins into a usable width.
-func bucketLength(mins, fallback int) time.Duration {
-	if mins <= 0 {
-		mins = fallback
-	}
-	return time.Duration(min(mins, int(maxBucket/time.Minute))) * time.Minute
-}
-
 // walkTraffic counts the scope's rows in [from, to] and calls visit for every bucket that has any,
 // oldest first, with the pieces the bucket is made of. A zero from or to leaves that end open.
 func walkTraffic[P any](scope trafficScope, from, to time.Time, bucket time.Duration, count countFunc[P], visit func(at time.Time, pieces []P)) error {
@@ -120,14 +116,18 @@ func walkTraffic[P any](scope trafficScope, from, to time.Time, bucket time.Dura
 		rows             int64
 	}
 	kept := scope.narrow == "" && to.Sub(from) > slotMinWindow && bucket%slotLength == 0
+	hourly, now := kept && bucket%time.Hour == 0, time.Now()
 	var parts []part
 	for start := from; !start.After(to); {
 		at := start.Truncate(bucket)
 		end := at.Add(bucket)
 		if kept {
 			end = start.Truncate(slotLength).Add(slotLength)
+			if hour := start.Add(time.Hour); hourly && start.Equal(start.Truncate(time.Hour)) && !hour.After(to) && now.Sub(hour) >= slotSettle {
+				end = hour
+			}
 		}
-		parts = append(parts, part{bucket: at, from: start, to: end, last: end.After(to), slot: kept && end.Sub(start) == slotLength && !end.After(to)})
+		parts = append(parts, part{bucket: at, from: start, to: end, last: end.After(to), slot: kept && end.Sub(start) >= slotLength && !end.After(to)})
 		start = end
 	}
 	for len(parts) > 0 {
@@ -141,7 +141,7 @@ func walkTraffic[P any](scope trafficScope, from, to time.Time, bucket time.Dura
 		if err := InParallel(n, func(i int) (err error) {
 			p := &now[i]
 			if p.slot {
-				p.piece, p.rows, err = countSlot(scope, p.from, count)
+				p.piece, p.rows, err = countKept(scope, p.from, p.to.Sub(p.from), count)
 				return err
 			}
 			within, bounds := " AND created_at >= ? AND created_at < ?", []any{p.from, p.to}
@@ -200,10 +200,44 @@ func occupied(table, where string, args []any, from, to time.Time) (first, last 
 	return first, last, nil
 }
 
-// countSlot returns the counts of the slot at start, kept or counted now. A finished slot with enough
-// rows is kept for the next time.
-func countSlot[P any](scope trafficScope, start time.Time, count countFunc[P]) (piece P, rows int64, err error) {
-	end := start.Add(slotLength)
+// countKept returns the counts of the slot or hour at start, kept or counted now. A finished one with
+// enough rows is kept for the next time.
+func countKept[P any](scope trafficScope, start time.Time, length time.Duration, count countFunc[P]) (piece P, rows int64, err error) {
+	table, minRows := "traffic_slots", int64(slotMinRows)
+	if length == time.Hour {
+		table, minRows = "traffic_hours", hourMinRows
+	}
+	var keptRows, keptSum int64
+	var data []byte
+	decode := func() (kept P, ok bool) { // apart: a failed decode may leave half a piece
+		return kept, gob.NewDecoder(bytes.NewReader(data)).Decode(&kept) == nil
+	}
+	read := func() error {
+		data = nil
+		err := Reader.QueryRow(`SELECT row_count, id_sum, data FROM `+table+`
+			WHERE source = ? AND service_id = ? AND agent_id = ? AND service_name = ? AND slot = ?`,
+			scope.source, scope.serviceID, scope.agentID, scope.serviceName, start.Unix()).Scan(&keptRows, &keptSum, &data)
+		if err == sql.ErrNoRows {
+			err = nil
+		}
+		return err
+	}
+	var check hourCheck
+	if length == time.Hour {
+		if sum, ok := checkedHours.get(scope, start); ok {
+			if err := read(); err != nil {
+				return piece, 0, err
+			}
+			if data != nil && sum == rowSum(keptRows, keptSum) {
+				if kept, ok := decode(); ok {
+					return kept, keptRows, nil
+				}
+			}
+		}
+		check = checkedHours.begin(scope, start)
+		defer checkedHours.end(check)
+	}
+	end := start.Add(length)
 	where, args := scope.where()
 	where += " AND created_at >= ? AND created_at < ?"
 	args = append(args, start, end)
@@ -211,21 +245,16 @@ func countSlot[P any](scope trafficScope, start time.Time, count countFunc[P]) (
 	if err := Reader.QueryRow("SELECT COUNT(*), COALESCE(SUM(id), 0) FROM "+scope.source+" WHERE "+where, args...).Scan(&rows, &idSum); err != nil || rows == 0 {
 		return piece, 0, err
 	}
-	if rows < slotMinRows || time.Since(end) < slotSettle {
+	if rows < minRows || time.Since(end) < slotSettle {
 		piece, rows, _, err = count(where, args, false)
 		return piece, rows, err
 	}
-	var keptRows, keptSum int64
-	var data []byte
-	err = Reader.QueryRow(`SELECT row_count, id_sum, data FROM traffic_slots
-		WHERE source = ? AND service_id = ? AND agent_id = ? AND service_name = ? AND slot = ?`,
-		scope.source, scope.serviceID, scope.agentID, scope.serviceName, start.Unix()).Scan(&keptRows, &keptSum, &data)
-	if err != nil && err != sql.ErrNoRows {
+	if err := read(); err != nil {
 		return piece, 0, err
 	}
-	if err == nil && keptRows == rows && keptSum == idSum {
-		var kept P // apart: a failed decode may leave half a piece
-		if gob.NewDecoder(bytes.NewReader(data)).Decode(&kept) == nil {
+	if data != nil && keptRows == rows && keptSum == idSum {
+		if kept, ok := decode(); ok {
+			checkedHours.done(check, rows, idSum)
 			return kept, rows, nil
 		}
 	}
@@ -236,35 +265,39 @@ func countSlot[P any](scope trafficScope, start time.Time, count countFunc[P]) (
 	if err := gob.NewEncoder(&encoded).Encode(piece); err != nil {
 		return piece, 0, err
 	}
-	if _, err := DB.Exec(`INSERT OR REPLACE INTO traffic_slots VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+	if _, err := DB.Exec(`INSERT OR REPLACE INTO `+table+` VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 		scope.source, scope.serviceID, scope.agentID, scope.serviceName, start.Unix(), rows, idSum, encoded.Bytes()); err != nil {
 		log.Printf("Failed to keep counted %s: %v", scope.source, err) // the counts themselves are right
+		return piece, rows, nil
 	}
+	checkedHours.done(check, rows, idSum)
 	return piece, rows, nil
 }
 
-// How far back KeepTrafficSlots counts after a start: a day of the longest range, and for requests the
-// same day last week, which the trends chart draws behind it. Later runs only revisit the last hours,
-// for what arrived late.
+// How far back KeepTrafficSlots counts after a start. In slots, a day, and for requests the same day last
+// week, which the trends chart draws behind it. In hours, a week and the week before it. Later runs only
+// revisit the last hours, for what arrived late.
 const (
 	requestSlotsBack = 8 * 24 * time.Hour
 	logSlotsBack     = 24 * time.Hour // and for traces
+	hoursBack        = 14*24*time.Hour + time.Hour
 	recentSlotsBack  = 2 * time.Hour
+	recentHoursBack  = 4 * time.Hour
 )
 
 // KeepTrafficSlots counts finished slots before a screen asks for them, until ctx ends. It rests as long
 // as it worked, so that an upgrade with days of rows to count leaves half of one processor free.
 func KeepTrafficSlots(ctx context.Context) {
-	requestsBack, logsBack := requestSlotsBack, logSlotsBack
+	requestsBack, logsBack, back := requestSlotsBack, logSlotsBack, hoursBack
 	for {
 		now := time.Now().UTC()
-		if err := keepSlots(ctx, now, requestsBack, logsBack); err != nil {
+		if err := keepSlots(ctx, now, requestsBack, logsBack, back); err != nil {
 			if ctx.Err() != nil {
 				return
 			}
 			log.Printf("Failed to count traffic ahead: %v", err)
 		} else {
-			requestsBack, logsBack = recentSlotsBack, recentSlotsBack
+			requestsBack, logsBack, back = recentSlotsBack, recentSlotsBack, recentHoursBack
 		}
 		next := now.Truncate(slotLength).Add(slotLength + slotSettle + time.Second)
 		select {
@@ -275,7 +308,7 @@ func KeepTrafficSlots(ctx context.Context) {
 	}
 }
 
-func keepSlots(ctx context.Context, now time.Time, requestsBack, logsBack time.Duration) error {
+func keepSlots(ctx context.Context, now time.Time, requestsBack, logsBack, hoursBack time.Duration) error {
 	var apps []trafficScope
 	rows, err := Reader.QueryContext(ctx, `SELECT id, '', '' FROM observed_services UNION SELECT '', agent_id, name FROM agent_services`)
 	if err != nil {
@@ -302,42 +335,70 @@ func keepSlots(ctx context.Context, now time.Time, requestsBack, logsBack time.D
 			apps = append(apps, trafficScope{agentID: app.agentID})
 		}
 	}
-	last := now.Add(-slotSettle).Truncate(slotLength).Add(-slotLength)
-	for start := last; now.Sub(start) < max(requestsBack, logsBack); start = start.Add(-slotLength) {
-		for _, app := range apps {
-			if err := ctx.Err(); err != nil {
-				return err
-			}
-			began := time.Now()
-			if now.Sub(start) < requestsBack {
-				app.source = "api_requests"
-				if _, _, err := countSlot(app, start, countRequests); err != nil {
+	// The newest first, and a day of slots before the weeks of hours: that is what screens ask for first.
+	for _, pass := range []struct{ length, requestsBack, othersBack time.Duration }{
+		{slotLength, min(requestsBack, logSlotsBack), logsBack},
+		{time.Hour, hoursBack, hoursBack},
+		{slotLength, requestsBack, 0},
+	} {
+		last := now.Add(-slotSettle).Truncate(pass.length).Add(-pass.length)
+		for start := last; now.Sub(start) < max(pass.requestsBack, pass.othersBack); start = start.Add(-pass.length) {
+			for _, app := range apps {
+				if err := ctx.Err(); err != nil {
 					return err
 				}
-			}
-			if now.Sub(start) < logsBack && (app.serviceID != "" || app.serviceName != "") {
-				app.source = "logs"
-				if _, _, err := countSlot(app, start, countLogs); err != nil {
-					return err
+				began := time.Now()
+				if now.Sub(start) < pass.requestsBack {
+					if err := keep(app, "api_requests", start, pass.length, countRequests); err != nil {
+						return err
+					}
 				}
-				app.source = "spans"
-				if _, _, err := countSlot(app, start, countTraces(app)); err != nil {
-					return err
+				if now.Sub(start) < pass.othersBack && (app.serviceID != "" || app.serviceName != "") {
+					if err := keep(app, "logs", start, pass.length, countLogs); err != nil {
+						return err
+					}
+					if err := keep(app, "spans", start, pass.length, countTraces(app)); err != nil {
+						return err
+					}
 				}
-			}
-			select {
-			case <-ctx.Done():
-			case <-time.After(time.Since(began)):
+				select {
+				case <-ctx.Done():
+				case <-time.After(time.Since(began)):
+				}
 			}
 		}
 	}
 	return nil
 }
 
-// deleteSlotsBefore deletes the kept slots of rows that are past their retention.
-func deleteSlotsBefore(source string, cutoff time.Time) error {
-	_, err := DB.Exec(`DELETE FROM traffic_slots WHERE source = ? AND slot < ?`, source, cutoff.Unix())
+func keep[P any](app trafficScope, source string, start time.Time, length time.Duration, count countFunc[P]) error {
+	app.source = source
+	if _, checked := checkedHours.get(app, start); checked && length == time.Hour {
+		return nil
+	}
+	_, _, err := countKept(app, start, length, count)
 	return err
+}
+
+// deleteTrafficBefore deletes a source's rows that are past their retention, and what was counted of them.
+func deleteTrafficBefore(ctx context.Context, source string, cutoff time.Time) (int64, error) {
+	forget := func() error {
+		checkedHours.forget(source, func(_ trafficKey, start time.Time) bool { return start.Before(cutoff) })
+		for _, table := range []string{"traffic_slots", "traffic_hours"} {
+			if _, err := DB.Exec(`DELETE FROM `+table+` WHERE source = ? AND slot < ?`, source, cutoff.Unix()); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if err := forget(); err != nil {
+		return 0, err
+	}
+	n, err := deleteBefore(ctx, source, "created_at", cutoff.UTC())
+	if err == nil && n > 0 {
+		err = forget() // a screen may have counted an hour that was half deleted
+	}
+	return n, err
 }
 
 // requestPiece is the requests of a stretch of time: all together, and the part of each endpoint and of
@@ -546,7 +607,10 @@ func requestGroups(scope trafficScope, from, to time.Time, bucket time.Duration,
 
 func sortParts(parts []timedPart) {
 	slices.SortFunc(parts, func(a, b timedPart) int {
-		return cmp.Or(cmp.Compare(a.Key, b.Key), cmp.Compare(a.at, b.at), cmp.Compare(a.LastAt, b.LastAt))
+		if a.Key != b.Key { // most are, and there can be hundreds of thousands
+			return cmp.Compare(a.Key, b.Key)
+		}
+		return cmp.Or(cmp.Compare(a.at, b.at), cmp.Compare(a.LastAt, b.LastAt))
 	})
 }
 
@@ -611,18 +675,27 @@ func roundDuration(ms int) int {
 // requests were timed. All are 0 without any.
 func percentiles(took [][]int32, ps ...int) (out []int, timed int) {
 	out = make([]int, len(ps))
-	type pair struct{ ms, n int32 }
-	var pairs []pair
+	type pair struct {
+		ms int32
+		n  int
+	}
+	// Two weeks of an endpoint are some 80,000 pairs of a few hundred durations: adding those up is much
+	// faster than sorting them all.
+	counts := map[int32]int{}
 	for _, durations := range took {
 		for i := 0; i+1 < len(durations); i += 2 {
-			pairs = append(pairs, pair{durations[i], durations[i+1]})
+			counts[durations[i]] += int(durations[i+1])
 			timed += int(durations[i+1])
 		}
+	}
+	pairs := make([]pair, 0, len(counts))
+	for ms, n := range counts {
+		pairs = append(pairs, pair{ms, n})
 	}
 	slices.SortFunc(pairs, func(a, b pair) int { return cmp.Compare(a.ms, b.ms) })
 	seen, i := 0, 0
 	for _, p := range pairs {
-		seen += int(p.n)
+		seen += p.n
 		for i < len(ps) && seen*100 >= ps[i]*timed {
 			out[i] = int(p.ms)
 			i++
@@ -762,9 +835,13 @@ func keptPageWindow[P any](scope trafficScope, count countFunc[P], rows func(*P)
 	if from.IsZero() || end.Sub(from) <= slotMinWindow || scope.narrow != "" || scope.serviceID == "" && scope.serviceName == "" {
 		return pageWindow(scope.source, where, args, from, to, offset, limit)
 	}
+	length := slotLength
+	if end.Sub(from) > 24*time.Hour {
+		length = time.Hour
+	}
 	var parts []windowPart
-	if err := walkTraffic(scope, from, to, slotLength, count, func(at time.Time, pieces []P) {
-		part := windowPart{from: at, to: at.Add(slotLength)}
+	if err := walkTraffic(scope, from, to, length, count, func(at time.Time, pieces []P) {
+		part := windowPart{from: at, to: at.Add(length)}
 		if at.Before(from) {
 			part.from = from
 		}

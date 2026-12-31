@@ -267,6 +267,11 @@ func (r *ObservedServiceRepository) MarkSeen(id string, seenAt time.Time) error 
 }
 
 func (r *ObservedServiceRepository) Delete(id string) error {
+	defer func() {
+		for _, source := range []string{"api_requests", "logs", "spans"} {
+			checkedHours.forget(source, func(key trafficKey, _ time.Time) bool { return key.serviceID == id })
+		}
+	}()
 	return Transaction(func(tx *sql.Tx) error {
 		var exists int
 		if err := tx.QueryRow(`SELECT 1 FROM observed_services WHERE id = ?`, id).Scan(&exists); err != nil {
@@ -282,6 +287,7 @@ func (r *ObservedServiceRepository) Delete(id string) error {
 		for _, statement := range []string{
 			`DELETE FROM alert_rules WHERE service_id = ?`,
 			`DELETE FROM traffic_slots WHERE source IN ('api_requests', 'logs', 'spans') AND service_id = ?`,
+			`DELETE FROM traffic_hours WHERE source IN ('api_requests', 'logs', 'spans') AND service_id = ?`,
 			`DELETE FROM logs WHERE service_id = ? AND service_id != ''`, // the index covers only these
 			`DELETE FROM api_requests WHERE service_id = ?`,
 			`DELETE FROM spans WHERE service_id = ?`,

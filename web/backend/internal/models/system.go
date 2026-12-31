@@ -93,12 +93,6 @@ type SystemMetricPoint struct {
 	NetOut    *float64 `json:"netOut"`
 }
 
-// SystemMetricsHistory represents the history response
-type SystemMetricsHistory struct {
-	Range  string              `json:"range"`
-	Points []SystemMetricPoint `json:"points"`
-}
-
 // ProcessInfo represents a running process
 type ProcessInfo struct {
 	PID         int32   `json:"pid"`

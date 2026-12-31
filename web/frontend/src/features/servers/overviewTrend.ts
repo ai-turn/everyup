@@ -11,12 +11,12 @@ export function usageTrend(chart: ChartData, current: number, limit: number): Sp
   const key = chart.series[0].key;
   const window = chart.window ?? [chart.data[0]?.t ?? 0, chart.data[chart.data.length - 1]?.t ?? 1];
   const past = chart.data.filter((row) => row.t < window[1]).map((row) => ({ t: row.t, v: Number(row[key]) }));
-  const points: SparkTrend['points'] = splitGaps([...past, { t: window[1], v: current }]).rows;
+  const points: SparkTrend['points'] = splitGaps([...past, { t: window[1], v: current }], chart.step).rows;
   return { points, window, yMax: 100, base: thresholdBase(points.map((point) => point.v), limit) };
 }
 
 /** 네트워크 카드의 선: 수신 실선, 송신 파선. */
 export function networkTrend(chart: ChartData): SparkTrend {
   const rows = chart.data.map((row) => ({ t: row.t, v: row.netIn, v2: row.netOut }));
-  return { points: splitGaps(rows).rows, window: chart.window ?? [rows[0]?.t ?? 0, rows[rows.length - 1]?.t ?? 1], yMax: Math.max(...rows.flatMap(({ v, v2 }) => [v ?? 0, v2 ?? 0]), 0) || 1 };
+  return { points: splitGaps(rows, chart.step).rows, window: chart.window ?? [rows[0]?.t ?? 0, rows[rows.length - 1]?.t ?? 1], yMax: Math.max(...rows.flatMap(({ v, v2 }) => [v ?? 0, v2 ?? 0]), 0) || 1 };
 }

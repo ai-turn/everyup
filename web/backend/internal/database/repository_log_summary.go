@@ -118,7 +118,7 @@ func newLogServiceKey(serviceID, agentID, serviceName string) logServiceKey {
 // the containers of its Docker Collector, so a Docker server's overview does not
 // read "no logs" while its containers are logging.
 func (r *LogRepository) Summary(from time.Time, bucketMins int, serverID string) ([]models.LogServiceSummary, error) {
-	bucketDur := bucketLength(bucketMins, 60)
+	bucketDur := time.Duration(bucketMins) * time.Minute
 	from = from.UTC()
 	now := time.Now().UTC()
 	hourAgo := now.Add(-time.Hour)

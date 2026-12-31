@@ -92,7 +92,7 @@ func TestLogRepo_AttributeFilter(t *testing.T) {
 		filter := base
 		filter.AttrKey = "http.route"
 		filter.AttrValue = "/orders"
-		buckets, err := repo.Histogram(filter, 60)
+		buckets, err := repo.Histogram(filter, time.Hour)
 		if err != nil {
 			t.Fatalf("Histogram: %v", err)
 		}

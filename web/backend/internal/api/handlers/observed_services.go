@@ -86,7 +86,7 @@ type requestCountsCache struct {
 // the window are left out.
 // GET /observed-services/request-counts?from=&to=
 func (h *ObservedServiceHandler) GetRequestCounts(c *fiber.Ctx) error {
-	window := requestWindowFilter(c, models.ApiRequestFilter{})
+	window, _ := requestWindowFilter(c, models.ApiRequestFilter{})
 	if window.From.IsZero() || window.To.Before(window.From) || window.To.Sub(window.From) > maxRequestCountsWindow {
 		return agentBadRequest(c, ErrCodeInvalidRequest, "from and to are required and may span at most one hour")
 	}
@@ -168,6 +168,7 @@ func (h *ObservedServiceHandler) RevokeKey(c *fiber.Ctx) error {
 // logFilterFromQuery reads the log conditions of a request. The log list and its histogram both use
 // it, for apps and containers alike, so the two always count the same logs. The caller adds whose logs.
 func logFilterFromQuery(c *fiber.Ctx) models.LogFilter {
+	window := windowOf(c, 0)
 	limit, _ := strconv.Atoi(c.Query("limit", "100"))
 	if limit <= 0 {
 		limit = 100
@@ -186,8 +187,8 @@ func logFilterFromQuery(c *fiber.Ctx) models.LogFilter {
 		Fingerprint: c.Query("fingerprint"),
 		AttrKey:     c.Query("attrKey"),
 		AttrValue:   c.Query("attrValue"),
-		From:        parseLogTimeQuery(c.Query("from")),
-		To:          parseLogTimeQuery(c.Query("to")),
+		From:        window.From,
+		To:          window.To,
 		Limit:       limit,
 		Offset:      offset,
 	}
@@ -214,12 +215,21 @@ func (h *ObservedServiceHandler) GetLogHistogram(c *fiber.Ctx) error {
 	if _, err := h.manager.RequireSignal(c.Params("id"), models.TelemetrySignalLogs); err != nil {
 		return observedServiceError(c, err)
 	}
-	bucketMins, _ := strconv.Atoi(c.Query("bucketMins", "10"))
-	buckets, err := h.logRepo.Histogram(directLogFilter(c), bucketMins)
+	step := windowOf(c, 0).barStep(c)
+	buckets, err := h.logRepo.Histogram(directLogFilter(c), step)
 	if err != nil {
 		return internalError(c, ErrCodeDatabase, err)
 	}
-	return c.JSON(fiber.Map{"success": true, "data": buckets})
+	return logHistogram(c, buckets, step)
+}
+
+// logHistogram answers with the buckets and their length, or, to a caller that chose the length, with the
+// buckets alone.
+func logHistogram(c *fiber.Ctx, buckets []models.LogHistogramBucket, step time.Duration) error {
+	if c.Query("bucketMins") != "" {
+		return c.JSON(fiber.Map{"success": true, "data": buckets})
+	}
+	return c.JSON(fiber.Map{"success": true, "data": fiber.Map{"stepSeconds": stepSeconds(step), "buckets": buckets}})
 }
 
 func (h *ObservedServiceHandler) GetLogFilter(c *fiber.Ctx) error {
@@ -267,16 +277,7 @@ func (h *ObservedServiceHandler) GetOtelMetricPoints(c *fiber.Ctx) error {
 		return agentBadRequest(c, ErrCodeValidation, "name query parameter is required")
 	}
 	filter := &models.OtelMetricFilter{ServiceID: c.Params("id"), MetricName: name}
-	if from := c.Query("from"); from != "" {
-		if parsed, err := time.Parse(time.RFC3339, from); err == nil {
-			filter.From = parsed
-		}
-	}
-	if to := c.Query("to"); to != "" {
-		if parsed, err := time.Parse(time.RFC3339, to); err == nil {
-			filter.To = parsed
-		}
-	}
+	applyMetricWindow(c, filter)
 	if limit, _ := strconv.Atoi(c.Query("limit", "0")); limit > 0 {
 		filter.Limit = limit
 	}
@@ -329,7 +330,7 @@ func (h *ObservedServiceHandler) GetOtelMetricQuantiles(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{"success": true, "data": quantiles})
 }
 
-func directApiRequestFilter(c *fiber.Ctx) *models.ApiRequestFilter {
+func directApiRequestFilter(c *fiber.Ctx) (*models.ApiRequestFilter, time.Duration) {
 	limit, _ := strconv.Atoi(c.Query("limit", "100"))
 	if limit <= 0 {
 		limit = 100
@@ -364,7 +365,8 @@ func (h *ObservedServiceHandler) GetRequests(c *fiber.Ctx) error {
 	if _, err := h.manager.RequireSignal(c.Params("id"), models.TelemetrySignalTraces); err != nil {
 		return observedServiceError(c, err)
 	}
-	requests, total, err := h.reqRepo.List(directApiRequestFilter(c))
+	filter, _ := directApiRequestFilter(c)
+	requests, total, err := h.reqRepo.List(filter)
 	if err != nil {
 		return internalError(c, ErrCodeDatabase, err)
 	}
@@ -378,8 +380,8 @@ func (h *ObservedServiceHandler) GetRequestStats(c *fiber.Ctx) error {
 	if _, err := h.manager.RequireSignal(c.Params("id"), models.TelemetrySignalTraces); err != nil {
 		return observedServiceError(c, err)
 	}
-	bucketMins, _ := strconv.Atoi(c.Query("bucketMins", "5"))
-	stats, err := h.reqRepo.RequestStats(directApiRequestFilter(c), bucketMins)
+	filter, step := directApiRequestFilter(c)
+	stats, err := h.reqRepo.RequestStats(filter, step)
 	if err != nil {
 		return internalError(c, ErrCodeDatabase, err)
 	}
@@ -390,21 +392,22 @@ func (h *ObservedServiceHandler) GetRequestStatusSummary(c *fiber.Ctx) error {
 	if _, err := h.manager.RequireSignal(c.Params("id"), models.TelemetrySignalTraces); err != nil {
 		return observedServiceError(c, err)
 	}
-	summary, err := h.reqRepo.StatusSummary(directApiRequestFilter(c))
+	filter, _ := directApiRequestFilter(c)
+	summary, err := h.reqRepo.StatusSummary(filter)
 	if err != nil {
 		return internalError(c, ErrCodeDatabase, err)
 	}
 	return c.JSON(fiber.Map{"success": true, "data": summary})
 }
 
-// GetRequestEndpoints is the endpoint table. bucketMins (optional) adds each
-// endpoint's per-bucket errors and p95 for the table's sparklines.
+// GetRequestEndpoints is the endpoint table, with each endpoint's errors and p95 per bucket for the
+// table's sparklines.
 func (h *ObservedServiceHandler) GetRequestEndpoints(c *fiber.Ctx) error {
 	if _, err := h.manager.RequireSignal(c.Params("id"), models.TelemetrySignalTraces); err != nil {
 		return observedServiceError(c, err)
 	}
-	bucketMins, _ := strconv.Atoi(c.Query("bucketMins", "0"))
-	stats, err := h.reqRepo.EndpointStats(directApiRequestFilter(c), bucketMins)
+	filter, step := directApiRequestFilter(c)
+	stats, err := h.reqRepo.EndpointStats(filter, step)
 	if err != nil {
 		return internalError(c, ErrCodeDatabase, err)
 	}
@@ -417,8 +420,8 @@ func (h *ObservedServiceHandler) GetRequestErrors(c *fiber.Ctx) error {
 	if _, err := h.manager.RequireSignal(c.Params("id"), models.TelemetrySignalTraces); err != nil {
 		return observedServiceError(c, err)
 	}
-	bucketMins, _ := strconv.Atoi(c.Query("bucketMins", "5"))
-	groups, err := h.reqRepo.ErrorGroups(directApiRequestFilter(c), bucketMins)
+	filter, step := directApiRequestFilter(c)
+	groups, err := h.reqRepo.ErrorGroups(filter, step)
 	if err != nil {
 		return internalError(c, ErrCodeDatabase, err)
 	}

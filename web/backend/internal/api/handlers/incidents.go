@@ -59,22 +59,22 @@ func (h *IncidentHandler) GetAll(c *fiber.Ctx) error {
 // Direct-connection services are not represented: they store only a last-seen
 // timestamp, so no episode can be derived. See models.TimelineIncident.
 func (h *IncidentHandler) GetTimeline(c *fiber.Ctx) error {
-	days := queryInt(c, "days", 7, 1, 90)
+	window := daysWindow(c, 7)
 	limit := queryInt(c, "limit", 20, 1, 100)
 
 	// Each source is asked for the full limit; the merge below decides which
 	// ones survive. Asking each for limit/2 would drop real episodes whenever
 	// one subsystem is quiet.
-	uptime, err := h.repo.GetRecentUptimeIncidents(days, limit)
+	uptime, err := h.repo.GetRecentUptimeIncidents(window.From, window.end(), limit)
 	if err != nil {
 		return internalError(c, ErrCodeDatabase, err)
 	}
-	docker, err := h.agentRepo.GetAllAgentIncidents(days, limit)
+	docker, err := h.agentRepo.GetAllAgentIncidents(window.From, window.end(), limit)
 	if err != nil {
 		return internalError(c, ErrCodeDatabase, err)
 	}
 
-	breaches, err := h.repo.GetRecentBreaches(days, limit)
+	breaches, err := h.repo.GetRecentBreaches(window.From, window.end(), limit)
 	if err != nil {
 		return internalError(c, ErrCodeDatabase, err)
 	}
@@ -162,6 +162,11 @@ func encodeURIPathSegment(s string) string {
 	return b.String()
 }
 
+// daysWindow is the request's window, or the last days when it has none.
+func daysWindow(c *fiber.Ctx, days int) timeWindow {
+	return windowOf(c, time.Duration(queryInt(c, "days", days, 1, 365))*24*time.Hour)
+}
+
 // queryInt reads a bounded integer query param, falling back to def when the
 // value is absent or outside [min, max].
 func queryInt(c *fiber.Ctx, name string, def, min, max int) int {
@@ -178,9 +183,9 @@ func queryInt(c *fiber.Ctx, name string, def, min, max int) int {
 
 // GetByService returns one uptime monitor's outage episodes, newest first.
 func (h *IncidentHandler) GetByService(c *fiber.Ctx) error {
-	days := queryInt(c, "days", 90, 1, 365)
+	window := daysWindow(c, 90)
 	limit := queryInt(c, "limit", 20, 1, 100)
-	uptime, err := h.repo.GetUptimeIncidentsForService(c.Params("id"), days, limit)
+	uptime, err := h.repo.GetUptimeIncidentsForService(c.Params("id"), window.From, window.end(), limit)
 	if err != nil {
 		return internalError(c, ErrCodeDatabase, err)
 	}
@@ -202,7 +207,7 @@ func (h *IncidentHandler) GetByService(c *fiber.Ctx) error {
 // the threshold-th failure, so its window reaches back threshold-1 intervals.
 func (h *IncidentHandler) GetIsolatedFailures(c *fiber.Ctx) error {
 	id := c.Params("id")
-	days := queryInt(c, "days", 90, 1, 365)
+	window := daysWindow(c, 90)
 	limit := queryInt(c, "limit", 50, 1, 200)
 	service, err := h.serviceRepo.GetByID(id)
 	if err != nil {
@@ -211,16 +216,6 @@ func (h *IncidentHandler) GetIsolatedFailures(c *fiber.Ctx) error {
 	if service == nil {
 		return c.JSON(fiber.Map{"success": true, "data": []models.Metric{}})
 	}
-	incidents, err := h.repo.GetUptimeIncidentsForService(id, days, 100)
-	if err != nil {
-		return internalError(c, ErrCodeDatabase, err)
-	}
-	// ponytail: fetch extra and filter in Go — fine while outages are a handful per window.
-	failures, err := h.metricRepo.GetFailuresSince(id, time.Now().AddDate(0, 0, -days), limit+200)
-	if err != nil {
-		return internalError(c, ErrCodeDatabase, err)
-	}
-
 	threshold := checker.FailureThreshold(service)
 	// Half an interval of slack: checks drift a little from their schedule. A heartbeat monitor opens
 	// the outage on the failure itself, and its interval can be a day, so a minute is enough there.
@@ -229,6 +224,15 @@ func (h *IncidentHandler) GetIsolatedFailures(c *fiber.Ctx) error {
 		slack = time.Minute
 	}
 	lookback := time.Duration(threshold-1)*time.Duration(service.Interval)*time.Second + slack
+	incidents, err := h.repo.GetUptimeIncidentsForService(id, window.From, window.end().Add(lookback), 100)
+	if err != nil {
+		return internalError(c, ErrCodeDatabase, err)
+	}
+	// ponytail: fetch extra and filter in Go — fine while outages are a handful per window.
+	failures, err := h.metricRepo.GetFailures(id, window.From, window.end(), limit+200)
+	if err != nil {
+		return internalError(c, ErrCodeDatabase, err)
+	}
 	now := time.Now()
 	out := make([]models.Metric, 0, limit)
 	for _, f := range failures {
