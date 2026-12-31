@@ -19,6 +19,7 @@ test('metric values are scaled to a readable unit before ticks are picked', () =
   expect(metricDisplayUnit('{request}', 3).unit).toBe('건');
   expect(metricDisplayUnit('{message}', 260).unit).toBe('건');
   expect(metricDisplayUnit('{connection}', 30).unit).toBe('개');
+  expect(metricDisplayUnit('{cpu}', 0.4)).toEqual({ unit: '코어', factor: 1 });
 });
 
 test('axis ticks keep four digits whole and shorten only from ten thousand', () => {
