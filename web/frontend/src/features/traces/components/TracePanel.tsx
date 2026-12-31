@@ -534,7 +534,7 @@ function SpanTable({ spans, container, onCopy }: { spans: TraceSpan[]; container
                     <ExpandToggle expanded={expanded} label={`${label} 상세`} data-row-link aria-controls={detailId} onClick={() => toggle(span.spanId)} />
                     <div className="min-w-0 flex-1 py-1.5 max-sm:py-3">
                       <div className="flex items-start gap-1.5">
-                        <Tooltip content={label} overflow><span className={`line-clamp-2 min-w-0 wrap-anywhere font-mono ${text}`}>{withWordBreaks(label)}</span></Tooltip>
+                        <Tooltip content={label} overflow><span className={`line-clamp-3 min-w-0 wrap-anywhere font-mono ${text}`}>{withWordBreaks(label)}</span></Tooltip>
                         {failed && <><CircleAlert className="icon-lead shrink-0 text-crit-text" /><span className="sr-only">실패</span></>}
                       </div>
                       {showService && span.serviceName && <p className={`${CELL_SECONDARY} text-text-muted`}>{container ? <ContainerName name={span.serviceName} wrap /> : span.serviceName}</p>}
@@ -674,19 +674,19 @@ function LogList({ logs, onOpenAll, onCopy }: { logs: LogEntry[]; onOpenAll: () 
         {logs.map((log) => (
           <li
             key={log.id}
-            className="flex items-start gap-2 surface-sunken px-3 py-2 type-control"
+            className="flex items-baseline gap-2 surface-sunken px-3 py-2 type-control"
           >
-            <span className={`${LEVEL_BASE} icon-lead ${LEVEL_TEXT[log.level] ?? LEVEL_TEXT.info}`}>
+            <span className={`${LEVEL_BASE} ${LEVEL_TEXT[log.level] ?? LEVEL_TEXT.info}`}>
               {log.level}
             </span>
-            <span className="icon-lead shrink-0 font-mono type-caption-stack tabular-nums text-text-muted">
+            <span className="shrink-0 font-mono type-caption-stack tabular-nums text-text-muted">
               {formatClock(log.createdAt, true)}
             </span>
             <span className="font-mono type-caption-stack text-text wrap-anywhere flex-1 min-w-0">
               {log.message}
             </span>
             {/* 첫 줄 높이만큼만 자리를 차지한다(-my-1.5). 위 맞춤 행에서 버튼이 행을 키웠다. */}
-            {copyButton(() => onCopy(formatLogCopy(log)), '로그 복사', '-my-1.5 max-sm:-my-3')}
+            {copyButton(() => onCopy(formatLogCopy(log)), '로그 복사', 'self-start -my-1.5 max-sm:-my-3')}
           </li>
         ))}
       </ul>
