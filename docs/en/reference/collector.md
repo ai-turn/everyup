@@ -59,8 +59,16 @@ See [Header & body capture](../guide/otel-instrumentation).
 
 ## Container CPU and memory {#container-usage}
 
-Every 2 minutes, the Docker Collector sends the CPU and memory usage of each running container to Web. The charts are on
-the **메트릭** (Metrics) tab of the container's page, and metric alert rules can use the names below.
+Every 2 minutes, the Docker Collector sends the CPU and memory usage of each running container to Web.
+
+- The server's **컨테이너** (Containers) tab shows the current value and the last 6 hours for every container. Click the **CPU** or
+  **메모리** (Memory) column name to put the heaviest containers first.
+- On the container's page, the **개요** (Overview) tab shows the current values. The **인프라** (Infrastructure) tab charts the selected
+  range with the container's limits and restarts.
+
+CPU is a share of all the server's cores, so 100% means every core is busy. Memory turns yellow at 90% of the container's limit.
+
+Metric alert rules can use the names below.
 
 | Metric | Value |
 | --- | --- |
