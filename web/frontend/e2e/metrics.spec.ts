@@ -16,6 +16,18 @@ test('the metric judgement links its value and threshold to the chart', async ({
   await expect(board.locator('[data-layout-card]').getByText('기준 미설정', { exact: true })).toHaveCount(0);
 });
 
+// 화면에서 먼 차트는 스크롤이 가까워질 때 그린다. 자리는 처음부터 차지해 끌어 내려도 밀리지 않는다.
+test('a chart far below the fold is drawn when it is scrolled near', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 400 });
+  await page.goto('./servers/server_mock_db_primary_01/metrics?range=24h');
+  const cards = page.locator('[data-metrics-board] [data-layout-card]');
+  await expect(cards.first().locator('.recharts-wrapper').first()).toBeVisible();
+  const last = cards.last();
+  await expect(last.locator('.recharts-wrapper')).toHaveCount(0);
+  await last.scrollIntoViewIfNeeded();
+  await expect(last.locator('.recharts-wrapper').first()).toBeVisible();
+});
+
 // 데모: db-primary-01은 앱(catalog-worker)과 합친 Docker Collector의 컨테이너(pgbouncer, backup-runner)가 메트릭을 보낸다(SCENARIOS.md).
 // 서버의 메트릭 탭은 기본이 전체라 대상마다 묶어 차트를 바로 그린다. 컨테이너도 대표값 표를 거치지 않는다.
 test('the server metrics tab shows every target, narrows to one in the address and opens a metric in a dialog', async ({ page }) => {

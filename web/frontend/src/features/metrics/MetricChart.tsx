@@ -322,7 +322,7 @@ function NearScreen({ always, children }: { always: boolean; children: ReactNode
     observer.observe(ref.current);
     return () => observer.disconnect();
   }, [near]);
-  return near ? children : <div ref={ref} data-plot-later style={{ height: CHART_HEIGHT }} />;
+  return near ? children : <div ref={ref} style={{ height: CHART_HEIGHT }} />;
 }
 
 /**
