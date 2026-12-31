@@ -10,11 +10,11 @@ export interface SparkTrend {
   window: [number, number];
   /** 세로축은 0부터 이 값까지다. */
   yMax: number;
-  /** 넘은 적이 있을 때만 긋는 기준선. 넘은 부분의 선은 `attn`이다. */
+  /** 기준선(넘은 적이 있을 때만)이나 정해 둔 한도. 넘은 부분의 선은 `attn`이다. */
   base?: { value: number; label: string };
 }
 
-export type SparklineProps = { values: (number | null)[]; trend?: undefined } | { trend: SparkTrend; values?: undefined };
+export type SparklineProps = { values: (number | null)[]; small?: boolean; attention?: boolean; trend?: undefined } | { trend: SparkTrend; values?: undefined };
 
 /** 추세 자리의 높이. 불러오는 중과 그릴 것이 없을 때도 같은 자리를 비워 둔다. */
 export const TREND_HEIGHT = 'h-16';
@@ -23,29 +23,33 @@ export const TREND_HEIGHT = 'h-16';
  * 축 없는 추세선. `values`는 값만 있고 시각이 없는 표 칸(32px)이라 시간 위치가 중요한 자리에는 쓰지 않는다. `trend`는 시간축에 놓는다(64px).
  * null은 값이 없는 칸이라 선이 끊긴다. 장식이라 화면 낭독기에는 숨긴다: 뜻은 부르는 쪽이 글로 쓴다.
  */
-export function Sparkline({ values, trend }: SparklineProps) {
-  if (!trend) return <ValueLine values={values} />;
+export function Sparkline(props: SparklineProps) {
+  if (!props.trend) return <ValueLine {...props} />;
   // 자리를 먼저 잡아 두어 차트가 도착해도 행 높이가 흔들리지 않는다.
   return (
     <Suspense fallback={<div className={`${TREND_HEIGHT} w-full`} aria-hidden="true" />}>
-      <SparklineChart {...trend} />
+      <SparklineChart {...props.trend} />
     </Suspense>
   );
 }
 
 // 표 칸의 크기(128px 열에서 좌우 16px을 뺀 폭). 점이 끝에 걸려 잘리지 않게 오른쪽과 위아래를 비운다.
 const CELL = { width: 96, height: 32, right: 3, y: 4 };
+/** 값과 한 칸에 나란히 놓는 선(컨테이너 표의 CPU·메모리). */
+const SMALL = { width: 80, height: 24, right: 3, y: 3 };
 
 /** 표 칸의 추세선. 행마다 하나씩 200개까지 놓이므로 recharts를 쓰지 않는다: 표를 펼칠 때 1초 동안 화면이 멈췄다. */
-function ValueLine({ values }: { values: (number | null)[] }) {
-  const { color, width } = tierStyle(1);
+function ValueLine({ values, small = false, attention = false }: { values: (number | null)[]; small?: boolean; attention?: boolean }) {
+  const { color: usual, width } = tierStyle(1);
+  const color = attention ? 'var(--attn)' : usual;
+  const cell = small ? SMALL : CELL;
   const max = Math.max(...values.map((value) => value ?? 0)) || 1;
-  const x = (i: number) => i / Math.max(1, values.length - 1) * (CELL.width - CELL.right);
-  const y = (value: number) => CELL.height - CELL.y - value / max * (CELL.height - 2 * CELL.y);
+  const x = (i: number) => i / Math.max(1, values.length - 1) * (cell.width - cell.right);
+  const y = (value: number) => cell.height - cell.y - value / max * (cell.height - 2 * cell.y);
   const line = values.map((value, i) => value === null ? '' : `${i > 0 && values[i - 1] !== null ? 'L' : 'M'}${x(i).toFixed(1)} ${y(value).toFixed(1)}`).join('');
   const dot = lineDot(color, values, { stub: true, last: true });
   return (
-    <svg viewBox={`0 0 ${CELL.width} ${CELL.height}`} className="h-8 w-full" aria-hidden="true">
+    <svg viewBox={`0 0 ${cell.width} ${cell.height}`} className={small ? 'h-6 w-20' : 'h-8 w-full'} aria-hidden="true">
       <path d={line} fill="none" stroke={color} strokeWidth={width} strokeLinejoin="round" strokeLinecap="round" />
       {lineDots(values).map((kind, index) => kind && dot({ cx: x(index), cy: y(values[index] ?? 0), index }))}
     </svg>

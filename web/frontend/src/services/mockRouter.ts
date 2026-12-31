@@ -1,4 +1,5 @@
 import { mockMetricQuery } from '../mocks/metricQuery';
+import { PAYMENT_RESTARTS } from '../mocks/demoMetrics';
 import { usersMock } from '../mocks/users';
 import { apiTokensMock } from '../mocks/apiTokens';
 import { auditMock } from '../mocks/audit';
@@ -37,6 +38,7 @@ import type {
   ConnectedAgent,
   AgentServiceFlat,
   AgentEvent,
+  ContainerUsageLine,
   ServiceHistoryPoint,
   ResponseHistory,
   ServiceUptimeDay,
@@ -513,7 +515,7 @@ const mockAgentServicesFlat: AgentServiceFlat[] = [
   {
     agentId: 'agent_demo_01', agentName: 'prod-server',
     key: 'shop:api', name: 'shop/api', checkType: 'http', runtime: 'node',
-    image: 'ghcr.io/shop/api:2.4.1', restartCount: 0, cpuLimit: 2, memoryLimit: 1024 ** 3,
+    image: 'ghcr.io/shop/api:2.4.1', restartCount: 0, cpuLimit: 2,
     startedAt: new Date(Date.now() - 4 * 86400_000 - 3 * 3600_000).toISOString(),
     endpoint: 'http://api:8080/health', healthy: true, seen: true, silenced: false,
     lastStatus: 200, lastLatency: '42ms',
@@ -533,8 +535,8 @@ const mockAgentServicesFlat: AgentServiceFlat[] = [
   {
     agentId: 'agent_demo_01', agentName: 'prod-server',
     key: 'shop:payment-worker', name: 'shop/payment-worker', checkType: 'http', runtime: 'java',
-    image: 'ghcr.io/shop/payment-worker:1.8.3', restartCount: 4, cpuLimit: 3, memoryLimit: 5 * 1024 ** 3,
-    startedAt: new Date(Date.now() - 12 * 60_000).toISOString(),
+    image: 'ghcr.io/shop/payment-worker:1.8.3', restartCount: 4, memoryLimit: 1024 ** 3,
+    startedAt: new Date(Date.now() - PAYMENT_RESTARTS[0] * 60_000).toISOString(),
     endpoint: 'http://payment-worker:8090/health', healthy: false, seen: true, silenced: false,
     lastStatus: 503, lastLatency: '5001ms', lastError: 'payment gateway timeout',
     updatedAt: new Date(Date.now() - 90_000).toISOString(),
@@ -588,7 +590,7 @@ const mockAgentEvents: AgentEvent[] = [
   { id: 4, agentId: 'agent_demo_03', time: new Date(nowAgent - 2 * 86_400_000 + 6 * 60_000).toISOString(), type: 'recovery_sent', targetKey: 'jobs:catalog-worker', serviceName: 'jobs/catalog-worker', message: 'service recovered', createdAt: new Date(nowAgent - 2 * 86_400_000 + 6 * 60_000).toISOString() },
 ];
 
-// Rollouts give each Docker environment a deployment marker in its history.
+// Rollouts give each Docker environment a deployment marker in its history. 재시작은 `restarts=1`일 때만 준다(백엔드 GetDeploys).
 const mockDeploys: AgentEvent[] = [
   {
     id: 3, agentId: 'agent_demo_01', time: new Date(nowAgent - 3.4 * 3_600_000).toISOString(),
@@ -598,7 +600,33 @@ const mockDeploys: AgentEvent[] = [
   },
   { id: 6, agentId: 'agent_demo_03', time: new Date(nowAgent - 2 * 86_400_000 - 120_000).toISOString(), type: 'deploy', targetKey: 'jobs:catalog-worker', serviceName: 'jobs/catalog-worker', message: 'ghcr.io/shop/catalog:3.2.0', metadata: { image: 'ghcr.io/shop/catalog:3.2.0', previousImage: 'ghcr.io/shop/catalog:3.2.0' }, createdAt: new Date(nowAgent - 2 * 86_400_000 - 120_000).toISOString() },
   { id: 7, agentId: 'agent_demo_04', time: new Date(nowAgent - 4 * 86_400_000 - 120_000).toISOString(), type: 'deploy', targetKey: 'search:api', serviceName: 'search/api', message: 'ghcr.io/shop/search:2.1.0', metadata: { image: 'ghcr.io/shop/search:2.1.0', previousImage: 'ghcr.io/shop/search:2.0.3' }, createdAt: new Date(nowAgent - 4 * 86_400_000 - 120_000).toISOString() },
+  ...[...PAYMENT_RESTARTS].reverse().map((minutes, i): AgentEvent => ({
+    id: 20 + i, agentId: 'agent_demo_01', time: new Date(nowAgent - minutes * 60_000).toISOString(), type: 'restart',
+    targetKey: 'shop:payment-worker', serviceName: 'shop/payment-worker', message: 'ghcr.io/shop/payment-worker:1.8.3', createdAt: new Date(nowAgent - minutes * 60_000).toISOString(),
+  })),
 ];
+
+const DOCKER_USAGE = { cpu: 'container.cpu.usage', memory: 'container.memory.usage' } as const;
+/** 컨테이너의 CPU·메모리 표본. 데모를 오래 열어 두어도 마지막 표본이 지금이다. */
+function usageSamples(service: AgentServiceFlat, name: keyof typeof DOCKER_USAGE, hours: number): [number, number][] {
+  const points = endpointTelemetry(`/agents/${service.agentId}/services/${encodeURIComponent(service.key)}`)?.metricPoints[DOCKER_USAGE[name]] ?? [];
+  const shift = Date.now() - Date.parse(points[points.length - 1]?.createdAt ?? '');
+  return points.map((point): [number, number] => [Date.parse(point.createdAt) + shift, point.value]).filter(([t]) => t >= Date.now() - hours * 3_600_000
+    // 표본은 최근 1시간만 1분 간격이다. 더 긴 기간은 간격을 고르게 둔다.
+    && (hours <= 1 || Math.round((Date.now() - t) / 60_000) % 5 === 0));
+}
+function mockUsageLine(service: AgentServiceFlat, name: keyof typeof DOCKER_USAGE): ContainerUsageLine | undefined {
+  const samples = usageSamples(service, name, 6);
+  if (!samples.length) return undefined;
+  const from = Date.now() - 6 * 3_600_000;
+  const values = Array.from({ length: 72 }, (): number | null => null);
+  for (const [t, value] of samples) { const i = Math.min(71, Math.floor((t - from) / 300_000)); values[i] = Math.max(values[i] ?? 0, value); }
+  return { now: samples[samples.length - 1][1], values };
+}
+function hostCapacity(agentId: string) {
+  const info = awaitingFirstMetric(agentId) ? undefined : mockHostInfo(agentId);
+  return { cores: info?.cpu.cores ?? 0, memoryTotal: (info?.memory.total ?? 0) * 1024 ** 3 };
+}
 
 // Level + message with the digits masked, like the server's pattern grouping.
 // The per-service log endpoints are already scoped, so no service part.
@@ -2269,18 +2297,6 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
       ...scenarioServices(scenario).flatMap(service => count({ agentId: service.agentId, serviceKey: service.key, count: 0, errorCount: 0 }, `/agents/${service.agentId}/services/${encodeURIComponent(service.key)}`)),
     ] as T;
   }
-  if (endpoint === '/observed-services/service-metrics') {
-    return scenarioObservedServices(scenario)
-      .filter(service => service.signals.includes('metrics'))
-      .flatMap(service => (serviceTelemetry.get(service.id)?.metricNames ?? []).map(metric => ({
-        serviceId: service.id,
-        serviceName: service.name,
-        metricName: metric.metricName,
-        metricType: metric.metricType,
-        unit: metric.unit,
-        value: endpointTelemetry(`/observed-services/${service.id}`)?.metricPoints[metric.metricName].slice(-1)[0]?.value ?? 0,
-      }))) as T;
-  }
   const observedLogsMatch = endpoint.match(/^\/observed-services\/([^/]+)\/logs(?:\?|$)/);
   if (observedLogsMatch) {
     const rows = endpointTelemetry(endpoint)?.logs ?? [];
@@ -2426,19 +2442,35 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
     return scenarioServices(scenario).filter((service) => service.agentId === requestedAgentId) as T;
   }
   // /agents/:agentId/deploys
-  if (/^\/agents\/[^/]+\/deploys/.test(endpoint)) return mockDeploys.filter(row => row.agentId === endpoint.split('/')[2]) as T;
+  if (/^\/agents\/[^/]+\/deploys/.test(endpoint)) {
+    const query = new URLSearchParams(endpoint.split('?')[1] ?? '');
+    const [key, from] = [query.get('key'), query.get('from')];
+    return mockDeploys.filter(row => row.agentId === endpoint.split('/')[2] && (!key || row.targetKey === key) && (!from || Date.parse(row.time) >= Date.parse(from))
+      && (row.type !== 'restart' || (query.has('restarts') && scenario !== 'normal'))).map(row => row.type === 'restart' ? { ...row, time: fixtureTime(row.time) } : row) as T;
+  }
+  // /agents/:agentId/container-usage — 모든 컨테이너의 CPU와 메모리를 한 번에
+  if (/^\/agents\/[^/]+\/container-usage$/.test(endpoint)) {
+    const agentId = endpoint.split('/')[2];
+    return { ...hostCapacity(agentId), containers: scenarioServices(scenario).filter(service => service.agentId === agentId)
+      .map(service => ({ serviceName: service.name, cpu: mockUsageLine(service, 'cpu'), memory: mockUsageLine(service, 'memory') })) } as T;
+  }
+  // /agents/:agentId/services/:key/usage
+  const usageMatch = endpoint.match(/^\/agents\/([^/]+)\/services\/([^/?]+)\/usage/);
+  if (usageMatch) {
+    const service = scenarioServices(scenario).find(row => row.agentId === usageMatch[1] && row.key === decodeURIComponent(usageMatch[2]));
+    const hours = parseInt(new URLSearchParams(endpoint.split('?')[1]).get('range') ?? '6h', 10);
+    return { ...hostCapacity(usageMatch[1]), cpu: service ? usageSamples(service, 'cpu', hours) : [], memory: service ? usageSamples(service, 'memory', hours) : [] } as T;
+  }
   // /agents/:agentId/uptime — project-level rollup
   if (/^\/agents\/[^/]+\/uptime/.test(endpoint)) return agentUptime(endpoint, scenario) as T;
   // /agents/:agentId/incidents
   if (/^\/agents\/[^/]+\/incidents/.test(endpoint)) return mockAgentIncidents
     .filter(row => row.agentId === endpoint.split('/')[2] && (scenario !== 'normal' || !row.active))
     .map(row => ({ ...row, startedAt: fixtureTime(row.startedAt), endedAt: row.endedAt ? fixtureTime(row.endedAt) : undefined })) as T;
-  // /agents/:agentId/service-metrics — representative metric per service. 모든 컨테이너의 CPU·메모리는 대표가 아니다(백엔드 containerUsageMetric).
-  if (/^\/agents\/[^/]+\/service-metrics/.test(endpoint)) return scenarioServices(scenario).filter(service => service.agentId === endpoint.split('/')[2])
-    .flatMap(service => {
-      const data = serviceTelemetry.get(`${service.agentId}/${service.key}`);
-      return (data?.metricNames ?? []).filter(metric => !/^container\.(cpu|memory)\.usage$/.test(metric.metricName)).map(metric => ({ serviceName: service.name, metricName: metric.metricName, metricType: metric.metricType, unit: metric.unit, value: data?.metricPoints[metric.metricName].slice(-1)[0]?.value ?? 0 }));
-    }) as T;
+  // /agents/:agentId/metric-containers — 앱이 메트릭을 보낸 컨테이너. Docker Collector가 스스로 보내는 container.*는 세지 않는다.
+  if (/^\/agents\/[^/]+\/metric-containers$/.test(endpoint)) return scenarioServices(scenario)
+    .filter(service => service.agentId === endpoint.split('/')[2] && serviceTelemetry.get(`${service.agentId}/${service.key}`)?.metricNames.some(metric => !metric.metricName.startsWith('container.')))
+    .map(service => service.name) as T;
   // /agents
   if (endpoint.startsWith('/agents')) return scenarioAgents(scenario) as T;
 

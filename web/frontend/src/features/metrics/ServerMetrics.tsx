@@ -25,8 +25,8 @@ export function ServerMetrics({ serverId, apps, agentId, containers, refreshKey,
   useEffect(() => {
     if (!agentId) return;
     let alive = true;
-    api.getAgentServiceMetrics(agentId).then(
-      rows => { if (alive) { setSending(new Set((rows ?? []).map(row => row.serviceName))); setLoaded(true); } },
+    api.getMetricContainers(agentId).then(
+      names => { if (alive) { setSending(new Set(names ?? [])); setLoaded(true); } },
       () => { if (alive) { setSending(undefined); setLoaded(true); } });
     return () => { alive = false; };
   }, [agentId, refreshKey]);

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { mockRouter } from '../services/mockRouter';
 import type { MockScenario } from './demoScenario';
-import type { AlertRule, AgentServiceFlat, MetricQueryResult, ObservedService, OtelMetricHealth } from '../services/api';
+import type { AlertRule, AgentServiceFlat, ContainerServiceUsage, ContainerUsageList, MetricQueryResult, ObservedService, OtelMetricHealth } from '../services/api';
 
 // 서버 메트릭 탭(전체 보기) 데모: 세 서버의 메트릭이 24시간 표본, 기준 초과·복구·이내·미설정, 수집 공백을 모두 보인다. SCENARIOS.md.
 
@@ -70,9 +70,13 @@ test('the three demo servers show every metric state on the server metrics tab',
     'db/pgbouncer/pgbouncer.pools.client.active': '미설정',
     'db/pgbouncer/pgbouncer.pools.client.waiting': '복구',
     'db/pgbouncer/process.memory.usage': '미설정',
+    'db/pgbouncer/container.cpu.usage': '미설정',
+    'db/pgbouncer/container.memory.usage': '미설정',
     'db/backup-runner/backup.duration': '미설정',
     'db/backup-runner/backup.bytes.written': '미설정',
     'db/backup-runner/process.cpu.utilization': '미설정',
+    'db/backup-runner/container.cpu.usage': '미설정',
+    'db/backup-runner/container.memory.usage': '미설정',
   });
   // normal 시나리오: 지금 넘은 메트릭이 없고, 지난 복구는 남는다.
   const calm = inScenario('normal', () => ({ ...statuses('server_mock_batch_host_01'), ...statuses('agent_demo_03'), ...statuses('server_mock_db_primary_01') }));
@@ -105,24 +109,35 @@ test('one demo metric has a collection gap of one to two hours', () => {
   expect(widest).toBeLessThanOrEqual(125 * 60_000);
 });
 
-test('the containers of prod-server use less than the server, and no more than their limits', () => {
-  const from = new Date(Date.now() - 24 * 3_600_000).toISOString();
+test('containers use less than their server, and no more than their limits', () => {
   for (const scenario of ['attention', 'normal'] as const) inScenario(scenario, () => {
-    const host = mockRouter<{ cpu: { cores: number }; memory: { total: number } }>('/hosts/agent_demo_01/system/info');
-    const { points } = mockRouter<{ points: { cpu: number; memUsage: number }[] }>('/hosts/agent_demo_01/system/metrics?range=24h');
-    const services = mockRouter<AgentServiceFlat[]>('/agents/agent_demo_01/services');
-    const highest = (row: AgentServiceFlat, name: string) => Math.max(...mockRouter<MetricQueryResult>(
-      `/agents/${row.agentId}/services/${encodeURIComponent(row.key)}/otel-metrics/query?name=${name}&from=${from}`).points.map(point => point.value));
-    const cpu = services.map(row => highest(row, 'container.cpu.usage'));
-    const memory = services.map(row => highest(row, 'container.memory.usage'));
-    expect(cpu).toHaveLength(3);
-    const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
-    // 컨테이너마다 가장 높던 값을 더해도 서버의 가장 낮던 값보다 작다: 어느 시각에도 어긋나지 않는다.
-    expect(sum(cpu), scenario).toBeLessThan(Math.min(...points.map(point => point.cpu)) / 100 * host.cpu.cores);
-    expect(sum(memory), scenario).toBeLessThan(Math.min(...points.map(point => point.memUsage)) / 100 * host.memory.total * 1024 ** 3);
-    services.forEach((row, i) => {
-      expect(cpu[i], row.name).toBeLessThanOrEqual(row.cpuLimit ?? Infinity);
-      expect(memory[i], row.name).toBeLessThanOrEqual(row.memoryLimit ?? Infinity);
-    });
+    for (const agentId of ['agent_demo_01', 'agent_demo_03', 'agent_demo_04']) {
+      const { points } = mockRouter<{ points: { cpu: number; memUsage: number }[] }>(`/hosts/${agentId}/system/metrics?range=24h`);
+      const services = mockRouter<AgentServiceFlat[]>(`/agents/${agentId}/services`);
+      const usage = services.map(row => mockRouter<ContainerServiceUsage>(`/agents/${agentId}/services/${encodeURIComponent(row.key)}/usage?range=24h`));
+      const highest = (samples: [number, number][]) => Math.max(...samples.map(([, value]) => value));
+      const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+      // 컨테이너마다 가장 높던 값을 더해도 서버의 가장 낮던 값보다 작다: 어느 시각에도 어긋나지 않는다.
+      expect(sum(usage.map(row => highest(row.cpu))), `${scenario} ${agentId}`).toBeLessThan(Math.min(...points.map(point => point.cpu)) / 100 * usage[0].cores);
+      expect(sum(usage.map(row => highest(row.memory))), `${scenario} ${agentId}`).toBeLessThan(Math.min(...points.map(point => point.memUsage)) / 100 * usage[0].memoryTotal);
+      services.forEach((row, i) => {
+        expect(highest(usage[i].cpu), row.name).toBeLessThanOrEqual(row.cpuLimit ?? Infinity);
+        expect(highest(usage[i].memory), row.name).toBeLessThanOrEqual(row.memoryLimit ?? Infinity);
+      });
+    }
   });
+});
+
+test('every container list of the demo has CPU and memory without gaps', () => {
+  for (const agentId of ['agent_demo_01', 'agent_demo_03', 'agent_demo_04', 'agent_demo_05']) {
+    const usage = mockRouter<ContainerUsageList>(`/agents/${agentId}/container-usage`);
+    expect(usage.cores).toBeGreaterThan(0);
+    expect(usage.containers.length).toBe(mockRouter<AgentServiceFlat[]>(`/agents/${agentId}/services`).length);
+    for (const row of usage.containers) for (const line of [row.cpu!, row.memory!]) {
+      expect(line.now, row.serviceName).toBeGreaterThan(0);
+      expect(line.values.filter(value => value === null).length, row.serviceName).toBeLessThanOrEqual(1);
+    }
+  }
+  // Docker Collector가 스스로 보내는 값만 있는 컨테이너는 메트릭 탭의 대상이 아니다.
+  expect(mockRouter<string[]>('/agents/agent_demo_03/metric-containers')).toContain('redis');
 });

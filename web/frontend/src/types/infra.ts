@@ -53,6 +53,8 @@ export interface ChartData {
   /** 행마다 `t`(epoch ms) + 시리즈 key별 값. 재지 못한 값은 undefined이고 선이 끊긴다. */
   data: ({ t: number } & Record<string, number | undefined>)[];
   series: ChartSeries[];
+  /** 컨테이너 하나의 값. 서버 사용률의 `확인 필요 70%` 판정과 최댓값 표시를 하지 않고, 정해 둔 한도와 다시 뜬 시각을 긋는다. */
+  container?: { format: (value: number) => string; limit?: { value: number; label: string }; marks: { t: number; label: string }[] };
 }
 
 export interface Process {

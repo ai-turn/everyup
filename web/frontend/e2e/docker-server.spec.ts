@@ -81,6 +81,25 @@ test.describe('docker server', () => {
     await expect(page.getByRole('region', { name: '배포 이력' })).toContainText('ghcr.io/shop/api:2.4.0 → ghcr.io/shop/api:2.4.1');
   });
 
+  // 인프라 탭의 링크는 그 값으로 정렬한 목록을 연다. 정렬은 주소에 남아 컨테이너를 보고 돌아와도 그대로다.
+  test('the infrastructure tab opens the containers sorted by usage and the order survives a visit', async ({ page }) => {
+    await page.goto('./servers/agent_demo_01/infrastructure');
+    await page.getByRole('link', { name: '메모리 컨테이너별로 보기', exact: true }).click();
+    await expect(page).toHaveURL(/\/containers\?sort=memory$/);
+    const table = page.getByRole('table', { name: '컨테이너 표' });
+    const memory = table.getByRole('columnheader', { name: /^메모리/ });
+    await expect(memory).toHaveAttribute('aria-sort', 'descending');
+    const names = await table.getByRole('rowheader').or(table.getByRole('link')).allInnerTexts();
+    await table.getByRole('link').first().click();
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await page.goBack();
+    await expect(memory).toHaveAttribute('aria-sort', 'descending');
+    expect(await table.getByRole('rowheader').or(table.getByRole('link')).allInnerTexts()).toEqual(names);
+    // 다시 누르면 볼 것이 먼저인 기본 순서로 돌아간다.
+    await memory.getByRole('button').click();
+    await expect(page).toHaveURL(/\/containers$/);
+  });
+
   test('a container of another server is not found', async ({ page }) => {
     await page.goto('./servers/server_mock_edge_host_01/containers/shop%3Aapi');
     await expect(page.getByText('컨테이너를 찾을 수 없습니다')).toBeVisible();

@@ -12,7 +12,6 @@ import type {
   OtelMetricName,
   OtelMetricHealth,
   OtelMetricPoint,
-  OtelServiceMetric,
 } from './telemetry';
 import { request } from './base';
 import type { MergeInfrastructure } from './servers';
@@ -153,6 +152,30 @@ export interface AgentEvent {
   createdAt: string;
 }
 
+/** 컨테이너 사용량을 견줄 서버의 크기. 이 값을 보내지 않는 옛 Docker Collector면 0이다. */
+interface HostCapacity {
+  cores: number;
+  /** 바이트. */
+  memoryTotal: number;
+}
+
+/** 목록의 작은 선 하나. `now`는 최근 10분에 받은 마지막 값이고, 없으면 null이다. */
+export interface ContainerUsageLine {
+  now: number | null;
+  values: (number | null)[];
+}
+
+/** 컨테이너마다 최근 6시간의 CPU(코어 수)와 메모리(바이트). */
+export interface ContainerUsageList extends HostCapacity {
+  containers: { serviceName: string; cpu?: ContainerUsageLine; memory?: ContainerUsageLine }[];
+}
+
+/** 컨테이너 하나의 CPU(코어 수)와 메모리(바이트) 표본. 시각은 epoch ms다. */
+export interface ContainerServiceUsage extends HostCapacity {
+  cpu: [number, number][];
+  memory: [number, number][];
+}
+
 // One time-bucketed data point for the response-time chart.
 export interface ServiceHistoryPoint {
   time: string;
@@ -249,9 +272,10 @@ export const agentsApi = {
   // Home project cards: per-agent KPI rollup in one call (no N+1).
   getAgentServices: (agentId: string) => request<AgentServiceSnapshot[]>(`/agents/${agentId}/services`),
   // Container rollouts since `from` (chart markers). Omit key for every service.
-  getAgentDeploys: (agentId: string, params: { from: string; key?: string }) => {
+  getAgentDeploys: (agentId: string, params: { from: string; key?: string; restarts?: boolean }) => {
     const p = new URLSearchParams({ from: params.from });
     if (params.key) p.set('key', params.key);
+    if (params.restarts) p.set('restarts', '1');
     return request<AgentEvent[]>(`/agents/${agentId}/deploys?${p}`);
   },
   // Docker container detail (uptime overview, logs, …)
@@ -366,9 +390,14 @@ export const agentsApi = {
   // Unhealthy episodes derived from service history, newest first.
   getAgentIncidents: (agentId: string, days = 30, limit = 20) =>
     request<AgentIncident[]>(`/agents/${agentId}/incidents?days=${days}&limit=${limit}`),
-  // Each service's representative metric (latest value) for the project cards.
-  getAgentServiceMetrics: (agentId: string) =>
-    request<OtelServiceMetric[]>(`/agents/${agentId}/service-metrics`),
+  // Names of the containers whose app sent a metric in the last 15 minutes.
+  getMetricContainers: (agentId: string) =>
+    request<string[]>(`/agents/${agentId}/metric-containers`),
+  // CPU and memory of every container in one call: 6 hours in 5-minute steps, and the latest value.
+  getContainerUsage: (agentId: string) =>
+    request<ContainerUsageList>(`/agents/${agentId}/container-usage`),
+  getAgentServiceUsage: (agentId: string, key: string, range = '6h') =>
+    request<ContainerServiceUsage>(`/agents/${agentId}/services/${encodeURIComponent(key)}/usage?range=${range}`),
   getAgentServiceMetricHealth: (agentId: string, key: string) =>
     request<OtelMetricHealth>(`/agents/${agentId}/services/${encodeURIComponent(key)}/otel-metrics/health`),
   getAgentServiceOtelMetricNames: (agentId: string, key: string) =>

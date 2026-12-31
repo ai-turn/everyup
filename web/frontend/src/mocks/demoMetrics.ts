@@ -15,6 +15,10 @@ interface MetricSpec {
   base: number;
   /** 평소 흔들림(base의 비율) */
   swing?: number;
+  /** 표본마다 다른 잔떨림(base의 비율) */
+  noise?: number;
+  /** 진행 중 장애가 있는 데모에서 평소 값 대신 쓰는 값 */
+  ongoing?: (minutesAgo: number, usual: number) => number;
   /** 시리즈 속성(histogram은 operation.name, 그 밖은 아래 seriesKey). 둘째 시리즈부터 값이 25%씩 낮다 — 첫 시리즈가 판정을 정한다. */
   series?: string[];
   seriesKey?: string;
@@ -93,16 +97,30 @@ const specs: Record<string, MetricSpec[]> = {
   ],
 };
 
-// prod-server의 컨테이너 셋: Docker Collector가 모든 컨테이너에서 모으는 CPU(코어)와 메모리. 합은 서버의 사용량(8코어·16GB의 `mockHostMetrics`)보다 작다.
-const cores = (base: number, extra: Partial<MetricSpec> = {}): MetricSpec => ({ name: 'container.cpu.usage', type: 'gauge', unit: '{cpu}', base, swing: 0.2, ...extra });
+// 컨테이너마다 Docker Collector가 모으는 CPU(코어)와 메모리. 한 서버의 합은 그 서버의 사용량(`mockHostMetrics`)보다 작다.
+const usageOf = (cpu: number, mib: number, extra: { cpu?: Partial<MetricSpec>; memory?: Partial<MetricSpec> } = {}): MetricSpec[] => [
+  { name: 'container.cpu.usage', type: 'gauge', unit: '{cpu}', base: cpu, swing: 0.12, noise: 0.18, ...extra.cpu },
+  { name: 'container.memory.usage', type: 'gauge', unit: 'By', base: mib * MiB, swing: 0.02, noise: 0.012, ...extra.memory },
+];
+/** shop/payment-worker가 다시 뜬 때(분 전, 새것부터). 메모리가 한도까지 차서 멈추기를 되풀이한다. */
+export const PAYMENT_RESTARTS = [82, 167, 252, 337];
+const sinceRestart = (m: number) => { const last = PAYMENT_RESTARTS.find(restart => restart >= m); return last === undefined ? undefined : last - m; };
 const usage: Record<string, MetricSpec[]> = {
-  'shop:api': [cores(0.55), memory('container.memory.usage', 610)],
-  postgres: [cores(0.7), memory('container.memory.usage', 3180)],
-  // 지금 장애: 응답 없는 payment gateway를 다시 부르며 CPU와 메모리를 한도 가까이 쓴다.
-  'shop:payment-worker': [
-    cores(0.8, { episodes: [{ from: 40, to: 0, peak: 2.7 }] }),
-    memory('container.memory.usage', 2350, { episodes: [{ from: 40, to: 0, peak: 4720 * MiB }] }),
-  ],
+  'shop:api': usageOf(0.75, 2660),
+  postgres: usageOf(0.95, 3690),
+  'shop:payment-worker': usageOf(0.17, 420, {
+    // 다시 뜰 때마다 CPU가 잠깐 오르고, 메모리는 240 MiB에서 85분 동안 한도(1 GiB) 가까이 는다.
+    cpu: { ongoing: (m, usual) => { const since = sinceRestart(m); return since !== undefined && since < 5 ? 0.5 + usual * 0.3 : usual; } },
+    memory: { ongoing: (m) => (m > PAYMENT_RESTARTS[3] ? 960 - (m - PAYMENT_RESTARTS[3]) * 0.6 : 240 + (sinceRestart(m) ?? 0) * 8.95) * MiB },
+  }),
+  'jobs:catalog-worker': usageOf(0.62, 780),
+  'jobs:notification-worker': usageOf(0.18, 212),
+  redis: usageOf(0.06, 190),
+  'search:nginx': usageOf(0.04, 28),
+  'search:api': usageOf(0.36, 142),
+  'inventory:api': usageOf(0.21, 264),
+  'db:pgbouncer': usageOf(0.05, 24),
+  'db:backup-runner': usageOf(0.28, 176),
 };
 specs['jobs:catalog-worker'] = specs.observed_mock_catalog.map(({ episodes: _episodes, stale: _stale, ...spec }) => spec);
 
@@ -116,6 +134,9 @@ function defaultSpecs(serviceName: string, routes: string[], latency: number): M
 
 // 최근 1시간은 1분, 그 앞 23시간은 5분 간격. 오래된 것부터.
 const OFFSETS = [...Array.from({ length: 276 }, (_, i) => 1440 - i * 5), ...Array.from({ length: 61 }, (_, i) => 60 - i)];
+
+/** 표본마다 정해진 -1~1. 같은 데모를 다시 열어도 같은 모양이다. */
+const jitter = (m: number, seed: number) => { const x = Math.sin(m * 12.9898 + seed * 78.233) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; };
 
 function episodeShape(m: number, { from, to }: Episode) {
   if (m > from || m < to) return 0;
@@ -148,7 +169,8 @@ export function createMetricTelemetry(
         let value: number;
         if (spec.rate) value = spec.base + (1440 + 60 - m) * spec.rate * (1 - s * 0.1);
         else {
-          const usual = spec.base * (1 + (spec.swing ?? 0) * wave);
+          const plain = spec.base * (1 + (spec.swing ?? 0) * wave + (spec.noise ?? 0) * jitter(m, metricIndex + index * 7));
+          const usual = withIncident && spec.ongoing ? spec.ongoing(m, plain) : plain;
           value = episodes.reduce((v, e) => v + (e.peak - usual) * episodeShape(m, e), usual) * (1 - s * 0.25);
           // 초, 코어 수, 비율(utilization)만 소수다. 개수·바이트는 정수.
           value = spec.unit === 's' || spec.unit === '{cpu}' ? value : spec.name.endsWith('.utilization') ? Math.min(1, Math.max(0, value)) : Math.max(0, Math.round(value));

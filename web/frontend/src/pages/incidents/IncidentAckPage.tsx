@@ -152,7 +152,7 @@ function IncidentAckView({ id, ack }: { id: string; ack: boolean }) {
               // 진행 중 구간의 띠는 지금까지 그린다. 차트는 지속 시간을 읽지 않는다.
               durationSec: 0, message: incident.message,
             }]} />
-          : incident.targetPath.startsWith('/infrastructure/') && <HostTrends hostId={incident.targetId} disk={incident.disk} range={chartRange} onRangeChange={setRange} incident={{
+          : incident.targetPath.startsWith('/infrastructure/') && <HostTrends hostId={incident.targetId} disk={incident.disk} serverId={incident.serverId} range={chartRange} onRangeChange={setRange} incident={{
             id: incident.id, name: incident.targetName, startedAt: incident.startedAt, endedAt: incident.resolvedAt,
             label: breachLabel(incident.metric), tone: startTone === 'warn' ? 'attn' : 'crit',
           }} />}
@@ -214,9 +214,16 @@ function RequestEvidence({ source, path, range, incident }: { source: TraceTarge
   </>;
 }
 
-function HostTrends({ hostId, disk, range, onRangeChange, incident }: {
-  hostId: string; disk?: string; range: GlobalTimeRange; onRangeChange: (value: GlobalTimeRange) => void; incident: ChartIncident;
+function HostTrends({ hostId, disk, serverId, range, onRangeChange, incident }: {
+  hostId: string; disk?: string; serverId?: string; range: GlobalTimeRange; onRangeChange: (value: GlobalTimeRange) => void; incident: ChartIncident;
 }) {
   const { data, loading, error, retry } = useInfraMetrics(hostId, range, 0, disk);
-  return <InfraTrends controls={<TimeRangePicker value={range} onChange={onRangeChange} />} incidents={[incident]} hostId={hostId} charts={data?.charts} loading={loading} range={range} error={error} onRetry={retry} />;
+  // 컨테이너별로 보는 링크는 Docker Collector가 있는 서버에만 둔다. 확인하지 못하면 링크가 없을 뿐이다.
+  const [docker, setDocker] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    if (serverId) api.getAgents().then((agents) => { if (alive) setDocker((agents ?? []).some((agent) => agent.serverId === serverId)); }, () => {});
+    return () => { alive = false; };
+  }, [serverId]);
+  return <InfraTrends containersPath={docker && serverId ? serverPath(serverId, 'containers') : undefined} controls={<TimeRangePicker value={range} onChange={onRangeChange} />} incidents={[incident]} hostId={hostId} charts={data?.charts} loading={loading} range={range} error={error} onRetry={retry} />;
 }
