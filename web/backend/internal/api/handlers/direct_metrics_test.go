@@ -93,15 +93,6 @@ func TestDirectMetricsSetupReadAlertAndDelete(t *testing.T) {
 		t.Fatalf("unexpected direct metric points: %+v", points)
 	}
 
-	_, representativesResult := ts.doRequest(t, "GET", "/api/v1/observed-services/service-metrics", nil, auth...)
-	var representatives []models.OtelServiceMetric
-	if err := json.Unmarshal(representativesResult.Data, &representatives); err != nil {
-		t.Fatal(err)
-	}
-	if len(representatives) != 1 || representatives[0].ServiceID != created.ID || representatives[0].Value != 42 {
-		t.Fatalf("unexpected direct representative metrics: %+v", representatives)
-	}
-
 	_, alertResult := ts.doRequest(t, "POST", "/api/v1/alert-rules", map[string]interface{}{
 		"name":       "direct goroutine pressure",
 		"type":       "service",

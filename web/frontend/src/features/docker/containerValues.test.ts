@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { containerEvent, containerLatency, containerOutage, deployEvent, formatMetricValue, withoutOngoingStart } from './containerValues';
+import { containerEvent, containerLatency, containerOutage, deployEvent, withoutOngoingStart } from './containerValues';
 
 describe('containerLatency', () => {
   it('rounds Go durations to whole milliseconds', () => {
@@ -14,18 +14,6 @@ describe('containerLatency', () => {
     expect(containerLatency({ lastLatency: '0s', checkType: 'http' })).toBeUndefined();
     expect(containerLatency({ lastLatency: '', checkType: 'http' })).toBeUndefined();
     expect(containerLatency({ lastLatency: 'soon', checkType: 'http' })).toBeUndefined();
-  });
-});
-
-describe('formatMetricValue', () => {
-  const nb = String.fromCharCode(160);
-  it('uses the chart display unit instead of raw OTel annotations', () => {
-    expect(formatMetricValue(20, '{message}')).toBe('20건');
-    expect(formatMetricValue(512 * 1024 ** 2, 'By')).toBe(`512${nb}MiB`);
-    expect(formatMetricValue(0.39, '1')).toBe('39%');
-    expect(formatMetricValue(12.345, 'ms')).toBe(`12.3${nb}ms`);
-    expect(formatMetricValue(7)).toBe('7');
-    expect(formatMetricValue(1.254, '{cpu}')).toBe('1.25코어');
   });
 });
 

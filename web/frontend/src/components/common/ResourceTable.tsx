@@ -2,6 +2,8 @@ import { Fragment, useLayoutEffect, useRef, type FocusEvent, type ReactNode } fr
 import { tableRowLinkHandlers } from '../../utils/tableRowLink';
 import { Skeleton } from '../skeleton/SkeletonBase';
 import { groupRows } from './tableGroups';
+import { ariaSort, type SortDir } from './ariaSort';
+import { SortButton } from './SortButton';
 import { GROUP_HEADER_CELL, HIDE_BELOW, STACKED_HEAD, isStacked, useVisibleColumnCount, type HideBelow } from './tableColumns';
 
 /** 표를 불러오는 동안의 자리. 머리 줄과 행 높이가 실제 표와 같아 다 불러온 뒤 아래 내용이 밀리지 않고, 화면 낭독기에는 불러오는 중이라고 알린다. */
@@ -39,6 +41,8 @@ export interface ResourceColumn<T> {
   /** 우선순위. 목록이 이 폭보다 좁으면 숨는다. 없으면 항상 보인다(이름·상태·작업). */
   hideBelow?: HideBelow;
   align?: 'right';
+  /** 열 이름을 눌러 정렬한다. `dir`은 지금 이 열로 정렬한 방향, 아니면 null이다. 처음 누르면 큰 값부터다. */
+  sort?: { dir: SortDir | null; onToggle: () => void };
   render: (row: T) => ReactNode;
 }
 
@@ -87,7 +91,11 @@ export function ResourceTable<T>({ rows, columns, rowKey, ariaLabel, renderDetai
   return <div className="@container table-bleed">
     <table ref={tableRef} onFocus={trackFocus} onBlur={() => { focused.current = null; }} aria-label={ariaLabel} className="w-full table-fixed border-b border-border text-sm">
       <thead className={`type-label-sm text-text-faint ${stacked ? STACKED_HEAD : ''}`}><tr className="border-b border-border">{columns.map((column) =>
-        <th key={column.key} scope="col" className={`px-4 pt-2.5 pb-2 font-medium ${column.align ? 'text-right' : 'text-left'} ${cls(column)}`}><span>{column.label}</span></th>,
+        <th key={column.key} scope="col" aria-sort={column.sort && ariaSort(column.sort.dir)} className={`px-4 pt-2.5 pb-2 font-medium ${column.align ? 'text-right' : 'text-left'} ${cls(column)}`}>
+          {column.sort && typeof column.label === 'string'
+            ? <SortButton label={column.label} dir={column.sort.dir} first="desc" end={Boolean(column.align)} onClick={column.sort.onToggle} />
+            : <span>{column.label}</span>}
+        </th>,
       )}</tr></thead>
       {groupLabel ? groupRows(rows, groupLabel).map(({ label, rows: members }) =>
         // 묶음은 tbody 하나이고 머리는 scope="rowgroup"인 th다: 낭독기가 묶음 안의 칸을 읽을 때 날짜를 같이 읽는다.

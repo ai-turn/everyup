@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -610,13 +611,13 @@ func (h *AgentHandler) GetServiceKeyEvents(c *fiber.Ctx) error {
 }
 
 // GetDeploys returns deploy events for chart markers, one service (key) or all.
-// GET /agents/:agentId/deploys?from=&key=
+// GET /agents/:agentId/deploys?from=&key=&restarts=1 (also the crashes that Docker restarted)
 func (h *AgentHandler) GetDeploys(c *fiber.Ctx) error {
 	from := time.Now().Add(-24 * time.Hour)
 	if t, err := time.Parse(time.RFC3339, c.Query("from")); err == nil {
 		from = t
 	}
-	events, err := h.repo.GetDeploys(c.Params("agentId"), c.Query("key"), from)
+	events, err := h.repo.GetDeploys(c.Params("agentId"), c.Query("key"), from, c.QueryBool("restarts"))
 	if err != nil {
 		return internalError(c, "DATABASE_ERROR", err)
 	}
@@ -1060,51 +1061,69 @@ func (h *AgentHandler) GetServiceOtelMetricQuantiles(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{"success": true, "data": quantiles})
 }
 
-// representativeMetricPatterns orders metric-name substrings from most
-// service-specific to most generic; the first exported metric matching the
-// earliest pattern becomes a service's representative "at a glance" metric
-// (worker→queue, db→connections, redis/postgres→memory, else cpu).
-var representativeMetricPatterns = []string{"queue", "connection", "memory", "cpu"}
-
-// containerUsageMetric reports whether the Docker Collector sends the metric for every container. It says
-// nothing about the container's app: not what it is about, nor that its own metrics arrive.
-func containerUsageMetric(name string) bool {
-	return name == "container.cpu.usage" || name == "container.memory.usage"
+// dockerCollectorMetric reports whether the Docker Collector itself sends the metric for the containers.
+// It does not say that the container's app sends metrics.
+func dockerCollectorMetric(name string) bool {
+	return slices.Contains(database.DockerCollectorMetrics, name)
 }
 
-func pickRepresentativeMetric(metrics []models.OtelServiceMetric) (models.OtelServiceMetric, bool) {
-	for _, pat := range representativeMetricPatterns {
-		for _, m := range metrics {
-			if strings.Contains(strings.ToLower(m.MetricName), pat) {
-				return m, true
-			}
-		}
-	}
-	return models.OtelServiceMetric{}, false
-}
-
-// GetAgentServiceMetrics returns each service's representative metric (latest
-// value) for the project overview cards, keyed by service name.
-// GET /agents/:agentId/service-metrics
-func (h *AgentHandler) GetAgentServiceMetrics(c *fiber.Ctx) error {
-	agentID := c.Params("agentId")
-	metrics, err := h.otelMetricRepo.LatestValuesByService(agentID, time.Now().Add(-15*time.Minute))
+// GetMetricContainers returns the names of the containers whose app sent metrics in the last 15 minutes.
+// GET /agents/:agentId/metric-containers
+func (h *AgentHandler) GetMetricContainers(c *fiber.Ctx) error {
+	names, err := h.otelMetricRepo.ServicesWithAppMetrics(c.Params("agentId"), time.Now().Add(-15*time.Minute))
 	if err != nil {
 		return internalError(c, "DATABASE_ERROR", err)
 	}
-	byService := make(map[string][]models.OtelServiceMetric)
-	for _, m := range metrics {
-		if !containerUsageMetric(m.MetricName) {
-			byService[m.ServiceName] = append(byService[m.ServiceName], m)
-		}
+	return c.JSON(fiber.Map{"success": true, "data": names})
+}
+
+// containerUsageLine is the length of the lines in the container list.
+const containerUsageLine = 6 * time.Hour
+
+// GetContainerUsage returns the CPU and memory of every container: the value now and a line of the last
+// 6 hours, in one read so that a list does not ask per container.
+// GET /agents/:agentId/container-usage
+func (h *AgentHandler) GetContainerUsage(c *fiber.Ctx) error {
+	now := time.Now()
+	usage, err := h.otelMetricRepo.ContainerUsageLines(c.Params("agentId"), now.Add(-containerUsageLine), now)
+	if err != nil {
+		return internalError(c, "DATABASE_ERROR", err)
 	}
-	out := make([]models.OtelServiceMetric, 0, len(byService))
-	for _, list := range byService {
-		if repr, ok := pickRepresentativeMetric(list); ok {
-			out = append(out, repr)
-		}
+	return h.withHostCapacity(c, c.Params("agentId"), fiber.Map{"containers": usage})
+}
+
+// GetServiceUsage returns the samples of one container's CPU and memory.
+// GET /agents/:agentId/services/:key/usage?range=6h
+func (h *AgentHandler) GetServiceUsage(c *fiber.Ctx) error {
+	length, err := time.ParseDuration(c.Query("range", "6h"))
+	if err != nil || length <= 0 || length > 24*time.Hour {
+		return agentBadRequest(c, "VALIDATION_ERROR", "range must be up to 24h")
 	}
-	return c.JSON(fiber.Map{"success": true, "data": out})
+	service, err := h.repo.GetServiceByKey(c.Params("agentId"), c.Params("key"))
+	if err != nil {
+		return internalError(c, "DATABASE_ERROR", err)
+	}
+	if service == nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"success": false,
+			"error":   fiber.Map{"code": "NOT_FOUND", "message": "service not found"},
+		})
+	}
+	usage, err := h.otelMetricRepo.ContainerUsage(service.AgentID, service.Name, time.Now().Add(-length))
+	if err != nil {
+		return internalError(c, "DATABASE_ERROR", err)
+	}
+	return h.withHostCapacity(c, service.AgentID, fiber.Map{"cpu": usage.CPU, "memory": usage.Memory})
+}
+
+// withHostCapacity adds what the usage is a share of. Both are 0 from a Collector that does not send them.
+func (h *AgentHandler) withHostCapacity(c *fiber.Ctx, agentID string, data fiber.Map) error {
+	cores, memory, err := h.repo.HostCapacity(agentID)
+	if err != nil {
+		return internalError(c, "DATABASE_ERROR", err)
+	}
+	data["cores"], data["memoryTotal"] = cores, memory
+	return c.JSON(fiber.Map{"success": true, "data": data})
 }
 
 // GetServiceLogFilter returns the per-service ingest log-level filter (empty = accept all).

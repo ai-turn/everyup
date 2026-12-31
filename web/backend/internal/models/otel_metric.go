@@ -93,17 +93,6 @@ type ObservedServiceMetricName struct {
 	OtelMetricName
 }
 
-// OtelServiceMetric is the latest value of one metric a service exports, used
-// to derive each service's representative metric for the project overview cards.
-type OtelServiceMetric struct {
-	ServiceID   string  `json:"serviceId,omitempty"`
-	ServiceName string  `json:"serviceName"`
-	MetricName  string  `json:"metricName"`
-	MetricType  string  `json:"metricType"`
-	Unit        string  `json:"unit,omitempty"`
-	Value       float64 `json:"value"`
-}
-
 // OtelMetricFilter scopes data point reads. AgentID+ServiceName is the
 // connected-agent path; ServiceID is the direct or legacy service path.
 type OtelMetricFilter struct {

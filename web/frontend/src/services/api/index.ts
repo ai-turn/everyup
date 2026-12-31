@@ -85,6 +85,9 @@ export type {
   AgentServiceSnapshot,
   AgentServiceFlat,
   AgentEvent,
+  ContainerServiceUsage,
+  ContainerUsageLine,
+  ContainerUsageList,
   ServiceHistoryPoint,
   ResponseHistory,
   ServiceUptimeDay,
@@ -113,7 +116,6 @@ export type {
   OtelMetricPoint,
   MetricQuery,
   MetricQueryResult,
-  OtelServiceMetric,
   TraceListQuery,
   TraceSummary,
 } from './telemetry';

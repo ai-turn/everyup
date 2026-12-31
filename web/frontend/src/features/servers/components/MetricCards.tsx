@@ -29,12 +29,12 @@ const wideOf = (count: number, index: number) =>
   count === 1 ? WIDE.alone : count === 2 ? WIDE.pair : count % 2 === 1 && index === count - 1 ? WIDE.leftover : WIDE.no;
 
 /**
- * 서버 개요의 지표 카드 줄(DESIGN.md §4.7): 라벨 → 값 → 보조 글 → 최근 6시간 추세선. 카드마다 그 카드의 값이 어떻게 움직였는지 보이는 선 하나뿐이고
+ * 서버 개요와 컨테이너 개요의 지표 카드 줄(DESIGN.md §4.7): 라벨 → 값 → 보조 글 → 최근 6시간 추세선. 카드마다 그 카드의 값이 어떻게 움직였는지 보이는 선 하나뿐이고
  * 축·눈금·툴팁·최대값은 없다. 네 줄을 subgrid로 나눠 써서 라벨이 두 줄인 카드가 있어도 값과 선의 높이가 같다.
  */
-export function MetricCards({ cards, error }: { cards: MetricCard[]; error?: { onRetry: () => void; retrying: boolean } }) {
+export function MetricCards({ cards, error, label: name = '주요 지표' }: { label?: string; cards: MetricCard[]; error?: { onRetry: () => void; retrying: boolean } }) {
   return (
-    <section aria-label="주요 지표" className="@container flex flex-col gap-label">
+    <section aria-label={name} className="@container flex flex-col gap-label">
       <div className={`grid grid-cols-1 gap-tile ${COLUMNS[cards.length]}`}>
         {cards.map(({ key, to, label, value, status, trend, peak, ...cell }, index) => {
           const wide = wideOf(cards.length, index);

@@ -14,7 +14,6 @@ import type {
   OtelMetricName,
   OtelMetricHealth,
   OtelMetricPoint,
-  OtelServiceMetric,
   ObservedServiceMetricName,
 } from './telemetry';
 
@@ -162,9 +161,6 @@ export const observedServicesApi = {
       method: 'PUT',
       body: JSON.stringify({ levels }),
     }),
-
-  getObservedServiceMetrics: () =>
-    request<OtelServiceMetric[]>('/observed-services/service-metrics'),
 
   getObservedServiceMetricCatalog: () =>
     request<ObservedServiceMetricName[]>('/observed-services/metric-catalog'),

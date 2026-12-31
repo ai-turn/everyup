@@ -1,9 +1,7 @@
 import type { StatusTone } from '../../components/common/statusTone';
 import type { AgentEvent, AgentIncident, AgentServiceFlat } from '../../services/api';
 import { dockerUptimeState } from '../../utils/operationalStatus';
-import { metricDisplayUnit, metricValueFormatter } from '../../components/charts/chartTheme';
 import { withUnit } from '../../utils/incidentFormat';
-import { metricTitle } from '../metrics/metricPresentation';
 
 // 컨테이너 값의 표기와 정렬. 서버 개요의 컨테이너 요약, 컨테이너 탭, 컨테이너 화면이 같은 표기를 쓴다.
 
@@ -99,20 +97,9 @@ export function containerLatency(container: Pick<AgentServiceFlat, 'lastLatency'
 export const NO_LATENCY = (container: Pick<AgentServiceFlat, 'checkType'>) =>
   container.checkType === 'docker' ? '컨테이너 상태만 확인하는 체크라 응답 시간이 없습니다' : '아직 측정된 응답 시간이 없습니다';
 export const NO_STATUS_CODE = '상태 코드는 HTTP 체크에만 있습니다';
-export const NO_METRIC = '이 컨테이너에서 수집된 메트릭이 없습니다';
 
 /** 상태 코드는 HTTP 체크에만 있다. TCP·Docker 체크는 0을 보내므로 값이 없는 것으로 쓴다. */
 export const containerStatusCode = (container: AgentServiceFlat) => container.lastStatus || undefined;
-
-/** 대표 메트릭 값: 차트와 같은 표시 단위(`metricDisplayUnit`)와 자릿수(`metricValueFormatter`)로 쓴다(`20건`, `512 MiB`, `39%`). OTel 주석 `{message}`를 그대로 내보이지 않는다. */
-export function formatMetricValue(v: number, unit = ''): string {
-  const display = metricDisplayUnit(unit, Math.abs(v));
-  const scaled = v * display.factor;
-  return withUnit(metricValueFormatter([scaled])(scaled), display.unit);
-}
-
-/** 메트릭 탭 카드 제목과 같은 표시 이름이다(사전에 없는 이름도 metricTitle이 읽을 수 있는 형태로 바꾼다). */
-export const metricLabel = (name: string) => metricTitle({ metricName: name });
 
 /** 상태별 개수(`장애 1 · 실행 중 2`). 총수는 서버 머리말이 말한다. */
 export function containerCounts(containers: AgentServiceFlat[]): string {

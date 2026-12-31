@@ -29,7 +29,7 @@ func TestCheckSupportedHost(t *testing.T) {
 	if report.ContextPropagation.State != StateDegraded || report.ContextPropagation.Reason != "not_enabled" {
 		t.Fatalf("ContextPropagation = %+v", report.ContextPropagation)
 	}
-	if !report.Host.BTF || report.Host.Lockdown != "none" {
+	if !report.Host.BTF || report.Host.Lockdown != "none" || report.Host.CPUCores != 2 || report.Host.MemoryTotal != 1<<20 {
 		t.Fatalf("Host = %+v", report.Host)
 	}
 }
@@ -94,8 +94,8 @@ func supportedHost(t *testing.T, kernel, lockdown string) string {
 	root := t.TempDir()
 	writeHostFile(t, root, "etc/os-release", "ID=ubuntu\nPRETTY_NAME=\"Ubuntu 24.04 LTS\"\n")
 	writeHostFile(t, root, "proc/sys/kernel/osrelease", kernel)
-	writeHostFile(t, root, "proc/stat", "cpu 1 2 3 4\n")
-	writeHostFile(t, root, "proc/meminfo", "MemTotal: 1 kB\n")
+	writeHostFile(t, root, "proc/stat", "cpu 1 2 3 4\ncpu0 1 1 1 1\ncpu1 1 1 1 1\n")
+	writeHostFile(t, root, "proc/meminfo", "MemTotal: 1024 kB\n")
 	writeHostFile(t, root, "sys/kernel/btf/vmlinux", "btf")
 	writeHostFile(t, root, "sys/kernel/security/lockdown", lockdown)
 	return root

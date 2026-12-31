@@ -11,6 +11,7 @@ import { AgentServiceRequestsTab } from '../api-requests/ServiceRequestsTab';
 import { AgentServiceTracesTab } from '../traces/components/ServiceTracesTab';
 import { AgentServiceMetricsTab } from '../metrics/ServiceMetricsTab';
 import { ContainerInfraTab } from './ContainerInfraTab';
+import { ContainerUsageCards } from './ContainerUsageCards';
 import { ContainerIncidentCard, RecentContainerLogs, type ContainerIncidents } from './ContainerOverview';
 import { agentSummary, useRecentRequests } from '../api-requests/recentRequestStatus';
 import { containerTone, outageCause } from './containerValues';
@@ -23,6 +24,7 @@ export interface ContainerTabsProps {
   service: AgentServiceFlat;
   /** 장애 띠 이름표가 가는 컨테이너 개요의 주소. Collector ID가 서버 ID와 같다고 가정하지 않는다. */
   serverId: string;
+  serverName: string;
   agentId: string;
   serviceKey: string;
   host?: InfrastructureResource;
@@ -35,13 +37,13 @@ export interface ContainerTabsProps {
 export type DetailTab = 'uptime' | 'logs' | 'requests' | 'traces' | 'metrics' | 'infra';
 
 const TABS: TabItem<DetailTab>[] = [
-  // 첫 탭은 컨테이너의 개요다(G안): 장애 카드 → 업타임(수치 + 90일 띠) → API 요청 → 응답 시간(HTTP·TCP 체크만) → 최근 로그 | 이벤트.
+  // 첫 탭은 컨테이너의 개요다(G안): 장애 카드 → 업타임(수치 + 90일 띠) → CPU·메모리 → API 요청 → 응답 시간(HTTP·TCP 체크만) → 최근 로그 | 이벤트.
   { key: 'uptime',   label: '개요' },
   { key: 'requests', label: 'API 요청' },
   { key: 'traces',   label: '트레이스' },
   { key: 'logs',     label: '로그' },
   { key: 'metrics',  label: '메트릭' },
-  { key: 'infra',    label: '호스트 인프라' },
+  { key: 'infra',    label: '인프라' },
 ];
 
 /**
@@ -67,12 +69,13 @@ function UptimeContent({ service, serverId, agentId, serviceKey, refreshKey, ran
   const down = service.seen && !service.healthy;
   const outages = (incidents ?? []).map((incident): TimelineIncident => ({ ...incident, source: 'docker', targetName: service.name,
     targetPath: containerPath(serverId, service.key), message: incident.active ? outageCause(service) : undefined }));
-  // 제목 없는 '지금 상태' 덩어리(장애 카드 + 업타임 수치·90일 띠, 사이 16px) → 40px(summary) → 제목 있는 구역들
+  // 제목 없는 '지금 상태' 덩어리(장애 카드 + 업타임 수치·90일 띠 + CPU·메모리, 사이 16px) → 40px(summary) → 제목 있는 구역들
   // (API 요청 → 응답 시간 → 최근 로그 | 이벤트, 사이 32px). 요청(증상)이 체크 응답 시간보다 먼저다(DESIGN.md §3.7·§4.7).
   return (
     <NowBlock now={[
       <ContainerIncidentCard key="incident" service={service} incidents={incidents} />,
       <AgentUptimeOverview key="uptime" agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} />,
+      <ContainerUsageCards key="usage" service={service} serverId={serverId} refreshKey={refreshKey} />,
     ]}>
       <div className="flex flex-col gap-section">
         <ContainerRequests service={service} recent={recent} onOpen={() => onOpenTab('requests')} />
@@ -113,7 +116,7 @@ function TabContent({ tab, onOpenTab, recent, ...props }: { tab: DetailTab; rece
   if (tab === 'requests') return <AgentServiceRequestsTab agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} traceId={traceId} runtime={service.runtime} incidents={incidents} />;
   if (tab === 'traces')   return <AgentServiceTracesTab agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} />;
   if (tab === 'metrics')  return <AgentServiceMetricsTab agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} />;
-  if (tab === 'infra')    return <ContainerInfraTab agentId={agentId} refreshKey={refreshKey} range={range} incidents={incidents} />;
+  if (tab === 'infra')    return <ContainerInfraTab service={service} serverName={props.serverName} refreshKey={refreshKey} range={range} incidents={incidents} />;
   return <UptimeContent {...props} incidents={history} recent={recent} onOpenTab={onOpenTab} />;
 }
 

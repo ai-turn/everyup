@@ -29,7 +29,9 @@ const FAILED: Record<NonNullable<ConfirmAction>, string> = {
 };
 
 /** 서버 인프라 탭의 리소스 상세 본문. 리소스는 서버마다 하나라 제목은 스크린리더에만 두고, 조작은 상태 줄 오른쪽에 둔다. */
-export function InfrastructurePanel({ resource, status, serverName, onDeleted, menuItems = [], onChanged, refreshToken = 0, incidents }: {
+export function InfrastructurePanel({ resource, status, serverName, onDeleted, menuItems = [], onChanged, refreshToken = 0, incidents, containersPath }: {
+  /** 이 서버에 Docker Collector도 있을 때의 컨테이너 탭 주소. */
+  containersPath?: string;
   incidents?: ChartIncident[];
   /** 서버 상세가 불러온 리소스. 패널은 따로 불러오지 않는다(갱신의 주체는 서버 상세 하나다). */
   resource: InfrastructureResource;
@@ -149,7 +151,7 @@ export function InfrastructurePanel({ resource, status, serverName, onDeleted, m
       >
 
       {/* 현재 값·위험 표시는 차트 머리에 있다. 같은 메트릭을 게이지 줄로 한 번 더 그리지 않는다. */}
-      <InfraTrends incidents={incidents}
+      <InfraTrends containersPath={containersPath} incidents={incidents}
         hostId={resource.id}
         charts={metrics?.charts}
         loading={metricsLoading}

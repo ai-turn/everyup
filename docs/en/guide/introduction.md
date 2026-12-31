@@ -24,7 +24,7 @@ The dashboard interface is Korean only, as in the screenshot above.
 Every monitored host is a **server**. A server's API requests, Logs, Metrics, and Infrastructure tabs show the
 targets you configure directly on that server together with the data its Docker Collector collects. The
 Uptime tab shows only the uptime monitors you add, and a server with a Docker Collector also has a
-**컨테이너** (Containers) tab. Container state and metrics are on that tab and on each container's
+**컨테이너** (Containers) tab. Container state and CPU and memory usage are on that tab and on each container's
 own page. Overview and alerts cover both paths per server.
 
 | Feature | What you can inspect | Required setup |

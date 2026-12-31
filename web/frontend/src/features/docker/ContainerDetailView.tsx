@@ -94,7 +94,7 @@ export function ContainerDetailView(props: ContainerDetailViewProps) {
         // 세부는 Docker Collector가 모으는 데이터 유형이다.
         connection={{ kind: 'docker', detail: collected(agent), action: { label: '설정 가이드', to: server } }}
         fieldsLabel="컨테이너 정보"
-        fields={[...(service.image && restarts > 0 && !down
+        fields={[...(service.endpoint ? [{ label: '체크 주소', value: <span className="wrap-anywhere font-mono">{service.endpoint}</span> }] : []), ...(service.image && restarts > 0 && !down
           ? [{ label: '재시작', value: <span className={restarts >= RESTART_ATTENTION ? 'text-attn-text' : ''}>{restarts.toLocaleString()}회</span> }] : []), { label: '로그 수집 레벨', value: <LogIngestLevels agentId={agentId} serviceKey={serviceKey} /> }]}
         // 주 조작은 제목 줄의 알림 규칙이다. 장애일 때만 오류 로그로 가는 조작을 더한다(이전에는 정상일 때 이유 없이 비활성이었다).
         actions={<>
@@ -113,6 +113,7 @@ export function ContainerDetailView(props: ContainerDetailViewProps) {
           service={service}
           host={props.host}
           serverId={serverId}
+          serverName={props.serverName}
           agentId={agentId}
           serviceKey={serviceKey}
           refreshKey={props.refreshKey}

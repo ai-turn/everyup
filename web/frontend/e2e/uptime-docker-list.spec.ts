@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { API_URL } from './fixtures/ports';
-import { dockerService, uptimeFixture } from './fixtures/uptime';
+import { deferred, dockerService, uptimeFixture } from './fixtures/uptime';
 
 test.use({ baseURL: API_URL });
 
@@ -61,4 +61,36 @@ test('Docker 90-day history failure reads as unknown, not zero outage days', asy
   await page.getByRole('button', { name: '다시 시도', exact: true }).click();
   // 실패가 한 번이라도 있는 날은 일부 실패로 센다(띠의 칸 색과 같은 기준).
   await expect(page.getByText(/일부 실패 1일$/)).toBeVisible();
+});
+
+test('container CPU and memory arrive after the list, and a failure or an older Docker Collector is told once', async ({ page }) => {
+  const state = await uptimeFixture(page);
+  state.services = [dockerService({ key: 'api', name: 'api', memoryLimit: 1024 ** 3 }), dockerService({ key: 'web', name: 'web' })];
+  const usage = 'GET /agents/docker-host/container-usage';
+  const line = (now: number) => ({ now, values: Array.from({ length: 24 }, () => now) });
+  state.responses.set(usage, { cores: 4, memoryTotal: 8 * 1024 ** 3, containers: [{ serviceName: 'api', cpu: line(1), memory: line(0.95 * 1024 ** 3) }] });
+  const gate = deferred(); state.holds.set(usage, gate.promise);
+  const table = page.getByRole('table', { name: '컨테이너 표' });
+  const api = table.getByRole('row').filter({ has: page.getByRole('link', { name: 'api', exact: true }) });
+  try {
+    // 값이 늦어도 목록은 먼저 보인다.
+    await page.goto('./servers/docker-host/containers');
+    await expect(api.getByText('정상', { exact: true })).toBeVisible();
+    await expect(api.getByText('한도 1 GB').filter({ visible: true })).toBeVisible();
+    await expect(api.getByText('25.0', { exact: true }).filter({ visible: true })).toHaveCount(0);
+  } finally { gate.resolve(); }
+  await expect(api.getByText('25.0', { exact: true }).filter({ visible: true })).toBeVisible();
+
+  // 갱신이 실패해도 앞에 받은 값은 남는다.
+  state.failures.set(usage, 500);
+  const refreshed = page.waitForResponse((response) => response.url().endsWith('/container-usage'));
+  await page.getByRole('button', { name: '새로고침', exact: true }).click();
+  await refreshed;
+  await expect(api.getByText('25.0', { exact: true }).filter({ visible: true })).toBeVisible();
+
+  // 코어 수도 값도 보내지 않는 옛 Docker Collector면 업데이트 안내가 한 번 보인다.
+  state.failures.clear();
+  state.responses.set(usage, { cores: 0, memoryTotal: 0, containers: [] });
+  await page.reload();
+  await expect(page.getByRole('tabpanel').getByText(/^Docker Collector를 업데이트하면 .*다시 설치/)).toHaveCount(1);
 });

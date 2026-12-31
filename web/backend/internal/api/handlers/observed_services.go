@@ -33,26 +33,6 @@ func NewObservedServiceHandler() *ObservedServiceHandler {
 	}
 }
 
-// GetServiceMetrics returns one representative recent metric per direct
-// Observed Service for the Metrics capability overview.
-func (h *ObservedServiceHandler) GetServiceMetrics(c *fiber.Ctx) error {
-	metrics, err := h.metricRepo.LatestValuesByObservedService(time.Now().Add(-15 * time.Minute))
-	if err != nil {
-		return internalError(c, ErrCodeDatabase, err)
-	}
-	byService := make(map[string][]models.OtelServiceMetric)
-	for _, metric := range metrics {
-		byService[metric.ServiceID] = append(byService[metric.ServiceID], metric)
-	}
-	out := make([]models.OtelServiceMetric, 0, len(byService))
-	for _, serviceMetrics := range byService {
-		if representative, ok := pickRepresentativeMetric(serviceMetrics); ok {
-			out = append(out, representative)
-		}
-	}
-	return c.JSON(fiber.Map{"success": true, "data": out})
-}
-
 func (h *ObservedServiceHandler) GetMetricCatalog(c *fiber.Ctx) error {
 	sources, err := h.metricRepo.ListMetricSources()
 	if err != nil {

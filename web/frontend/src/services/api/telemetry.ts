@@ -116,15 +116,6 @@ export interface TraceListQuery {
   limit?: number;
 }
 
-export interface OtelServiceMetric {
-  serviceId?: string;
-  serviceName: string;
-  metricName: string;
-  metricType: string;
-  unit?: string;
-  value: number;
-}
-
 // Shared API trace projections used by Agent-discovered and direct Observed
 // Services.
 export interface ApiRequestStatBucket {

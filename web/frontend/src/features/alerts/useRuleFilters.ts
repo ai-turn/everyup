@@ -2,7 +2,8 @@ import { useHeldRows } from '../../hooks/useHeldRows';
 import { useListSearch } from '../../hooks/useListSearch';
 import type { AlertRule, AlertSeverity } from '../../services/api';
 import { ruleAppliesTo, type AlertTarget } from './alertTarget';
-import type { SortDir, SortKey } from './components/AlertRulesList';
+import type { SortDir } from '../../components/common/ariaSort';
+import type { SortKey } from './components/AlertRulesList';
 import { compareRuleSeverity, compareRuleStatus, RULE_CATEGORIES, ruleCategory, ruleStatus, ruleUsesChannel, SEVERITY_ORDER, targetLabel, type RuleStatus, type TargetNames } from './ruleDisplay';
 
 const STATUSES: readonly RuleStatus[] = ['firing', 'quiet', 'off'];

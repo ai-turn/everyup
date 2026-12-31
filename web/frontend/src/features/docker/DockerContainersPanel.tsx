@@ -1,12 +1,12 @@
 import { AgentEventRows } from '../uptime/components/AgentFailureHistory';
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
 import { CELL_SECONDARY, ContainerName, EmptyState, FilterChips, List, ListMore, ListRow, ListViewToggle, LoadErrorBanner, NoValue, ResourceCardHeader, ResourceTable, Section, Tooltip, Truncate } from '../../components/common';
 import { ResolvedMark, StatusShape } from '../../components/common/StatusShape';
 import { useKeptState } from '../../hooks/useKeptState';
 import { useListView } from '../../hooks/useListView';
-import { api, type AgentEvent, type AgentIncident, type AgentServiceFlat, type OtelServiceMetric } from '../../services/api';
+import { api, type AgentEvent, type AgentIncident, type AgentServiceFlat } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
 import { formatDuration, formatIncidentTime } from '../../utils/incidentFormat';
 import { AgentCheckHistoryBar } from '../uptime/components/AgentCheckHistoryBar';
@@ -15,8 +15,11 @@ import { IncidentBanners } from '../servers/components/IncidentBanners';
 import { serverPath } from '../servers/serverPaths';
 import { runtimeLabel } from '../services/runtimeLabels';
 import type { TargetIssue } from '../servers/serverStatus';
-import { containerPath } from './dockerPaths';
-import { byContainerState, containerCounts, containerTone, containerLatency, containerStatusCode, deployEvent, formatMetricValue, metricLabel, NO_LATENCY, NO_STATUS_CODE } from './containerValues';
+import { containerPath, type ContainerSort } from './dockerPaths';
+import { useHeldQuery } from '../../hooks/useHeldQuery';
+import { ContainerUsageCell, type UsageOf } from './ContainerUsageCell';
+import { UPDATE_COLLECTOR } from './containerUsage';
+import { byContainerState, containerCounts, containerTone, containerLatency, containerStatusCode, deployEvent, NO_LATENCY, NO_STATUS_CODE } from './containerValues';
 import { Container } from 'lucide-react';
 import { ContainerRestarts, RESTART_LABEL } from './ContainerRestarts';
 import { containerStatusColumns } from './containerColumns';
@@ -35,10 +38,10 @@ const HISTORY_PREVIEW = 5;
 const HISTORY_LIMIT = 100;
 const DEPLOY_LIMIT = 500;
 
-const METRIC_FAILED = '확인 불가';
+const USAGE_LABEL: Record<ContainerSort, string> = { cpu: 'CPU', memory: '메모리' };
 
 /** 컨테이너 하나의 카드. 링크의 이름은 컨테이너 이름과 상태다(카드 전체 글자를 읽지 않고, 상태를 빼지도 않는다). */
-function ContainerCard({ serverId, service, metric, metricsFailed, returnTo }: { serverId: string; service: AgentServiceFlat; metric?: OtelServiceMetric; metricsFailed: boolean; returnTo: string }) {
+function ContainerCard({ serverId, service, usage, returnTo }: { serverId: string; service: AgentServiceFlat; usage: UsageOf; returnTo: string }) {
   const nameId = useId();
   const statusId = useId();
   const latency = containerLatency(service);
@@ -67,12 +70,12 @@ function ContainerCard({ serverId, service, metric, metricsFailed, returnTo }: {
           <dt className="type-caption text-text-faint">상태 코드</dt>
           <dd className="font-medium tabular-nums text-text">{statusCode ?? empty(NO_STATUS_CODE)}</dd>
         </div>
-        {(metric || metricsFailed) && (
-          <div className="min-w-0 space-y-intra">
-            <dt className="type-caption text-text-faint">{metric ? <Tooltip content={metric.metricName}><span className="block truncate">{metricLabel(metric.metricName)}</span></Tooltip> : '메트릭'}</dt>
-            <dd className="font-medium tabular-nums text-text">{metric ? formatMetricValue(metric.value, metric.unit) : <span className="text-text-faint">{METRIC_FAILED}</span>}</dd>
+        {(['cpu', 'memory'] as const).map((name) => (
+          <div key={name} className="min-w-0 space-y-intra">
+            <dt className="type-caption text-text-faint">{USAGE_LABEL[name]}</dt>
+            <dd className="font-medium tabular-nums text-text"><ContainerUsageCell name={name} service={service} usage={usage} card /></dd>
           </div>
-        )}
+        ))}
       </dl>
       {/* 응답 없는 까닭(lastError)은 탭 위 장애 배너 한 곳에만 쓴다. 카드에도 쓰면 머리말·배너·카드에서 같은 문장을 세 번 읽었다. */}
     </Link></Tooltip>
@@ -126,13 +129,13 @@ interface DockerContainersPanelProps {
   /** Docker Collector를 아직 설치하지 않았다. 컨테이너가 없는지 아직 모른다. */
   installing: boolean;
   onRetry: () => void;
-  /** 머리말의 새로고침과 30초 자동 갱신마다 오른다. 장애 이력·배포 이력·90일 기록·대표 메트릭도 함께 다시 불러온다. */
+  /** 머리말의 새로고침과 30초 자동 갱신마다 오른다. 장애 이력·배포 이력·90일 기록·CPU와 메모리도 함께 다시 불러온다. */
   refreshToken: number;
 }
 
 /**
  * 서버의 컨테이너 탭(ADR 0012). 옛 Docker 환경 개요의 본문이다: 진행 중 장애, 컨테이너 목록, 90일 체크 기록, 장애 이력과 배포 이력.
- * 장애 이력·배포 이력·대표 메트릭은 부가 정보라 각자 실패해도 목록은 그대로다. 실패는 그 구역에서 다시 시도한다.
+ * 장애 이력·배포 이력·CPU와 메모리는 부가 정보라 각자 실패해도 목록은 그대로다. 실패는 그 구역에서 다시 시도한다.
  */
 export function DockerContainersPanel({ serverId, agentId, containers, issues, failed, installing, onRetry, refreshToken }: DockerContainersPanelProps) {
   const { view, setView, returnTo } = useListView();
@@ -141,15 +144,28 @@ export function DockerContainersPanel({ serverId, agentId, containers, issues, f
   // 서버는 오래된 것부터 준다(차트의 순서). 목록은 새것부터다. 배포는 어느 이미지에서 바뀌었는지까지 적는다.
   const deploys = useSide<AgentEvent>(() => api.getAgentDeploys(agentId, { from: new Date(Date.now() - HISTORY_DAYS * 86_400_000).toISOString() })
     .then((rows) => (rows ?? []).map((event) => ({ ...event, message: deployEvent(event).detail })).reverse()), key);
-  const metrics = useSide<OtelServiceMetric>(() => view === 'card' ? api.getAgentServiceMetrics(agentId) : Promise.resolve([]), `${key}:${view}`);
-  const metricOf = Object.fromEntries((metrics.value ?? []).map((m) => [m.serviceName, m]));
-  const metricsFailed = metrics.value === null;
+  // 모든 컨테이너의 CPU와 메모리를 한 번에 받는다. 다시 받는 동안에는 이전 값을 둔다.
+  const loadUsage = useCallback(() => api.getContainerUsage(agentId), [agentId]);
+  const { data: usage, error: usageError } = useHeldQuery(loadUsage, agentId, '', refreshToken);
+  const usageOf: UsageOf = { list: usage, failed: Boolean(usageError) };
+  // 값을 보낸 컨테이너가 하나도 없고 서버의 크기도 모르면 이 값을 모으기 전의 Docker Collector다.
+  const outdated = Boolean(usage && !usage.cores && !usage.containers.some((row) => row.cpu || row.memory));
   const to = (key: string) => containerPath(serverId, key);
   const [search, setSearch] = useLiveSearchParams();
   const options = stateChipOptions(containers.map(containerTone));
   const showFilter = containers.length > 10 || search.has('status');
   const status = options.find(option => option.value === search.get('status'))?.value ?? null;
-  const sorted = containers.filter(container => !status || containerTone(container) === status).sort(byContainerState);
+  const requested = search.get('sort');
+  const sort: ContainerSort | null = requested === 'cpu' || requested === 'memory' ? requested : null;
+  const used = new Map(sort && usage?.containers.map((row) => [row.serviceName, row[sort]?.now ?? -1]));
+  const sorted = containers.filter(container => !status || containerTone(container) === status)
+    .sort((a, b) => (used.get(b.name) ?? -1) - (used.get(a.name) ?? -1) || byContainerState(a, b));
+  // 많이 쓰는 것부터 놓고, 다시 누르면 상태 순서(장애 먼저)로 돌아간다.
+  const sortBy = (name: ContainerSort) => ({ dir: sort === name ? 'desc' as const : null, onToggle: () => setSearch(previous => {
+    if (sort === name) previous.delete('sort');
+    else previous.set('sort', name);
+    return previous;
+  }, { replace: true, preventScrollReset: true }) });
   const shown = !failed && containers.length > 0;
 
   // 배너가 말하는 진행 중 장애는 이력에서 뺀다. 점검 중이거나 상태를 몰라 배너에 없는 것은 남는다.
@@ -168,6 +184,7 @@ export function DockerContainersPanel({ serverId, agentId, containers, issues, f
             else params.delete('status');
             return params;
           }, { replace: true, preventScrollReset: true })} /></div>}
+        {shown && outdated && <p className="mb-title type-body text-text-muted">{UPDATE_COLLECTOR}. Docker Collector 관리(⋮) 메뉴의 다시 설치를 누르면 명령이 나옵니다.</p>}
         {failed ? (
           <LoadErrorBanner inline title="컨테이너를 불러오지 못했습니다" onRetry={onRetry} />
         ) : containers.length === 0 ? (
@@ -176,24 +193,25 @@ export function DockerContainersPanel({ serverId, agentId, containers, issues, f
               action={{ to: serverPath(serverId), label: '설정 가이드 보기' }} />
         ) : sorted.length === 0 ? <p className="py-3 type-body text-text-muted">조건에 맞는 컨테이너가 없습니다</p> : view === 'grid' ? (
           <ResourceTable rows={sorted} rowKey={(row) => row.key} ariaLabel="컨테이너 표" columns={[
-            { key: 'name', label: '컨테이너', className: '@4xl:w-76', render: (row) => <div className="min-w-0">
+            { key: 'name', label: '컨테이너', render: (row) => <div className="min-w-0">
               <Tooltip content={row.name} overflow><Link to={to(row.key)} state={{ returnTo }} data-row-link className="block wrap-anywhere font-medium text-text"><ContainerName name={row.name} /></Link></Tooltip>
               {row.image && <Truncate as="p" text={row.image} className={`${CELL_SECONDARY} font-mono text-text-muted`} />}
-              {row.endpoint && <Truncate as="p" text={row.endpoint} className={`${CELL_SECONDARY} font-mono text-text-muted @4xl:hidden`} />}
-              <p className={`${CELL_SECONDARY} tabular-nums text-text-muted @2xl:hidden`}>
+              <p className={`${CELL_SECONDARY} tabular-nums text-text-muted @5xl:hidden`}>
                 상태 코드 {containerStatusCode(row) ?? <NoValue focusable={false} reason={NO_STATUS_CODE} />} · 응답 시간 {containerLatency(row) ?? <NoValue focusable={false} reason={NO_LATENCY(row)} />}
               </p>
+              <div className={`${CELL_SECONDARY} flex flex-wrap gap-x-1 tabular-nums text-text-muted @2xl:hidden`}>
+                CPU <ContainerUsageCell name="cpu" service={row} usage={usageOf} card /> · 메모리 <ContainerUsageCell name="memory" service={row} usage={usageOf} card />
+              </div>
             </div> },
             ...containerStatusColumns<AgentServiceFlat>(row => row, row => <DockerUptimeStatus service={row} />),
-            { key: 'code', label: '상태 코드', className: 'w-24', hideBelow: '@2xl', align: 'right', render: (row) => <span className="tabular-nums">{containerStatusCode(row) ?? <NoValue reason={NO_STATUS_CODE} />}</span> },
-            { key: 'latency', label: '응답 시간', className: 'w-28', hideBelow: '@2xl', align: 'right', render: (row) => <span className="tabular-nums">{containerLatency(row) ?? <NoValue reason={NO_LATENCY(row)} />}</span> },
-            { key: 'endpoint', label: '체크 주소', hideBelow: '@4xl', render: row => row.endpoint
-              ? <Truncate text={row.endpoint} className="block font-mono text-xs/5 text-text-muted" />
-              : <NoValue reason="Docker 상태 체크는 주소가 없습니다" /> },
+            { key: 'code', label: '상태 코드', className: 'w-24', hideBelow: '@5xl', align: 'right', render: (row) => <span className="tabular-nums">{containerStatusCode(row) ?? <NoValue reason={NO_STATUS_CODE} />}</span> },
+            { key: 'latency', label: '응답 시간', className: 'w-28', hideBelow: '@5xl', align: 'right', render: (row) => <span className="tabular-nums">{containerLatency(row) ?? <NoValue reason={NO_LATENCY(row)} />}</span> },
+            ...(['cpu', 'memory'] as const).map((name) => ({ key: name, label: USAGE_LABEL[name], className: name === 'cpu' ? 'w-24 @4xl:w-45' : 'w-28 @4xl:w-53', hideBelow: '@2xl' as const, align: 'right' as const, sort: sortBy(name),
+              render: (row: AgentServiceFlat) => <ContainerUsageCell name={name} service={row} usage={usageOf} /> })),
           ]} />
         ) : (
           <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-2 @6xl:grid-cols-3">
-            {sorted.map((service) => <ContainerCard key={service.key} serverId={serverId} service={service} metric={metricOf[service.name]} metricsFailed={metricsFailed} returnTo={returnTo} />)}
+            {sorted.map((service) => <ContainerCard key={service.key} serverId={serverId} service={service} usage={usageOf} returnTo={returnTo} />)}
           </div>
         )}
       </Section>

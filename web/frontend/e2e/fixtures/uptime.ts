@@ -83,6 +83,8 @@ export async function uptimeFixture(page: Page) {
     else if (['/observed-services', '/infrastructure-resources', '/logs/summary', '/observed-services/metric-catalog', '/observed-services/request-counts'].includes(path)) data = [];
     else if (path === '/agents/services/all') data = state.services;
     else if (/^\/agents\/[^/]+\/services\/[^/]+\/response-history$/.test(path)) data = { points: [] };
+    else if (/^\/agents\/[^/]+\/container-usage$/.test(path)) data = { cores: 4, memoryTotal: 8 * 1024 ** 3, containers: [] };
+    else if (/^\/agents\/[^/]+\/services\/[^/]+\/usage$/.test(path)) data = { cores: 4, memoryTotal: 8 * 1024 ** 3, cpu: [], memory: [] };
     else if (path === '/services') data = url.searchParams.get('include') === 'checks' ? state.monitors.map((item) => ({
       ...item, recentChecks: item.recentChecks ?? state.metrics.filter((metric) => metric.serviceId === item.id).slice(0, 10),
     })) : state.monitors;

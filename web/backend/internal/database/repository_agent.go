@@ -3,6 +3,7 @@ package database
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"slices"
@@ -365,6 +366,16 @@ func (r *AgentRepository) UpdateCapabilityReport(agentID string, report models.C
 	return nil
 }
 
+// HostCapacity is the cores and memory (bytes) of a Docker Collector's host, 0 when unknown.
+func (r *AgentRepository) HostCapacity(agentID string) (cores int, memory int64, err error) {
+	err = DB.QueryRow(`SELECT COALESCE(json_extract(capability_report, '$.host.cpuCores'), 0), COALESCE(json_extract(capability_report, '$.host.memoryTotal'), 0)
+		FROM agents WHERE id = ?`, agentID).Scan(&cores, &memory)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, 0, nil
+	}
+	return cores, memory, err
+}
+
 // UpsertServices stores one sync. A container that keeps restarting is marked down in services itself,
 // so the caller judges its alert rules on the same verdict (judgeRestarts).
 func (r *AgentRepository) UpsertServices(agentID string, observedAt time.Time, services []models.AgentService) error {
@@ -452,11 +463,15 @@ VALUES (?, ?, ?, ?, ?)`,
 	})
 }
 
-// AgentEventDeploy marks a service rollout on charts; written by recordDeploy.
-const AgentEventDeploy = "deploy"
+// AgentEventDeploy marks a service rollout on charts and AgentEventRestart a crash that Docker restarted;
+// written by recordDeploy.
+const (
+	AgentEventDeploy  = "deploy"
+	AgentEventRestart = "restart"
+)
 
-// recordDeploy compares a service snapshot with the stored row and logs a
-// deploy event when the container was rolled out again.
+// recordDeploy compares a service snapshot with the stored row and logs an event when the container
+// was rolled out again or restarted. Restarts within one sync leave one event, of the latest.
 // ponytail: a rollout that lands between two syncs where the service drops out
 // of the snapshot is seen as a new service and not marked.
 func recordDeploy(tx *sql.Tx, agentID string, cur models.AgentService) error {
@@ -471,8 +486,12 @@ func recordDeploy(tx *sql.Tx, agentID string, cur models.AgentService) error {
 	if err != nil {
 		return err
 	}
+	kind := AgentEventDeploy
 	if !isDeploy(prevImage, prevStarted.Time, prevRestarts, cur) {
-		return nil
+		if prevStarted.Time.IsZero() || cur.StartedAt.IsZero() || cur.RestartCount <= prevRestarts {
+			return nil
+		}
+		kind = AgentEventRestart
 	}
 	metadata, _ := json.Marshal(map[string]string{"image": cur.Image, "previousImage": prevImage})
 	// Local, like every other event: SQLite compares times as text, so mixed zones would sort hours apart.
@@ -480,7 +499,7 @@ func recordDeploy(tx *sql.Tx, agentID string, cur models.AgentService) error {
 	_, err = tx.Exec(`
 INSERT INTO agent_events(agent_id, time, type, service_name, target_key, message, metadata_json, created_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		agentID, at, AgentEventDeploy, cur.Name, cur.Key, cur.Image, string(metadata), time.Now())
+		agentID, at, kind, cur.Name, cur.Key, cur.Image, string(metadata), time.Now())
 	return err
 }
 
@@ -501,11 +520,16 @@ func isDeploy(prevImage string, prevStarted time.Time, prevRestarts int, cur mod
 
 // GetDeploys returns deploy events since from, oldest first; beyond 500 the
 // most recent ones are kept. An empty key covers every service of the agent.
-func (r *AgentRepository) GetDeploys(agentID, key string, from time.Time) ([]models.AgentEvent, error) {
+// restarts adds the crashes that Docker restarted.
+func (r *AgentRepository) GetDeploys(agentID, key string, from time.Time, restarts bool) ([]models.AgentEvent, error) {
 	query := `
 SELECT id, agent_id, time, type, service_name, target_key, message, metadata_json, created_at
-FROM agent_events WHERE agent_id = ? AND type = ? AND time >= ?`
-	args := []interface{}{agentID, AgentEventDeploy, from.Local()}
+FROM agent_events WHERE agent_id = ? AND type IN (?, ?) AND time >= ?`
+	also := AgentEventDeploy
+	if restarts {
+		also = AgentEventRestart
+	}
+	args := []interface{}{agentID, AgentEventDeploy, also, from.Local()}
 	if key != "" {
 		query += " AND target_key = ?"
 		args = append(args, key)

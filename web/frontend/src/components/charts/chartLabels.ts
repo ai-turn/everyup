@@ -8,8 +8,8 @@ export type LabelTone = 'crit' | 'attn' | 'strong' | 'muted';
 
 /** 가로선(기준선·알림 규칙선) 이름표. `y`는 데이터 값이다. */
 export interface LineLabel { id: string; y: number; text: string; tone: LabelTone }
-/** 시각에 붙는 이름표 — 띠(`x2`가 있으면 띠 안 위쪽), 세로선(선 꼭대기 가운데), 공백. 플롯 맨 위 줄에 놓인다. */
-export interface SpanLabel { id: string; x1: number; x2?: number; text: string; tone: LabelTone; band?: boolean; to?: string; hint?: string }
+/** 시각에 붙는 이름표 — 띠(`x2`가 있으면 띠 안 위쪽), 세로선(선 꼭대기 가운데), 공백. 플롯 맨 위 줄에 놓이고, `bottom`은 맨 아래 줄의 선 오른쪽이다(재시작). */
+export interface SpanLabel { id: string; x1: number; x2?: number; text: string; tone: LabelTone; band?: boolean; bottom?: boolean; to?: string; hint?: string }
 /**
  * 선 하나의 이름표(지난주, 수신·송신) — 선 끝(안 되면 시작)에 단다. `swatch`는 글자 앞에 그 선의 색·파선을 그린 견본이다:
  * 120px 작은 차트에서는 이름표가 다른 선 옆에 놓이기도 해서, 선 모양으로 짝을 맞춘다. 끝 값은 `text`에 붙인다(`수신 3.20`).
@@ -119,6 +119,13 @@ export function placeLabels(frame: Frame & { curves: Point[][]; areas?: Point[][
     const w = Math.min(textWidth(label.text), width);
     const a = px(frame, label.x1);
     const b = px(frame, label.x2 ?? label.x1);
+    if (label.bottom) {
+      const item = { left: a + PAD + w > width ? a - w - PAD : a + PAD, top: height - LABEL_H - PAD, width: w, label };
+      if (placed.some((other) => overlaps(item, other))) return [];
+      placed.push(item);
+      done.push(item);
+      return [item];
+    }
     // 플롯 안의 장애 띠 이름표는 띠 경계에 걸치지 않는다: 띠에 들어가면 안쪽 왼 끝, 띠가 더 좁으면 바깥 양쪽 중 덜 덮는 쪽이고 카드 바탕을 깐다.
     // 어림 폭(textWidth)은 실제보다 10%쯤 넓다. 띠에 들어가는지는 그만큼 줄여 본다. 플롯 위 줄(ChartSpanRow, height 0)은 띠와 겹치지 않아 아래 규칙 그대로다.
     const tight = Math.ceil(w * 0.9);

@@ -131,6 +131,8 @@ type HostCompatibility struct {
 	KernelVersion string `json:"kernelVersion,omitempty"`
 	BTF           bool   `json:"btf"`
 	Lockdown      string `json:"lockdown,omitempty"`
+	CPUCores      int    `json:"cpuCores,omitempty"`    // 0: unknown
+	MemoryTotal   uint64 `json:"memoryTotal,omitempty"` // bytes, 0: unknown
 }
 
 type CapabilityReport struct {

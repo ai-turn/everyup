@@ -92,7 +92,7 @@ func TestGetDeploys_KeepsTheMostRecent(t *testing.T) {
 	if err := repo.InsertEvents("a", events); err != nil {
 		t.Fatal(err)
 	}
-	got, err := repo.GetDeploys("a", "", start)
+	got, err := repo.GetDeploys("a", "", start, false)
 	if err != nil {
 		t.Fatal(err)
 	}

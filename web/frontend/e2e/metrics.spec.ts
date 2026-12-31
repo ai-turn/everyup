@@ -27,13 +27,13 @@ test('the server metrics tab shows every target, narrows to one in the address a
   await expect(board.getByRole('button', { name: '처리 중인 요청 상세 보기', exact: true })).toBeVisible();
   await expect(board.getByRole('table')).toHaveCount(0);
   await expect(board.getByRole('status').filter({ hasText: /^기준 초과 \d+개$/ })).toBeVisible();
-  // 메트릭이 12개 이하라 검색창이 없다.
-  await expect(page.getByRole('textbox', { name: '메트릭 이름 또는 설명 검색' })).toHaveCount(0);
 
   // 대상 하나로 좁히면 주소에 남고 기간은 그대로다.
   await pickMetricTarget(page, 'catalog-worker · 앱');
   await expect(page).toHaveURL(/\/servers\/server_mock_db_primary_01\/metrics\?range=24h&app=observed_mock_catalog$/);
   await expect(board.getByRole('heading', { level: 2, name: 'db/pgbouncer', exact: true })).toHaveCount(0);
+  // 메트릭이 12개 이하면 검색창이 없다.
+  await expect(page.getByRole('textbox', { name: '메트릭 이름 또는 설명 검색' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '24시간', exact: true })).toHaveAttribute('aria-pressed', 'true');
 
   // 상세 보기는 대화 상자다. Esc·닫기·뒤로 가기로 닫히고 뒤의 차트는 그대로다.

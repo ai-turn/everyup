@@ -29,6 +29,8 @@ type Host struct {
 	KernelVersion string `json:"kernelVersion,omitempty"`
 	BTF           bool   `json:"btf"`
 	Lockdown      string `json:"lockdown,omitempty"`
+	CPUCores      int    `json:"cpuCores,omitempty"`    // 0: could not be read
+	MemoryTotal   uint64 `json:"memoryTotal,omitempty"` // bytes
 }
 
 // Report is sent with every service snapshot so Web can explain which parts
@@ -74,6 +76,8 @@ func Check(in Inputs) Report {
 		KernelVersion: kernel,
 		BTF:           readable(in.HostRoot, "sys/kernel/btf/vmlinux"),
 		Lockdown:      lockdown,
+		CPUCores:      cpuCores(readFile(in.HostRoot, "proc/stat")),
+		MemoryTotal:   memoryTotal(readFile(in.HostRoot, "proc/meminfo")),
 	}
 	if host.OS == "" {
 		host.OS = osInfo.id
@@ -85,6 +89,26 @@ func Check(in Inputs) Report {
 	report.AutomaticTracing = automaticTracingStatus(in, host)
 	report.ContextPropagation = contextPropagationStatus(in, host, report.AutomaticTracing)
 	return report
+}
+
+// cpuCores counts the cpu0, cpu1, … lines: every core of the host, not the ones this container may use.
+func cpuCores(stat string) (cores int) {
+	for _, line := range strings.Split(stat, "\n") {
+		if len(line) > 3 && strings.HasPrefix(line, "cpu") && line[3] >= '0' && line[3] <= '9' {
+			cores++
+		}
+	}
+	return cores
+}
+
+func memoryTotal(meminfo string) uint64 {
+	for _, line := range strings.Split(meminfo, "\n") {
+		if fields := strings.Fields(line); len(fields) > 1 && fields[0] == "MemTotal:" {
+			kib, _ := strconv.ParseUint(fields[1], 10, 64)
+			return kib * 1024
+		}
+	}
+	return 0
 }
 
 func containerMonitoringStatus(in Inputs) Status {
