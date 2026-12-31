@@ -33,3 +33,26 @@ test('caller headers add to the JSON content type instead of replacing it', asyn
   await request('/servers', { headers: { 'X-Test': '1' } });
   expect(fetch.mock.calls[0][1]).toMatchObject({ headers: { 'Content-Type': 'application/json', 'X-Test': '1' } });
 });
+
+test('the same read asked twice at once is sent once, and again after its answer or a write', async () => {
+  const answers: (() => void)[] = [];
+  const fetch = vi.fn((_url: RequestInfo | URL, _init?: RequestInit) => new Promise<Response>(resolve => {
+    answers.push(() => resolve(new Response(JSON.stringify({ success: true, data: answers.length }))));
+  }));
+  vi.stubGlobal('fetch', fetch);
+  const both = [request('/servers'), request('/servers')];
+  expect(fetch).toHaveBeenCalledTimes(1);
+  answers[0]();
+  expect(await Promise.all(both)).toEqual([1, 1]);
+
+  const before = request('/servers');
+  const write = request('/servers/a', { method: 'DELETE' });
+  const during = request('/servers');
+  expect(fetch).toHaveBeenCalledTimes(4);
+  answers[2]();
+  await write;
+  const after = request('/servers');
+  expect(fetch).toHaveBeenCalledTimes(5);
+  answers.forEach(answer => answer());
+  await Promise.all([before, during, after]);
+});
