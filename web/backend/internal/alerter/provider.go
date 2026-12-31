@@ -243,7 +243,10 @@ type Notification struct {
 	ServiceID   string
 	ServiceName string
 	Message     string // the sentence, without the target's name; history and webhooks carry it as is
-	Time        time.Time
+	// Headline is what the title says about the target, when the title alone must tell what happens (a disk
+	// of the server and when it is full). Message does not repeat it.
+	Headline string
+	Time     time.Time
 
 	// App is the app a log, API request or metric alert is about, for its link: an app ID, or
 	// "agentID/serviceKey" for a container. Empty when it is not known.
@@ -263,7 +266,7 @@ type Notification struct {
 	// Resource alert fields
 	HostID    string
 	HostName  string
-	Metric    string // "cpu" | "memory" | "disk" | "http_status" | "response_time"
+	Metric    string // "cpu" | "memory" | "disk" | "disk_forecast" | "http_status" | "response_time"
 	Value     float64
 	Threshold float64
 	Severity  string // "critical" | "warning" | "info"
@@ -288,6 +291,14 @@ type Notification struct {
 	Repeat bool
 	// Note is stored in notification_history.note ("반복 2/6", "확인 알림"); empty for a first alert.
 	Note string
+}
+
+// record is the sentence for the screens, which show no title: history and the outage.
+func (n Notification) record() string {
+	if n.Headline == "" {
+		return n.Message
+	}
+	return n.Headline + ". " + n.Message
 }
 
 // Kinds of a send, stored in notification_history.kind. The outage timeline reads them.

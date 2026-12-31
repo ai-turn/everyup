@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"strings"
 	"time"
@@ -105,7 +106,10 @@ func buildWebhookPayload(n Notification) WebhookPayload {
 	}
 	if n.Metric != "" && n.AlertType != AlertTypeLog {
 		v, t := n.Value, n.Threshold
-		p.Value, p.Threshold = &v, &t
+		p.Threshold = &t
+		if !math.IsInf(v, 0) { // a disk that does not grow has no hours left to tell, and JSON no infinity
+			p.Value = &v
+		}
 	}
 	return p
 }

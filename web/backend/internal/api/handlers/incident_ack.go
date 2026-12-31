@@ -33,9 +33,11 @@ type incidentView struct {
 	TargetName string `json:"targetName"`
 	TargetID   string `json:"targetId"` // monitor ID; a breach's host (resource rule) or "-" (request rule)
 	TargetPath string `json:"targetPath"`
-	Message    string `json:"message,omitempty"`
-	Rule       string `json:"rule,omitempty"`   // breaches only: the rule that fired
-	Metric     string `json:"metric,omitempty"` // breaches only: what it watches
+	// Disk is the mount a disk_forecast breach is about ("" from a server that reports a single disk).
+	Disk    *string `json:"disk,omitempty"`
+	Message string  `json:"message,omitempty"`
+	Rule    string  `json:"rule,omitempty"`   // breaches only: the rule that fired
+	Metric  string  `json:"metric,omitempty"` // breaches only: what it watches
 	// Severity decides the page's status: an outage is critical, a breach has its rule's severity.
 	Severity   string                  `json:"severity"`
 	ServerID   string                  `json:"serverId,omitempty"` // the target's server, for the header's 서버 row
@@ -65,7 +67,10 @@ func (h *IncidentHandler) view(a *database.Acked) incidentView {
 			v.Severity = string(rule.Severity)
 			switch rule.Type {
 			case models.AlertRuleTypeResource:
-				v.TargetPath = "/infrastructure/" + url.PathEscape(a.TargetID)
+				if host, mount, disk := database.SplitDiskTarget(a.TargetID); disk {
+					v.TargetID, v.Disk = host, &mount
+				}
+				v.TargetPath = "/infrastructure/" + url.PathEscape(v.TargetID)
 			case models.AlertRuleTypeRequest:
 				serverKey = ruleTargetKey(rule)
 				v.TargetPath = alerter.AppPath(alerter.AlertTypeApiRequest, alerter.RuleApp(rule))

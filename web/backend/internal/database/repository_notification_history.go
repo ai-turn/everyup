@@ -474,8 +474,11 @@ func (r *NotificationHistoryRepository) ForTarget(serviceID string, from, to tim
 
 // ForBreach returns the sends about one rule breach between from and to, oldest first. Resource
 // alerts carry the host, so another host's alert from the same rule stays out; request alerts have none.
-func (r *NotificationHistoryRepository) ForBreach(ruleID, targetID string, from, to time.Time, limit int) ([]Delivery, error) {
-	return deliveries("h.rule_id = ? AND COALESCE(h.host_id, ?) = ?", from, to, limit, ruleID, targetID, targetID)
+// incidentID tells the disks of one host apart; rows from before it was stored have none.
+func (r *NotificationHistoryRepository) ForBreach(ruleID, targetID, incidentID string, from, to time.Time, limit int) ([]Delivery, error) {
+	hostID, _, _ := SplitDiskTarget(targetID)
+	return deliveries("h.rule_id = ? AND COALESCE(h.host_id, ?) = ? AND COALESCE(NULLIF(h.incident_id, ''), ?) = ?", from, to, limit,
+		ruleID, hostID, hostID, incidentID, incidentID)
 }
 
 // deliveries reads sends matching where, one of the two fixed conditions above, never input.

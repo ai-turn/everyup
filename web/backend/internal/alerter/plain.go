@@ -82,7 +82,11 @@ func plainTitle(n Notification) string {
 	case tag == "":
 		tag = "알림"
 	}
-	return fmt.Sprintf("[%s] %s", tag, name)
+	title := fmt.Sprintf("[%s] %s", tag, name)
+	if n.Headline != "" {
+		title += ": " + n.Headline
+	}
+	return title
 }
 
 // ── body ─────────────────────────────────────────────────────────────────
@@ -196,6 +200,8 @@ func criterion(rule models.AlertRule) string {
 		unit = "ms"
 	case models.AlertMetricCertDaysLeft:
 		unit = "일"
+	case models.AlertMetricDiskForecast:
+		return "가득 찰 때까지 " + strconv.FormatFloat(rule.Threshold, 'f', -1, 64) + "시간 " + operatorWord(rule.Operator)
 	case models.AlertMetricApiStatus:
 		label = "API 상태 코드 "
 	}
@@ -234,6 +240,35 @@ func usageSentence(metric models.AlertMetric, value float64, recovered bool) str
 		return fmt.Sprintf("%s 사용률이 정상으로 돌아왔습니다(%.1f%%)", metricLabels[metric], value)
 	}
 	return fmt.Sprintf("%s 사용률이 %.1f%%입니다", metricLabels[metric], value)
+}
+
+// forecastWording is about a disk that is filling up. The mount is empty when the server reports one disk.
+func forecastWording(f DiskForecast, recovered bool) (headline, sentence string) {
+	disk := strings.TrimSpace(f.Mount + " 디스크")
+	if recovered {
+		return disk + "가 곧 가득 찰 상태에서 벗어났습니다", fmt.Sprintf("현재 사용률은 %.1f%%입니다", f.Percent)
+	}
+	return fmt.Sprintf("%s가 %s 가득 찹니다", disk, hoursAhead(f.HoursLeft)),
+		fmt.Sprintf("현재 사용률은 %.1f%%이고, 시간당 %s씩 늘고 있습니다", f.Percent, formatBytes(f.BytesPerHour))
+}
+
+// hoursAhead reads as the disk card does (web/frontend utils/systemTransform.ts).
+func hoursAhead(hours float64) string {
+	switch {
+	case hours < 1:
+		return "1시간 안에"
+	case hours < 48:
+		return fmt.Sprintf("약 %.0f시간 뒤", hours)
+	}
+	return fmt.Sprintf("약 %.0f일 뒤", hours/24)
+}
+
+func formatBytes(v float64) string {
+	const mb, gb = 1 << 20, 1 << 30
+	if v < gb {
+		return fmt.Sprintf("%.0fMB", max(1, v/mb))
+	}
+	return fmt.Sprintf("%.1fGB", v/gb)
 }
 
 func noReportSentence(minutes int, source string, recovered bool) string {

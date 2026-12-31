@@ -54,6 +54,8 @@ func TestChannels_SayTheSame(t *testing.T) {
 	}
 	errorRate := rule("request", "error_rate", "gt", 5, 5)
 	memory := rule("resource", "memory", "gt", 85, 3)
+	diskHeadline, diskMessage := forecastWording(DiskForecast{Mount: "/data", Percent: 86.2, HoursLeft: 5.2, BytesPerHour: 2.4 * testGB}, false)
+	diskBack, diskBackMessage := forecastWording(DiskForecast{Mount: "/data", Percent: 40}, true)
 	long := strings.Repeat("가<나&", 1250) // 5,000 characters
 
 	for _, tc := range []struct {
@@ -90,6 +92,14 @@ func TestChannels_SayTheSame(t *testing.T) {
 		{"memory recovery", Notification{AlertType: AlertTypeResource, HostID: "h1", HostName: "docker-host", Severity: "info", Recovered: true,
 			Message: usageSentence("memory", 72, true), Criterion: memory, AckID: "b-8", StartedAt: at.Add(-26 * time.Hour)},
 			"✅", green, "[복구] docker-host", "메모리 사용률이 정상으로 돌아왔습니다(72.0%)", "3분 동안 85% 초과\n지속 시간: 1일 2시간", "https://up.example.com/incidents/b-8", ""},
+		{"disk filling up", Notification{AlertType: AlertTypeResource, HostID: "h1", HostName: "docker-host", Severity: "warning", Headline: diskHeadline, Message: diskMessage,
+			Criterion: rule("resource", "disk_forecast", "lte", 24, 1), AckID: "b-9"},
+			"🟡", yellow, "[경고] docker-host: /data 디스크가 약 5시간 뒤 가득 찹니다", "현재 사용률은 86.2%이고, 시간당 2.4GB씩 늘고 있습니다", "가득 찰 때까지 24시간 이하",
+			"https://up.example.com/incidents/b-9", "https://up.example.com/incidents/b-9?ack=1"},
+		{"disk filling up recovery", Notification{AlertType: AlertTypeResource, HostID: "h1", HostName: "docker-host", Severity: "info", Recovered: true, Headline: diskBack, Message: diskBackMessage,
+			Criterion: rule("resource", "disk_forecast", "lte", 24, 1), AckID: "b-9", StartedAt: at.Add(-12 * time.Minute)},
+			"✅", green, "[복구] docker-host: /data 디스크가 곧 가득 찰 상태에서 벗어났습니다", "현재 사용률은 40.0%입니다", "가득 찰 때까지 24시간 이하\n지속 시간: 12분",
+			"https://up.example.com/incidents/b-9", ""},
 		{"no report", Notification{AlertType: AlertTypeResource, HostID: "h1", HostName: "docker-host", Severity: "critical",
 			Message: noReportSentence(5, "Docker Collector", false), Criterion: rule("resource", "no_report", "gte", 1, 5)},
 			"🔴", red, "[심각] docker-host", "5분째 데이터가 수신되지 않습니다(Docker Collector)", "", "https://up.example.com/infrastructure/h1", ""},

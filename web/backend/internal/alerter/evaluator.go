@@ -48,6 +48,7 @@ type RuleEvaluator struct {
 	wasAlerting    map[string]bool        // ruleKey → whether an alert was fired (for recovery)
 	held           map[string]bool        // ruleKey → silenced by maintenance and not judged afresh since (silence.go)
 	silentBreaches map[string]breachTimer // ruleKey → how long it has lasted inside the window, for the breach record
+	forecastSlot   map[string]int64       // host → the interval its disks were last judged in (disk_forecast.go)
 
 	dispatch func(Notification, []string) // test seam; defaults to manager.DispatchToChannels
 }
@@ -64,6 +65,7 @@ func NewRuleEvaluator(manager *Manager, collectInterval int) *RuleEvaluator {
 		wasAlerting:    make(map[string]bool),
 		held:           make(map[string]bool),
 		silentBreaches: make(map[string]breachTimer),
+		forecastSlot:   make(map[string]int64),
 		dispatch:       manager.DispatchToChannels,
 	}
 
@@ -93,7 +95,8 @@ func (e *RuleEvaluator) Run(ctx context.Context) {
 }
 
 // closeOrphans closes the open outage, without a message, of a rule that was turned off, deleted or
-// moved, or of a server that was deleted, disconnected or is not measured. ReportEvaluator does the same for its rules.
+// moved, or of a server that was deleted, disconnected or is not measured,
+// or of a disk that was unmounted. ReportEvaluator does the same for its rules.
 func (e *RuleEvaluator) closeOrphans(now time.Time) {
 	// Collect the keys before reading the rules: a rule added in between is then not taken for a missing one.
 	e.mu.Lock()
@@ -111,7 +114,8 @@ func (e *RuleEvaluator) closeOrphans(now time.Time) {
 	e.mu.Unlock()
 
 	for _, key := range keys {
-		ruleID, hostID, _ := strings.Cut(key, ":")
+		ruleID, target, _ := strings.Cut(key, ":")
+		hostID, mount, disk := database.SplitDiskTarget(target)
 		rule, err := e.repo.GetByID(ruleID)
 		if err != nil {
 			log.Printf("[Evaluator] Failed to read rule %s: %v", ruleID, err)
@@ -122,7 +126,15 @@ func (e *RuleEvaluator) closeOrphans(now time.Time) {
 			log.Printf("[Evaluator] Failed to read host %s: %v", hostID, err)
 			continue
 		}
-		if active && hostID != e.unmeasured && rule != nil && rule.IsEnabled && judgesUsage(*rule) && (rule.AgentID == nil || *rule.AgentID == hostID) {
+		if disk && active {
+			gone, err := database.DiskGone(hostID, mount)
+			if err != nil {
+				log.Printf("[Evaluator] Failed to read disk %s of %s: %v", mount, hostID, err)
+				continue
+			}
+			active = !gone
+		}
+		if active && hostID != e.unmeasured && rule != nil && rule.IsEnabled && judgesUsage(*rule) && disk == (rule.Metric == models.AlertMetricDiskForecast) && (rule.AgentID == nil || *rule.AgentID == hostID) {
 			continue
 		}
 		e.mu.Lock()
@@ -132,14 +144,14 @@ func (e *RuleEvaluator) closeOrphans(now time.Time) {
 		delete(e.held, key)
 		delete(e.silentBreaches, key)
 		e.mu.Unlock()
-		recordSilentBreach(ruleID, hostID, "", "", false, now)
+		recordSilentBreach(ruleID, target, "", "", false, now)
 		if rule != nil { // a deleted rule took its state row along
-			e.SaveState(ruleID, hostID)
+			e.SaveState(ruleID, target)
 		}
 	}
 }
 
-// judgesUsage tells this evaluator's rules (CPU, memory, disk) from those of the others, which share
+// judgesUsage tells this evaluator's rules (CPU, memory, disk and its forecast) from those of the others, which share
 // the state table.
 func judgesUsage(rule models.AlertRule) bool {
 	return rule.Type == models.AlertRuleTypeResource && rule.Metric != models.AlertMetricNoReport
@@ -172,9 +184,15 @@ func (e *RuleEvaluator) evaluateRules(rules []models.AlertRule, hostID, hostName
 		hostName = name
 	}
 	silent := silencedAt(hostID, time.Now())
+	var forecasts []models.AlertRule
 	for _, rule := range rules {
+		if rule.Metric == models.AlertMetricDiskForecast {
+			forecasts = append(forecasts, rule)
+			continue
+		}
 		e.evaluateRule(rule, hostID, hostName, metric, silent, maxGap)
 	}
+	e.evaluateForecasts(forecasts, hostID, hostName, metric, silent)
 }
 
 // evaluateRule evaluates a single rule against the metric.

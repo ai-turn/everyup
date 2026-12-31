@@ -1,9 +1,11 @@
 package handlers
 
 import (
+	"log"
 	"strconv"
 	"time"
 
+	"github.com/aiturn/everyup/internal/alerter"
 	"github.com/aiturn/everyup/internal/collector"
 	"github.com/aiturn/everyup/internal/database"
 	"github.com/aiturn/everyup/internal/models"
@@ -114,7 +116,38 @@ func (h *SystemHandler) GetMetricsHistory(c *fiber.Ctx) error {
 	if err != nil {
 		return internalError(c, "HISTORY_FETCH_FAILED", err)
 	}
+	// Extras of the disk chart: an error in them must not take the charts away.
+	forecasts, err := alerter.SoonFullDisks(hostID, time.Now())
+	if err != nil {
+		log.Printf("[System] disk forecast of %s: %v", hostID, err)
+	} else if len(forecasts) > 0 {
+		data["diskForecasts"] = forecasts
+	}
+	// ?disk= is the disk an alert is about. The points have the fullest one, which may be another.
+	if mount, asked := c.Queries()["disk"]; asked {
+		usage, err := h.diskUsage(hostID, mount, data["range"].(string))
+		if err != nil {
+			return internalError(c, "HISTORY_FETCH_FAILED", err)
+		}
+		data["disk"] = usage
+	}
 	return c.JSON(fiber.Map{"success": true, "data": data})
+}
+
+func (h *SystemHandler) diskUsage(hostID, mount, rangeStr string) (fiber.Map, error) {
+	length, err := time.ParseDuration(rangeStr)
+	if err != nil {
+		return nil, err
+	}
+	history, err := h.metricRepo.DiskHistory(hostID, time.Now().Add(-length))
+	if err != nil {
+		return nil, err
+	}
+	points := []fiber.Map{}
+	for _, d := range history[mount] {
+		points = append(points, fiber.Map{"timestamp": d.At.UTC(), "usage": d.Percent()})
+	}
+	return fiber.Map{"mount": mount, "points": points}, nil
 }
 
 // GetProcesses returns the top N processes.
