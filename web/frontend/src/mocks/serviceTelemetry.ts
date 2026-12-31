@@ -211,7 +211,7 @@ export function createServiceTelemetry(
     const route = profile.routes[Math.floor(hash(slot, seed + 2) ** 1.4 * profile.routes.length)], createdAt = new Date(t).toISOString();
     const luck = hash(slot, seed + 3), jitter = hash(slot, seed + 4);
     n += 1;
-    if (outage && luck < 0.7) fail(baseId * 1000 + n, `${serviceId}-request-${1000 + n}`, route, 8000 + n % 900, 503, timeoutError, createdAt);
+    if (outage) fail(baseId * 1000 + n, `${serviceId}-request-${1000 + n}`, route, 8000 + n % 900, 503, timeoutError, createdAt);
     else if (failEvery && luck < 1 / failEvery) fail(baseId * 1000 + n, `${serviceId}-request-${1000 + n}`, route, 8000 + n % 900, 500, unavailableError, createdAt);
     else succeed(n, route, luck > (routeMethod(route) === 'POST' ? 0.93 : 0.96),
       Math.max(1, Math.round(profile.latency * (0.85 + 0.4 * jitter + (jitter > 0.97 ? 1.2 : 0)) * (outage ? 3 : 1 + 0.25 * busy))), createdAt);
