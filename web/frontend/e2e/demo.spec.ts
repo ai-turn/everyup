@@ -40,7 +40,7 @@ test.describe('live demo', () => {
     await timeoutLog.getByRole('button', { name: '트레이스', exact: true }).click();
 
     await expect(page.getByRole('dialog', { name: '트레이스 상세' })).toBeVisible();
-    await page.getByRole('dialog', { name: '트레이스 상세' }).getByRole('button', { name: /^API 요청 \d+건 보기$/ }).click();
+    await page.getByRole('dialog', { name: '트레이스 상세' }).getByRole('button', { name: 'API 요청 목록에서 보기' }).click();
 
     await expect(page).toHaveURL(/\/servers\/agent_demo_01\/containers\/shop%3Aapi\?tab=requests&traceId=/);
     // The endpoint table lists the same paths, so match the request rows (their buttons open the trace).

@@ -1,19 +1,22 @@
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Button, CopyButton, ExpandToggle, ICON_ACTION_SM, IconButton, LoadErrorBanner, ContainerName, Tooltip, Truncate, parseTimeRange, type GlobalTimeRange } from '../../../components/common';
+import { Button, CELL_SECONDARY, COPY_ACTION_SUBTLE, CopyButton, ExpandToggle, ICON_ACTION_SM, IconButton, LoadErrorBanner, ContainerName, Tooltip, Truncate, parseTimeRange, useVisibleColumnCount, type GlobalTimeRange } from '../../../components/common';
 import { copyOrWarn as copy } from '../../../hooks/useClipboardCopy';
 import { useOverlay, SCRIM_PANEL, backdropDismiss } from '../../../hooks/useOverlay';
 import { getErrorMessage } from '../../../utils/errors';
-import { api, TraceDetail, TraceSpan, TraceSpanEvent, LogEntry, ApiRequest } from '../../../services/api';
+import { api, TraceDetail, TraceSpan, TraceSpanEvent, LogEntry } from '../../../services/api';
 import { LEVEL_BASE, LEVEL_TEXT } from '../../logs/logLevelStyle';
 import { rangeIncluding } from '../../incidents/incidentRange';
 import { ALL_REQUESTS_HASH, statusClass } from '../../api-requests/useRequestQuery';
-import { SPAN_KIND_TEXT, spanBarColor } from '../spanKind';
+import { SPAN_KIND_TEXT } from '../spanKind';
+import { failureCause, failureOrigins, shareLabel, slowestSpan, spanLabel, spanTree, traceBounds, traceHead, type TraceHead } from '../traceModel';
 import { appPath } from '../../servers/serverPaths';
-import { formatClock, formatMs } from '../../../utils/incidentFormat';
+import { formatClock, formatDateTime, formatMs } from '../../../utils/incidentFormat';
+import { tableRowLinkHandlers } from '../../../utils/tableRowLink';
+import { withWordBreaks } from '../../../utils/wordBreaks';
 import { containerPath } from '../../docker/dockerPaths';
-import { Globe, LoaderCircle, Lock, ScrollText, ShieldCheck, X } from 'lucide-react';
+import { CircleAlert, Globe, LoaderCircle, Lock, ScrollText, ShieldCheck, X } from 'lucide-react';
 
 interface TracePanelProps {
   traceId: string;
@@ -39,13 +42,6 @@ function traceTargetPath(target: TraceTarget, tab: 'logs' | 'requests', traceId:
   return `${appPath(serverId, target.observedServiceId, tab)}&${query}`;
 }
 
-// span 상태는 글자색만: 오류만 빨강, 나머지는 muted. 틴트 배지는 눌린 상자(surface-sunken) 안에 두지 않고,
-// OK를 정상 초록으로 칠하면 span 하나의 결과가 대상의 상태처럼 읽혔다(DESIGN §5.3).
-const spanStatusText = (code: string | undefined) => (code === 'ERROR' ? 'text-crit-text' : 'text-text-muted');
-
-/** 이름 없는 span. 화면에는 값 없음 표기(`-`, §2.8)를 쓰고, 복사 문자열은 기계가 읽는 `(unnamed)`를 둔다. */
-const spanTitle = (name: string | undefined) => name || '-';
-
 type CopyFn = (text: string) => Promise<boolean>;
 
 function copyButton(onCopy: () => Promise<boolean>, label: string, className = '') {
@@ -67,18 +63,6 @@ function formatSpanCopy(span: TraceSpan): string {
     `duration=${formatMs(span.durationMs)}`,
     `traceId=${span.traceId}`,
     `spanId=${span.spanId}`,
-  ].filter(Boolean).join(' ');
-}
-
-function formatApiRequestCopy(req: ApiRequest): string {
-  return [
-    `method=${req.method}`,
-    `path=${req.path}`,
-    `status=${req.statusCode}`,
-    `duration=${formatMs(req.durationMs)}`,
-    req.serviceName ? `service=${req.serviceName}` : null,
-    req.traceId ? `traceId=${req.traceId}` : null,
-    req.spanId ? `spanId=${req.spanId}` : null,
   ].filter(Boolean).join(' ');
 }
 
@@ -279,6 +263,8 @@ export function TracePanel({ traceId, target, range, onClose }: TracePanelProps)
   const capturedBodies = extractCapturedBodies(spans);
   const redactedBodyCount = countRedactedBodies(spans);
   const capturedHeaders = extractCapturedHeaders(spans);
+  const head: TraceHead = data ? traceHead(data) : {};
+  const container = target.kind === 'agent';
   const isEmpty = !loading && !error && spans.length === 0 && logs.length === 0 && apiRequests.length === 0;
 
   return (
@@ -297,15 +283,23 @@ export function TracePanel({ traceId, target, range, onClose }: TracePanelProps)
         onClick={(e) => e.stopPropagation()}
         className="fixed inset-y-0 right-0 w-full sm:w-[560px] lg:w-[720px] 2xl:w-[min(960px,50vw)] surface-float sm:rounded-l-card flex flex-col animate-slide-in-right"
       >
-        <div className="flex-none flex items-center gap-3 px-5 h-16 border-b border-border">
-          <h3 className="type-section-title text-text shrink-0">트레이스</h3>
-          <Truncate text={traceId} className="flex-1 font-mono text-xs text-text-faint" />
-          <CopyButton
-            onCopy={() => copy(traceId)}
-            className={ICON_ACTION_SM}
-            title="트레이스 ID 복사"
-          />
-          <IconButton icon={X} label="트레이스 상세 닫기" tone="quiet" size="sm" onClick={onClose} />
+        {/* 불러오는 동안에도 두 줄의 높이를 지킨다. 긴 경로는 줄을 바꾸지 않고 자른다. */}
+        <div className="flex-none space-y-intra border-b border-border py-3 ps-5 pe-3">
+          <div className="flex items-center gap-2">
+            <h3 className="min-w-0 flex-1 type-section-title text-text">
+              {head.title ? <Truncate text={head.title} className="font-mono" /> : '트레이스'}
+            </h3>
+            <CopyButton onCopy={() => copy(traceId)} className={COPY_ACTION_SUBTLE} title="트레이스 ID 복사" hint={traceId}>
+              <span className="max-sm:hidden">트레이스 ID 복사</span>
+            </CopyButton>
+            <IconButton icon={X} label="트레이스 상세 닫기" tone="quiet" size="sm" onClick={onClose} />
+          </div>
+          <div className="flex min-h-4 items-center gap-x-3 pe-2 type-caption tabular-nums text-text-muted">
+            {head.request && <span className={`shrink-0 font-medium ${statusClass(head.request.statusCode)}`}><span className="sr-only">상태 코드 </span>{head.request.statusCode}</span>}
+            {head.durationMs !== undefined && <span className="shrink-0 text-text">{formatMs(head.durationMs)}</span>}
+            {head.serviceName && <Truncate text={head.serviceName} />}
+            {head.startedAt !== undefined && <span className="shrink-0">{formatDateTime(head.startedAt)}</span>}
+          </div>
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 space-y-item">
@@ -326,41 +320,21 @@ export function TracePanel({ traceId, target, range, onClose }: TracePanelProps)
             </div>
           )}
 
-          {!loading && !error && (logs.length > 0 || apiRequests.length > 0) && (
-            // 버튼 이름이 동작을 말한다(`로그 3건 보기`). 앞의 `탭에서 보기:` 라벨과 명사 버튼(`로그 (3)`)은 무엇이 일어나는지 말하지 않았다.
-            <div className="-ms-2.5 flex flex-wrap items-center gap-2">
-              {logs.length > 0 && (
-                <Button variant="ghost" size="sm" onClick={() => jumpTo('logs')}>
-                  <ScrollText />
-                  {`로그 ${logs.length}건 보기`}
-                </Button>
-              )}
+          {!loading && !error && (
+            <>
+              <LeadSection spans={spans} head={head} />
+              {spans.length > 0 && <SpanTable spans={spans} container={container} onCopy={copy} />}
+              {logs.length > 0 && <LogList logs={logs} onOpenAll={() => jumpTo('logs')} onCopy={copy} />}
+              {capturedHeaders.length > 0 && <CapturedHeadersList items={capturedHeaders} container={container} onCopy={copy} />}
+              {capturedBodies.length > 0 && <CapturedBodyList items={capturedBodies} container={container} onCopy={copy} />}
+              {capturedBodies.length === 0 && redactedBodyCount > 0 && <RestrictedBodyNotice count={redactedBodyCount} />}
               {apiRequests.length > 0 && (
-                <Button variant="ghost" size="sm" onClick={() => jumpTo('requests')}>
+                <Button variant="ghost" size="sm" className="-ms-2.5" onClick={() => jumpTo('requests')}>
                   <Globe />
-                  {`API 요청 ${apiRequests.length}건 보기`}
+                  API 요청 목록에서 보기
                 </Button>
               )}
-            </div>
-          )}
-
-          {!loading && !error && spans.length > 0 && (
-            <SpanList spans={spans} container={target.kind === 'agent'} onCopy={copy} />
-          )}
-          {!loading && !error && capturedHeaders.length > 0 && (
-            <CapturedHeadersList items={capturedHeaders} container={target.kind === 'agent'} onCopy={copy} />
-          )}
-          {!loading && !error && capturedBodies.length > 0 && (
-            <CapturedBodyList items={capturedBodies} container={target.kind === 'agent'} onCopy={copy} />
-          )}
-          {!loading && !error && capturedBodies.length === 0 && redactedBodyCount > 0 && (
-            <RestrictedBodyNotice count={redactedBodyCount} />
-          )}
-          {!loading && !error && apiRequests.length > 0 && (
-            <ApiRequestList items={apiRequests} onCopy={copy} />
-          )}
-          {!loading && !error && logs.length > 0 && (
-            <LogList logs={logs} onCopy={copy} />
+            </>
           )}
         </div>
       </div>
@@ -369,48 +343,75 @@ export function TracePanel({ traceId, target, range, onClose }: TracePanelProps)
 }
 
 // 패널 안의 절. 머리 → 내용 8px(label)은 절이 갖는다(DESIGN.md §3.7 부모가 간격을 정한다).
-function PanelSection({ title, count, children }: { title: string; count: number; children: ReactNode }) {
+function PanelSection({ title, count, action, children }: { title: string; count?: number; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="space-y-label">
-      <PanelSectionHeader title={title} count={count} />
+      <div className="flex items-center gap-2">
+        <h4 className="type-card-title text-text-muted">{title}</h4>
+        {count !== undefined && (
+          <span className="type-label-sm tabular-nums text-text bg-border px-2 py-0.5 rounded-full">
+            {count}
+          </span>
+        )}
+        {action && <div className="-my-1.5 -me-3 ml-auto">{action}</div>}
+      </div>
       {children}
     </section>
   );
 }
 
-function PanelSectionHeader({ title, count }: { title: string; count: number }) {
+/** 첫 구역: 실패가 시작된 곳과 원인, 실패가 없으면 가장 오래 걸린 곳. 머리 다음에 바로 볼 하나만 보인다. */
+function LeadSection({ spans, head }: { spans: TraceSpan[]; head: TraceHead }) {
+  const { total } = traceBounds(spans);
+  const [origin, ...others] = failureOrigins(spans);
+  const cause = failureCause(origin, head.request);
+  if (origin) {
+    // 뿌리에서만 실패했으면 이름이 머리의 제목과 같으므로 어느 서비스인지를 말한다.
+    const name = (origin === head.root && origin.serviceName) || spanLabel(origin);
+    return (
+      <PanelSection title="실패한 곳">
+        <div className="flex items-start gap-2">
+          <CircleAlert className="mt-1 text-crit-text" />
+          <div className="min-w-0 flex-1 space-y-intra">
+            <LeadLine name={name} tone="text-crit-text" note={others.length > 0 ? `외 ${others.length}곳` : undefined}
+              ms={origin.durationMs} share={shareLabel(origin.endUnixNano - origin.startUnixNano, total)} />
+            {cause && <Truncate as="p" lines={3} text={cause} className="font-mono type-body text-text" />}
+          </div>
+        </div>
+      </PanelSection>
+    );
+  }
+  if (cause) {
+    return (
+      <PanelSection title="실패 원인">
+        <Truncate as="p" lines={3} text={cause} className="font-mono type-body text-text" />
+      </PanelSection>
+    );
+  }
+  const slowest = slowestSpan(spans);
+  if (!slowest) return null;
   return (
-    <div className="flex items-center gap-2">
-      <h4 className="type-label text-text">{title}</h4>
-      <span className="type-label-sm tabular-nums text-text bg-border px-2 py-0.5 rounded-full">
-        {count}
-      </span>
-    </div>
+    <PanelSection title="가장 오래 걸린 곳">
+      <LeadLine name={spanLabel(slowest.span)} tone="text-text" timeNote={slowest.hasChildren ? '자체 처리' : undefined}
+        ms={slowest.selfMs} share={shareLabel(slowest.selfNano, total)} />
+    </PanelSection>
   );
 }
 
-/** parentSpanId로 부모 → 자식(같은 부모는 시작 순)으로 펼치고 깊이를 붙인다. 부모가 이 트레이스에 없으면 루트로 둔다. */
-function spanTree(spans: TraceSpan[]): { span: TraceSpan; depth: number }[] {
-  const ids = new Set(spans.map((span) => span.spanId));
-  const children = new Map<string, TraceSpan[]>();
-  for (const span of spans) {
-    const parent = span.parentSpanId && span.parentSpanId !== span.spanId && ids.has(span.parentSpanId) ? span.parentSpanId : '';
-    children.set(parent, [...(children.get(parent) ?? []), span]);
-  }
-  const out: { span: TraceSpan; depth: number }[] = [];
-  const seen = new Set<string>();
-  const walk = (parent: string, depth: number) => {
-    for (const span of [...(children.get(parent) ?? [])].sort((a, b) => a.startUnixNano - b.startUnixNano)) {
-      if (seen.has(span.spanId)) continue;
-      seen.add(span.spanId);
-      out.push({ span, depth });
-      walk(span.spanId, depth + 1);
-    }
-  };
-  walk('', 0);
-  // 부모가 서로를 가리키는 깨진 데이터도 span을 잃지 않는다.
-  for (const span of spans) if (!seen.has(span.spanId)) out.push({ span, depth: 0 });
-  return out;
+function LeadLine({ name, tone, note, timeNote, ms, share }: { name: string; tone: string; note?: string; timeNote?: string; ms: number; share: string }) {
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+      <p className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+        <span className={`min-w-0 wrap-anywhere font-mono type-section-title ${tone}`}>{withWordBreaks(name)}</span>
+        {note && <span className="shrink-0 type-caption text-text-muted">{note}</span>}
+      </p>
+      <p className="flex shrink-0 items-baseline gap-x-2 type-caption tabular-nums text-text-muted">
+        {timeNote && <span>{timeNote}</span>}
+        <span className="type-section-title text-text">{formatMs(ms)}</span>
+        <span>{`전체의 ${share}`}</span>
+      </p>
+    </div>
+  );
 }
 
 function AttributeRows({ attrs }: { attrs: Record<string, unknown> }) {
@@ -426,15 +427,22 @@ function AttributeRows({ attrs }: { attrs: Record<string, unknown> }) {
   );
 }
 
-function SpanDetail({ span }: { span: TraceSpan }) {
+function SpanDetail({ span, failed, container, onCopy }: { span: TraceSpan; failed: boolean; container: boolean; onCopy: CopyFn }) {
   const attrs = span.attributes ?? {};
   const events = span.events ?? [];
   return (
     <div className="space-y-label">
+      <div className="flex flex-wrap items-center gap-x-3">
+        <span className={SPAN_KIND_TEXT}>{span.kind}</span>
+        {/* 상태도 실패가 시작된 span만 빨강이다. OK를 초록으로 칠하면 대상의 상태처럼 읽혔다(DESIGN §5.3). */}
+        {span.statusCode && span.statusCode !== 'UNSET' && <span className={`type-label-sm ${failed ? 'text-crit-text' : 'text-text-muted'}`}>{span.statusCode}</span>}
+        {span.serviceName && <span className="min-w-0 type-caption text-text-muted">{container ? <ContainerName name={span.serviceName} wrap /> : span.serviceName}</span>}
+        {copyButton(() => onCopy(formatSpanCopy(span)), `${spanLabel(span)} 복사`)}
+      </div>
       {span.statusMessage && (
         <div>
           <p className="mb-1 type-label-sm text-text-faint">실패 원인</p>
-          <p className="wrap-anywhere font-mono type-caption-stack text-crit-text">{span.statusMessage}</p>
+          <p className="wrap-anywhere font-mono type-caption-stack text-text">{span.statusMessage}</p>
         </div>
       )}
       {Object.keys(attrs).length > 0 && (
@@ -465,79 +473,91 @@ function SpanDetail({ span }: { span: TraceSpan }) {
   );
 }
 
-const hasDetail = (span: TraceSpan) => Boolean(span.statusMessage) || Object.keys(span.attributes ?? {}).length > 0 || (span.events?.length ?? 0) > 0;
+/** 시간축의 막대. 아주 짧은 span도 4px은 보이고, 끝에서 시작해도 축을 넘지 않는다. */
+function SpanBar({ left, width, failed, className }: { left: number; width: number; failed: boolean; className: string }) {
+  return (
+    <span aria-hidden="true" className={`absolute h-2.5 min-w-1 rounded-sm ${failed ? 'bg-crit' : 'bg-fill-neutral'} ${className}`}
+      style={{ left: `min(${left}%, 100% - 0.25rem)`, width: `${width}%` }} />
+  );
+}
 
-function SpanList({ spans, container, onCopy }: { spans: TraceSpan[]; container: boolean; onCopy: CopyFn }) {
-  // 실패 원인이 있는 span은 펼친 채로 연다. 패널을 열자마자 "왜 실패했는지"가 보이게.
-  const [open, setOpen] = useState(() => new Set(spans.filter((span) => span.statusCode === 'ERROR' && span.statusMessage).map((span) => span.spanId)));
+/** 축의 세로선: 0, 가운데, 끝. */
+const AXIS_LINES = <span aria-hidden="true" className="absolute inset-0 border-x border-border"><span className="absolute inset-y-0 left-1/2 border-l border-border" /></span>;
+
+function SpanTable({ spans, container, onCopy }: { spans: TraceSpan[]; container: boolean; onCopy: CopyFn }) {
+  // 원인은 첫 구역이 말하므로 모두 접어 둔다.
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
   const toggle = (id: string) => setOpen((current) => {
     const next = new Set(current);
     if (next.has(id)) next.delete(id); else next.add(id);
     return next;
   });
-
-  // Waterfall bounds: earliest start → latest end across the trace.
-  const traceStart = Math.min(...spans.map((s) => s.startUnixNano));
-  const traceEnd = Math.max(...spans.map((s) => s.endUnixNano));
-  const total = Math.max(traceEnd - traceStart, 1);
+  const tableRef = useRef<HTMLTableElement>(null);
+  const columns = useVisibleColumnCount(tableRef, 3);
+  const headingId = useId();
+  const { start, total } = traceBounds(spans);
+  const totalMs = Math.floor(total / 1_000_000 + 0.001);
+  const origins = new Set(failureOrigins(spans));
+  const showService = new Set(spans.map((span) => span.serviceName).filter(Boolean)).size > 1;
 
   return (
-    <PanelSection title="Span" count={spans.length}>
-      <ul className="space-y-label">
+    <table ref={tableRef} aria-labelledby={headingId} className="w-full table-fixed border-b border-border">
+      <thead>
+        <tr className="align-baseline">
+          <th scope="col" className="pb-1.5 text-left sm:w-2/5"><h4 id={headingId} className="type-card-title text-text-muted">처리 과정</h4></th>
+          <th scope="col" className="pb-1.5 max-sm:hidden">
+            <span className="sr-only">시간축</span>
+            <span aria-hidden="true" className="relative flex justify-between type-caption tabular-nums text-text-faint">
+              <span>0</span>
+              {/* 2 ms보다 짧으면 가운데와 끝이 같은 글자가 된다. */}
+              {totalMs >= 2 && <span className="absolute left-1/2 -translate-x-1/2">{formatMs(Math.round(totalMs / 2))}</span>}
+              <span>{formatMs(totalMs)}</span>
+            </span>
+          </th>
+          <th scope="col" className="w-20"><span className="sr-only">걸린 시간</span></th>
+        </tr>
+      </thead>
+      <tbody>
         {spanTree(spans).map(({ span, depth }) => {
-          const leftPct = Math.min(Math.max(((span.startUnixNano - traceStart) / total) * 100, 0), 100);
-          const widthPct = Math.min(Math.max(((span.endUnixNano - span.startUnixNano) / total) * 100, 0.75), 100 - leftPct);
+          const failed = origins.has(span);
           const expanded = open.has(span.spanId);
+          const label = spanLabel(span);
+          const detailId = `${headingId}-${span.spanId}`;
+          const bar = { left: ((span.startUnixNano - start) / total) * 100, width: (Math.max(span.endUnixNano - span.startUnixNano, 0) / total) * 100, failed };
+          const text = failed ? 'type-label text-crit-text' : 'type-control text-text';
           return (
-            <li
-              key={`${span.traceId}-${span.spanId}`}
-              className="surface-sunken px-3 py-2 type-control"
-            >
-              {/* 이름 줄 → 막대 4px(intra), 막대 → 상세 8px(label). */}
-              <div className="space-y-label">
-              <div className="space-y-intra">
-              {/* 들여쓰기는 깊이 8까지만(더 깊으면 이름 자리가 남지 않는다). 막대는 들여쓰지 않아 시간축이 맞는다.
-                  좁으면(휴대폰) 서비스·상태·시간·복사가 이름 아래 줄로 내려간다. 한 줄이면 이름이 몇 px로 줄었다. */}
-              <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap" style={{ paddingLeft: `${Math.min(depth, 8) * 12}px` }}>
-                {/* 휴대폰의 펼침·복사는 44px다(IconButton sm). 위아래를 당겨 이름 줄이 32px 때보다 높아지지 않게 한다. */}
-                {hasDetail(span)
-                  ? <ExpandToggle expanded={expanded} label={`${spanTitle(span.name)} 상세`} onClick={() => toggle(span.spanId)} className="-ml-2 max-sm:-my-1.5" />
-                  : <span className="-ml-2 w-8 shrink-0 max-sm:w-11" aria-hidden="true" />}
-                <span className={`shrink-0 ${SPAN_KIND_TEXT}`}>
-                  {span.kind}
-                </span>
-                <Truncate text={spanTitle(span.name)} className="flex-1 font-mono text-text" />
-                <div className="flex items-center gap-2 max-sm:basis-full max-sm:ps-8 sm:contents">
-                  {span.serviceName && (
-                    <Tooltip content={span.serviceName} overflow><span data-overflow className="max-w-40 min-w-0 truncate text-text-muted">{container ? <ContainerName name={span.serviceName} /> : span.serviceName}</span></Tooltip>
-                  )}
-                  {span.statusCode && span.statusCode !== 'UNSET' && (
-                    <span className={`shrink-0 type-label-sm ${spanStatusText(span.statusCode)}`}>
-                      {span.statusCode}
-                    </span>
-                  )}
-                  <span className="text-text-muted shrink-0 tabular-nums">
-                    {formatMs(span.durationMs)}
-                  </span>
-                  {copyButton(() => onCopy(formatSpanCopy(span)), `${spanTitle(span.name)} 복사`, 'max-sm:-my-1.5')}
-                </div>
-              </div>
-              {/* Waterfall track: bar positioned/sized by the span's time window */}
-              {/* 강제 색상 모드: 트랙은 외곽선, 오류가 아닌 막대(fill-neutral)는 CanvasText로 남긴다. 오류 막대(bg-crit)는 index.css가 지킨다. */}
-              <div className="relative h-1.5 w-full rounded bg-border forced-colors:outline">
-                <div
-                  className={`absolute top-0 h-full rounded ${spanBarColor(span.statusCode)} ${span.statusCode === 'ERROR' ? '' : 'forced-colors:bg-[CanvasText]'}`}
-                  style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
-                />
-              </div>
-              </div>
-              {expanded && <SpanDetail span={span} />}
-              </div>
-            </li>
+            <Fragment key={span.spanId}>
+              <tr {...tableRowLinkHandlers} className="table-row-link border-t border-border align-top transition-colors hover:bg-surface-hover">
+                <td className="py-1 pe-3">
+                  {/* 들여쓰기는 깊이 8까지만(더 깊으면 이름 자리가 남지 않는다). */}
+                  <div className="flex items-start gap-1" style={{ paddingLeft: `${Math.min(depth, 8) * 12}px` }}>
+                    <ExpandToggle expanded={expanded} label={`${label} 상세`} data-row-link aria-controls={detailId} onClick={() => toggle(span.spanId)} />
+                    <div className="min-w-0 flex-1 py-1.5 max-sm:py-3">
+                      <div className="flex items-start gap-1.5">
+                        <Tooltip content={label} overflow><span className={`line-clamp-3 min-w-0 wrap-anywhere font-mono ${text}`}>{withWordBreaks(label)}</span></Tooltip>
+                        {failed && <><CircleAlert className="icon-lead shrink-0 text-crit-text" /><span className="sr-only">실패</span></>}
+                      </div>
+                      {showService && span.serviceName && <p className={`${CELL_SECONDARY} text-text-muted`}>{container ? <ContainerName name={span.serviceName} wrap /> : span.serviceName}</p>}
+                    </div>
+                  </div>
+                </td>
+                <td className="relative max-sm:hidden">
+                  {AXIS_LINES}
+                  <SpanBar {...bar} className="top-3.75" />
+                  <span className="sr-only">{`${formatMs(Math.floor((span.startUnixNano - start) / 1_000_000 + 0.001))} 뒤 시작`}</span>
+                </td>
+                <td className={`py-2.5 pe-2 text-right tabular-nums max-sm:py-4 ${text}`}>{formatMs(span.durationMs)}</td>
+              </tr>
+              {/* 휴대폰: 막대가 이름 아래 한 줄이다. */}
+              <tr aria-hidden="true" className="sm:hidden"><td colSpan={columns} className="relative h-4"><SpanBar {...bar} className="top-0" /></td></tr>
+              {expanded && (
+                <tr id={detailId}><td colSpan={columns} className="pb-4 ps-9 pe-2"><SpanDetail span={span} failed={failed} container={container} onCopy={onCopy} /></td></tr>
+              )}
+            </Fragment>
           );
         })}
-      </ul>
-    </PanelSection>
+      </tbody>
+    </table>
   );
 }
 
@@ -646,59 +666,27 @@ function CapturedBodyList({ items, container, onCopy }: { items: CapturedBody[];
   );
 }
 
-function ApiRequestList({ items, onCopy }: { items: ApiRequest[]; onCopy: CopyFn }) {
+function LogList({ logs, onOpenAll, onCopy }: { logs: LogEntry[]; onOpenAll: () => void; onCopy: CopyFn }) {
 
   return (
-    <PanelSection title="API 요청" count={items.length}>
-      <ul className="space-y-label">
-        {items.map((req) => (
-          <li
-            key={req.id}
-            className="surface-sunken px-3 py-2 type-control"
-          >
-            <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-              <span className="shrink-0 font-mono text-text-muted">
-                {req.method}
-              </span>
-              <Truncate text={req.path} className="flex-1 font-mono text-text" />
-              {/* 요청 목록과 같은 색. isError 기준이면 422가 초록이었다. */}
-              <span className={`shrink-0 font-medium tabular-nums ${statusClass(req.statusCode)}`}>
-                {req.statusCode}
-              </span>
-              <span className="text-text-muted shrink-0 tabular-nums">
-                {formatMs(req.durationMs)}
-              </span>
-              {copyButton(() => onCopy(formatApiRequestCopy(req)), 'API 요청 복사')}
-            </div>
-            {req.error && <p className="mt-1 wrap-anywhere font-mono type-caption-stack text-text">{req.error}</p>}
-          </li>
-        ))}
-      </ul>
-    </PanelSection>
-  );
-}
-
-function LogList({ logs, onCopy }: { logs: LogEntry[]; onCopy: CopyFn }) {
-
-  return (
-    <PanelSection title="로그" count={logs.length}>
+    <PanelSection title="로그" action={<Button variant="ghost" size="sm" onClick={onOpenAll}><ScrollText />{`로그 ${logs.length}건 보기`}</Button>}>
       <ul className="space-y-label">
         {logs.map((log) => (
           <li
             key={log.id}
-            className="flex items-start gap-2 surface-sunken px-3 py-2 type-control"
+            className="flex items-baseline gap-2 surface-sunken px-3 py-2 type-control"
           >
-            <span className={`${LEVEL_BASE} icon-lead ${LEVEL_TEXT[log.level] ?? LEVEL_TEXT.info}`}>
+            <span className={`${LEVEL_BASE} ${LEVEL_TEXT[log.level] ?? LEVEL_TEXT.info}`}>
               {log.level}
             </span>
-            <span className="icon-lead shrink-0 font-mono type-caption-stack tabular-nums text-text-muted">
+            <span className="shrink-0 font-mono type-caption-stack tabular-nums text-text-muted">
               {formatClock(log.createdAt, true)}
             </span>
             <span className="font-mono type-caption-stack text-text wrap-anywhere flex-1 min-w-0">
               {log.message}
             </span>
             {/* 첫 줄 높이만큼만 자리를 차지한다(-my-1.5). 위 맞춤 행에서 버튼이 행을 키웠다. */}
-            {copyButton(() => onCopy(formatLogCopy(log)), '로그 복사', '-my-1.5 max-sm:-my-3')}
+            {copyButton(() => onCopy(formatLogCopy(log)), '로그 복사', 'self-start -my-1.5 max-sm:-my-3')}
           </li>
         ))}
       </ul>
