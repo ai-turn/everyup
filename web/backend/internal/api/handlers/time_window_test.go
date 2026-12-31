@@ -22,3 +22,13 @@ func TestWindowSteps(t *testing.T) {
 		t.Errorf("ten years in steps of %v", step)
 	}
 }
+
+// A record of this very clock tick is inside a window that ends now: its stored text carries the monotonic clock.
+func TestWindowEndsAfterThisTick(t *testing.T) {
+	for range 1000 {
+		stored := time.Now().String()
+		if end := (timeWindow{}).end().Local().String(); end <= stored {
+			t.Fatalf("a window until now ends at %q, before %q", end, stored)
+		}
+	}
+}

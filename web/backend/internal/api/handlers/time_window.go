@@ -100,9 +100,11 @@ func parseRange(raw string) (time.Duration, error) {
 	return length, nil
 }
 
+// end is a moment past now for a window without an end. A record written in the same clock tick is stored
+// with a longer text ("... m=+1.2"), which sorts after the text of now and would be left out.
 func (w timeWindow) end() time.Time {
 	if w.To.IsZero() {
-		return time.Now().UTC()
+		return time.Now().UTC().Add(time.Millisecond)
 	}
 	return w.To
 }
