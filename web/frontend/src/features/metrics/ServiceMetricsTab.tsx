@@ -209,6 +209,7 @@ function ServiceMetricsPanel({ target, multi, detail, window, refreshKey, state,
   return <section hidden={names.length > 0 && visible.length === 0} className="space-y-title" aria-label={target.to ? undefined : `${target.name || noun} 메트릭`}>
     {header}
     {error && <LoadErrorBanner title="최신 메트릭 상태를 불러오지 못했습니다" message="이전에 불러온 정보입니다." onRetry={retry} retryLabel="상태 다시 불러오기" />}
+    {health.seriesLimit && <p role="status" className="type-body text-text-muted">{`Attribute 조합이 하루에 ${health.seriesLimit.toLocaleString()}개 넘게 새로 생겨, 그 뒤에 생긴 조합은 저장하지 않습니다. 요청 ID처럼 값이 매번 달라지는 Attribute를 앱에서 빼세요.`}</p>}
     {names.length === 0 ? empty ?? <EmptyState icon={ChartLine} title="아직 수집된 메트릭이 없습니다" description="OpenTelemetry SDK가 메트릭을 보내면 여기에 표시됩니다." />
       // 검색에 맞는 메트릭이 없으면 묶음을 숨긴다. 모든 대상이 비면 보드가 빈 상태를 한 번 보인다(대상마다 같은 안내가 겹쳤다).
       : visible.length === 0 ? null
