@@ -276,7 +276,7 @@ func TestKeptSlotFollowsItsRows(t *testing.T) {
 	if _, err := requests.DeleteOlderThan(context.Background(), late); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := logs.DeleteOld(context.Background(), time.Since(late)); err != nil {
+	if _, err := deleteTrafficBefore(context.Background(), "logs", late); err != nil {
 		t.Fatal(err)
 	}
 	if n, lines := counts(); n != manyRequests/2+1 || lines != manyRequests/40+1 {
