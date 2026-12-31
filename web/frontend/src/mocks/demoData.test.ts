@@ -104,6 +104,27 @@ test('every failed request of the ongoing demo incident opens its own trace', ()
     expect(trace.apiRequests.map(row => row.id)).toEqual([request.id]);
     expect(trace.spans[0]).toMatchObject({ spanId: request.spanId, durationMs: request.durationMs, attributes: { 'url.path': request.path, 'http.response.status_code': request.statusCode } });
     expect(trace.spans[trace.spans.length - 1].statusMessage).toBe(request.error);
+    expect(trace.logs.map(log => [log.level, log.message])).toEqual([['error', `orders-api: ${request.error}`]]);
+  }
+});
+
+test('the calls of a demo trace run one after another inside the request and last as long as their message says', () => {
+  const bases = [
+    ...mockRouter<ObservedService[]>('/observed-services').map(app => `/observed-services/${app.id}`),
+    ...mockRouter<AgentServiceFlat[]>('/agents/services/all').map(row => `/agents/${row.agentId}/services/${encodeURIComponent(row.key)}`),
+  ];
+  for (const base of bases) for (const { traceId } of mockRouter<TraceSummary[]>(`${base}/traces`)) {
+    const { spans: [root, ...calls], logs } = mockRouter<TraceDetail>(`/traces/${traceId}`);
+    let end = root.startUnixNano;
+    for (const call of calls) {
+      expect(call.startUnixNano, call.name).toBeGreaterThanOrEqual(end);
+      end = call.endUnixNano;
+      const said = /after (\d+)ms/.exec(call.statusMessage ?? '');
+      if (said) expect(call.durationMs).toBe(Number(said[1]));
+    }
+    expect(end).toBeLessThanOrEqual(root.endUnixNano);
+    expect(calls.reduce((sum, call) => sum + call.durationMs, 0)).toBeLessThanOrEqual(root.durationMs);
+    if (root.statusCode === 'ERROR') expect(logs.filter(log => log.level === 'error'), root.name).toHaveLength(1);
   }
 });
 

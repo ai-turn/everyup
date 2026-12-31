@@ -284,7 +284,7 @@ const mockApiRequests: ApiRequest[] = [
   { id: 3, serviceId: '1', requestId: '01HV8QZXKAD3', method: 'PUT',    path: '/api/v1/users/7/profile',   pathTemplate: '/api/v1/users/:id/profile', statusCode: 422, durationMs: 35,   clientIp: '10.0.0.7',  isError: false, createdAt: s(200) },
   { id: 4, serviceId: '1', requestId: '01HV8QZXKAE4', method: 'DELETE', path: '/api/v1/orders/1a2b3c4d',  pathTemplate: '/api/v1/orders/:id',        statusCode: 500, durationMs: 312,  clientIp: '10.0.0.3',  isError: true,  error: 'deadlock detected', createdAt: s(400) },
   { id: 5, serviceId: '1', requestId: '01HV8QZXKAF5', method: 'GET',    path: '/api/v1/products',         pathTemplate: '/api/v1/products',          statusCode: 200, durationMs: 67,   clientIp: '10.0.0.9',  isError: false, createdAt: s(600) },
-  { id: 6, serviceId: '5', requestId: '01HV8QZXKAG6', method: 'POST',   path: '/api/v1/payments',         pathTemplate: '/api/v1/payments',          statusCode: 503, durationMs: 5001, clientIp: '10.0.0.15', isError: true,  error: 'payment gateway timeout', traceId: mockTraceIds.paymentWebhook, spanId: '7ad6b7169203331b', createdAt: s(400) },
+  { id: 6, serviceId: '5', requestId: '01HV8QZXKAG6', method: 'POST',   path: '/api/v1/payments',         pathTemplate: '/api/v1/payments',          statusCode: 503, durationMs: 5018, clientIp: '10.0.0.15', isError: true,  error: 'payment gateway timeout', traceId: mockTraceIds.paymentWebhook, spanId: '7ad6b7169203331b', createdAt: s(400) },
 ];
 
 const ns = (secondsAgo: number, offsetMs = 0) => (now2 - secondsAgo * 1000 + offsetMs) * 1_000_000;
@@ -418,8 +418,8 @@ const mockTraceDetails: Record<string, TraceDetail> = {
         name: 'POST /api/v1/payments',
         kind: 'SERVER',
         startUnixNano: ns(400),
-        endUnixNano: ns(400, 5001),
-        durationMs: 5001,
+        endUnixNano: ns(400, 5018),
+        durationMs: 5018,
         statusCode: 'ERROR',
         statusMessage: 'payment gateway timeout',
         attributes: {
@@ -435,7 +435,7 @@ const mockTraceDetails: Record<string, TraceDetail> = {
           },
           {
             name: 'response_body_masked',
-            timeUnixNano: ns(400, 5001),
+            timeUnixNano: ns(400, 5018),
             attributes: { body: '{"error":"upstream_timeout","gateway":"payments.partner.io"}', body_size: 60, body_truncated: false, mask_applied: true },
           },
         ],
@@ -452,13 +452,13 @@ const mockTraceDetails: Record<string, TraceDetail> = {
         name: 'POST payments.partner.io/charge',
         kind: 'CLIENT',
         startUnixNano: ns(400, 15),
-        endUnixNano: ns(400, 4990),
-        durationMs: 4975,
+        endUnixNano: ns(400, 5015),
+        durationMs: 5000,
         statusCode: 'ERROR',
-        statusMessage: 'certificate validation failed',
+        statusMessage: 'payment gateway timeout',
         attributes: {
           'server.address': 'payments.partner.io',
-          'error.type': 'tls_certificate',
+          'error.type': 'timeout',
         },
         resource: { 'service.name': 'payment-worker', 'service.version': '2.4.1' },
         createdAt: s(400),
@@ -668,7 +668,7 @@ function filterMockRequests(rows: ApiRequest[], endpoint: string): ApiRequest[] 
 const mockAgentServiceRequests: ApiRequest[] = [
   { id: 201, serviceId: '', serviceName: 'shop/api', requestId: 'r01', method: 'POST',   path: '/api/v1/auth/login',      pathTemplate: '/api/v1/auth/login',  statusCode: 504, durationMs: 5012, isError: true, error: 'upstream timeout', traceId: mockTraceIds.apiGatewayAuth, createdAt: new Date(nowAgent - 30_000).toISOString() },
   { id: 202, serviceId: '', serviceName: 'shop/api', requestId: 'r02', method: 'GET',    path: '/api/v1/users/42',        pathTemplate: '/api/v1/users/:id',   statusCode: 200, durationMs: 18,  isError: false, createdAt: new Date(nowAgent - 90_000).toISOString() },
-  { id: 203, serviceId: '', serviceName: 'shop/api', requestId: 'r03', method: 'POST',   path: '/api/v1/payments',        pathTemplate: '/api/v1/payments',    statusCode: 503, durationMs: 5001, isError: true,  error: 'payment gateway timeout', traceId: mockTraceIds.paymentWebhook, createdAt: new Date(nowAgent - 400_000).toISOString() },
+  { id: 203, serviceId: '', serviceName: 'shop/api', requestId: 'r03', method: 'POST',   path: '/api/v1/payments',        pathTemplate: '/api/v1/payments',    statusCode: 503, durationMs: 5018, isError: true,  error: 'payment gateway timeout', traceId: mockTraceIds.paymentWebhook, createdAt: new Date(nowAgent - 400_000).toISOString() },
   { id: 204, serviceId: '', serviceName: 'shop/api', requestId: 'r04', method: 'GET',    path: '/api/v1/products',        pathTemplate: '/api/v1/products',    statusCode: 200, durationMs: 67,  isError: false, createdAt: new Date(nowAgent - 600_000).toISOString() },
 ];
 
@@ -1161,8 +1161,9 @@ mockAgentServicesFlat.forEach((service, index) => {
   const worker = service.agentId === 'agent_demo_01' && service.key === 'shop:payment-worker';
   const telemetry = (withIncident: boolean) => createServiceTelemetry(
     service.key, service.name, index, service.agentId,
+    // 같은 오류가 여러 번 있어도 트레이스로 이어지는 로그는 그 요청의 한 건이다.
     (api ? mockAgentServiceLogs.filter(log => log.id !== 104) : worker ? [mockAgentServiceLogs[3]] : []).flatMap(log =>
-      Array.from({ length: log.id === 101 ? 5 : log.id === 102 ? 8 : log.id === 104 ? 24 : 1 }, (_, i) => ({ ...log, id: log.id * 1000 + i }))),
+      Array.from({ length: log.id === 101 ? 5 : log.id === 102 ? 8 : log.id === 104 ? 24 : 1 }, (_, i) => ({ ...log, id: log.id * 1000 + i, ...(i > 0 && { traceId: undefined }) }))),
     api ? mockAgentServiceRequests.filter(request => request.id !== 203) : worker ? mockAgentServiceRequests.filter(request => request.id === 203) : [],
     api ? [mockTraceDetails[mockTraceIds.apiGatewayAuth], mockTraceDetails[consumerTraceId]] : worker ? [mockTraceDetails[mockTraceIds.paymentWebhook]] : [],
     withIncident,
