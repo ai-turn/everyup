@@ -51,6 +51,20 @@ API 응답 시간으로 반영하지 않습니다. access log가 없으면 이 �
 (`http://everyup-agent:4318`)로 보내세요. 자세한 내용은
 [헤더·바디 상세 수집](../guide/otel-instrumentation)에 있습니다.
 
+## 컨테이너 CPU와 메모리 {#container-usage}
+
+Docker Collector는 실행 중인 컨테이너의 CPU와 메모리 사용량을 2분마다 Web으로 보냅니다. 컨테이너 페이지의 **메트릭** 탭에서
+볼 수 있고, 메트릭 알림 규칙에도 아래 이름을 쓸 수 있습니다.
+
+| 메트릭 | 값 |
+| --- | --- |
+| `container.cpu.usage` | 2분 동안 평균으로 사용한 CPU 코어 수 |
+| `container.memory.usage` | 메모리 사용량(바이트). `docker stats`처럼 파일 캐시(`inactive_file`)를 뺀 값입니다. |
+| `container.cpu.throttled` | CPU 한도에 걸려 실행이 멈춘 구간의 비율(%). CPU 한도를 정한 컨테이너만 보냅니다. |
+
+Compose 서비스 하나에 컨테이너가 여러 개면 CPU와 메모리는 합계를, CPU 제한 비율은 가장 높은 값을 보냅니다.
+컨테이너를 다시 시작하거나 새로 만들면 CPU 사용량은 측정을 두 번 한 뒤부터 나옵니다.
+
 ## 네트워킹 {#networking}
 
 Docker Collector는 마운트된 Docker 소켓으로 컨테이너를 발견합니다. 앱과 같은 Compose

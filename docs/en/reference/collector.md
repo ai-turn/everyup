@@ -57,6 +57,20 @@ For request/response **headers and bodies**, instrument the app with
 OpenTelemetry pointed at the Docker Collector's OTLP gateway (`http://everyup-agent:4318`).
 See [Header & body capture](../guide/otel-instrumentation).
 
+## Container CPU and memory {#container-usage}
+
+Every 2 minutes, the Docker Collector sends the CPU and memory usage of each running container to Web. The charts are on
+the **메트릭** (Metrics) tab of the container's page, and metric alert rules can use the names below.
+
+| Metric | Value |
+| --- | --- |
+| `container.cpu.usage` | CPU cores used, averaged over the 2 minutes |
+| `container.memory.usage` | Memory used, in bytes, without the file cache (`inactive_file`), as in `docker stats` |
+| `container.cpu.throttled` | Share of periods (%) in which the container was stopped at its CPU limit. Sent only for containers with a CPU limit. |
+
+When a Compose service runs several containers, CPU and memory are their total, and the throttled share is the highest of them.
+After a container restarts or is recreated, its CPU usage appears once it has been measured twice.
+
 ## Networking {#networking}
 
 The Docker Collector discovers containers through the mounted Docker socket. It can run in
