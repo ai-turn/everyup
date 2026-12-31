@@ -37,7 +37,7 @@ carousel:
     alt: The API requests tab of the shop/api container on the prod-server server. Tiles compare requests, errors, and p95 response time in the last 10 minutes with last week. The trend below draws requests by status code, error rate, and response time on one time axis and marks a deploy.
   - title: Traces
     image: trace
-    alt: The trace panel for a payment request. SERVER and CLIENT spans in error (payment gateway timeout, certificate validation failed) with their attributes and masked request and response events, and links to the related logs and API request at the top.
+    alt: The trace panel for a payment request. SERVER and CLIENT spans in error (payment gateway timeout) with their attributes and masked request and response events, and links to the related logs and API request at the top.
   - title: Alerts
     image: alerts
     alt: The alert rules tab of the alerts screen. Rules can be filtered by severity, type, and firing state. Four firing rules are at the top with how long they have been firing, and each rule shows its severity, target, and condition.
