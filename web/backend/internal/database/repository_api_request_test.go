@@ -545,7 +545,7 @@ func TestApiRequestRepo_RequestStats(t *testing.T) {
 		t.Fatalf("CreateBatch: %v", err)
 	}
 
-	result, err := repo.RequestStats(&models.ApiRequestFilter{ServiceID: "svc-stats"}, 5)
+	result, err := repo.RequestStats(&models.ApiRequestFilter{ServiceID: "svc-stats"}, 5*time.Minute)
 	if err != nil {
 		t.Fatalf("RequestStats: %v", err)
 	}
@@ -596,7 +596,7 @@ func TestApiRequestRepo_RequestStats_P99(t *testing.T) {
 		t.Fatalf("CreateBatch: %v", err)
 	}
 
-	result, err := repo.RequestStats(&models.ApiRequestFilter{ServiceID: "svc-p99"}, 5)
+	result, err := repo.RequestStats(&models.ApiRequestFilter{ServiceID: "svc-p99"}, 5*time.Minute)
 	if err != nil {
 		t.Fatalf("RequestStats: %v", err)
 	}
@@ -642,7 +642,7 @@ func TestApiRequestRepo_RequestStats_ByAgent(t *testing.T) {
 		t.Fatalf("CreateBatch: %v", err)
 	}
 
-	result, err := repo.RequestStats(&models.ApiRequestFilter{AgentID: "agent-x"}, 5)
+	result, err := repo.RequestStats(&models.ApiRequestFilter{AgentID: "agent-x"}, 5*time.Minute)
 	if err != nil {
 		t.Fatalf("RequestStats: %v", err)
 	}

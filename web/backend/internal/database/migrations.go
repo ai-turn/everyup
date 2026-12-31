@@ -416,6 +416,10 @@ func migrate() error {
 		return fmt.Errorf("v96 migration failed: %w", err)
 	}
 
+	if err := migrateV97(); err != nil {
+		return fmt.Errorf("v97 migration failed: %w", err)
+	}
+
 	if err := migrateInfrastructureSignals(); err != nil {
 		return fmt.Errorf("infrastructure signals migration failed: %w", err)
 	}
@@ -1059,8 +1063,6 @@ func migrateV24() error {
 	indexes := []string{
 		`CREATE INDEX IF NOT EXISTS idx_spans_trace ON spans(trace_id, start_unix_nano)`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS idx_spans_unique_span ON spans(trace_id, span_id)`,
-		`CREATE INDEX IF NOT EXISTS idx_spans_service_time ON spans(service_id, start_unix_nano DESC)`,
-		`CREATE INDEX IF NOT EXISTS idx_spans_kind_time ON spans(kind, start_unix_nano DESC)`,
 	}
 	for _, stmt := range indexes {
 		if _, err := DB.Exec(stmt); err != nil {

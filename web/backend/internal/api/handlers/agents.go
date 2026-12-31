@@ -527,24 +527,8 @@ func (h *AgentHandler) serviceHistory(c *fiber.Ctx, withP95 bool) error {
 	agentID := c.Params("agentId")
 	key := c.Params("key")
 
-	var since time.Time
-	var bucketMins int
-	switch c.Query("range", "24h") {
-	case "1h":
-		since = time.Now().Add(-1 * time.Hour)
-		bucketMins = 2
-	case "12h":
-		since = time.Now().Add(-12 * time.Hour)
-		bucketMins = 10
-	case "6h":
-		since = time.Now().Add(-6 * time.Hour)
-		bucketMins = 5
-	default: // 24h
-		since = time.Now().Add(-24 * time.Hour)
-		bucketMins = 20
-	}
-
-	hist, err := h.repo.GetServiceHistoryBuckets(agentID, key, since, bucketMins)
+	window := windowOf(c, 24*time.Hour)
+	hist, err := h.repo.GetServiceHistoryBuckets(agentID, key, window.From, window.end(), window.lineStep())
 	if err != nil {
 		return internalError(c, "DATABASE_ERROR", err)
 	}
@@ -585,12 +569,9 @@ func (h *AgentHandler) GetAgentUptime(c *fiber.Ctx) error {
 
 // GetAgentIncidents returns unhealthy episodes derived from service history.
 func (h *AgentHandler) GetAgentIncidents(c *fiber.Ctx) error {
-	days, _ := strconv.Atoi(c.Query("days", "30"))
-	if days <= 0 || days > 365 {
-		days = 30
-	}
+	window := daysWindow(c, 30)
 	limit, _ := strconv.Atoi(c.Query("limit", "20"))
-	data, err := h.repo.GetAgentIncidents(c.Params("agentId"), days, limit)
+	data, err := h.repo.GetAgentIncidents(c.Params("agentId"), window.From, window.end(), limit)
 	if err != nil {
 		return internalError(c, "DATABASE_ERROR", err)
 	}
@@ -611,13 +592,10 @@ func (h *AgentHandler) GetServiceKeyEvents(c *fiber.Ctx) error {
 }
 
 // GetDeploys returns deploy events for chart markers, one service (key) or all.
-// GET /agents/:agentId/deploys?from=&key=&restarts=1 (also the crashes that Docker restarted)
+// GET /agents/:agentId/deploys?from=&to=&key=&restarts=1 (also the crashes that Docker restarted)
 func (h *AgentHandler) GetDeploys(c *fiber.Ctx) error {
-	from := time.Now().Add(-24 * time.Hour)
-	if t, err := time.Parse(time.RFC3339, c.Query("from")); err == nil {
-		from = t
-	}
-	events, err := h.repo.GetDeploys(c.Params("agentId"), c.Query("key"), from, c.QueryBool("restarts"))
+	window := windowOf(c, 24*time.Hour)
+	events, err := h.repo.GetDeploys(c.Params("agentId"), c.Query("key"), window.From, window.end(), c.QueryBool("restarts"))
 	if err != nil {
 		return internalError(c, "DATABASE_ERROR", err)
 	}
@@ -668,13 +646,12 @@ func (h *AgentHandler) GetServiceLogHistogram(c *fiber.Ctx) error {
 
 	filter := logFilterFromQuery(c)
 	filter.AgentID, filter.ServiceName = agentID, service.Name
-	bucketMins, _ := strconv.Atoi(c.Query("bucketMins", "10"))
-
-	buckets, err := h.logRepo.Histogram(filter, bucketMins)
+	step := windowOf(c, 0).barStep(c)
+	buckets, err := h.logRepo.Histogram(filter, step)
 	if err != nil {
 		return internalError(c, "DATABASE_ERROR", err)
 	}
-	return c.JSON(fiber.Map{"success": true, "data": buckets})
+	return logHistogram(c, buckets, step)
 }
 
 // GetServiceRequests returns API requests for a service identified by agentId+key using service_name as the filter.
@@ -714,16 +691,8 @@ func (h *AgentHandler) GetServiceRequests(c *fiber.Ctx) error {
 	if method := c.Query("method"); method != "" {
 		filter.Methods = []string{method}
 	}
-	if from := c.Query("from"); from != "" {
-		if t, err2 := time.Parse(time.RFC3339, from); err2 == nil {
-			filter.From = t
-		}
-	}
-	if to := c.Query("to"); to != "" {
-		if t, err2 := time.Parse(time.RFC3339, to); err2 == nil {
-			filter.To = t
-		}
-	}
+	window := windowOf(c, 0)
+	filter.From, filter.To = window.From, window.To
 	requests, total, err := h.reqRepo.List(filter)
 	if err != nil {
 		return internalError(c, "DATABASE_ERROR", err)
@@ -752,19 +721,9 @@ func (h *AgentHandler) GetServiceRequestStats(c *fiber.Ctx) error {
 	}
 
 	filter := &models.ApiRequestFilter{AgentID: agentID, ServiceName: service.Name}
-	if from := c.Query("from"); from != "" {
-		if t, err2 := time.Parse(time.RFC3339, from); err2 == nil {
-			filter.From = t
-		}
-	}
-	if to := c.Query("to"); to != "" {
-		if t, err2 := time.Parse(time.RFC3339, to); err2 == nil {
-			filter.To = t
-		}
-	}
-	bucketMins, _ := strconv.Atoi(c.Query("bucketMins", "5"))
-
-	stats, err := h.reqRepo.RequestStats(filter, bucketMins)
+	window := windowOf(c, 0)
+	filter.From, filter.To = window.From, window.To
+	stats, err := h.reqRepo.RequestStats(filter, window.barStep(c))
 	if err != nil {
 		return internalError(c, "DATABASE_ERROR", err)
 	}
@@ -778,40 +737,31 @@ func (h *AgentHandler) GetAgentRequestStats(c *fiber.Ctx) error {
 	agentID := c.Params("agentId")
 
 	filter := &models.ApiRequestFilter{AgentID: agentID}
-	if from := c.Query("from"); from != "" {
-		if t, err := time.Parse(time.RFC3339, from); err == nil {
-			filter.From = t
-		}
-	}
-	if to := c.Query("to"); to != "" {
-		if t, err := time.Parse(time.RFC3339, to); err == nil {
-			filter.To = t
-		}
-	}
-	bucketMins, _ := strconv.Atoi(c.Query("bucketMins", "5"))
-
-	stats, err := h.reqRepo.RequestStats(filter, bucketMins)
+	window := windowOf(c, 0)
+	filter.From, filter.To = window.From, window.To
+	stats, err := h.reqRepo.RequestStats(filter, window.barStep(c))
 	if err != nil {
 		return internalError(c, "DATABASE_ERROR", err)
 	}
 	return c.JSON(fiber.Map{"success": true, "data": stats})
 }
 
-// requestWindowFilter adds the optional from/to query params to a filter, and seriesFrom/seriesTo: the
-// window of the per-bucket trends when only a part of it is counted.
-func requestWindowFilter(c *fiber.Ctx, base models.ApiRequestFilter) *models.ApiRequestFilter {
-	for name, at := range map[string]*time.Time{"from": &base.From, "to": &base.To, "seriesFrom": &base.SeriesFrom, "seriesTo": &base.SeriesTo} {
-		if t, err := time.Parse(time.RFC3339, c.Query(name)); err == nil {
-			*at = t
-		}
+// requestWindowFilter adds the request's window to a filter, and seriesFrom/seriesTo: the window of the
+// per-bucket trends when only a part of it is counted. It returns the length of a bucket of the trends.
+func requestWindowFilter(c *fiber.Ctx, base models.ApiRequestFilter) (*models.ApiRequestFilter, time.Duration) {
+	window := windowOf(c, 0)
+	base.From, base.To = window.From, window.To
+	series, _ := seriesWindow(c, window)
+	if series != window {
+		base.SeriesFrom, base.SeriesTo = series.From, series.To
 	}
-	return &base
+	return &base, series.barStep(c)
 }
 
 // GetAgentRequestStatusSummary returns the status-class distribution
 // across all of an agent's services. GET /agents/:agentId/request-status-summary
 func (h *AgentHandler) GetAgentRequestStatusSummary(c *fiber.Ctx) error {
-	filter := requestWindowFilter(c, models.ApiRequestFilter{AgentID: c.Params("agentId")})
+	filter, _ := requestWindowFilter(c, models.ApiRequestFilter{AgentID: c.Params("agentId")})
 	summary, err := h.reqRepo.StatusSummary(filter)
 	if err != nil {
 		return internalError(c, "DATABASE_ERROR", err)
@@ -833,7 +783,7 @@ func (h *AgentHandler) GetServiceRequestStatusSummary(c *fiber.Ctx) error {
 			"error":   fiber.Map{"code": "NOT_FOUND", "message": "service not found"},
 		})
 	}
-	filter := requestWindowFilter(c, models.ApiRequestFilter{AgentID: agentID, ServiceName: service.Name})
+	filter, _ := requestWindowFilter(c, models.ApiRequestFilter{AgentID: agentID, ServiceName: service.Name})
 	summary, err := h.reqRepo.StatusSummary(filter)
 	if err != nil {
 		return internalError(c, "DATABASE_ERROR", err)
@@ -855,8 +805,8 @@ func (h *AgentHandler) GetServiceRequestEndpoints(c *fiber.Ctx) error {
 			"error":   fiber.Map{"code": "NOT_FOUND", "message": "service not found"},
 		})
 	}
-	bucketMins, _ := strconv.Atoi(c.Query("bucketMins", "0"))
-	stats, err := h.reqRepo.EndpointStats(requestWindowFilter(c, models.ApiRequestFilter{AgentID: agentID, ServiceName: service.Name}), bucketMins)
+	filter, step := requestWindowFilter(c, models.ApiRequestFilter{AgentID: agentID, ServiceName: service.Name})
+	stats, err := h.reqRepo.EndpointStats(filter, step)
 	if err != nil {
 		return internalError(c, "DATABASE_ERROR", err)
 	}
@@ -877,8 +827,8 @@ func (h *AgentHandler) GetServiceRequestErrors(c *fiber.Ctx) error {
 			"error":   fiber.Map{"code": "NOT_FOUND", "message": "service not found"},
 		})
 	}
-	bucketMins, _ := strconv.Atoi(c.Query("bucketMins", "5"))
-	groups, err := h.reqRepo.ErrorGroups(requestWindowFilter(c, models.ApiRequestFilter{AgentID: agentID, ServiceName: service.Name}), bucketMins)
+	filter, step := requestWindowFilter(c, models.ApiRequestFilter{AgentID: agentID, ServiceName: service.Name})
+	groups, err := h.reqRepo.ErrorGroups(filter, step)
 	if err != nil {
 		return internalError(c, "DATABASE_ERROR", err)
 	}
@@ -944,16 +894,8 @@ func (h *AgentHandler) GetServiceOtelMetricPoints(c *fiber.Ctx) error {
 		ServiceName: service.Name,
 		MetricName:  name,
 	}
-	if from := c.Query("from"); from != "" {
-		if t, err2 := time.Parse(time.RFC3339, from); err2 == nil {
-			filter.From = t
-		}
-	}
-	if to := c.Query("to"); to != "" {
-		if t, err2 := time.Parse(time.RFC3339, to); err2 == nil {
-			filter.To = t
-		}
-	}
+	window := windowOf(c, 0)
+	filter.From, filter.To = window.From, window.To
 	if limit, _ := strconv.Atoi(c.Query("limit", "0")); limit > 0 {
 		filter.Limit = limit
 	}
@@ -970,16 +912,8 @@ func (h *AgentHandler) GetServiceOtelMetricPoints(c *fiber.Ctx) error {
 
 // applyTraceQuery reads the shared trace list filters off the request.
 func applyTraceQuery(c *fiber.Ctx, filter *models.TraceFilter) {
-	if from := c.Query("from"); from != "" {
-		if parsed, err := time.Parse(time.RFC3339, from); err == nil {
-			filter.From = parsed
-		}
-	}
-	if to := c.Query("to"); to != "" {
-		if parsed, err := time.Parse(time.RFC3339, to); err == nil {
-			filter.To = parsed
-		}
-	}
+	window := windowOf(c, 0)
+	filter.From, filter.To = window.From, window.To
 	filter.MinDurationMs, _ = strconv.Atoi(c.Query("minDurationMs"))
 	filter.ErrorsOnly = c.Query("errorsOnly") == "true"
 	filter.SortBySlowest = c.Query("sort") == "slowest"
@@ -1014,18 +948,10 @@ func (h *AgentHandler) GetServiceTraces(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{"success": true, "data": traces})
 }
 
-// applyMetricWindow copies the from/to query window onto a metric filter.
+// applyMetricWindow copies the request's window onto a metric filter.
 func applyMetricWindow(c *fiber.Ctx, filter *models.OtelMetricFilter) {
-	if from := c.Query("from"); from != "" {
-		if parsed, err := time.Parse(time.RFC3339, from); err == nil {
-			filter.From = parsed
-		}
-	}
-	if to := c.Query("to"); to != "" {
-		if parsed, err := time.Parse(time.RFC3339, to); err == nil {
-			filter.To = parsed
-		}
-	}
+	window := windowOf(c, 0)
+	filter.From, filter.To = window.From, window.To
 }
 
 // GetServiceOtelMetricQuantiles returns p50/p95/p99 recovered from an explicit
@@ -1092,13 +1018,11 @@ func (h *AgentHandler) GetContainerUsage(c *fiber.Ctx) error {
 	return h.withHostCapacity(c, c.Params("agentId"), fiber.Map{"containers": usage})
 }
 
-// GetServiceUsage returns the samples of one container's CPU and memory.
-// GET /agents/:agentId/services/:key/usage?range=6h
+// GetServiceUsage returns one container's CPU and memory: the lowest and highest sample of each step, and
+// the average and maximum of all samples.
+// GET /agents/:agentId/services/:key/usage?from=&to=
 func (h *AgentHandler) GetServiceUsage(c *fiber.Ctx) error {
-	length, err := time.ParseDuration(c.Query("range", "6h"))
-	if err != nil || length <= 0 || length > 24*time.Hour {
-		return agentBadRequest(c, "VALIDATION_ERROR", "range must be up to 24h")
-	}
+	window := windowOf(c, 6*time.Hour)
 	service, err := h.repo.GetServiceByKey(c.Params("agentId"), c.Params("key"))
 	if err != nil {
 		return internalError(c, "DATABASE_ERROR", err)
@@ -1109,11 +1033,11 @@ func (h *AgentHandler) GetServiceUsage(c *fiber.Ctx) error {
 			"error":   fiber.Map{"code": "NOT_FOUND", "message": "service not found"},
 		})
 	}
-	usage, err := h.otelMetricRepo.ContainerUsage(service.AgentID, service.Name, time.Now().Add(-length))
+	usage, err := h.otelMetricRepo.ContainerUsage(service.AgentID, service.Name, window.From, window.end(), window.sampleStep())
 	if err != nil {
 		return internalError(c, "DATABASE_ERROR", err)
 	}
-	return h.withHostCapacity(c, service.AgentID, fiber.Map{"cpu": usage.CPU, "memory": usage.Memory})
+	return h.withHostCapacity(c, service.AgentID, fiber.Map{"stepSeconds": stepSeconds(window.sampleStep()), "cpu": usage.CPU, "memory": usage.Memory, "summary": usage.Summary})
 }
 
 // withHostCapacity adds what the usage is a share of. Both are 0 from a Collector that does not send them.

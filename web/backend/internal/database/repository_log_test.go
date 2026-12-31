@@ -39,7 +39,7 @@ func TestLogRepo_Histogram(t *testing.T) {
 
 	buckets, err := repo.Histogram(models.LogFilter{
 		AgentID: "agent-x", ServiceName: "api", From: base.Add(-time.Hour),
-	}, 10)
+	}, 10*time.Minute)
 	if err != nil {
 		t.Fatalf("Histogram: %v", err)
 	}
@@ -55,7 +55,7 @@ func TestLogRepo_Histogram(t *testing.T) {
 	}
 
 	// level filter narrows the histogram too
-	only, err := repo.Histogram(models.LogFilter{AgentID: "agent-x", Level: "error", From: base.Add(-time.Hour)}, 10)
+	only, err := repo.Histogram(models.LogFilter{AgentID: "agent-x", Level: "error", From: base.Add(-time.Hour)}, 10*time.Minute)
 	if err != nil {
 		t.Fatalf("Histogram(level): %v", err)
 	}

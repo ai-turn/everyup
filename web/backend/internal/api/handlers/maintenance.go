@@ -285,10 +285,10 @@ func (h *MaintenanceHandler) Delete(c *fiber.Ctx) error {
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
-// ForMonitor lists the maintenance runs that covered one uptime monitor in the last `days` days, newest
+// ForMonitor lists the maintenance runs that covered one uptime monitor in the window (90 days), newest
 // first, with the checks each kept out of uptime. The outage history and the 90-day bar use it.
 func (h *MaintenanceHandler) ForMonitor(c *fiber.Ctx) error {
-	days := queryInt(c, "days", 90, 1, 365)
+	window := daysWindow(c, 90)
 	service, err := h.services.GetByID(c.Params("id"))
 	if err != nil {
 		return internalError(c, ErrCodeDatabase, err)
@@ -296,10 +296,12 @@ func (h *MaintenanceHandler) ForMonitor(c *fiber.Ctx) error {
 	if service == nil {
 		return c.JSON(fiber.Map{"success": true, "data": []database.MonitorMaintenance{}})
 	}
-	now := time.Now()
-	runs, err := h.repo.ForMonitor(service.ID, service.ServerID, now.AddDate(0, 0, -days), now)
+	runs, err := h.repo.ForMonitor(service.ID, service.ServerID, window.From, window.end())
 	if err != nil {
 		return internalError(c, ErrCodeDatabase, err)
+	}
+	for i := range runs { // the window may end in the past
+		runs[i].Active = runs[i].Active && time.Now().Before(runs[i].EndsAt)
 	}
 	return c.JSON(fiber.Map{"success": true, "data": runs})
 }

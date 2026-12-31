@@ -55,23 +55,12 @@ func applyMetricExplorerQuery(c *fiber.Ctx, f *models.OtelMetricFilter) error {
 	if err := applyMetricSelection(c, f); err != nil {
 		return err
 	}
-	f.To = time.Now().UTC()
-	if raw := c.Query("to"); raw != "" {
-		parsed, err := time.Parse(time.RFC3339Nano, raw)
-		if err != nil {
-			return err
-		}
-		f.To = parsed
+	window, err := readWindow(c, 6*time.Hour)
+	if err != nil {
+		return err
 	}
-	f.From = f.To.Add(-6 * time.Hour)
-	if raw := c.Query("from"); raw != "" {
-		parsed, err := time.Parse(time.RFC3339Nano, raw)
-		if err != nil {
-			return err
-		}
-		f.From = parsed
-	}
-	if !f.From.Before(f.To) || f.To.Sub(f.From) > metricWindowMax {
+	f.From, f.To = window.From, window.end()
+	if f.To.Sub(f.From) > metricWindowMax {
 		return fiber.NewError(400, "window must be within 14 days")
 	}
 	if raw := c.Query("samples"); raw != "" {

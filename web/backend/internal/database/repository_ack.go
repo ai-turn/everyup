@@ -217,15 +217,15 @@ type RuleBreach struct {
 	ServerKey string // what ServerOf looks up: the host (resource rule) or the rule's app or Docker Collector (request rule)
 }
 
-// GetRecentBreaches returns resource and request rule breaches started within the window, newest
-// first. Open ones started earlier are included, like GetRecentUptimeIncidents.
-func (r *IncidentRepository) GetRecentBreaches(days, limit int) ([]RuleBreach, error) {
+// GetRecentBreaches returns resource and request rule breaches that overlap the window, newest first.
+func (r *IncidentRepository) GetRecentBreaches(from, to time.Time, limit int) ([]RuleBreach, error) {
+	const day = 24 * time.Hour // the times are stored in either zone, so the text only narrows the rows down
 	rows, err := DB.Query(`SELECT b.id, b.target_id, b.target_name, b.rule_id, b.message, b.started_at, b.resolved_at,
 		b.acknowledged_at, b.acknowledged_by, b.acknowledged_by_user_id, b.ack_source, r.name, r.severity,
 		CASE WHEN r.type = 'request' THEN COALESCE(NULLIF(r.service_id, ''), r.agent_id, '') ELSE b.target_id END
 		FROM alert_breaches b JOIN alert_rules r ON r.id = b.rule_id
-		WHERE b.started_at >= ? OR b.resolved_at IS NULL
-		ORDER BY b.started_at DESC LIMIT ?`, time.Now().UTC().AddDate(0, 0, -days), limit)
+		WHERE b.started_at <= ? AND (b.resolved_at IS NULL OR b.resolved_at >= ?)
+		ORDER BY b.started_at DESC`, to.UTC().Add(day), from.UTC().Add(-day))
 	if err != nil {
 		return nil, err
 	}
@@ -245,7 +245,13 @@ func (r *IncidentRepository) GetRecentBreaches(days, limit int) ([]RuleBreach, e
 			b.ResolvedAt = &resolved.Time
 		}
 		b.Ack = scanAck(ackAt, by, userID, source)
+		if b.StartedAt.After(to) || b.ResolvedAt != nil && b.ResolvedAt.Before(from) {
+			continue
+		}
 		out = append(out, b)
+		if len(out) == limit {
+			break
+		}
 	}
 	return out, rows.Err()
 }

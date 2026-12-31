@@ -175,7 +175,7 @@ func TestServiceHistoryLatencyAveragesHealthyChecksOnly(t *testing.T) {
 		t.Fatalf("UpsertServices: %v", err)
 	}
 
-	hist, err := repo.GetServiceHistoryBuckets(agent.ID, "web", bucket.Add(-time.Minute), 20)
+	hist, err := repo.GetServiceHistoryBuckets(agent.ID, "web", bucket.Add(-time.Minute), bucket.Add(time.Hour), 20*time.Minute)
 	if err != nil {
 		t.Fatalf("GetServiceHistoryBuckets: %v", err)
 	}
@@ -237,7 +237,7 @@ func TestAgentUptimeAndIncidents(t *testing.T) {
 		t.Fatalf("uptime rollup: total=%d healthy=%d, want 12/9", total, healthy)
 	}
 
-	incidents, err := repo.GetAgentIncidents(agent.ID, 30, 20)
+	incidents, err := repo.GetAgentIncidents(agent.ID, time.Now().AddDate(0, 0, -30), time.Now(), 20)
 	if err != nil {
 		t.Fatalf("GetAgentIncidents: %v", err)
 	}
@@ -301,7 +301,7 @@ func TestAllAgentIncidentsGroupByAgentAndKey(t *testing.T) {
 		}
 	}
 
-	all, err := repo.GetAllAgentIncidents(30, 20)
+	all, err := repo.GetAllAgentIncidents(time.Now().AddDate(0, 0, -30), time.Now(), 20)
 	if err != nil {
 		t.Fatalf("GetAllAgentIncidents: %v", err)
 	}
@@ -324,7 +324,7 @@ func TestAllAgentIncidentsGroupByAgentAndKey(t *testing.T) {
 	}
 
 	// The per-agent entry point must keep its original behaviour.
-	scoped, err := repo.GetAgentIncidents("agent-b", 30, 20)
+	scoped, err := repo.GetAgentIncidents("agent-b", time.Now().AddDate(0, 0, -30), time.Now(), 20)
 	if err != nil {
 		t.Fatalf("GetAgentIncidents: %v", err)
 	}
@@ -402,7 +402,7 @@ func TestServiceListOutageMatchesActiveIncident(t *testing.T) {
 		}
 	}
 
-	incidents, err := repo.GetAllAgentIncidents(7, 20)
+	incidents, err := repo.GetAllAgentIncidents(time.Now().AddDate(0, 0, -7), time.Now(), 20)
 	if err != nil {
 		t.Fatalf("GetAllAgentIncidents: %v", err)
 	}

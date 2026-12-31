@@ -74,6 +74,7 @@ func (r *ApiRequestRepository) KeepOneSource(agentID string, spans []models.Span
 	}
 	type traceKey struct{ service, trace string }
 	dropped := make(map[traceKey]bool)
+	var changed []func() // after the transaction
 
 	err = Transaction(func(tx *sql.Tx) error {
 		stored := make(map[string][]sourcedRequest)
@@ -124,10 +125,26 @@ func (r *ApiRequestRepository) KeepOneSource(agentID string, spans []models.Span
 			if _, err := tx.Exec(`DELETE FROM api_requests WHERE id = ?`, match.id); err != nil {
 				return err
 			}
+			changed = append(changed, func() { checkedHours.changed("api_requests", "", agentID, req.ServiceName, match.start) })
 			// The source is part of the condition: with context propagation the app's own spans share the trace.
-			if _, err := tx.Exec(`DELETE FROM spans WHERE trace_id = ? AND agent_id = ? AND service_name = ?
-				AND (CAST(attributes AS TEXT) LIKE '%"everyup.source":"access_log"%' OR CAST(resource AS TEXT) LIKE '%"everyup.source":"ebpf"%')`,
-				match.traceID, agentID, req.ServiceName); err != nil {
+			starts, err := tx.Query(`DELETE FROM spans WHERE trace_id = ? AND agent_id = ? AND service_name = ?
+				AND (CAST(attributes AS TEXT) LIKE '%"everyup.source":"access_log"%' OR CAST(resource AS TEXT) LIKE '%"everyup.source":"ebpf"%') RETURNING start_unix_nano`,
+				match.traceID, agentID, req.ServiceName)
+			if err != nil {
+				return err
+			}
+			for starts.Next() {
+				var start int64
+				if err := starts.Scan(&start); err != nil {
+					starts.Close()
+					return err
+				}
+				changed = append(changed, func() { checkedHours.changed("spans", "", agentID, req.ServiceName, time.Unix(0, start)) })
+			}
+			if err := starts.Close(); err != nil {
+				return err
+			}
+			if err := starts.Err(); err != nil {
 				return err
 			}
 		}
@@ -135,6 +152,9 @@ func (r *ApiRequestRepository) KeepOneSource(agentID string, spans []models.Span
 	})
 	if err != nil {
 		return nil, nil, nil, err
+	}
+	for _, change := range changed {
+		change()
 	}
 	for _, span := range spans {
 		if !dropped[traceKey{span.ServiceName, span.TraceID}] {

@@ -70,7 +70,13 @@ func (r *SpanRepository) CreateBatch(spans []models.Span) (int, error) {
 		}
 		return nil
 	})
-	return count, err
+	if err != nil {
+		return 0, err
+	}
+	for i := range spans {
+		checkedHours.changed("spans", spans[i].ServiceID, spans[i].AgentID, spans[i].ServiceName, spans[i].CreatedAt)
+	}
+	return count, nil
 }
 
 // GetByTraceID returns spans that share the given trace ID, ordered by start
@@ -122,10 +128,7 @@ func (r *SpanRepository) GetByTraceID(traceID string) ([]models.Span, error) {
 // DeleteOlderThan removes spans older than the cutoff. Captured request and
 // response body events live on spans, so this is the body-capture retention path.
 func (r *SpanRepository) DeleteOlderThan(ctx context.Context, cutoff time.Time) (int64, error) {
-	if err := deleteSlotsBefore("spans", cutoff); err != nil {
-		return 0, err
-	}
-	return deleteBefore(ctx, "spans", "created_at", cutoff.UTC())
+	return deleteTrafficBefore(ctx, "spans", cutoff)
 }
 
 // ListTraces collapses stored spans into one row per trace so traces can be

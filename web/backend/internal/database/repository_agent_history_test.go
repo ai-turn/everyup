@@ -45,6 +45,7 @@ ORDER BY h.agent_id, h.key, h.recorded_at`, time.Now().AddDate(0, 0, -days), age
 }
 
 // incidentsByReading walks every check: a run of failures is an incident, closed by the next healthy one.
+// It belongs to the days when one of its failures does.
 func incidentsByReading(t *testing.T, agentID string, days int) []models.AgentIncident {
 	t.Helper()
 	starts := map[string]time.Time{}
@@ -63,16 +64,20 @@ func incidentsByReading(t *testing.T, agentID string, days int) []models.AgentIn
 	}
 	out := []models.AgentIncident{}
 	var open *models.AgentIncident
+	var failed time.Time // the last one of the open run
+	since := time.Now().AddDate(0, 0, -days)
 	flush := func() {
 		if open != nil {
 			if start, ok := starts[open.AgentID+"/"+open.Key]; ok {
 				open.StartedAt = start
 			}
-			out = append(out, *open)
+			if !failed.Before(since) {
+				out = append(out, *open)
+			}
 			open = nil
 		}
 	}
-	for _, c := range historySince(t, agentID, days) {
+	for _, c := range historySince(t, agentID, 3650) {
 		if open != nil && (open.AgentID != c.agent || open.Key != c.key) {
 			flush()
 		}
@@ -81,8 +86,13 @@ func incidentsByReading(t *testing.T, agentID string, days int) []models.AgentIn
 		} else if c.healthy && open != nil {
 			ended := c.at
 			open.EndedAt, open.Active, open.DurationSec = &ended, false, int64(ended.Sub(open.StartedAt).Seconds())
-			out = append(out, *open)
+			if !failed.Before(since) {
+				out = append(out, *open)
+			}
 			open = nil
+		}
+		if !c.healthy {
+			failed = c.at
 		}
 	}
 	flush()
@@ -132,9 +142,9 @@ func compareWithReading(t *testing.T, repo *database.AgentRepository, step strin
 	t.Helper()
 	for _, days := range []int{1, 2, 7, 30, 90} {
 		for _, agentID := range []string{"", "agent-a", "agent-b"} {
-			got, err := repo.GetAllAgentIncidents(days, 100)
+			got, err := repo.GetAllAgentIncidents(time.Now().AddDate(0, 0, -days), time.Now(), 100)
 			if agentID != "" {
-				got, err = repo.GetAgentIncidents(agentID, days, 100)
+				got, err = repo.GetAgentIncidents(agentID, time.Now().AddDate(0, 0, -days), time.Now(), 100)
 			}
 			if err != nil {
 				t.Fatalf("%s: incidents: %v", step, err)
@@ -253,11 +263,11 @@ func TestHistoryQueriesEqualReadingEveryCheck(t *testing.T) {
 	compareWithReading(t, repo, "clock ahead")
 
 	// The limit keeps the newest ones.
-	all, err := repo.GetAllAgentIncidents(90, 100)
+	all, err := repo.GetAllAgentIncidents(time.Now().AddDate(0, 0, -90), time.Now(), 100)
 	if err != nil {
 		t.Fatalf("GetAllAgentIncidents: %v", err)
 	}
-	top, err := repo.GetAllAgentIncidents(90, 3)
+	top, err := repo.GetAllAgentIncidents(time.Now().AddDate(0, 0, -90), time.Now(), 3)
 	if err != nil {
 		t.Fatalf("GetAllAgentIncidents: %v", err)
 	}

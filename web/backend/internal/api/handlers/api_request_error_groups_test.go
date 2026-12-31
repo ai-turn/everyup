@@ -65,16 +65,8 @@ func TestDirectRequestErrorGroupsAndEndpointSeries(t *testing.T) {
 	if len(endpoints.Endpoints) != 2 || endpoints.Endpoints[0].Path != "/v1/orders" {
 		t.Fatalf("endpoints = %+v", endpoints)
 	}
-	if series := endpoints.Endpoints[0].Series; len(series) == 0 {
-		t.Fatalf("endpoint series missing with bucketMins: %+v", endpoints.Endpoints[0])
-	}
-	_, response = ts.doRequest(t, "GET", base+"/request-endpoints", nil, auth...)
-	var plain models.ApiEndpointStats // fresh value: Unmarshal leaves an omitted field untouched
-	if err := json.Unmarshal(response.Data, &plain); err != nil {
-		t.Fatal(err)
-	}
-	if plain.Endpoints[0].Series != nil {
-		t.Fatalf("endpoint series without bucketMins: %+v", plain.Endpoints[0])
+	if series := endpoints.Endpoints[0].Series; len(series) == 0 || endpoints.StepSeconds != 600 {
+		t.Fatalf("endpoint series with bucketMins: %+v", endpoints.Endpoints[0])
 	}
 
 	_, response = ts.doRequest(t, "GET", base+"/request-stats?bucketMins=10", nil, auth...)

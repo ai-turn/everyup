@@ -76,8 +76,9 @@ type ServiceHistoryPoint struct {
 // ResponseHistory is the response-time card's data: the bucketed checks plus the
 // whole window's p95 over its raw healthy checks (omitted below 20 of them).
 type ResponseHistory struct {
-	Points []ServiceHistoryPoint `json:"points"`
-	P95Ms  *int                  `json:"p95Ms,omitempty"`
+	StepSeconds int                   `json:"stepSeconds"` // the length of a bucket
+	Points      []ServiceHistoryPoint `json:"points"`
+	P95Ms       *int                  `json:"p95Ms,omitempty"`
 }
 
 // ServiceUptimeDay holds daily uptime stats for the 90-day calendar view.

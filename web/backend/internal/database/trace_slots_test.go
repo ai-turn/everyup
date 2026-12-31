@@ -87,8 +87,8 @@ func TestLeadingTracesOfManySpans(t *testing.T) {
 	}
 	check("counted")
 	var kept int
-	if err := DB.QueryRow(`SELECT COUNT(*) FROM traffic_slots WHERE source = 'spans'`).Scan(&kept); err != nil || kept < 16 {
-		t.Fatalf("%d slots kept, %v", kept, err)
+	if err := DB.QueryRow(`SELECT COUNT(*) FROM traffic_hours WHERE source = 'spans'`).Scan(&kept); err != nil || kept < 2 {
+		t.Fatalf("%d hours kept, %v", kept, err)
 	}
 	check("kept")
 

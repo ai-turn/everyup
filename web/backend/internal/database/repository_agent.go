@@ -521,15 +521,15 @@ func isDeploy(prevImage string, prevStarted time.Time, prevRestarts int, cur mod
 // GetDeploys returns deploy events since from, oldest first; beyond 500 the
 // most recent ones are kept. An empty key covers every service of the agent.
 // restarts adds the crashes that Docker restarted.
-func (r *AgentRepository) GetDeploys(agentID, key string, from time.Time, restarts bool) ([]models.AgentEvent, error) {
+func (r *AgentRepository) GetDeploys(agentID, key string, from, to time.Time, restarts bool) ([]models.AgentEvent, error) {
 	query := `
 SELECT id, agent_id, time, type, service_name, target_key, message, metadata_json, created_at
-FROM agent_events WHERE agent_id = ? AND type IN (?, ?) AND time >= ?`
+FROM agent_events WHERE agent_id = ? AND type IN (?, ?) AND time >= ? AND time <= ?`
 	also := AgentEventDeploy
 	if restarts {
 		also = AgentEventRestart
 	}
-	args := []interface{}{agentID, AgentEventDeploy, also, from.Local()}
+	args := []interface{}{agentID, AgentEventDeploy, also, from.Local(), to.Local()}
 	if key != "" {
 		query += " AND target_key = ?"
 		args = append(args, key)
@@ -842,13 +842,13 @@ ORDER BY a.name, s.name`)
 // GetServiceHistoryBuckets returns time-bucketed history points for response-time charts.
 // Records are fetched raw then bucketed in Go to avoid complex SQLite time math.
 // The p95s come from the raw healthy checks, like the monitor's GetHistoryBuckets.
-func (r *AgentRepository) GetServiceHistoryBuckets(agentID, key string, since time.Time, bucketMins int) (models.ResponseHistory, error) {
-	rows, err := DB.Query(`
+func (r *AgentRepository) GetServiceHistoryBuckets(agentID, key string, from, to time.Time, bucketDur time.Duration) (models.ResponseHistory, error) {
+	rows, err := Reader.Query(`
 SELECT healthy, latency_ms, recorded_at
 FROM agent_service_history
-WHERE agent_id = ? AND key = ? AND recorded_at >= ?
+WHERE agent_id = ? AND key = ? AND recorded_at >= ? AND recorded_at <= ?
 ORDER BY recorded_at`,
-		agentID, key, since)
+		agentID, key, from.Local(), to.Local())
 	if err != nil {
 		return models.ResponseHistory{}, err
 	}
@@ -872,11 +872,10 @@ ORDER BY recorded_at`,
 	}
 
 	if len(records) == 0 {
-		return models.ResponseHistory{Points: []models.ServiceHistoryPoint{}}, nil
+		return models.ResponseHistory{StepSeconds: int(bucketDur / time.Second), Points: []models.ServiceHistoryPoint{}}, nil
 	}
 
 	// Bucket by truncating to the nearest N-minute interval.
-	bucketDur := time.Duration(bucketMins) * time.Minute
 	type bucket struct {
 		sumLatency float64
 		healthy    int
@@ -924,26 +923,26 @@ ORDER BY recorded_at`,
 			P95Ms:     checkP95(b.ms),
 		})
 	}
-	return models.ResponseHistory{Points: points, P95Ms: checkP95(all)}, nil
+	return models.ResponseHistory{StepSeconds: int(bucketDur / time.Second), Points: points, P95Ms: checkP95(all)}, nil
 }
 
 // GetAgentIncidents derives unhealthy episodes per service from
 // agent_service_history: a run of healthy=0 checks is one incident, closed by
-// the first healthy check after it. Newest first, capped at limit. An open episode
-// that began before the window keeps its real start, like uptime incidents do.
-func (r *AgentRepository) GetAgentIncidents(agentID string, days, limit int) ([]models.AgentIncident, error) {
-	return r.agentIncidents(agentID, days, limit)
+// the first healthy check after it. Newest first, capped at limit. An episode that
+// began before the window keeps its real start, like uptime incidents do.
+func (r *AgentRepository) GetAgentIncidents(agentID string, from, to time.Time, limit int) ([]models.AgentIncident, error) {
+	return r.agentIncidents(agentID, from, to, limit)
 }
 
 // GetAllAgentIncidents applies the same derivation across every agent. Episodes
 // are grouped by (agent_id, key), not key alone — the same service key can exist
 // under two agents, and merging them would invent one long fake outage.
-func (r *AgentRepository) GetAllAgentIncidents(days, limit int) ([]models.AgentIncident, error) {
-	return r.agentIncidents("", days, limit)
+func (r *AgentRepository) GetAllAgentIncidents(from, to time.Time, limit int) ([]models.AgentIncident, error) {
+	return r.agentIncidents("", from, to, limit)
 }
 
 // agentIncidents is the shared derivation; agentID == "" scans every agent.
-func (r *AgentRepository) agentIncidents(agentID string, days, limit int) ([]models.AgentIncident, error) {
+func (r *AgentRepository) agentIncidents(agentID string, from, to time.Time, limit int) ([]models.AgentIncident, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 20
 	}
@@ -952,7 +951,7 @@ func (r *AgentRepository) agentIncidents(agentID string, days, limit int) ([]mod
 		return nil, err
 	}
 	targets, args := checkTargets(agentID, "")
-	since := time.Now().AddDate(0, 0, -days)
+	since := from.Local()
 	// Only failed checks are read; next_id tells whether the check after one failed too. An open
 	// outage can hold months of failures, so it contributes just its latest one (down_since has its start).
 	rows, err := DB.Query(targets+`,
@@ -1017,14 +1016,25 @@ ORDER BY f.agent_id, f.key, f.recorded_at, f.id DESC`, append(args, since, since
 		if start, ok := outages[[2]string{incidents[i].AgentID, incidents[i].Key}]; ok {
 			incidents[i].StartedAt = start
 		}
-		incidents[i].DurationSec = int64(now.Sub(incidents[i].StartedAt).Seconds())
 	}
+	// Read to the end, not to the window's, to tell when an episode in it ended.
+	incidents = slices.DeleteFunc(incidents, func(in episode) bool { return in.StartedAt.After(to) })
 	sort.Slice(incidents, func(i, j int) bool { return incidents[i].StartedAt.After(incidents[j].StartedAt) })
 	if len(incidents) > limit {
 		incidents = incidents[:limit]
 	}
 	out := make([]models.AgentIncident, 0, len(incidents))
 	for _, in := range incidents {
+		if _, known := outages[[2]string{in.AgentID, in.Key}]; !known || in.endID.Valid {
+			// The first failure of its run: the one after the last healthy check before it.
+			if err := DB.QueryRow(`SELECT recorded_at FROM agent_service_history INDEXED BY idx_ash_failed
+				WHERE healthy = 0 AND agent_id = ?1 AND key = ?2 AND recorded_at <= ?3 AND recorded_at > COALESCE((
+					SELECT recorded_at FROM agent_service_history INDEXED BY idx_ash_agent_key_time
+					WHERE agent_id = ?1 AND key = ?2 AND recorded_at < ?3 AND healthy = 1 ORDER BY recorded_at DESC LIMIT 1), '')
+				ORDER BY recorded_at LIMIT 1`, in.AgentID, in.Key, in.StartedAt.Local()).Scan(&in.StartedAt); err != nil && err != sql.ErrNoRows {
+				return nil, err // no rows: the time is stored in another zone, and the text of this one is not found
+			}
+		}
 		if in.endID.Valid {
 			var ended time.Time
 			if err := DB.QueryRow(`SELECT recorded_at FROM agent_service_history WHERE id = ?`, in.endID.Int64).Scan(&ended); err != nil {
@@ -1032,6 +1042,8 @@ ORDER BY f.agent_id, f.key, f.recorded_at, f.id DESC`, append(args, since, since
 			}
 			in.EndedAt = &ended
 			in.DurationSec = int64(ended.Sub(in.StartedAt).Seconds())
+		} else {
+			in.DurationSec = int64(now.Sub(in.StartedAt).Seconds())
 		}
 		out = append(out, in.AgentIncident)
 	}

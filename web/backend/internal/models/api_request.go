@@ -49,7 +49,8 @@ type ApiRequestStatBucket struct {
 
 // ApiRequestStats is the request volume, errors and percentiles over a window.
 type ApiRequestStats struct {
-	Buckets []ApiRequestStatBucket `json:"buckets"`
+	StepSeconds int                    `json:"stepSeconds"` // the length of a bucket
+	Buckets     []ApiRequestStatBucket `json:"buckets"`
 }
 
 // ApiRequestStatusSummary aggregates status-code classes over a window.
@@ -97,16 +98,17 @@ type ApiEndpointStat struct {
 	P95        int    `json:"p95"`
 	P99        int    `json:"p99"`
 	Timed      int    `json:"timed"`
-	// Per-bucket trend, present only when the query asked for bucketMins.
+	// The trend, one per bucket of the answer.
 	Series []ApiEndpointPoint `json:"series,omitempty"`
 }
 
 // ApiEndpointStats is the first endpoints of a window, and all of them added up.
 type ApiEndpointStats struct {
-	Endpoints  []ApiEndpointStat `json:"endpoints"`
-	Total      int               `json:"total"` // how many endpoints
-	Count      int               `json:"count"` // requests of all of them
-	ErrorCount int               `json:"errorCount"`
+	StepSeconds int               `json:"stepSeconds"` // the length of a bucket
+	Endpoints   []ApiEndpointStat `json:"endpoints"`
+	Total       int               `json:"total"` // how many endpoints
+	Count       int               `json:"count"` // requests of all of them
+	ErrorCount  int               `json:"errorCount"`
 }
 
 // ApiRequestErrorGroup is one "same failure" bucket: an endpoint failing with the
@@ -131,11 +133,12 @@ type ApiRequestErrorPoint struct {
 
 // ApiRequestErrorGroups is the first kinds of failure of a window, and all of them added up.
 type ApiRequestErrorGroups struct {
-	Groups    []ApiRequestErrorGroup `json:"groups"`
-	Total     int                    `json:"total"` // how many kinds
-	Count5xx  int                    `json:"count5xx"`
-	Count4xx  int                    `json:"count4xx"`
-	CountOtel int                    `json:"countOtel"` // answered below 400, but recorded as an error
+	StepSeconds int                    `json:"stepSeconds"` // the length of a bucket
+	Groups      []ApiRequestErrorGroup `json:"groups"`
+	Total       int                    `json:"total"` // how many kinds
+	Count5xx    int                    `json:"count5xx"`
+	Count4xx    int                    `json:"count4xx"`
+	CountOtel   int                    `json:"countOtel"` // answered below 400, but recorded as an error
 }
 
 // ApiRequestFilter holds query parameters for listing captured requests.

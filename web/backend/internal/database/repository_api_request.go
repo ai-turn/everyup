@@ -81,6 +81,7 @@ func (r *ApiRequestRepository) Create(req *models.ApiRequest) error {
 	}
 	id, _ := result.LastInsertId()
 	req.ID = id
+	checkedHours.changed("api_requests", req.ServiceID, req.AgentID, req.ServiceName, req.CreatedAt)
 	return nil
 }
 
@@ -137,6 +138,9 @@ func (r *ApiRequestRepository) CreateBatch(reqs []models.ApiRequest) (stored []m
 	})
 	if err != nil {
 		return nil, err
+	}
+	for i := range stored {
+		checkedHours.changed("api_requests", stored[i].ServiceID, stored[i].AgentID, stored[i].ServiceName, stored[i].CreatedAt)
 	}
 	return stored, nil
 }
@@ -377,10 +381,13 @@ func countedRequests(f *models.ApiRequestFilter) func(*requestPiece) int {
 	if class := f.MinStatus/100 - 2; !f.ErrorsOnly && f.MinStatus%100 == 0 && f.MaxStatus == f.MinStatus+99 && class >= 0 && class < 4 {
 		return func(p *requestPiece) int { return p.Classes[class] }
 	}
-	if f.ErrorsOnly && anyStatus {
+	if !anyStatus {
+		return nil
+	}
+	if f.ErrorsOnly {
 		return func(p *requestPiece) int { return p.Errors }
 	}
-	return nil
+	return func(p *requestPiece) int { return p.Count }
 }
 
 // requestTraffic is the filter's agent and service as a scope to count.
@@ -390,9 +397,9 @@ func requestTraffic(f *models.ApiRequestFilter) trafficScope {
 
 // RequestStats returns time-bucketed request aggregates (volume, errors, p50, p95, p99) for the trends
 // chart. The counts are exact; over a long window the percentiles are up to 1.6% off (see roundDuration).
-func (r *ApiRequestRepository) RequestStats(f *models.ApiRequestFilter, bucketMins int) (models.ApiRequestStats, error) {
-	out := models.ApiRequestStats{Buckets: []models.ApiRequestStatBucket{}}
-	err := walkTraffic(requestTraffic(f), f.From, f.To, bucketLength(bucketMins, 5), countRequests, func(at time.Time, pieces []requestPiece) {
+func (r *ApiRequestRepository) RequestStats(f *models.ApiRequestFilter, bucket time.Duration) (models.ApiRequestStats, error) {
+	out := models.ApiRequestStats{StepSeconds: int(bucket / time.Second), Buckets: []models.ApiRequestStatBucket{}}
+	err := walkTraffic(requestTraffic(f), f.From, f.To, bucket, countRequests, func(at time.Time, pieces []requestPiece) {
 		b := models.ApiRequestStatBucket{Time: at}
 		took := make([][]int32, 0, len(pieces))
 		for _, piece := range pieces {
@@ -436,10 +443,10 @@ const maxRequestGroups = 200
 // by endpoint + status code + message, most frequent first with 5xx before 4xx,
 // each with first/last time and per-bucket counts for a sparkline. Only the first
 // maxRequestGroups are returned; the totals count all of them.
-func (r *ApiRequestRepository) ErrorGroups(f *models.ApiRequestFilter, bucketMins int) (models.ApiRequestErrorGroups, error) {
+func (r *ApiRequestRepository) ErrorGroups(f *models.ApiRequestFilter, bucket time.Duration) (models.ApiRequestErrorGroups, error) {
 	failures := func(p *requestPiece) []groupPart { return p.Failures }
 	// Server failures first, then the most frequent, then the most recent.
-	top, all, total, err := topRequestGroups(f, bucketLength(bucketMins, 5), failures, func(a, b *requestGroup) bool {
+	top, all, total, err := topRequestGroups(f, bucket, failures, func(a, b *requestGroup) bool {
 		if (a.Server > 0) != (b.Server > 0) {
 			return a.Server > 0
 		}
@@ -453,7 +460,7 @@ func (r *ApiRequestRepository) ErrorGroups(f *models.ApiRequestFilter, bucketMin
 		return models.ApiRequestErrorGroups{}, err
 	}
 	out := models.ApiRequestErrorGroups{
-		Groups: []models.ApiRequestErrorGroup{}, Total: total,
+		StepSeconds: int(bucket / time.Second), Groups: []models.ApiRequestErrorGroup{}, Total: total,
 		Count5xx: int(all.Server), Count4xx: int(all.Client), CountOtel: int(all.Count - all.Server - all.Client),
 	}
 	for _, group := range top {
@@ -522,7 +529,7 @@ func (r *ApiRequestRepository) StatusSummary(f *models.ApiRequestFilter) (*model
 	out := &models.ApiRequestStatusSummary{}
 	took := [][]int32{}
 	total := 0
-	if err := walkTraffic(requestTraffic(f), f.From, f.To, slotLength, countRequests, func(_ time.Time, pieces []requestPiece) {
+	if err := walkTraffic(requestTraffic(f), f.From, f.To, time.Hour, countRequests, func(_ time.Time, pieces []requestPiece) {
 		for _, piece := range pieces {
 			total += piece.Count
 			out.ErrorCount += piece.Errors
@@ -544,14 +551,14 @@ func (r *ApiRequestRepository) StatusSummary(f *models.ApiRequestFilter) (*model
 // EndpointStats groups the window by method + path template (the raw path when there is no template)
 // for the endpoint table, with counts and percentiles as in RequestStats. Only the first
 // maxRequestGroups are returned; the totals count all of them.
-// bucketMins > 0 also returns each endpoint's per-bucket errors and p95 (Series).
-func (r *ApiRequestRepository) EndpointStats(f *models.ApiRequestFilter, bucketMins int) (models.ApiEndpointStats, error) {
+// Series has each endpoint's errors and p95 per bucket.
+func (r *ApiRequestRepository) EndpointStats(f *models.ApiRequestFilter, bucket time.Duration) (models.ApiEndpointStats, error) {
 	endpoints := func(p *requestPiece) []groupPart { return p.Endpoints }
 	// Problem first: most errors, then slowest p95, then busiest.
 	order := func(a, b *requestGroup) int {
 		return cmp.Or(cmp.Compare(b.Errors, a.Errors), cmp.Compare(b.percentiles[1], a.percentiles[1]), cmp.Compare(b.Count, a.Count))
 	}
-	top, all, total, err := topRequestGroups(f, bucketLength(bucketMins, int(slotLength/time.Minute)), endpoints, func(a, b *requestGroup) bool {
+	top, all, total, err := topRequestGroups(f, bucket, endpoints, func(a, b *requestGroup) bool {
 		return cmp.Or(order(a, b), cmp.Compare(a.Key, b.Key)) < 0
 	})
 	if err != nil {
@@ -566,18 +573,16 @@ func (r *ApiRequestRepository) EndpointStats(f *models.ApiRequestFilter, bucketM
 		x, y := rows[a.Last], rows[b.Last]
 		return cmp.Or(order(&a, &b), cmp.Compare(x.method+" "+x.path, y.method+" "+y.path))
 	})
-	out := models.ApiEndpointStats{Endpoints: make([]models.ApiEndpointStat, len(top)), Total: total, Count: int(all.Count), ErrorCount: int(all.Errors)}
+	out := models.ApiEndpointStats{StepSeconds: int(bucket / time.Second), Endpoints: make([]models.ApiEndpointStat, len(top)), Total: total, Count: int(all.Count), ErrorCount: int(all.Errors)}
 	for i, group := range top {
 		s := &out.Endpoints[i]
 		*s = models.ApiEndpointStat{
 			Method: rows[group.Last].method, Path: rows[group.Last].path, Count: int(group.Count), ErrorCount: int(group.Errors),
 			P50: group.percentiles[0], P95: group.percentiles[1], P99: group.percentiles[2], Timed: group.timed,
 		}
-		if bucketMins > 0 {
-			group.buckets(func(at time.Time, sum requestGroup) {
-				s.Series = append(s.Series, models.ApiEndpointPoint{Time: at, Count: int(sum.Count), ErrorCount: int(sum.Errors), P95: sum.percentiles[1]})
-			})
-		}
+		group.buckets(func(at time.Time, sum requestGroup) {
+			s.Series = append(s.Series, models.ApiEndpointPoint{Time: at, Count: int(sum.Count), ErrorCount: int(sum.Errors), P95: sum.percentiles[1]})
+		})
 	}
 	return out, nil
 }
@@ -751,10 +756,7 @@ func percentile(vals []int, p int) int {
 // DeleteOlderThan deletes all api_requests created before cutoff.
 // Returns the number of rows deleted.
 func (r *ApiRequestRepository) DeleteOlderThan(ctx context.Context, cutoff time.Time) (int64, error) {
-	if err := deleteSlotsBefore("api_requests", cutoff); err != nil {
-		return 0, err
-	}
-	return deleteBefore(ctx, "api_requests", "created_at", cutoff.UTC())
+	return deleteTrafficBefore(ctx, "api_requests", cutoff)
 }
 
 // boolToInt converts a bool to 0/1 for SQLite storage.

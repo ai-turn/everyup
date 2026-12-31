@@ -61,7 +61,7 @@ func TestTrafficCountsOfManyRows(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			stats, err := requests.RequestStats(filter, 10)
+			stats, err := requests.RequestStats(filter, 10*time.Minute)
 			if err != nil || len(stats.Buckets) != 36 {
 				t.Fatalf("%d buckets, %v", len(stats.Buckets), err)
 			}
@@ -86,7 +86,7 @@ func TestTrafficCountsOfManyRows(t *testing.T) {
 				t.Errorf("trends add up to %+v, want %+v", sum, exact)
 			}
 
-			endpoints, err := requests.EndpointStats(filter, 10)
+			endpoints, err := requests.EndpointStats(filter, 10*time.Minute)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -103,7 +103,7 @@ func TestTrafficCountsOfManyRows(t *testing.T) {
 				t.Errorf("%d endpoints with %d requests and %d errors, want 80, %d and %d", len(endpoints.Endpoints), count, errors, exact.Count, exact.ErrorCount)
 			}
 
-			groups, err := requests.ErrorGroups(filter, 10)
+			groups, err := requests.ErrorGroups(filter, 10*time.Minute)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -123,7 +123,7 @@ func TestTrafficCountsOfManyRows(t *testing.T) {
 			}
 			closeTo(t, "summary p95", summary.P95, exact.P95)
 
-			buckets, err := logs.Histogram(models.LogFilter{ServiceID: "busy", From: from, To: to}, 10)
+			buckets, err := logs.Histogram(models.LogFilter{ServiceID: "busy", From: from, To: to}, 10*time.Minute)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -190,11 +190,11 @@ func TestRequestGroupsBeyondTheLimit(t *testing.T) {
 		parts int
 	}{{"counted", maxParts}, {"kept", maxParts}, {"in rounds", 5000}} {
 		maxParts = pass.parts
-		groups, err := repo.ErrorGroups(filter, 10)
+		groups, err := repo.ErrorGroups(filter, 10*time.Minute)
 		if err != nil {
 			t.Fatal(err)
 		}
-		endpoints, err := repo.EndpointStats(filter, 10)
+		endpoints, err := repo.EndpointStats(filter, 10*time.Minute)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -225,7 +225,7 @@ func TestRequestGroupsBeyondTheLimit(t *testing.T) {
 	}
 
 	// Four failures are too few for the first 200 of three hours, but the most of their ten minutes.
-	picked, err := repo.ErrorGroups(&models.ApiRequestFilter{ServiceID: "wide", From: burst, To: burst.Add(10*time.Minute - time.Millisecond), SeriesFrom: from, SeriesTo: to}, 10)
+	picked, err := repo.ErrorGroups(&models.ApiRequestFilter{ServiceID: "wide", From: burst, To: burst.Add(10*time.Minute - time.Millisecond), SeriesFrom: from, SeriesTo: to}, 10*time.Minute)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -242,7 +242,7 @@ func TestKeptSlotFollowsItsRows(t *testing.T) {
 	end := seedTraffic(t)
 	requests, logs := NewApiRequestRepository(), NewLogRepository()
 	from := end.Add(-6 * time.Hour)
-	if err := keepSlots(context.Background(), time.Now().UTC(), 8*time.Hour, 8*time.Hour); err != nil {
+	if err := keepSlots(context.Background(), time.Now().UTC(), 8*time.Hour, 8*time.Hour, 8*time.Hour); err != nil {
 		t.Fatal(err)
 	}
 	counts := func() (n, lines int) {
@@ -251,7 +251,7 @@ func TestKeptSlotFollowsItsRows(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		buckets, err := logs.Histogram(models.LogFilter{ServiceID: "busy", Level: "error", From: from, To: end}, 30)
+		buckets, err := logs.Histogram(models.LogFilter{ServiceID: "busy", Level: "error", From: from, To: end}, 30*time.Minute)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -273,10 +273,11 @@ func TestKeptSlotFollowsItsRows(t *testing.T) {
 	if n, lines := counts(); n != manyRequests+1 || lines != manyRequests/20+1 {
 		t.Errorf("after a late arrival: %d requests and %d errors", n, lines)
 	}
-	for _, table := range []string{"api_requests", "logs"} {
-		if _, err := DB.Exec(`DELETE FROM `+table+` WHERE created_at < ?`, late); err != nil {
-			t.Fatal(err)
-		}
+	if _, err := requests.DeleteOlderThan(context.Background(), late); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := logs.DeleteOld(context.Background(), time.Since(late)); err != nil {
+		t.Fatal(err)
 	}
 	if n, lines := counts(); n != manyRequests/2+1 || lines != manyRequests/40+1 {
 		t.Errorf("after half was deleted: %d requests and %d errors", n, lines)

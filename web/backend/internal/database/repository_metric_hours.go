@@ -107,3 +107,23 @@ func metricHoursSinceArgs(serviceID string, since time.Time) []any {
 	}
 	return []any{serviceID, next.Unix(), first.Unix(), serviceID, since, next}
 }
+
+// metricHoursBetween is metricHoursSince with an end, whose part hour comes from the checks too.
+const metricHoursBetween = `
+	SELECT checks, success, maintenance, maintenance_failures, rt_count, rt_sum, rt_min, rt_max
+	FROM metric_hours WHERE service_id = ?1 AND hour >= ?4 AND hour < ?5
+	UNION ALL
+	SELECT ` + metricCounts + `
+	FROM metrics WHERE service_id = ?1 AND checked_at >= ?2 AND checked_at < ?3 AND (checked_at < ?6 OR checked_at >= ?7)`
+
+func metricHoursBetweenArgs(serviceID string, from, to time.Time) []any {
+	from, to = from.In(time.Local), to.In(time.Local)
+	first, last := hourStart(from), hourStart(to)
+	if from.After(first) {
+		first = first.Add(time.Hour)
+	}
+	if first.After(last) { // less than an hour
+		first, last = to, to
+	}
+	return []any{serviceID, from, to, first.Unix(), last.Unix(), first, last}
+}
