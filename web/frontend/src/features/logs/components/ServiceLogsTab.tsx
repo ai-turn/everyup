@@ -354,18 +354,21 @@ function ServiceLogsPanel(props: Props) {
           </Select>
         )}
 
-        {/* Search */}
-        <form onSubmit={handleSearchSubmit} className="flex flex-1 gap-1.5 max-sm:order-1 max-sm:min-w-32 sm:min-w-48">
+        {/* 입력하는 대로 거르지 않는다. 로그 검색은 메시지를 모두 훑는 조회라, 글자마다 보내면 로그가 많은 서버에서 느려진다. */}
+        <form onSubmit={handleSearchSubmit} className="flex flex-1 gap-2 max-sm:order-1 max-sm:min-w-32 sm:min-w-64">
           <SearchInput
             ref={searchRef}
             wrapperClassName="flex-1"
             aria-label="로그 메시지 검색"
+            enterKeyHint="search"
             value={inputValue}
             onChange={e => setInputValue(e.target.value)}
             onClear={() => { setInputValue(''); update({ logQ: null }); }}
             // 휴대폰의 검색창은 레벨·실시간과 한 줄이라 약 110px이다. 예시 문구는 잘려 `예: connection r…`가 되었다.
             placeholder={wide ? '예: connection refused' : '메시지 검색'}
           />
+          {/* 휴대폰은 자리가 없어 키보드의 검색 키를 쓴다. */}
+          {wide && <Button type="submit" variant="secondary">검색</Button>}
         </form>
 
         {/* Active attribute filter, set by clicking an attribute on a row */}

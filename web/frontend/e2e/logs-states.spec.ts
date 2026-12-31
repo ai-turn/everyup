@@ -155,7 +155,7 @@ test('the search and the page stay in the address, and turning the page keeps th
   await page.goto(`./servers/${server.id}/logs/${service.id}?range=24h`);
   const search = page.getByRole('textbox', { name: '로그 메시지 검색' });
   await search.fill('timeout');
-  await search.press('Enter');
+  await page.getByRole('button', { name: '검색', exact: true }).click();
   await expect(page).toHaveURL(/logQ=timeout/);
   await expect(page.getByText('row 0', { exact: true })).toBeVisible();
   const next = page.getByRole('button', { name: '다음', exact: true });
