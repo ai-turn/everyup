@@ -57,7 +57,7 @@ type Config struct {
 
 	HostMetricsEnabled bool
 	HostMetricsRoot    string
-	HostDiskPath       string
+	HostDiskPath       string // empty: every disk
 	HostCPUPercent     float64
 	HostMemoryPercent  float64
 	HostDiskPercent    float64
@@ -112,7 +112,7 @@ func LoadFromEnv() (Config, error) {
 
 		HostMetricsEnabled:            boolEnv("EVERYUP_HOST_METRICS_ENABLED", true),
 		HostMetricsRoot:               getEnv("EVERYUP_HOST_METRICS_ROOT", defaultHostMetricsRoot),
-		HostDiskPath:                  getEnv("EVERYUP_HOST_DISK_PATH", defaultHostMetricsRoot),
+		HostDiskPath:                  strings.TrimSpace(os.Getenv("EVERYUP_HOST_DISK_PATH")),
 		HostCPUPercent:                percentEnv("EVERYUP_HOST_CPU_PERCENT", 0),
 		HostMemoryPercent:             percentEnv("EVERYUP_HOST_MEMORY_PERCENT", 0),
 		HostDiskPercent:               percentEnv("EVERYUP_HOST_DISK_PERCENT", 0),

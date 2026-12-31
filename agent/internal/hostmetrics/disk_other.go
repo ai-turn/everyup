@@ -2,6 +2,6 @@
 
 package hostmetrics
 
-func diskStats(path string) (pct, totalGB, usedGB float64, err error) {
-	return 0, 0, 0, nil
+func statDisk(path string) (Disk, error) {
+	return Disk{}, nil
 }
