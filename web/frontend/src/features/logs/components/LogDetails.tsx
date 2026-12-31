@@ -27,7 +27,7 @@ function FieldValue({ field: { key, value, filter }, truncate = false, onFilter 
   if (!filter) return truncate ? <Truncate text={value} className={look} /> : <span className={`${look} wrap-anywhere`}>{value}</span>;
   const apply = () => onFilter(filter.key, filter.value);
   return (
-    <Tooltip content={`${filter.key}=${filter.value}인 로그만 보기`}>
+    <Tooltip content={`${filter.key}=${filter.value}인 로그만 보기`} placement="bottom">
       <span
         role="button"
         tabIndex={0}

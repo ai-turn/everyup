@@ -11,7 +11,7 @@ export interface LogField {
 
 /** 정해진 값의 이름과 순서. 여기 없는 속성은 원래 이름으로 그 뒤에 온다. */
 export const FIELD_LABEL: Record<string, string> = {
-  endpoint: 'Endpoint', path: '경로', status: '상태 코드', server: '서버 주소', errorType: '오류 유형', errorMessage: '오류 메시지',
+  request: '요청', endpoint: 'Endpoint', path: '경로', status: '상태 코드', server: '서버 주소', errorType: '오류 유형', errorMessage: '오류 메시지',
 };
 const FIXED = Object.keys(FIELD_LABEL);
 
@@ -44,7 +44,8 @@ export function logRequest(log: LogEntry, attributes = attributesOf(log)): LogRe
   return endpoint || status ? { method: pick(METHOD), endpoint, path: attributes.get('url.path'), status } : undefined;
 }
 
-const endpointText = ({ method, endpoint }: LogRequest) => endpoint && [method?.toUpperCase(), endpoint].filter(Boolean).join(' ');
+const withMethod = (method: string | undefined, path: string) => method ? `${method.toUpperCase()} ${path}` : path;
+const endpointText = ({ method, endpoint }: LogRequest) => endpoint && withMethod(method, endpoint);
 
 /** 펼친 자리에 보일 값. 정해진 값이 먼저이고 나머지 속성이 받은 순서로 온다. */
 export function logFields(log: LogEntry): LogField[] {
@@ -95,10 +96,13 @@ const COLUMNS = 4;
  */
 export function compareLogs(logs: LogEntry[]) {
   const rows = logs.map(log => ({ log, fields: new Map(logFields(log).map(field => [field.key, field])) }));
-  // 실제 경로는 Endpoint와 같으면 따로 보이지 않지만, 로그끼리 견줄 때는 빈칸이 아니라 그 경로다.
-  if (rows.some(row => row.fields.has('path'))) for (const { log, fields } of rows) {
-    const path = logRequest(log)?.path;
-    if (path && !fields.has('path')) fields.set('path', { key: 'path', value: path });
+  // Endpoint가 로그마다 다르면 Endpoint와 경로를 메서드와 실제 경로 하나로 합친다. 두 열로 두면 같은 경로가 나란히 나온다.
+  if (new Set(rows.map(row => row.fields.get('endpoint')?.value)).size > 1) for (const { log, fields } of rows) {
+    const endpoint = fields.get('endpoint'), path = fields.get('path');
+    const request = path ? { ...path, value: withMethod(logRequest(log)?.method, path.value) } : endpoint;
+    fields.delete('endpoint');
+    fields.delete('path');
+    if (request) fields.set('request', { ...request, key: 'request' });
   }
   const rank = (key: string) => (FIXED.indexOf(key) + 1) || FIXED.length + 1;
   const keys = [...new Set(rows.flatMap(row => [...row.fields.keys()]))].sort((a, b) => rank(a) - rank(b));

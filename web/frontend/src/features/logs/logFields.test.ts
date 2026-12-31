@@ -65,10 +65,27 @@ it('counts a number and the same text as one value and splits the rest into colu
   expect(shared).toEqual([
     { key: 'status', value: '503', filter: { key: 'http.status_code', value: '503' } }, { key: 'server', value: 'auth', filter: { key: 'server.address', value: 'auth' } },
   ]);
-  expect(columns).toEqual(['endpoint', 'path']);
+  expect(columns).toEqual(['request']);
   expect(manyTraces).toBe(false);
   expect(raw).toEqual(group.map(({ createdAt, metadata }) => ({ time: createdAt, ...metadata })));
   expect(rowRequest(group)).toEqual({ endpoint: undefined, endpointCount: 2, status: '503', traceId: 't1' });
+});
+
+it('merges differing endpoints into one request column, and keeps the endpoint above when only the path differs', () => {
+  const sessions: LinkedRequest = { ...linked, method: 'POST', path: '/checkout/sessions', pathTemplate: '/checkout/sessions' };
+  const mixed = compareLogs([
+    log({ 'url.path': '/checkout/cart/4201' }, { linkedRequest: linked }), log(undefined, { linkedRequest: sessions }), log({ 'http.request.method': 'GET', 'http.route': '/login' }),
+  ]);
+  expect(mixed.columns[0]).toBe('request');
+  expect(mixed.columns).not.toContain('path');
+  expect(mixed.rows.map(row => row.fields.get('request'))).toEqual([
+    { key: 'request', value: 'GET /checkout/cart/4201', filter: { key: 'url.path', value: '/checkout/cart/4201' } },
+    { key: 'request', value: 'POST /checkout/sessions', filter: undefined },
+    { key: 'request', value: 'GET /login', filter: { key: 'http.route', value: '/login' } },
+  ]);
+  const same = compareLogs([log(undefined, { linkedRequest: linked }), log(undefined, { linkedRequest: { ...linked, path: '/checkout/cart/7' } })]);
+  expect(same.shared.map(field => field.key)).toEqual(['endpoint', 'status']);
+  expect(same.columns).toEqual(['path']);
 });
 
 it('shows one copy of an identical repeat, a table when only the traces differ, and at most four columns', () => {
@@ -76,6 +93,6 @@ it('shows one copy of an identical repeat, a table when only the traces differ, 
   expect(same).toMatchObject({ hasTable: false, raw: { attributes: { a: 1 } }, shared: [{ key: 'a' }] });
   expect(compareLogs([log({ a: 1 }, { traceId: 't1' }), log({ a: 1 }, { traceId: 't2' })])).toMatchObject({ hasTable: true, columns: [], manyTraces: true });
   const many = compareLogs([1, 2].map(n => log({ a: n, b: n, c: n, d: n, e: n, f: n, 'http.route': `/${n}` })));
-  expect(many.columns).toEqual(['endpoint', 'a', 'b', 'c']);
+  expect(many.columns).toEqual(['request', 'a', 'b', 'c']);
   expect(many.raw).toHaveLength(2);
 });
