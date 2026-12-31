@@ -67,7 +67,14 @@ func insertLog(db logExecer, l *models.Log) error {
 // GetAll returns logs with optional filters
 func (r *LogRepository) GetAll(filter models.LogFilter) ([]models.Log, int, error) {
 	where, args := logScope(filter, true).where()
-	total, where, args, offset, err := pageWindow("logs", where, args, filter.From, filter.To, filter.Offset, filter.Limit)
+	count := func() (int, string, []any, int, error) {
+		// Without another condition, a level's logs are counted in the kept slots.
+		if scope := logScope(filter, false); filter.Level != "" && scope.narrow == "" {
+			return keptPageWindow(scope, countLogs, func(p *logPiece) int { return (*p)[filter.Level] }, where, args, filter.From, filter.To, filter.Offset, filter.Limit)
+		}
+		return pageWindow("logs", where, args, filter.From, filter.To, filter.Offset, filter.Limit)
+	}
+	total, where, args, offset, err := count()
 	if err != nil || total == 0 {
 		return nil, 0, err
 	}

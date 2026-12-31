@@ -42,7 +42,7 @@ const (
 func migrateV92() error {
 	for _, statement := range []string{
 		`CREATE TABLE IF NOT EXISTS traffic_slots (
-			source       TEXT NOT NULL, -- the table counted: api_requests or logs
+			source       TEXT NOT NULL, -- the table counted: api_requests, logs or spans
 			service_id   TEXT NOT NULL,
 			agent_id     TEXT NOT NULL,
 			service_name TEXT NOT NULL, -- '' with an agent_id: all of its containers together
@@ -248,7 +248,7 @@ func countSlot[P any](scope trafficScope, start time.Time, count countFunc[P]) (
 // for what arrived late.
 const (
 	requestSlotsBack = 8 * 24 * time.Hour
-	logSlotsBack     = 24 * time.Hour
+	logSlotsBack     = 24 * time.Hour // and for traces
 	recentSlotsBack  = 2 * time.Hour
 )
 
@@ -318,6 +318,10 @@ func keepSlots(ctx context.Context, now time.Time, requestsBack, logsBack time.D
 			if now.Sub(start) < logsBack && (app.serviceID != "" || app.serviceName != "") {
 				app.source = "logs"
 				if _, _, err := countSlot(app, start, countLogs); err != nil {
+					return err
+				}
+				app.source = "spans"
+				if _, _, err := countSlot(app, start, countTraces(app)); err != nil {
 					return err
 				}
 			}
@@ -675,27 +679,53 @@ func parseStoredTime(s string) (time.Time, error) {
 // windowParts is how many parts pageWindow counts one by one.
 const windowParts = 24
 
+// windowPart is a stretch of a list's window and how many of the listed rows it holds.
+type windowPart struct {
+	from, to   time.Time // zero: open
+	toIncluded bool
+	rows       int
+}
+
+// within adds the part's bounds to where.
+func (p windowPart) within(where string, args []any) (string, []any) {
+	args = args[:len(args):len(args)]
+	if !p.from.IsZero() {
+		where += " AND created_at >= ?"
+		args = append(args, p.from.UTC())
+	}
+	if !p.to.IsZero() {
+		where += map[bool]string{true: " AND created_at <= ?", false: " AND created_at < ?"}[p.toIncluded]
+		args = append(args, p.to.UTC())
+	}
+	return where, args
+}
+
+// pageOf returns the rows of all parts (newest first), the stretch that holds one page of them, and the
+// page's offset in it.
+func pageOf(parts []windowPart, offset, limit int) (total int, page windowPart, pageOffset int) {
+	for _, p := range parts {
+		total += p.rows
+	}
+	first := 0
+	for first < len(parts)-1 && offset >= parts[first].rows {
+		offset -= parts[first].rows
+		first++
+	}
+	last, found := first, parts[first].rows-offset
+	for last < len(parts)-1 && (found < limit || limit <= 0) {
+		last++
+		found += parts[last].rows
+	}
+	for last > first && parts[last].rows == 0 {
+		last--
+	}
+	return total, windowPart{from: parts[last].from, to: parts[first].to, toIncluded: parts[first].toIncluded}, offset
+}
+
 // pageWindow counts the rows matching where in [from, to], in parts side by side, and narrows the query
 // for one page (newest first) to the parts that hold it: a rare search would otherwise go through the
 // whole window again. A zero from is not split.
 func pageWindow(table, where string, args []any, from, to time.Time, offset, limit int) (total int, pageWhere string, pageArgs []any, pageOffset int, err error) {
-	type part struct {
-		where string
-		args  []any
-		rows  int
-	}
-	within := func(from, to time.Time, toIncluded bool) part {
-		p := part{where: where, args: args[:len(args):len(args)]}
-		if !from.IsZero() {
-			p.where += " AND created_at >= ?"
-			p.args = append(p.args, from.UTC())
-		}
-		if !to.IsZero() {
-			p.where += map[bool]string{true: " AND created_at <= ?", false: " AND created_at < ?"}[toIncluded]
-			p.args = append(p.args, to.UTC())
-		}
-		return p
-	}
 	end := to
 	if end.IsZero() {
 		end = time.Now()
@@ -705,36 +735,51 @@ func pageWindow(table, where string, args []any, from, to time.Time, offset, lim
 		n = 1
 	}
 	step := end.Sub(from) / time.Duration(n)
-	edges := make([]time.Time, n+1) // newest first
-	parts := make([]part, n)
-	edges[0], edges[n] = to, from
-	for i := 1; i < n; i++ {
-		edges[i] = end.Add(-time.Duration(i) * step)
-	}
+	parts := make([]windowPart, n) // newest first
 	for i := range parts {
-		parts[i] = within(edges[i+1], edges[i], i == 0)
+		parts[i] = windowPart{from: end.Add(-time.Duration(i+1) * step), to: end.Add(-time.Duration(i) * step)}
 	}
+	parts[0].to, parts[0].toIncluded, parts[n-1].from = to, true, from
 	if err := InParallel(n, func(i int) error {
-		return Reader.QueryRow("SELECT COUNT(*) FROM "+table+" WHERE "+parts[i].where, parts[i].args...).Scan(&parts[i].rows)
+		where, args := parts[i].within(where, args)
+		return Reader.QueryRow("SELECT COUNT(*) FROM "+table+" WHERE "+where, args...).Scan(&parts[i].rows)
 	}); err != nil {
 		return 0, "", nil, 0, err
 	}
-	for _, p := range parts {
-		total += p.rows
+	total, page, pageOffset := pageOf(parts, offset, limit)
+	pageWhere, pageArgs = page.within(where, args)
+	return total, pageWhere, pageArgs, pageOffset, nil
+}
+
+// keptPageWindow is pageWindow for a list whose rows are counted in the scope's pieces already (rows picks
+// their number), so a filter on a busy app does not read a day of its rows. A window without kept slots
+// is left to pageWindow.
+func keptPageWindow[P any](scope trafficScope, count countFunc[P], rows func(*P) int, where string, args []any, from, to time.Time, offset, limit int) (total int, pageWhere string, pageArgs []any, pageOffset int, err error) {
+	end := to
+	if end.IsZero() {
+		end = time.Now()
 	}
-	first := 0
-	for first < n-1 && offset >= parts[first].rows {
-		offset -= parts[first].rows
-		first++
+	if from.IsZero() || end.Sub(from) <= slotMinWindow || scope.narrow != "" || scope.serviceID == "" && scope.serviceName == "" {
+		return pageWindow(scope.source, where, args, from, to, offset, limit)
 	}
-	last, found := first, parts[first].rows-offset
-	for last < n-1 && (found < limit || limit <= 0) {
-		last++
-		found += parts[last].rows
+	var parts []windowPart
+	if err := walkTraffic(scope, from, to, slotLength, count, func(at time.Time, pieces []P) {
+		part := windowPart{from: at, to: at.Add(slotLength)}
+		if at.Before(from) {
+			part.from = from
+		}
+		if !to.IsZero() && part.to.After(to) {
+			part.to, part.toIncluded = to, true
+		}
+		for i := range pieces {
+			part.rows += rows(&pieces[i])
+		}
+		parts = append(parts, part)
+	}); err != nil || len(parts) == 0 {
+		return 0, "", nil, 0, err
 	}
-	for last > first && parts[last].rows == 0 {
-		last--
-	}
-	page := within(edges[last+1], edges[first], first == 0)
-	return total, page.where, page.args, offset, nil
+	slices.Reverse(parts)
+	total, page, pageOffset := pageOf(parts, offset, limit)
+	pageWhere, pageArgs = page.within(where, args)
+	return total, pageWhere, pageArgs, pageOffset, nil
 }
