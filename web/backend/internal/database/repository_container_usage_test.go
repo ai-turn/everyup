@@ -46,9 +46,9 @@ func TestContainerUsageLines(t *testing.T) {
 	}
 }
 
-// Until V94 the Docker Collector's container.cpu.throttled counted as the app's metrics having arrived.
-func TestMigrateV94_ForgetsReceiptsOfTheCollectorsOwnMetrics(t *testing.T) {
-	path := t.TempDir() + "/v94.db"
+// Until V95 the Docker Collector's container.cpu.throttled counted as the app's metrics having arrived.
+func TestMigrateV95_ForgetsReceiptsOfTheCollectorsOwnMetrics(t *testing.T) {
+	path := t.TempDir() + "/v95.db"
 	if err := database.Connect(path); err != nil {
 		t.Fatal(err)
 	}

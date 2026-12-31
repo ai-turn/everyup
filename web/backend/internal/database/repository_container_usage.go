@@ -16,10 +16,10 @@ var DockerCollectorMetrics = []string{containerCPU, containerMemory, "container.
 
 var dockerCollectorMetricList = "'" + strings.Join(DockerCollectorMetrics, "', '") + "'"
 
-// migrateV94 forgets that an app's metrics arrived where only the Docker Collector's own did: until this
+// migrateV95 forgets that an app's metrics arrived where only the Docker Collector's own did: until this
 // version container.cpu.throttled counted as the app's.
 // Added: 2027-01-01
-func migrateV94() error {
+func migrateV95() error {
 	_, err := DB.Exec(`DELETE FROM signal_receipts WHERE owner_kind = 'agent' AND signal = 'metrics'
 		AND EXISTS (SELECT 1 FROM otel_metrics WHERE agent_id = owner_id AND service_name = signal_receipts.service_name
 			AND metric_name = 'container.cpu.throttled')
