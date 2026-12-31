@@ -52,6 +52,9 @@ export function formatClock(value: string | number | Date, seconds = false): str
   return new Date(value).toLocaleTimeString('ko-KR', seconds ? { ...CLOCK, second: '2-digit' } : CLOCK);
 }
 
+/** 밀리초까지(`05:21:53.120`). 같은 초에 반복된 로그를 가른다. */
+export const formatClockMs = (value: string | number | Date) => `${formatClock(value, true)}.${String(new Date(value).getMilliseconds()).padStart(3, '0')}`;
+
 /** 오늘이면 시:분, 그 전이면 월/일(`11월 17일`). 목록에서 폭이 일정하게 유지된다. */
 export function formatIncidentTime(iso: string): string {
   const d = new Date(iso);

@@ -22,9 +22,11 @@ test('a server with several log apps shows the first app\'s logs at once and off
   await expect(appPicker(page)).toHaveText('checkout-api');
   await expect(logCount(page)).toHaveText('50건 중 1~25');
   await expect(panel(page).getByText(/^Connection timeout to upstream service:/)).toHaveCount(1);
-  await expect(panel(page).getByText('3회 반복', { exact: true })).toBeAttached();
+  await expect(panel(page).getByText('3회 반복', { exact: true }).first()).toBeAttached();
+  // 세 번 반복된 로그의 값은 모두 같아 한 번만 보인다.
   await panel(page).getByRole('button', { name: '로그 상세 보기', exact: true }).first().click();
-  await expect(panel(page).getByText('3번째 로그', { exact: true })).toBeVisible();
+  await expect(panel(page).getByRole('definition').filter({ hasText: 'auth.internal:8080' })).toHaveCount(1);
+  await expect(panel(page).getByRole('table', { name: '반복된 로그' })).toHaveCount(0);
   // 다른 서버의 앱은 고를 수 없다.
   expect(await appOptions(page)).toEqual(['checkout-api', 'orders-api']);
   await expect(appScope(page).getByText('수집 중', { exact: true })).toBeVisible();

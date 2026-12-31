@@ -1,5 +1,5 @@
 import { incidentBands, incidentSpans, type ChartIncident } from '../../../components/charts/incidentSpans';
-import { Fragment, useContext, useState, useEffect, useCallback, useId, useRef, type ReactNode } from 'react';
+import { useContext, useState, useEffect, useCallback, useId, useRef, type ReactNode } from 'react';
 import { useLiveSearchParams } from '../../../hooks/useLiveSearchParams';
 // recharts는 차트가 첫 화면인 상세 페이지의 라우트 lazy 청크(App.tsx)에만 들어간다. 목록·개요는 받지 않는다.
 // 여기서 한 번 더 쪼개면 페이지 청크 → recharts 청크로 내려받기가 직렬이 될 뿐이다.
@@ -8,21 +8,23 @@ import {
   ResponsiveContainer, BarChart, Bar, ReferenceArea,
   XAxis, YAxis, CartesianGrid, Tooltip, useActiveTooltipLabel,
 } from 'recharts';
-import { Button, EmptyState, ExpandToggle, FOLD_SUMMARY, FoldChevron, LoadErrorBanner, Pagination, SegmentedControl, SearchInput, Select, TimeRangePicker, Truncate, type GlobalTimeRange } from '../../../components/common';
+import { Button, EmptyState, LoadErrorBanner, Pagination, SegmentedControl, SearchInput, Select, TimeRangePicker, Truncate, type GlobalTimeRange } from '../../../components/common';
 import {
   CHART_INITIAL_DIMENSION, CHART_MARGIN, CHART_STRIP_HEIGHT, ChartCard, ChartKeyboardReadout, ChartSkeleton, formatAxisValue, ChartSpanRow, ChartStats, ChartTooltip, cardTooltipProps, CardTooltip, LEVEL_MARK, fillBuckets, gridProps,
   levelBarShape, levelPatternId, levelPatterns, niceYAxis, timeXAxisProps, useChartTheme, yAxisProps, SELECTED_AREA, type TooltipPayloadItem,
 } from '../../../components/charts';
 import { chartCardClass } from '../../../components/charts/chartTheme';
 import { useBreakpoint } from '../../../hooks/useMediaQuery';
-import { api, type LogEntry, type LogHistogramBucket, type LogLevel } from '../../../services/api';
+import { api, type LogHistogramBucket, type LogLevel } from '../../../services/api';
 import { staleClass, useHeldQuery } from '../../../hooks/useHeldQuery';
 import { TracePanel } from '../../traces/components/TracePanel';
-import { LogLine, LOG_DETAIL_INDENT, LOG_DETAIL_INDENT_DATED, LOG_LIST, LOG_ROW } from './LogLine';
+import { LOG_LIST } from './LogLine';
+import { LogRow } from './LogRow';
 import { LogRangeControl } from '../logRangeControl';
 import { repeatLogs } from '../repeatLogs';
+import { logRequest } from '../logFields';
 import { formatDateTimeRange, hasDatedTimes } from '../../../utils/incidentFormat';
-import { ChartGantt, ChevronDown, ScrollText, X } from 'lucide-react';
+import { ChevronDown, ScrollText, X } from 'lucide-react';
 import { StatusShape } from '../../../components/common/StatusShape';
 import { Skeleton } from '../../../components/skeleton';
 
@@ -217,124 +219,6 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
   );
 }
 
-// Scalar entries of one metadata section. Nested values stay in the raw JSON —
-// only a scalar makes sense as an exact-match filter or a key=value line.
-function scalarEntries(log: LogEntry, section: 'attributes' | 'resource'): [string, string][] {
-  const values = (log.metadata as Record<string, Record<string, unknown> | undefined> | undefined)?.[section];
-  if (!values) return [];
-  return Object.entries(values)
-    .filter(([, value]) => ['string', 'number', 'boolean'].includes(typeof value))
-    .map(([key, value]) => [key, String(value)]);
-}
-
-function LogRow({ logs, dated, onOpenTrace, onFilterAttribute }: {
-  logs: [LogEntry, ...LogEntry[]];
-  dated: boolean;
-  onOpenTrace: (traceId: string) => void;
-  onFilterAttribute: (key: string, value: string) => void;
-}) {
-  const [expanded, setExpanded] = useState(false);
-  const [log] = logs;
-  const repeated = logs.length > 1;
-  const canExpand = repeated || Boolean(log.metadata && Object.keys(log.metadata).length);
-
-  // 행 전체를 role=button으로 두면 안의 트레이스 버튼이 중첩 인터랙티브가 된다(axe nested-interactive).
-  // 마우스는 행 어디를 눌러도 펼치고, 키보드·스크린리더는 끝의 펼침 버튼을 쓴다.
-  // hover 채움은 접힌 행에만: 펼친 행 안의 칩·JSON 상자는 자기 면이 있어, 행까지 채우면 라이트에서 그 경계와 hover가 사라진다.
-  return (
-    <div
-      className={`${LOG_ROW} ${canExpand ? 'cursor-pointer' : ''} ${canExpand && !expanded ? 'hover:bg-surface-hover active:not-has-[:is(a,button):active]:bg-surface-active' : ''}`}
-      onClick={canExpand ? () => setExpanded(v => !v) : undefined}
-    >
-      {/* 시각이 앞서 목록이 시간순으로 읽힌다. 개요의 최근 로그와 같은 한 줄 행이다(LogLine). 줄 끝의 트레이스·펼침 자리는
-          펼칠 것이 없는 행도 비워 두어 열이 맞는다. */}
-      <LogLine time={log.createdAt} dated={dated} level={log.level} message={log.message} repeat={logs.length} wrap>
-        <span className="ml-auto flex shrink-0 items-start justify-end gap-1 @lg:min-w-8">
-          {log.traceId && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={(e) => { e.stopPropagation(); onOpenTrace(log.traceId!); }}
-              title="트레이스 보기"
-              // 펼침 버튼처럼 행 높이를 키우지 않는다 — 트레이스가 있는 행만 높아져 목록이 들쭉날쭉했다.
-              // 터치 화면에서는 둘 다 44px(Button·IconButton sm)이라 당기는 양도 같다: 위아래 중심이 맞는다.
-              className="-my-1.5 max-sm:-my-3"
-            >
-              <ChartGantt />
-              트레이스
-            </Button>
-          )}
-          {canExpand && (
-            <ExpandToggle expanded={expanded} label="로그 상세 보기" className="-my-1.5 pressable:hover:bg-text/10 max-sm:-my-3"
-              onClick={(e) => { e.stopPropagation(); setExpanded(v => !v); }} />
-          )}
-        </span>
-      </LogLine>
-      {expanded && (
-        // Clicks and keys inside stay here — only the summary line collapses the row.
-        // 요약 줄 → 펼친 내용 8px(label), 묶음 사이 8px(label), 묶음 라벨 → 내용 4px(intra).
-        <div className={`mt-label cursor-auto space-y-label ${dated ? LOG_DETAIL_INDENT_DATED : LOG_DETAIL_INDENT}`} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-          {repeated ? <ol className="space-y-label">{logs.map((entry, index) => <li key={entry.id} className="space-y-intra border-t border-border pt-label">
-            <div className="flex flex-wrap items-center gap-inline">
-              <span className="type-caption tabular-nums text-text-muted">{index + 1}번째 로그</span>
-              {entry.traceId && <Button variant="ghost" size="sm" onClick={() => onOpenTrace(entry.traceId!)}><ChartGantt />트레이스</Button>}
-            </div>
-            <LogDetails log={entry} onFilterAttribute={onFilterAttribute} />
-          </li>)}</ol> : <LogDetails log={log} onFilterAttribute={onFilterAttribute} />}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function LogDetails({ log, onFilterAttribute }: { log: LogEntry; onFilterAttribute: (key: string, value: string) => void }) {
-  const attributes = scalarEntries(log, 'attributes');
-  const resource = scalarEntries(log, 'resource');
-  return (
-    <>
-      {attributes.length > 0 && (
-        <div className="space-y-intra">
-        <p className="type-caption text-text-faint">Attributes</p>
-        <div className="flex flex-wrap gap-1.5">
-          {attributes.map(([key, value]) => (
-            <Button
-              key={key}
-              variant="secondary"
-              size="sm"
-              onClick={() => onFilterAttribute(key, value)}
-              title={`${key}=${value}인 로그만 보기`}
-              // 긴 키도 칩 안에서 줄을 바꾼다(320px에서 키가 칩 밖으로 넘쳤다). 키 → = → 값 순서는 그대로다.
-              className="h-auto min-h-8 max-w-full flex-wrap max-sm:h-auto max-sm:min-h-11 justify-start gap-x-0 py-1 text-left font-mono"
-            >
-              <span className="max-w-full wrap-anywhere text-text-faint">{key}</span>
-              <span>=</span>
-              <span className="min-w-0 break-all">{value}</span>
-            </Button>
-          ))}
-        </div>
-        </div>
-      )}
-      {resource.length > 0 && (
-        <div className="space-y-intra">
-        <p className="type-caption text-text-faint">Resource</p>
-        <dl className="grid gap-x-4 gap-y-1 font-mono text-xs/5 sm:grid-cols-[max-content_1fr]">
-          {resource.map(([key, value]) => (
-            <Fragment key={key}><dt className="text-text-faint">{key}</dt><dd className="break-all text-text">{value}</dd></Fragment>
-          ))}
-        </dl>
-        </div>
-      )}
-      {/* The same fields again plus anything nested — closed, since the lists above already read it. */}
-      {log.metadata && <details className="group">
-        <summary className={FOLD_SUMMARY}>원본 JSON<FoldChevron /></summary>
-        <pre className="mt-intra text-xs/5 font-mono text-text-muted surface-sunken px-3 cell whitespace-pre-wrap break-all">
-          {JSON.stringify(log.metadata, null, 2)}
-        </pre>
-      </details>}
-    </>
-  );
-}
-
 function ServiceLogsPanel(props: Props) {
   const { refreshKey, range, traceId } = props;
   const directServiceId = 'observedServiceId' in props ? props.observedServiceId : undefined;
@@ -430,6 +314,8 @@ function ServiceLogsPanel(props: Props) {
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const dated = hasDatedTimes(logs.map((log) => log.createdAt));
+  // 파일이나 컨테이너의 로그는 대부분 요청과 이어지지 않는다. 그런 쪽에는 요청 칸을 두지 않는다.
+  const withRequest = logs.some((log) => log.traceId || logRequest(log));
   const wide = useBreakpoint('sm');
   // 휴대폰은 필터 줄이 44px 한 줄로 꽉 차서 기간은 범위 줄에 남는다(ServerAppTab).
   const onRangeChange = useContext(LogRangeControl);
@@ -593,9 +479,11 @@ function ServiceLogsPanel(props: Props) {
           <div aria-busy={list.stale} className={`${LOG_LIST} ${staleClass(list.stale)}`}>
             {repeatLogs(logs).map(group => (
               <LogRow
-                key={group[0].id}
+                // 새 로그는 묶음의 앞에 붙는다. 가장 오래된 로그를 key로 써야 펼친 행이 닫히지 않는다.
+                key={group[group.length - 1].id}
                 logs={group}
                 dated={dated}
+                withRequest={withRequest}
                 onOpenTrace={setActiveTraceId}
                 onFilterAttribute={(key, value) => { setAttrFilter({ key, value }); update(); }}
               />
