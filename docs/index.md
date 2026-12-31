@@ -37,7 +37,7 @@ carousel:
     alt: prod-server 서버에 있는 shop/api 컨테이너의 API 요청 탭. 위쪽 타일은 최근 10분의 요청 수, 오류 수, 응답 시간 p95를 지난주와 비교합니다. 그 아래 요청 추이는 상태 코드별 요청 막대, 오류율, 응답 시간을 같은 시간 축에 그리고 배포 시점을 표시합니다.
   - title: 트레이스
     image: trace
-    alt: 결제 요청의 트레이스 패널. SERVER와 CLIENT span에서 난 오류(payment gateway timeout)와 attribute, 마스킹된 요청·응답 이벤트가 보이고, 위쪽에 관련 로그와 API 요청으로 가는 링크가 있습니다.
+    alt: 503으로 실패한 결제 요청의 트레이스 패널. 실패한 곳(POST payments.partner.io/charge)과 원인(payment gateway timeout)이 맨 위에 있고, 그 아래에 처리 과정이 시간축 막대로 이어집니다. 관련 로그와 마스킹된 요청·응답 바디도 함께 보입니다.
   - title: 알림
     image: alerts
     alt: 알림 화면의 알림 규칙 탭. 심각도, 유형, 상태로 규칙을 필터링할 수 있습니다. 발동 중인 규칙 4개가 지속 시간과 함께 맨 위에 있고, 규칙마다 심각도, 대상, 조건이 보입니다.

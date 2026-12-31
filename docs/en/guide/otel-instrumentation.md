@@ -164,8 +164,8 @@ The EveryUp bundle handles this without code changes. Set `EVERYUP_CAPTURE_BODIE
 
 The bundle masks the configured fields in JSON objects and arrays. For JSON over the size limit, it masks and
 sends only the beginning, without the last item that was cut off. It does not send the content of bodies it cannot
-mask, such as form data, plain text, compressed responses, or broken JSON. For those, the event in the trace panel
-shows only the size and `body_omitted: not_json`.
+mask, such as form data, plain text, compressed responses, or broken JSON. For those, expand the span in the
+trace panel: its event shows only the size and `body_omitted: not_json`.
 
 Fields to mask are matched by their whole name.
 
