@@ -119,6 +119,9 @@ export interface AgentServiceSnapshot {
   image?: string;
   /** Docker container restart count; >0 hints a crash/restart loop. */
   restartCount?: number;
+  /** 컨테이너에 정해 둔 CPU 한도(코어 수)와 메모리 한도(바이트). 한도가 없거나 옛 Docker Collector면 없다. */
+  cpuLimit?: number;
+  memoryLimit?: number;
   /** Container start time (ISO); UI derives uptime. Absent/zero for non-container services. */
   startedAt?: string;
   healthy: boolean;

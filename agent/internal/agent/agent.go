@@ -41,8 +41,8 @@ type Agent struct {
 	ipIndex         *serviceIPIndex
 	pidIndex        *servicePIDIndex
 	traced          *tracedServices
-	// throttle keeps the last CFS counters; only the web sync goroutine touches it.
-	throttle throttleSampler
+	// usage keeps the last container counters; only the web sync goroutine touches it.
+	usage usageSampler
 
 	mu          sync.RWMutex
 	saveMu      sync.Mutex
@@ -222,7 +222,7 @@ func (a *Agent) startWebSync(ctx context.Context) {
 				a.flushWebServices(ctx)
 				a.flushWebEvents(ctx)
 				a.flushWebMetrics(ctx)
-				a.flushContainerThrottling(ctx)
+				a.flushContainerUsage(ctx)
 			}
 		}
 	}()
@@ -387,6 +387,8 @@ func (a *Agent) flushWebServices(ctx context.Context) {
 			Runtime:      a.runtimeOf(service.Name),
 			Image:        m.Image,
 			RestartCount: m.RestartCount,
+			CPULimit:     m.CPULimit,
+			MemoryLimit:  m.MemoryLimit,
 			StartedAt:    m.StartedAt,
 			Healthy:      service.Healthy,
 			Seen:         service.Seen,

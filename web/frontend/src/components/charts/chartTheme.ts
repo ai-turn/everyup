@@ -432,6 +432,7 @@ export function metricDisplayUnit(unit: string, max: number): { unit: string; fa
   // {message} 같은 중괄호는 UCUM 주석이고 무엇을 센 개수다 — 한국어 세는 말로 바꾼다.
   // 일어난 일(요청·메시지·작업)은 `건`, 놓여 있는 것(연결·스레드)은 `개`다. 이전에는 둘 다 지워 `260`처럼 숫자만 남았다.
   if (unit === '1') return max <= 1 ? { unit: '%', factor: 100 } : { unit: '', factor: 1 };
+  if (unit === '{cpu}') return { unit: '코어', factor: 1 };
   const counted = /^\{(.*)\}$/.exec(unit);
   if (counted) return { unit: EVENT_COUNTS.test(counted[1]) ? '건' : '개', factor: 1 };
   return { unit, factor: 1 };

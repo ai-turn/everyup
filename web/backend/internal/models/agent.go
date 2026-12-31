@@ -155,6 +155,8 @@ type AgentService struct {
 	Runtime      string    `json:"runtime,omitempty"`      // agent-detected language runtime ("java", "node", ...)
 	Image        string    `json:"image,omitempty"`        // container image ref incl tag
 	RestartCount int       `json:"restartCount,omitempty"` // docker container restart count
+	CPULimit     float64   `json:"cpuLimit,omitempty"`     // cores the container may use; absent without a limit
+	MemoryLimit  int64     `json:"memoryLimit,omitempty"`  // bytes the container may use; absent without a limit
 	StartedAt    time.Time `json:"startedAt,omitempty"`    // container start time; UI derives uptime
 	Healthy      bool      `json:"healthy"`
 	Seen         bool      `json:"seen"`

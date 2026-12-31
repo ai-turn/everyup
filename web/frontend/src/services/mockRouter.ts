@@ -174,7 +174,7 @@ const mockAlertRules: AlertRule[] = [
     id, name, type, metric, operator: 'gte', threshold: 1, duration, severity: 'critical', isEnabled: true, isSystem: false, cooldown,
     channelIds: [], createdAt: new Date(Date.now() - 30 * 86_400_000).toISOString(), updatedAt: new Date(Date.now() - 30 * 86_400_000).toISOString(),
   })),
-  // 기본 규칙은 꺼진 채로 들어간다(백엔드 migrateV93). 데모에서는 켜 두어 db-primary-01의 /data가 차는 것을 알린다.
+  // 기본 규칙은 꺼진 채로 들어간다(백엔드 migrateV94). 데모에서는 켜 두어 db-primary-01의 /data가 차는 것을 알린다.
   { id: 'preset-disk-forecast', name: '디스크가 곧 가득 참', type: 'resource', metric: 'disk_forecast', operator: 'lte', threshold: 24, duration: 1, severity: 'warning', isEnabled: true, isSystem: false, cooldown: 300, channelIds: ['1'], createdAt: new Date(Date.now() - 30 * 86_400_000).toISOString(), updatedAt: new Date(Date.now() - 30 * 86_400_000).toISOString() },
   { id: 'orders-errors', name: 'Order API error rate', type: 'request', serviceId: 'observed_mock_orders', metric: 'error_rate', operator: 'gt', threshold: 5, duration: 5, severity: 'critical', isEnabled: true, isSystem: false, cooldown: 600, channelIds: ['3'], createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
   { id: 'billing-queue', name: 'Billing queue backlog', type: 'service', serviceId: 'observed_mock_billing', metric: 'otel_metric', metricName: 'queue.messages.pending', metricUnit: '{message}', operator: 'gt', threshold: 100, duration: 1, severity: 'warning', isEnabled: true, isSystem: false, cooldown: 0, channelIds: ['4'], createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
@@ -513,7 +513,7 @@ const mockAgentServicesFlat: AgentServiceFlat[] = [
   {
     agentId: 'agent_demo_01', agentName: 'prod-server',
     key: 'shop:api', name: 'shop/api', checkType: 'http', runtime: 'node',
-    image: 'ghcr.io/shop/api:2.4.1', restartCount: 0,
+    image: 'ghcr.io/shop/api:2.4.1', restartCount: 0, cpuLimit: 2, memoryLimit: 1024 ** 3,
     startedAt: new Date(Date.now() - 4 * 86400_000 - 3 * 3600_000).toISOString(),
     endpoint: 'http://api:8080/health', healthy: true, seen: true, silenced: false,
     lastStatus: 200, lastLatency: '42ms',
@@ -533,7 +533,7 @@ const mockAgentServicesFlat: AgentServiceFlat[] = [
   {
     agentId: 'agent_demo_01', agentName: 'prod-server',
     key: 'shop:payment-worker', name: 'shop/payment-worker', checkType: 'http', runtime: 'java',
-    image: 'ghcr.io/shop/payment-worker:1.8.3', restartCount: 4,
+    image: 'ghcr.io/shop/payment-worker:1.8.3', restartCount: 4, cpuLimit: 3, memoryLimit: 5 * 1024 ** 3,
     startedAt: new Date(Date.now() - 12 * 60_000).toISOString(),
     endpoint: 'http://payment-worker:8090/health', healthy: false, seen: true, silenced: false,
     lastStatus: 503, lastLatency: '5001ms', lastError: 'payment gateway timeout',
@@ -2433,11 +2433,11 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
   if (/^\/agents\/[^/]+\/incidents/.test(endpoint)) return mockAgentIncidents
     .filter(row => row.agentId === endpoint.split('/')[2] && (scenario !== 'normal' || !row.active))
     .map(row => ({ ...row, startedAt: fixtureTime(row.startedAt), endedAt: row.endedAt ? fixtureTime(row.endedAt) : undefined })) as T;
-  // /agents/:agentId/service-metrics — representative metric per service
+  // /agents/:agentId/service-metrics — representative metric per service. 모든 컨테이너의 CPU·메모리는 대표가 아니다(백엔드 containerUsageMetric).
   if (/^\/agents\/[^/]+\/service-metrics/.test(endpoint)) return scenarioServices(scenario).filter(service => service.agentId === endpoint.split('/')[2])
     .flatMap(service => {
       const data = serviceTelemetry.get(`${service.agentId}/${service.key}`);
-      return (data?.metricNames ?? []).map(metric => ({ serviceName: service.name, metricName: metric.metricName, metricType: metric.metricType, unit: metric.unit, value: data?.metricPoints[metric.metricName].slice(-1)[0]?.value ?? 0 }));
+      return (data?.metricNames ?? []).filter(metric => !/^container\.(cpu|memory)\.usage$/.test(metric.metricName)).map(metric => ({ serviceName: service.name, metricName: metric.metricName, metricType: metric.metricType, unit: metric.unit, value: data?.metricPoints[metric.metricName].slice(-1)[0]?.value ?? 0 }));
     }) as T;
   // /agents
   if (endpoint.startsWith('/agents')) return scenarioAgents(scenario) as T;

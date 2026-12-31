@@ -104,3 +104,25 @@ test('one demo metric has a collection gap of one to two hours', () => {
   expect(widest).toBeGreaterThanOrEqual(60 * 60_000);
   expect(widest).toBeLessThanOrEqual(125 * 60_000);
 });
+
+test('the containers of prod-server use less than the server, and no more than their limits', () => {
+  const from = new Date(Date.now() - 24 * 3_600_000).toISOString();
+  for (const scenario of ['attention', 'normal'] as const) inScenario(scenario, () => {
+    const host = mockRouter<{ cpu: { cores: number }; memory: { total: number } }>('/hosts/agent_demo_01/system/info');
+    const { points } = mockRouter<{ points: { cpu: number; memUsage: number }[] }>('/hosts/agent_demo_01/system/metrics?range=24h');
+    const services = mockRouter<AgentServiceFlat[]>('/agents/agent_demo_01/services');
+    const highest = (row: AgentServiceFlat, name: string) => Math.max(...mockRouter<MetricQueryResult>(
+      `/agents/${row.agentId}/services/${encodeURIComponent(row.key)}/otel-metrics/query?name=${name}&from=${from}`).points.map(point => point.value));
+    const cpu = services.map(row => highest(row, 'container.cpu.usage'));
+    const memory = services.map(row => highest(row, 'container.memory.usage'));
+    expect(cpu).toHaveLength(3);
+    const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+    // 컨테이너마다 가장 높던 값을 더해도 서버의 가장 낮던 값보다 작다: 어느 시각에도 어긋나지 않는다.
+    expect(sum(cpu), scenario).toBeLessThan(Math.min(...points.map(point => point.cpu)) / 100 * host.cpu.cores);
+    expect(sum(memory), scenario).toBeLessThan(Math.min(...points.map(point => point.memUsage)) / 100 * host.memory.total * 1024 ** 3);
+    services.forEach((row, i) => {
+      expect(cpu[i], row.name).toBeLessThanOrEqual(row.cpuLimit ?? Infinity);
+      expect(memory[i], row.name).toBeLessThanOrEqual(row.memoryLimit ?? Infinity);
+    });
+  });
+});

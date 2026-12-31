@@ -43,14 +43,17 @@ func (t Target) Down() bool {
 
 // ContainerMeta is per-container provenance for the service header: the image
 // reference (with tag), how many times the container has restarted, when it
-// last started (the UI derives uptime from StartedAt), and whether it last stopped
-// for lack of memory. Image comes from the cheap list call; the rest requires a
+// last started (the UI derives uptime from StartedAt), whether it last stopped
+// for lack of memory, and its limits. Image comes from the cheap list call; the rest requires a
 // per-container inspect.
 type ContainerMeta struct {
 	Image        string
 	RestartCount int // summed over the replicas of a service, so that it only rises when one restarts
 	StartedAt    time.Time
 	OOMKilled    bool
+	// Limits set on the container, summed over the running replicas; 0 when one of them has none.
+	CPULimit    float64 // cores
+	MemoryLimit int64   // bytes
 }
 
 type DockerLogLine struct {
@@ -174,9 +177,16 @@ func (c *DockerClient) ContainerMetaMap(ctx context.Context) (map[string]Contain
 	}
 	metas := make(map[string]ContainerMeta, len(containers))
 	unknown := map[string]bool{} // a replica's count is missing this time: no start time says so to Web
+	running, noCPULimit, noMemoryLimit := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	for _, container := range containers {
+		if container.State == "running" {
+			running[stableServiceKey(container.ID, containerName(container), container.Labels)] = true
+		}
+	}
 	for _, container := range containers {
 		key := stableServiceKey(container.ID, containerName(container), container.Labels)
-		meta := ContainerMeta{Image: container.Image, RestartCount: metas[key].RestartCount, OOMKilled: metas[key].OOMKilled}
+		meta := metas[key]
+		meta.Image, meta.StartedAt = container.Image, time.Time{}
 		if inspect, err := c.containerInspect(ctx, container.ID); err == nil {
 			meta.RestartCount += inspect.RestartCount
 			meta.OOMKilled = meta.OOMKilled || inspect.State.OOMKilled
@@ -185,14 +195,29 @@ func (c *DockerClient) ContainerMetaMap(ctx context.Context) (map[string]Contain
 			if started, perr := time.Parse(time.RFC3339Nano, inspect.State.StartedAt); perr == nil {
 				meta.StartedAt = started
 			}
+			// A stopped replica, such as what `docker compose run` leaves behind, uses none of the server.
+			if container.State == "running" || !running[key] {
+				cpu, memory := inspect.HostConfig.cpuLimit(), inspect.HostConfig.Memory
+				meta.CPULimit += cpu
+				meta.MemoryLimit += memory
+				noCPULimit[key] = noCPULimit[key] || cpu == 0
+				noMemoryLimit[key] = noMemoryLimit[key] || memory == 0
+			}
 		} else {
-			unknown[key] = true
+			unknown[key], noCPULimit[key], noMemoryLimit[key] = true, true, true
 		}
 		metas[key] = meta
 	}
-	for key := range unknown {
-		meta := metas[key]
-		meta.StartedAt = time.Time{}
+	for key, meta := range metas {
+		if unknown[key] {
+			meta.StartedAt = time.Time{}
+		}
+		if noCPULimit[key] {
+			meta.CPULimit = 0
+		}
+		if noMemoryLimit[key] {
+			meta.MemoryLimit = 0
+		}
 		metas[key] = meta
 	}
 	return metas, nil
@@ -204,6 +229,28 @@ type dockerInspectResponse struct {
 		StartedAt string `json:"StartedAt"`
 		OOMKilled bool   `json:"OOMKilled"`
 	} `json:"State"`
+	HostConfig dockerHostConfig `json:"HostConfig"`
+}
+
+type dockerHostConfig struct {
+	NanoCPUs  int64 `json:"NanoCpus"` // --cpus, compose cpus and deploy.resources.limits
+	CPUQuota  int64 `json:"CpuQuota"` // --cpu-quota: microseconds in every period
+	CPUPeriod int64 `json:"CpuPeriod"`
+	Memory    int64 `json:"Memory"`
+}
+
+func (h dockerHostConfig) cpuLimit() float64 {
+	if h.NanoCPUs > 0 {
+		return float64(h.NanoCPUs) / 1e9
+	}
+	if h.CPUQuota <= 0 {
+		return 0
+	}
+	period := h.CPUPeriod
+	if period <= 0 {
+		period = 100_000 // the kernel's default
+	}
+	return float64(h.CPUQuota) / float64(period)
 }
 
 func (c *DockerClient) containerInspect(ctx context.Context, containerID string) (dockerInspectResponse, error) {
@@ -227,52 +274,71 @@ func (c *DockerClient) containerInspect(ctx context.Context, containerID string)
 	return inspect, nil
 }
 
-// CPUThrottling is a container's cumulative CFS scheduler counters: the
-// periods it ran in, and how many of those it spent stopped at its CPU limit.
-type CPUThrottling struct {
+// ContainerStats is one reading of a running container: its CPU counters, which only grow until it
+// restarts, and the memory it uses now. ReadAt is zero when Docker did not answer for it.
+type ContainerStats struct {
 	ServiceName      string
-	Periods          uint64
-	ThrottledPeriods uint64
+	ReadAt           time.Time
+	CPU              uint64 // nanoseconds of CPU time
+	Memory           uint64 // bytes without the file cache
+	Periods          uint64 // CFS periods it ran in; 0 without a CPU limit
+	ThrottledPeriods uint64 // how many of those it spent stopped at its CPU limit
 }
 
 type dockerStatsResponse struct {
+	Read     time.Time `json:"read"`
 	CPUStats struct {
+		CPUUsage struct {
+			TotalUsage uint64 `json:"total_usage"`
+		} `json:"cpu_usage"`
 		ThrottlingData struct {
 			Periods          uint64 `json:"periods"`
 			ThrottledPeriods uint64 `json:"throttled_periods"`
 		} `json:"throttling_data"`
 	} `json:"cpu_stats"`
+	MemoryStats struct {
+		Usage uint64 `json:"usage"`
+		Stats struct {
+			TotalInactiveFile *uint64 `json:"total_inactive_file"` // cgroup v1 only
+			InactiveFile      uint64  `json:"inactive_file"`
+		} `json:"stats"`
+	} `json:"memory_stats"`
 }
 
-// CPUThrottlingMap samples throttling counters of running containers that have
-// a CPU limit, keyed by container ID (counters restart with the container).
-// ponytail: one stats call per running container each web sync, like
-// ContainerMetaMap; a container whose stats call fails is skipped.
-func (c *DockerClient) CPUThrottlingMap(ctx context.Context) (map[string]CPUThrottling, error) {
+// memory is what `docker stats` shows: the file cache the kernel gives back first is not counted.
+func (s dockerStatsResponse) memory() uint64 {
+	cache := s.MemoryStats.Stats.InactiveFile
+	if total := s.MemoryStats.Stats.TotalInactiveFile; total != nil {
+		cache = *total // v1 also has inactive_file, without the cgroups inside the container
+	}
+	if cache < s.MemoryStats.Usage {
+		return s.MemoryStats.Usage - cache
+	}
+	return s.MemoryStats.Usage
+}
+
+// ContainerStatsMap reads every running container, keyed by container ID (counters restart with the container).
+// ponytail: one stats call per running container, one after another.
+func (c *DockerClient) ContainerStatsMap(ctx context.Context) (map[string]ContainerStats, error) {
 	containers, err := c.fetchContainers(ctx)
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[string]CPUThrottling)
+	out := make(map[string]ContainerStats)
 	for _, container := range containers {
 		if container.State != "running" {
 			continue
 		}
+		reading := ContainerStats{ServiceName: serviceNameFromDocker(container.ID, containerName(container), container.Labels)}
 		// one-shot skips the extra sample Docker otherwise waits for (API >= 1.41).
 		endpoint := fmt.Sprintf("http://docker/containers/%s/stats?stream=false&one-shot=true", url.PathEscape(container.ID))
 		var stats dockerStatsResponse
-		if err := c.getJSON(ctx, endpoint, &stats); err != nil {
-			continue
+		// A container that stopped meanwhile answers with an empty reading.
+		if err := c.getJSON(ctx, endpoint, &stats); err == nil && !stats.Read.IsZero() {
+			reading.ReadAt, reading.CPU, reading.Memory = stats.Read, stats.CPUStats.CPUUsage.TotalUsage, stats.memory()
+			reading.Periods, reading.ThrottledPeriods = stats.CPUStats.ThrottlingData.Periods, stats.CPUStats.ThrottlingData.ThrottledPeriods
 		}
-		throttling := stats.CPUStats.ThrottlingData
-		if throttling.Periods == 0 {
-			continue // no CPU limit: CFS never throttles it
-		}
-		out[container.ID] = CPUThrottling{
-			ServiceName:      serviceNameFromDocker(container.ID, containerName(container), container.Labels),
-			Periods:          throttling.Periods,
-			ThrottledPeriods: throttling.ThrottledPeriods,
-		}
+		out[container.ID] = reading
 	}
 	return out, nil
 }

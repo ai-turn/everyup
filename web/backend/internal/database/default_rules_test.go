@@ -35,13 +35,31 @@ func TestDefaultRulesStayDeleted(t *testing.T) {
 }
 
 // An install from before the disk_forecast rule gets it once, turned off.
-func TestUpgradeAddsDiskForecastRule(t *testing.T) {
+// A new database and one from V92 both end up with the container limits (V93) and the disk rule (V94).
+func TestV93AndV94RunOnNewAndUpgradedDatabase(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "everyup.db")
 	t.Cleanup(func() { Close() })
 	if err := Connect(path); err != nil {
 		t.Fatal(err)
 	}
-	for _, q := range []string{`DELETE FROM alert_rules WHERE id = 'preset-disk-forecast'`, `DELETE FROM app_settings WHERE key = '` + diskForecastMarker + `'`, `DROP TABLE disk_usage`} {
+	check := func(database string) {
+		t.Helper()
+		var enabled bool
+		var threshold float64
+		if err := DB.QueryRow(`SELECT is_enabled, threshold FROM alert_rules WHERE id = 'preset-disk-forecast'`).Scan(&enabled, &threshold); err != nil || enabled || threshold != 24 {
+			t.Fatalf("%s: enabled %v, threshold %v, %v", database, enabled, threshold, err)
+		}
+		for _, q := range []string{`SELECT cpu_limit, memory_limit FROM agent_services`, `SELECT used FROM disk_usage`} {
+			if _, err := DB.Exec(q); err != nil {
+				t.Fatalf("%s: %v", database, err)
+			}
+		}
+	}
+	check("new")
+	for _, q := range []string{
+		`ALTER TABLE agent_services DROP COLUMN cpu_limit`, `ALTER TABLE agent_services DROP COLUMN memory_limit`,
+		`DELETE FROM alert_rules WHERE id = 'preset-disk-forecast'`, `DELETE FROM app_settings WHERE key = '` + diskForecastMarker + `'`, `DROP TABLE disk_usage`,
+	} {
 		if _, err := DB.Exec(q); err != nil {
 			t.Fatal(err)
 		}
@@ -50,9 +68,5 @@ func TestUpgradeAddsDiskForecastRule(t *testing.T) {
 	if err := Connect(path); err != nil {
 		t.Fatal(err)
 	}
-	var enabled bool
-	var threshold float64
-	if err := DB.QueryRow(`SELECT is_enabled, threshold FROM alert_rules WHERE id = 'preset-disk-forecast'`).Scan(&enabled, &threshold); err != nil || enabled || threshold != 24 {
-		t.Fatalf("enabled %v, threshold %v, %v", enabled, threshold, err)
-	}
+	check("upgraded from V92")
 }

@@ -78,6 +78,7 @@ Docker Collector는 모니터링할 Linux Docker 호스트에 필요한 구성 �
 | 데이터 | 소스 |
 | --- | --- |
 | 컨테이너 실행 여부, 이름, 이미지, 상태 | Docker 소켓 |
+| 컨테이너별 CPU·메모리 사용량과 한도 | Docker 소켓 |
 | 상태 변화·Docker Collector 이벤트 | Docker Collector가 남긴 이벤트 기록 |
 | stdout/stderr 로그 | `docker logs` |
 | API 요청 메서드, 경로, 상태 코드 (응답 시간은 추출하지 않음) | access log 파싱 |
