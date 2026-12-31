@@ -218,6 +218,7 @@
         "container_down",
         "cpu",
         "disk",
+        "disk_forecast",
         "error_rate",
         "http_status",
         "latency_p95",

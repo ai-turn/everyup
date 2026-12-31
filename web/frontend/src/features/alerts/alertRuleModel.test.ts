@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AlertRule, NotificationChannel } from '../../services/api';
 import {
+    recommendedValues,
     canKeepTarget, categoryForSignals, deliveredChannels, directSignalFor, formTargetLabel, initialFormValues, isOutageMetric, messageVariables, numberField,
     previewSentence, ruleSchema, ruleToFormValues, thresholdUnit, toRulePayload, type RuleFormValues, type ValidRuleValues,
 } from './alertRuleModel';
@@ -285,5 +286,20 @@ describe('repeat alerts', () => {
     it('keeps the interval within a day and the count within 0-100', () => {
         expect(issuesOf(values({ repeatOn: true, repeatEvery: 25, repeatUnit: 'hour' }))).toMatchObject({ repeatEvery: '24시간 이하로 입력하세요' });
         expect(issuesOf(values({ repeatOn: true, repeatMax: 101 }))).toMatchObject({ repeatMax: '0~100 사이로 입력하세요' });
+    });
+});
+
+describe('disk forecast rule', () => {
+    const forecast = (threshold: number | null) => values({ ruleCategory: 'resource', metric: 'disk_forecast', operator: 'lte', threshold });
+
+    it('recommends a day and stays within a week', () => {
+        expect(recommendedValues('disk_forecast')).toEqual({ operator: 'lte', threshold: 24, duration: 1 });
+        expect(issuesOf(forecast(24))).toEqual({});
+        expect(issuesOf(forecast(0))).toEqual({ threshold: '1~168 사이로 입력하세요' });
+        expect(issuesOf(forecast(169))).toEqual({ threshold: '1~168 사이로 입력하세요' });
+    });
+
+    it('previews the condition as a sentence', () => {
+        expect(previewSentence(forecast(24), '모든 서버', [])).toContain('모든 서버에서 디스크가 가득 찰 때까지 24시간 이하로 남으면');
     });
 });

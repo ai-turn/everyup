@@ -174,6 +174,8 @@ const mockAlertRules: AlertRule[] = [
     id, name, type, metric, operator: 'gte', threshold: 1, duration, severity: 'critical', isEnabled: true, isSystem: false, cooldown,
     channelIds: [], createdAt: new Date(Date.now() - 30 * 86_400_000).toISOString(), updatedAt: new Date(Date.now() - 30 * 86_400_000).toISOString(),
   })),
+  // 기본 규칙은 꺼진 채로 들어간다(백엔드 migrateV94). 데모에서는 켜 두어 db-primary-01의 /data가 차는 것을 알린다.
+  { id: 'preset-disk-forecast', name: '디스크가 곧 가득 참', type: 'resource', metric: 'disk_forecast', operator: 'lte', threshold: 24, duration: 1, severity: 'warning', isEnabled: true, isSystem: false, cooldown: 300, channelIds: ['1'], createdAt: new Date(Date.now() - 30 * 86_400_000).toISOString(), updatedAt: new Date(Date.now() - 30 * 86_400_000).toISOString() },
   { id: 'orders-errors', name: 'Order API error rate', type: 'request', serviceId: 'observed_mock_orders', metric: 'error_rate', operator: 'gt', threshold: 5, duration: 5, severity: 'critical', isEnabled: true, isSystem: false, cooldown: 600, channelIds: ['3'], createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
   { id: 'billing-queue', name: 'Billing queue backlog', type: 'service', serviceId: 'observed_mock_billing', metric: 'otel_metric', metricName: 'queue.messages.pending', metricUnit: '{message}', operator: 'gt', threshold: 100, duration: 1, severity: 'warning', isEnabled: true, isSystem: false, cooldown: 0, channelIds: ['4'], createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
   // 데모 메트릭 기준(규칙 단위는 OTel 원본 단위: 초, 바이트, 비율). 판정은 표본으로 한다(metricHealth).
@@ -199,7 +201,12 @@ const mockAlertRules: AlertRule[] = [
 
 // 메시지는 백엔드가 보내는 기본 문장과 같다(alerter/plain.go). 대상 이름은 문장에 넣지 않는다.
 const dbBreachMessage = '메모리 사용률이 84.6%입니다', ordersBreachMessage = '최근 5분의 오류율이 11.5%입니다';
+// db-primary-01의 /data(500GB)는 시간당 2.8%씩 차서 지금 66.4%다. 가장 많이 찬 디스크는 여전히 /(68.3%)라, 목록의 값만으로는 보이지 않는다.
+const DEMO_DISK = { mount: '/data', percent: 66.4, perHour: 2.8, size: 500 * 1024 ** 3 };
+const demoDiskPercent = (hoursAgo: number) => Math.max(48, DEMO_DISK.percent - DEMO_DISK.perHour * hoursAgo);
+const diskBreachMessage = '/data 디스크가 약 14시간 뒤 가득 찹니다. 현재 사용률은 60.3%이고, 시간당 14.0GB씩 늘고 있습니다';
 const historyMessages: Record<string, string> = {
+  'preset-disk-forecast': diskBreachMessage,
   'direct-infra-cpu': 'CPU 사용률이 86.4%입니다',
   'api-p99': '최근 5분의 응답 시간 p99가 1240ms입니다',
   '1': 'CPU 사용률이 91.3%입니다',
@@ -218,9 +225,10 @@ const historyMessages: Record<string, string> = {
 };
 // 진행 중인 규칙 위반(demoBreaches)이 시작한 때. 그 첫 알림이 장애 화면으로 이어진다.
 // orders-api는 26분 전부터 실패가 늘고, 요청이 20건 쌓인 23분 전에 오류율이 처음 기준을 넘는다(demoData.test.ts가 요청과 비교한다).
-const BREACH_MINUTES = { 'db-memory': 25, 'orders-errors': 23 };
+// /data는 130분 전에 60%를 넘으면서 처음 알린다.
+const BREACH_MINUTES = { 'db-memory': 25, 'orders-errors': 23, 'preset-disk-forecast': 130 };
 const breachStart = (ruleId: keyof typeof BREACH_MINUTES) => Date.now() - BREACH_MINUTES[ruleId] * 60_000;
-const dbBreachStart = breachStart('db-memory'), ordersBreachStart = breachStart('orders-errors');
+const dbBreachStart = breachStart('db-memory'), ordersBreachStart = breachStart('orders-errors'), diskBreachStart = breachStart('preset-disk-forecast');
 // payment-worker는 12분 전에 멈췄고(mockAgentIncidents), 30초마다 하는 체크가 3회 연속 실패한 때 알렸다.
 const CONTAINER_DOWN_MINUTES = 11;
 // 발송한 [규칙, 몇 분 전]. 최근 24시간은 차트의 초과 시각·장애 시작과 같아야 한다(메트릭은 demoData.test.ts가 표본과 비교한다).
@@ -228,14 +236,14 @@ const CONTAINER_DOWN_MINUTES = 11;
 const olderRules = ['direct-infra-cpu', 'api-p99', '1', 'db-memory', '3', 'orders-errors', 'billing-queue'];
 const demoSends: [ruleId: string, minutesAgo: number, failed?: boolean][] = [
   ['rule_uptime_mock_checkout', 6 - 1 / 60], ['preset-container-down', CONTAINER_DOWN_MINUTES], ['worker-queue', 22], ['orders-errors', 23 - 1 / 60], ['catalog-latency', 25], ['db-memory', 25 - 1 / 60],
-  ['billing-memory', 35], ['pgbouncer-waiting', 170], ['billing-queue', 250], ['redis-memory', 815], ['2', 3 * 1440 - 1],
+  ['billing-memory', 35], ['preset-disk-forecast', 130 - 1 / 60], ['pgbouncer-waiting', 170], ['billing-queue', 250], ['redis-memory', 815], ['2', 3 * 1440 - 1],
   ...Array.from({ length: 24 }, (_, i): [string, number, boolean] => [olderRules[i % olderRules.length], 26 * 60 + i * 300, i % 11 === 0]),
 ];
-const demoSendIncidents: Record<string, string> = { 'db-memory': 'b-1', 'orders-errors': 'b-2', rule_uptime_mock_checkout: '1001' };
+const demoSendIncidents: Record<string, string> = { 'db-memory': 'b-1', 'orders-errors': 'b-2', 'preset-disk-forecast': 'b-3', rule_uptime_mock_checkout: '1001' };
 const historyItems = demoSends.flatMap(([ruleId, minutesAgo, failed]): Omit<NotificationHistory, 'id'>[] => {
   const rule = mockAlertRules.find(row => row.id === ruleId)!;
   const createdAt = new Date(Date.now() - minutesAgo * 60_000).toISOString();
-  const incidentId = minutesAgo < 60 ? demoSendIncidents[ruleId] : undefined;
+  const incidentId = minutesAgo < 180 ? demoSendIncidents[ruleId] : undefined;
   // 채널을 고르지 않은 규칙은 켜진 채널 전체로 보낸다.
   return (rule.channelIds.length ? rule.channelIds : mockChannels.filter(c => c.isEnabled).map(c => c.id)).map(channelId => {
     const channel = mockChannels.find(c => c.id === channelId) ?? mockChannels[0];
@@ -243,7 +251,7 @@ const historyItems = demoSends.flatMap(([ruleId, minutesAgo, failed]): Omit<Noti
       ruleId, channelId: channel.id, channelName: channel.name, channelType: channel.type,
       alertType: rule.metric === 'otel_metric' ? 'otel_metric' : rule.type === 'request' ? 'api_request' : rule.type === 'resource' ? 'resource' : 'endpoint',
       severity: rule.severity, serviceId: rule.serviceId ?? undefined,
-      ...(ruleId === 'db-memory' ? { hostId: 'infra_mock_db_01', hostName: 'db-primary-01' } : {}),
+      ...(ruleId === 'db-memory' || ruleId === 'preset-disk-forecast' ? { hostId: 'infra_mock_db_01', hostName: 'db-primary-01' } : {}),
       ...(ruleId === 'preset-container-down' ? { serviceId: 'agent_demo_01/shop:payment-worker', serviceName: 'shop/payment-worker' } : {}),
       message: historyMessages[ruleId], status: failed ? 'failed' : 'sent', retryCount: failed ? 3 : 0,
       ...(incidentId ? { note: '최초', incidentId } : {}),
@@ -251,11 +259,11 @@ const historyItems = demoSends.flatMap(([ruleId, minutesAgo, failed]): Omit<Noti
     };
   });
 }).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((row, i, rows): NotificationHistory => ({ ...row, id: rows.length - i }));
-// 첫 시작(empty)은 이력이 없다. 정상 시나리오에는 진행 중인 장애와 위반이 없으므로 그것이 보낸 최근 1시간 발송도 없다.
+// 첫 시작(empty)은 이력이 없다. 정상 시나리오에는 진행 중인 장애와 위반이 없으므로 그것이 보낸 발송도 없다.
 function scenarioHistory(scenario: MockScenario): NotificationHistory[] {
   if (scenario === 'empty') return [];
   const hourAgo = new Date(Date.now() - 3_600_000).toISOString();
-  return scenario === 'normal' ? historyItems.filter(row => row.createdAt < hourAgo) : historyItems;
+  return scenario === 'normal' ? historyItems.filter(row => row.createdAt < hourAgo && !row.incidentId) : historyItems;
 }
 
 // ?? API Requests ??????????????????????????????????????????????????????????????
@@ -1302,11 +1310,19 @@ function mockHostInfo(id: string) {
 }
 
 function mockHostMetrics(id: string, endpoint: string) {
-  const range = new URLSearchParams(endpoint.split('?')[1]).get('range') ?? '6h';
+  const query = new URLSearchParams(endpoint.split('?')[1]);
+  const range = query.get('range') ?? '6h';
   if (awaitingFirstMetric(id)) return { range, points: [] };
   const info = mockHostInfo(id);
   const hours = range === '1h' ? 1 : range === '24h' ? 24 : 6;
-  return { range, points: mockSystemMetrics.points.map((point, i) => ({
+  const filling = id === 'infra_mock_db_01' && getDemoScenario() !== 'normal';
+  return { range, ...(filling && {
+    diskForecasts: [{ mount: DEMO_DISK.mount, percent: DEMO_DISK.percent, bytesPerHour: DEMO_DISK.size * DEMO_DISK.perHour / 100, hoursLeft: (100 - DEMO_DISK.percent) / DEMO_DISK.perHour }],
+    ...(query.get('disk') === DEMO_DISK.mount && { disk: { mount: DEMO_DISK.mount, points: Array.from({ length: hours * 6 }, (_, i) => {
+      const hoursAgo = (hours * 6 - 1 - i) / 6;
+      return { timestamp: new Date(nowAgent - hoursAgo * 3_600_000).toISOString(), usage: demoDiskPercent(hoursAgo) };
+    }) } }),
+  }), points: mockSystemMetrics.points.map((point, i) => ({
     ...point, timestamp: new Date(nowAgent - (71 - i) * hours * 3_600_000 / 71).toISOString(),
     cpu: Math.max(0, Math.min(100, info.cpu.usage + Math.sin((i - 71) / 8) * 12)),
     memUsage: Math.max(0, Math.min(100, info.memory.usage + Math.sin((i - 71) / 10) * 4)),
@@ -1515,12 +1531,13 @@ function monitorIncidents(monitor: UptimeMonitor): TimelineIncident[] {
   return incidents.map(incident => ({ ...incident, targetPath: `/servers/${monitor.serverId}/monitors/${monitor.id}` }));
 }
 
-// 진행 중인 규칙 위반 둘(attention). db-primary-01 메모리 84.6%가 `메모리 80% 초과`를 넘었고(장애 화면이 인프라 추세를 보이는 예),
-// orders-api 오류율이 5%를 넘었다. 백엔드처럼 자원 규칙은 호스트로, API 요청 규칙은 그 앱의 API 요청으로 잇는다(incident_ack.go).
-interface DemoBreach { id: string; ruleId: string; serverId?: string; targetId: string; targetName: string; targetPath: string; message: string; start: number; channels: string[]; ack?: Acknowledgement }
+// 진행 중인 규칙 위반 셋(attention). db-primary-01 메모리 84.6%가 `메모리 80% 초과`를 넘었고(장애 화면이 인프라 추세를 보이는 예),
+// orders-api 오류율이 5%를 넘었고, db-primary-01의 /data가 하루 안에 가득 찬다. 백엔드처럼 자원 규칙은 호스트로, API 요청 규칙은 그 앱의 API 요청으로 잇는다(incident_ack.go).
+interface DemoBreach { id: string; ruleId: string; serverId?: string; targetId: string; targetName: string; targetPath: string; message: string; start: number; channels: string[]; disk?: string; ack?: Acknowledgement }
 const demoBreaches: DemoBreach[] = [
   { id: 'b-1', ruleId: 'db-memory', serverId: mockInfrastructureResources.find(row => row.id === 'infra_mock_db_01')?.serverId, targetId: 'infra_mock_db_01', targetName: 'db-primary-01', targetPath: '/infrastructure/infra_mock_db_01', message: dbBreachMessage, start: dbBreachStart, channels: ['Ops Telegram'] },
   { id: 'b-2', ruleId: 'orders-errors', serverId: mockObservedServices.find(row => row.id === 'observed_mock_orders')?.serverId, targetId: '-', targetName: 'Order API error rate', targetPath: '/api/observed_mock_orders', message: ordersBreachMessage, start: ordersBreachStart, channels: ['#incidents Slack'] },
+  { id: 'b-3', ruleId: 'preset-disk-forecast', serverId: mockInfrastructureResources.find(row => row.id === 'infra_mock_db_01')?.serverId, targetId: 'infra_mock_db_01', targetName: 'db-primary-01', targetPath: '/infrastructure/infra_mock_db_01', disk: DEMO_DISK.mount, message: diskBreachMessage, start: diskBreachStart, channels: ['Ops Telegram'] },
 ];
 const activeBreaches = (scenario: MockScenario) => scenario === 'normal' || scenario === 'empty' ? [] : demoBreaches;
 const breachRule = (breach: DemoBreach) => mockAlertRules.find(rule => rule.id === breach.ruleId);
@@ -1539,7 +1556,7 @@ function breachAckMock(breach: DemoBreach, ack: boolean, method: string): Incide
   if (ack && method === 'POST') breach.ack ??= { by: '데모 관리자', byUserId: 1, at: new Date().toISOString(), source: 'screen' };
   if (ack && method === 'DELETE') breach.ack = undefined;
   const server = findServer(breach.serverId), rule = breachRule(breach);
-  return { id: breach.id, kind: 'breach', targetName: breach.targetName, targetId: breach.targetId, targetPath: breach.targetPath,
+  return { id: breach.id, kind: 'breach', targetName: breach.targetName, targetId: breach.targetId, targetPath: breach.targetPath, disk: breach.disk,
     message: breach.message, rule: rule?.name ?? '', metric: rule?.metric, severity: rule?.severity, serverId: server?.id, serverName: server?.name,
     startedAt: new Date(breach.start).toISOString(), ack: breach.ack };
 }

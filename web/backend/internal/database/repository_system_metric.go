@@ -18,7 +18,7 @@ func NewSystemMetricRepository() *SystemMetricRepository {
 	return &SystemMetricRepository{}
 }
 
-// Create stores a 1-minute aggregate system metric. created_at is compared as text and the range
+// Create stores a 1-minute aggregate system metric and, every DiskSampleInterval, each disk's usage. created_at is compared as text and the range
 // queries bind local time, so every row is written in the server's zone, whatever zone the source sent.
 func (r *SystemMetricRepository) Create(m *models.SystemMetric) error {
 	result, err := DB.Exec(`
@@ -35,7 +35,7 @@ func (r *SystemMetricRepository) Create(m *models.SystemMetric) error {
 
 	id, _ := result.LastInsertId()
 	m.ID = id
-	return nil
+	return addDiskUsage(m.HostID, m.CreatedAt, m.Disks)
 }
 
 // GetHistory returns system metrics for a given host and time range, downsampled into
@@ -271,7 +271,12 @@ func (r *SystemMetricRepository) GetLatestByHost(hostID string) (*models.SystemM
 	return &m, nil
 }
 
-// DeleteOld deletes system metrics older than the specified duration
+// DeleteOld deletes system metrics and disk usage older than the specified duration
 func (r *SystemMetricRepository) DeleteOld(ctx context.Context, retention time.Duration) (int64, error) {
-	return deleteBefore(ctx, "system_metrics", "created_at", time.Now().Add(-retention))
+	cutoff := time.Now().Add(-retention)
+	n, err := deleteBefore(ctx, "system_metrics", "created_at", cutoff)
+	if err == nil {
+		_, err = DB.ExecContext(ctx, `DELETE FROM disk_usage WHERE at < ?`, cutoff.Unix())
+	}
+	return n, err
 }

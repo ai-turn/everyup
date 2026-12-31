@@ -47,6 +47,7 @@ const (
 	AlertMetricCPU          AlertMetric = "cpu"
 	AlertMetricMemory       AlertMetric = "memory"
 	AlertMetricDisk         AlertMetric = "disk"
+	AlertMetricDiskForecast AlertMetric = "disk_forecast" // hours until a disk is full at the rate it has grown lately
 	AlertMetricStatusChange AlertMetric = "status_change"
 	AlertMetricHTTPStatus   AlertMetric = "http_status"   // "체크 실패": follows the check's verdict and, like the outage metrics below, ignores Operator and Threshold
 	AlertMetricResponseTime AlertMetric = "response_time" // Response time in ms
@@ -80,6 +81,26 @@ func OutageRuleError(t AlertRuleType, metric AlertMetric, duration int) string {
 		return "no_report rules need a duration of at least 2 minutes"
 	case metric == AlertMetricContainerDown && t != AlertRuleTypeService:
 		return "container_down requires the service rule type"
+	}
+	return ""
+}
+
+// MaxForecastHours is the longest time ahead a disk_forecast rule may look: 6 hours of history say
+// little about what comes after a week.
+const MaxForecastHours = 168
+
+// DiskForecastError explains why a disk_forecast rule cannot be judged, or returns "". Its value has no
+// upper end (a disk that does not grow), so only "at most" makes sense.
+func DiskForecastError(t AlertRuleType, metric AlertMetric, operator AlertOperator, threshold float64) string {
+	switch {
+	case metric != AlertMetricDiskForecast:
+		return ""
+	case t != AlertRuleTypeResource:
+		return "disk_forecast requires the resource rule type"
+	case operator != AlertOperatorLTE && operator != AlertOperatorLT:
+		return "disk_forecast rules need the operator lte or lt"
+	case threshold < 1 || threshold > MaxForecastHours:
+		return "disk_forecast rules need a threshold between 1 and 168 hours"
 	}
 	return ""
 }
@@ -177,6 +198,9 @@ func (r *AlertRuleCreateRequest) ToAlertRule(id string) *AlertRule {
 	}
 	if r.Operator == "" {
 		r.Operator = AlertOperatorGT
+		if r.Metric == AlertMetricDiskForecast {
+			r.Operator = AlertOperatorLTE
+		}
 	}
 	if r.Duration <= 0 {
 		r.Duration = 1

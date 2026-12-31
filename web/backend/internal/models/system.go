@@ -53,6 +53,15 @@ type InfrastructureSignals struct {
 	NetDrops    *float64 `json:"netDrops,omitempty"`
 }
 
+// DiskUsage is one disk at one time. Size leaves out the space set aside for root, as df does.
+type DiskUsage struct {
+	Mount      string // "" from a source that reports a single disk
+	Used, Size float64
+	At         time.Time
+}
+
+func (d DiskUsage) Percent() float64 { return min(100, d.Used/d.Size*100) }
+
 type SystemMetric struct {
 	InfrastructureSignals
 	ID        int64     `json:"id"`
@@ -69,6 +78,8 @@ type SystemMetric struct {
 	NetIn     *float64  `json:"netIn"` // nil: could not be measured
 	NetOut    *float64  `json:"netOut"`
 	CreatedAt time.Time `json:"createdAt"`
+
+	Disks []DiskUsage `json:"-"` // every disk of the report; At is not set
 }
 
 // SystemMetricPoint represents a time-series point for chart rendering

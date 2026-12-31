@@ -232,6 +232,9 @@ func (h *AlertRuleHandler) Create(c *fiber.Ctx) error {
 	}
 
 	rule := req.ToAlertRule(uuid.New().String())
+	if msg := models.DiskForecastError(rule.Type, rule.Metric, rule.Operator, rule.Threshold); msg != "" {
+		return agentBadRequest(c, ErrCodeValidation, msg)
+	}
 	if msg := models.RepeatError(rule.Type, rule.RepeatInterval, rule.RepeatMax); msg != "" {
 		return agentBadRequest(c, ErrCodeValidation, msg)
 	}
@@ -318,6 +321,16 @@ func (h *AlertRuleHandler) Update(c *fiber.Ctx) error {
 		duration = *req.Duration
 	}
 	if err := models.OutageRuleError(existing.Type, metric, duration); err != "" {
+		return agentBadRequest(c, ErrCodeValidation, err)
+	}
+	operator, threshold := existing.Operator, existing.Threshold
+	if req.Operator != nil {
+		operator = *req.Operator
+	}
+	if req.Threshold != nil {
+		threshold = *req.Threshold
+	}
+	if err := models.DiskForecastError(existing.Type, metric, operator, threshold); err != "" {
 		return agentBadRequest(c, ErrCodeValidation, err)
 	}
 	if err := h.validateDirectTarget(req.ServiceID, metric); err != nil {

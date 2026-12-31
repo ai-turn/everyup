@@ -42,6 +42,24 @@ func TestInfrastructureProjectionMatchesDf(t *testing.T) {
 	}
 }
 
+// A disk mounted in two places is one disk, and the space set aside for root is not part of it.
+func TestInfrastructureProjectionListsEachDiskOnce(t *testing.T) {
+	disk := func(device, mount, state string, gib float64) *metricspb.Metric {
+		return projectedPoint("system.filesystem.usage", gib*(1<<30), time.Now(), "device", device, "mountpoint", mount, "state", state)
+	}
+	var points []*metricspb.Metric
+	for _, m := range [][2]string{{"/dev/sda1", "/var/lib/docker/bind"}, {"/dev/sda1", "/"}, {"/dev/sdb1", "/data"}} {
+		points = append(points, disk(m[0], m[1], "used", 38), disk(m[0], m[1], "free", 57), disk(m[0], m[1], "reserved", 5))
+	}
+	got := map[string]models.DiskUsage{}
+	for _, d := range projected("two-disks", points...).Disks {
+		got[d.Mount] = d
+	}
+	if len(got) != 2 || got["/"].Percent() != 40 || got["/data"].Percent() != 40 {
+		t.Fatalf("disks = %+v, want / and /data at 40%%", got)
+	}
+}
+
 func TestInfrastructureProjectionLeavesOutLoopbackByEitherName(t *testing.T) {
 	const mib = 1024 * 1024
 	start := time.Now().Add(-time.Minute)

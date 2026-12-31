@@ -197,8 +197,10 @@ func SetAckNotify(db interface {
 }
 
 // ServerOf is the server a target belongs to: an uptime monitor (services), an app (observed_services),
-// an infrastructure resource (hosts) or a Docker Collector (agents). Empty when it has none.
+// an infrastructure resource (hosts) or a Docker Collector (agents), or one
+// disk of the last two (DiskTarget). Empty when it has none.
 func (r *IncidentRepository) ServerOf(targetID string) (id, name string) {
+	targetID, _, _ = SplitDiskTarget(targetID)
 	_ = DB.QueryRow(`SELECT id, name FROM servers WHERE id = COALESCE(
 		(SELECT server_id FROM services WHERE id = ?1),
 		(SELECT server_id FROM observed_services WHERE id = ?1),

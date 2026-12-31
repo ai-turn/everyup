@@ -7,7 +7,7 @@ import { LOG_LEVEL_NAMES, containerLabel, directTargetLabel, type TargetNames } 
 export const ruleSchema = z.object({
     name: z.string().trim().min(1, '규칙 이름을 입력하세요'),
     ruleCategory: z.enum(['resource', 'endpoint', 'request', 'log', 'metric']),
-    metric: z.enum(['cpu', 'memory', 'disk', 'http_status', 'response_time', 'cert_days_left', 'log_level', 'api_status_code', 'otel_metric', 'error_rate', 'latency_p95', 'latency_p99', 'no_report', 'container_down']),
+    metric: z.enum(['cpu', 'memory', 'disk', 'disk_forecast', 'http_status', 'response_time', 'cert_days_left', 'log_level', 'api_status_code', 'otel_metric', 'error_rate', 'latency_p95', 'latency_p99', 'no_report', 'container_down']),
     metricName: z.string().optional(),
     agentId: z.string().optional(),
     serviceKey: z.string().optional(),
@@ -37,7 +37,9 @@ export const ruleSchema = z.object({
     // 업타임의 연속 체크 횟수는 1~20이다(서버 범위). 다른 규칙의 1~60과 같은 메시지를 쓰면 21을 넣고도 이유를 알 수 없었다(alerts#29).
     .refine(data => data.ruleCategory !== 'endpoint' || !(data.duration > 20), { path: ['duration'], message: '1~20 사이로 입력하세요', when: () => true })
     // 화면이 서버를 `확인 필요`로 보는 시간(2분)보다 짧게 두지 않는다(models.MinNoReportMinutes).
-    .refine(data => data.metric !== 'no_report' || !(data.duration < 2), { path: ['duration'], message: '2~60 사이로 입력하세요', when: () => true });
+    .refine(data => data.metric !== 'no_report' || !(data.duration < 2), { path: ['duration'], message: '2~60 사이로 입력하세요', when: () => true })
+    // 6시간의 추이로 일주일보다 먼 일은 말할 수 없다(models.MaxForecastHours).
+    .refine(data => data.metric !== 'disk_forecast' || !(data.threshold < 1 || data.threshold > 168), { path: ['threshold'], message: '1~168 사이로 입력하세요', when: () => true });
 
 /** 끊겼는지, 멈췄는지, 실패했는지만 보는 지표. 견줄 값이 없어 연산자·임계값·쿨다운 칸이 없고 저장하는 값도 서버가 쓰지 않는다(`>= 1`, 체크 실패는 `>= 400`). */
 export const isOutageMetric = (metric: string): boolean => metric === 'no_report' || metric === 'container_down' || metric === 'http_status';
@@ -79,11 +81,11 @@ export const CATEGORY_METRIC_CHOICES: Record<Exclude<RuleCategory, 'metric'>, re
     log: ['log_level', 'api_status_code'],
     request: ['error_rate', 'latency_p95', 'latency_p99'],
     endpoint: ['http_status', 'response_time', 'cert_days_left', 'container_down'],
-    resource: ['cpu', 'memory', 'disk', 'no_report'],
+    resource: ['cpu', 'memory', 'disk', 'disk_forecast', 'no_report'],
 };
 
 export const METRIC_LABELS: Record<RuleMetric, string> = {
-    cpu: 'CPU', memory: '메모리', disk: '디스크', http_status: '체크 실패', response_time: '응답 시간', cert_days_left: '인증서 남은 기간', log_level: '로그 레벨',
+    cpu: 'CPU', memory: '메모리', disk: '디스크', disk_forecast: '디스크 남은 시간', http_status: '체크 실패', response_time: '응답 시간', cert_days_left: '인증서 남은 기간', log_level: '로그 레벨',
     api_status_code: 'API 상태 코드', otel_metric: '메트릭', error_rate: '오류율', latency_p95: '응답 시간 p95', latency_p99: '응답 시간 p99',
     no_report: '수신 끊김', container_down: '컨테이너 장애',
 };
@@ -130,6 +132,7 @@ export function recommendedValues(metric: RuleMetric): { operator: RuleFormValue
     if (metric === 'response_time') return { operator: 'gt', threshold: 3000 };
     if (metric === 'cert_days_left') return { operator: 'lte', threshold: 14 };
     if (metric === 'no_report') return { operator: 'gte', threshold: 1, duration: 5 };
+    if (metric === 'disk_forecast') return { operator: 'lte', threshold: 24, duration: 1 };
     if (metric === 'container_down') return { operator: 'gte', threshold: 1, duration: 3 };
     if (metric === 'log_level') return { operator: 'gte', threshold: 3 };
     if (metric === 'api_status_code') return { operator: 'gte', threshold: 500 };
@@ -226,6 +229,7 @@ export function messageVariables(category: RuleCategory, metric: RuleMetric): st
     if (category === 'log') return ['{service_name}', '{level}', '{message}'];
     if (metric === 'container_down') return ['{service_name}'];
     if (metric === 'no_report') return ['{host_name}', '{duration}'];
+    if (metric === 'disk_forecast') return ['{host_name}', '{disk}', '{value}', '{threshold}'];
     if (metric === 'http_status') return ['{service_name}', '{value}'];
     if (category === 'endpoint') return ['{service_name}', '{value}', '{threshold}', '{metric}'];
     return ['{host_name}', '{value}', '{threshold}', '{metric}', '{duration}'];
@@ -234,6 +238,7 @@ export function messageVariables(category: RuleCategory, metric: RuleMetric): st
 export function thresholdUnit(category: RuleCategory, metric: RuleMetric): string {
     if (metric === 'response_time' || metric === 'latency_p95' || metric === 'latency_p99') return 'ms';
     if (metric === 'cert_days_left') return '일';
+    if (metric === 'disk_forecast') return '시간';
     if (metric === 'log_level' || metric === 'api_status_code' || category === 'metric' || isOutageMetric(metric)) return '';
     return '%';
 }
@@ -259,6 +264,7 @@ export function previewSentence(values: RuleFormValues, targetLabel: string, cha
     const operatorWord = OPERATOR_WORDS[operator];
     const conditionText = `${metricLabel} ${thresholdText}${operatorWord ? ` ${operatorWord}` : ''}`;
     const evaluationText = metric === 'no_report' ? `${duration ?? 'N'}분 동안 데이터 수신이 없으면`
+        : metric === 'disk_forecast' ? `디스크가 가득 찰 때까지 ${thresholdText} ${operatorWord}로 남으면`
         : metric === 'container_down' ? duration === 1 ? '장애가 확인되면' : `장애가 ${duration ?? 'N'}회 연속 확인되면`
         : metric === 'http_status' ? `체크가 ${duration === 1 ? '' : `${duration ?? 'N'}회 연속 `}실패하면`
         : category === 'endpoint' ? `${conditionText}인 체크가 ${duration === 1 ? '' : `${duration ?? 'N'}회 연속 `}나오면`

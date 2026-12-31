@@ -67,6 +67,7 @@ export type {
   SystemInfo,
   SystemMetricPoint,
   SystemMetricsHistory,
+  DiskForecast,
   InfrastructureAdapter,
   InfrastructureResource,
   InfrastructureResourceInput,

@@ -161,6 +161,7 @@ func (r *InfrastructureResourceRepository) Delete(id string) error {
 		for _, statement := range []string{
 			`DELETE FROM alert_rules WHERE type = 'resource' AND agent_id = ?`,
 			`DELETE FROM system_metrics WHERE host_id = ?`,
+			`DELETE FROM disk_usage WHERE host_id = ?`,
 			`DELETE FROM hosts WHERE id = ?`,
 		} {
 			if _, err := tx.Exec(statement, id); err != nil {

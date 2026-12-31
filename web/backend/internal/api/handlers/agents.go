@@ -241,6 +241,10 @@ func (h *AgentHandler) SyncMetrics(c *fiber.Ctx) error {
 		NetOut:    req.NetOut,
 		CreatedAt: req.RecordedAt,
 	}
+	if req.DiskTotal > 0 && req.DiskUsed > 0 && req.DiskUsage > 0 { // the Collector measures one disk
+		const gib = 1 << 30
+		metric.Disks = []models.DiskUsage{{Used: req.DiskUsed * gib, Size: req.DiskUsed * gib / req.DiskUsage * 100}}
+	}
 	if err := systemMetricRepo.Create(metric); err != nil {
 		return internalError(c, "DATABASE_ERROR", err)
 	}

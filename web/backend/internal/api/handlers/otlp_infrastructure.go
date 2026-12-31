@@ -15,6 +15,7 @@ import (
 
 type filesystemUsage struct {
 	mount    string
+	device   string
 	percent  *float64
 	used     float64
 	reserved float64 // set aside for root; df leaves it out of the percentage
@@ -121,7 +122,7 @@ func projectInfrastructureMetric(req *collectormetricspb.ExportMetricsServiceReq
 						}
 						usage := filesystems[key]
 						if usage == nil {
-							usage = &filesystemUsage{mount: mount}
+							usage = &filesystemUsage{mount: mount, device: firstMetricAttribute(attrs, "device")}
 							filesystems[key] = usage
 						}
 						if row.MetricName == "system.filesystem.utilization" {
@@ -218,10 +219,35 @@ func projectInfrastructureMetric(req *collectormetricspb.ExportMetricsServiceReq
 			metric.DiskMount = usage.mount
 		}
 	}
+	metric.Disks = mountedDisks(filesystems)
 	if len(network) > 0 {
 		metric.NetIn, metric.NetOut = networkRate(resourceID, network, links)
 	}
 	return metric, recognized
+}
+
+// mountedDisks lists each disk once: a device mounted in several places goes by its shortest path.
+func mountedDisks(filesystems map[string]*filesystemUsage) []models.DiskUsage {
+	byDevice := map[string]models.DiskUsage{}
+	for key, usage := range filesystems {
+		size := usage.total - usage.reserved
+		if size <= 0 {
+			continue
+		}
+		device := usage.device
+		if device == "" {
+			device = key
+		}
+		seen, ok := byDevice[device]
+		if !ok || len(key) < len(seen.Mount) || (len(key) == len(seen.Mount) && key < seen.Mount) {
+			byDevice[device] = models.DiskUsage{Mount: key, Used: usage.used, Size: size}
+		}
+	}
+	disks := make([]models.DiskUsage, 0, len(byDevice))
+	for _, disk := range byDevice {
+		disks = append(disks, disk)
+	}
+	return disks
 }
 
 type packetCounterKey struct{ host, metric, attributes string }

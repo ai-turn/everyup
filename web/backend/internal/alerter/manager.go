@@ -297,7 +297,7 @@ func (m *Manager) sendToChannel(ch models.NotificationChannel, notification Noti
 		AlertType:   notification.AlertType,
 		Kind:        notification.kind(),
 		Severity:    notification.Severity,
-		Message:     notification.Message,
+		Message:     notification.record(),
 		Status:      "pending",
 		Note:        notification.Note,
 		IncidentID:  notification.AckID,

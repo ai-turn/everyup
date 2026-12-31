@@ -61,7 +61,7 @@ func gateBreach(n *Notification, targetID string) bool {
 	if n.HostName != "" {
 		name = n.HostName
 	}
-	b, err := repo.OpenBreach(n.RuleID, targetID, name, n.Message, n.Time)
+	b, err := repo.OpenBreach(n.RuleID, targetID, name, n.record(), n.Time)
 	if err != nil || b == nil {
 		log.Printf("[Ack] open breach %s/%s: %v", n.RuleID, targetID, err)
 		return true
@@ -109,7 +109,8 @@ func (e *ServiceRuleEvaluator) Acknowledged(a *database.Acked, actor string) {
 			}
 		}
 		if alertType == AlertTypeResource {
-			base = Notification{RuleID: rule.ID, AlertType: alertType, HostID: a.TargetID, HostName: a.TargetName}
+			hostID, _, _ := database.SplitDiskTarget(a.TargetID)
+			base = Notification{RuleID: rule.ID, AlertType: alertType, HostID: hostID, HostName: a.TargetName}
 		}
 		base.AckID = AckLinkID(a)
 		e.dispatch(ackNotice(base, actor, NoteAcknowledged, now), rule.ChannelIDs)

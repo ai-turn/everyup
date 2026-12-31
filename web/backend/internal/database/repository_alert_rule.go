@@ -131,6 +131,9 @@ func loadFiringSinceAll(rules []models.AlertRule) {
 	}
 }
 
+// stateHost is the server of a state row, which may be about one of its disks (DiskTarget).
+const stateHost = `substr(s.host_id, 1, instr(s.host_id || ':', ':') - 1)`
+
 // alertingRulesQuery is each rule's earliest alert that has not recovered. Nothing clears a state row
 // when its target is deleted or paused, or the rule moves to another target, so only rows whose
 // target the rule still judges count.
@@ -138,9 +141,9 @@ const alertingRulesQuery = `
 	SELECT s.rule_id, MIN(s.last_alerted_at), s.last_alerted_at
 	FROM alert_rule_state s JOIN alert_rules r ON r.id = s.rule_id
 	WHERE s.is_alerting = 1 AND s.last_alerted_at IS NOT NULL AND (
-		(r.type = 'resource' AND COALESCE(r.agent_id, '') IN ('', s.host_id) AND (
-			EXISTS (SELECT 1 FROM hosts h WHERE h.id = s.host_id AND h.is_active = 1)
-			OR EXISTS (SELECT 1 FROM agents a WHERE a.id = s.host_id)))
+		(r.type = 'resource' AND COALESCE(r.agent_id, '') IN ('', ` + stateHost + `) AND (
+			EXISTS (SELECT 1 FROM hosts h WHERE h.id = ` + stateHost + ` AND h.is_active = 1)
+			OR EXISTS (SELECT 1 FROM agents a WHERE a.id = ` + stateHost + `)))
 		OR (r.type = 'service' AND r.metric IN ('http_status', 'response_time', 'cert_days_left', 'container_down') AND (
 			(COALESCE(r.agent_id, '') = '' AND COALESCE(r.service_id, '') IN ('', s.host_id)
 				AND EXISTS (SELECT 1 FROM services m WHERE m.id = s.host_id AND m.is_active = 1))

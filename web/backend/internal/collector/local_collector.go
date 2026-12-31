@@ -118,6 +118,7 @@ func (c *LocalCollector) Collect() (*models.SystemMetric, error) {
 
 	return &models.SystemMetric{
 		HostID:    c.hostID,
+		Disks:     []models.DiskUsage{{Used: float64(diskStat.Used), Size: float64(diskStat.Used + diskStat.Free)}},
 		CPUUsage:  cpuUsage,
 		MemTotal:  memTotal,
 		MemUsed:   memUsed,

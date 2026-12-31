@@ -191,6 +191,7 @@ func (m *CollectorManager) store() {
 		CreatedAt: time.Now(),
 	}
 	var netIn, netOut, netN float64
+	avg.Disks = m.snapshots[len(m.snapshots)-1].Disks
 	for _, s := range m.snapshots {
 		avg.CPUUsage += s.CPUUsage
 		avg.MemTotal += s.MemTotal

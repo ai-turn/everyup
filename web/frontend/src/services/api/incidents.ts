@@ -31,6 +31,8 @@ export interface IncidentView {
   rule?: string;
   /** 규칙 위반만: 그 규칙의 지표(`memory`) */
   metric?: string;
+  /** 디스크 남은 시간 규칙의 위반만: 그 디스크의 마운트 경로. 디스크를 하나만 재는 서버는 빈 글자다. */
+  disk?: string;
   /** 업타임 장애는 critical, 규칙 위반은 그 규칙의 심각도. 상태 줄의 `장애`·`확인 필요`를 고른다(incidentTone) */
   severity?: 'critical' | 'warning' | 'info';
   /** 대상이 속한 서버. 머리말의 `서버` 행이 링크한다 */
