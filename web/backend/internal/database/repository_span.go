@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"slices"
 	"time"
 
 	"github.com/aiturn/everyup/internal/models"
@@ -121,6 +122,9 @@ func (r *SpanRepository) GetByTraceID(traceID string) ([]models.Span, error) {
 // DeleteOlderThan removes spans older than the cutoff. Captured request and
 // response body events live on spans, so this is the body-capture retention path.
 func (r *SpanRepository) DeleteOlderThan(ctx context.Context, cutoff time.Time) (int64, error) {
+	if err := deleteSlotsBefore("spans", cutoff); err != nil {
+		return 0, err
+	}
 	return deleteBefore(ctx, "spans", "created_at", cutoff.UTC())
 }
 
@@ -130,35 +134,21 @@ func (r *SpanRepository) DeleteOlderThan(ctx context.Context, cutoff time.Time) 
 // spans carrying a method and status, so gRPC, message consumers and batch
 // jobs are reachable here and nowhere else.
 func (r *SpanRepository) ListTraces(f *models.TraceFilter) ([]models.TraceSummary, error) {
-	where := "service_id = ?"
-	args := []interface{}{f.ServiceID}
+	scope := trafficScope{source: "spans", serviceID: f.ServiceID}
 	if f.AgentID != "" {
-		where = "agent_id = ? AND service_name = ?"
-		args = []interface{}{f.AgentID, f.ServiceName}
+		scope = trafficScope{source: "spans", agentID: f.AgentID, serviceName: f.ServiceName}
 	}
-	if !f.From.IsZero() {
-		where += " AND created_at >= ?"
-		args = append(args, f.From.UTC())
-	}
-	if !f.To.IsZero() {
-		where += " AND created_at <= ?"
-		args = append(args, f.To.UTC())
-	}
-	scope := len(args)
+	app, appArgs := scope.where()
+	where, args := windowPart{from: f.From, to: f.To, toIncluded: true}.within(app, appArgs)
 
 	// Aggregates, so these narrow groups rather than rows.
-	having := ""
+	having, havingArgs := " HAVING 1=1", []any{}
 	if f.ErrorsOnly {
-		having = " HAVING SUM(CASE WHEN status_code = 'ERROR' THEN 1 ELSE 0 END) > 0"
+		having += " AND SUM(CASE WHEN status_code = 'ERROR' THEN 1 ELSE 0 END) > 0"
 	}
 	if f.MinDurationMs > 0 {
-		clause := " (MAX(end_unix_nano) - MIN(start_unix_nano)) / 1000000 >= ?"
-		if having == "" {
-			having = " HAVING" + clause
-		} else {
-			having += " AND" + clause
-		}
-		args = append(args, f.MinDurationMs)
+		having += " AND (MAX(end_unix_nano) - MIN(start_unix_nano)) / 1000000 >= ?"
+		havingArgs = append(havingArgs, f.MinDurationMs)
 	}
 
 	order := " ORDER BY MIN(start_unix_nano) DESC"
@@ -167,24 +157,31 @@ func (r *SpanRepository) ListTraces(f *models.TraceFilter) ([]models.TraceSummar
 	}
 
 	limit := f.Limit
-	if limit <= 0 || limit > 200 {
+	if limit <= 0 || limit > maxTraces {
 		limit = 50
 	}
-	args = append(args, limit)
+	list := func(selection string, args ...[]any) ([]models.TraceSummary, error) {
+		return listTraces(selection+" GROUP BY trace_id"+having+order, append(slices.Concat(args...), append(havingArgs, limit)...))
+	}
 
+	end := f.To
+	if end.IsZero() {
+		end = time.Now()
+	}
+	// The slots hold the slowest traces and the failed ones, but not the newest of some length.
+	kept := !f.From.IsZero() && end.Sub(f.From) > slotMinWindow && (f.SortBySlowest || f.ErrorsOnly && f.MinDurationMs <= 0)
 	// Grouping a day of a busy app takes seconds, and the newest traces are among the last minutes. So look
 	// at a short stretch first and widen it until the page is full of traces that started within it: every
 	// other trace started earlier. A span's created_at is its start.
 	if !f.SortBySlowest {
-		end := f.To
-		if end.IsZero() {
-			end = time.Now()
-		}
 		for back := 2 * time.Minute; back < 7*24*time.Hour && end.Add(-back).After(f.From); back *= 4 {
+			if kept && back > slotMinWindow {
+				break // errors are rare: the slots know them
+			}
 			since := end.Add(-back).UTC()
-			recent := append(append(args[:scope:scope], args[:scope]...), since)
-			traces, err := listTraces(" INDEXED BY idx_spans_trace WHERE "+where+" AND trace_id IN (SELECT trace_id FROM spans WHERE "+where+" AND created_at >= ?)"+
-				" GROUP BY trace_id"+having+order, append(recent, args[scope:]...))
+			// since is the only lower bound here: with two, SQLite may start from the earlier one.
+			recent, recentArgs := windowPart{from: since, to: f.To, toIncluded: true}.within(app, appArgs)
+			traces, err := list(" INDEXED BY idx_spans_trace WHERE "+where+" AND trace_id IN (SELECT trace_id FROM spans WHERE "+recent+")", args, recentArgs)
 			if err != nil {
 				return nil, err
 			}
@@ -193,7 +190,14 @@ func (r *SpanRepository) ListTraces(f *models.TraceFilter) ([]models.TraceSummar
 			}
 		}
 	}
-	return listTraces(" WHERE "+where+" GROUP BY trace_id"+having+order, args)
+	if kept {
+		ids, err := leadingTraces(scope, f, limit)
+		if err != nil {
+			return nil, err
+		}
+		return list(" INDEXED BY idx_spans_trace WHERE "+where+" AND trace_id IN (SELECT value FROM json_each(?))", args, []any{ids})
+	}
+	return list(" WHERE "+where, args)
 }
 
 // listTraces reads the traces that selection, which follows FROM spans, groups. Its last argument is the limit.

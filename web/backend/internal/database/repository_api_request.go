@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -289,7 +290,13 @@ func (r *ApiRequestRepository) List(f *models.ApiRequestFilter) ([]models.ApiReq
 	if limit <= 0 {
 		limit = 200
 	}
-	total, where, args, offset, err := pageWindow("api_requests", where, args, f.From, f.To, f.Offset, limit)
+	count := func() (int, string, []any, int, error) {
+		if rows := countedRequests(f); rows != nil {
+			return keptPageWindow(requestTraffic(f), countRequests, rows, where, args, f.From, f.To, f.Offset, limit)
+		}
+		return pageWindow("api_requests", where, args, f.From, f.To, f.Offset, limit)
+	}
+	total, where, args, offset, err := count()
 	if err != nil || total == 0 {
 		return nil, 0, err
 	}
@@ -333,6 +340,47 @@ func (r *ApiRequestRepository) List(f *models.ApiRequestFilter) ([]models.ApiReq
 	}
 
 	return items, total, nil
+}
+
+// countedRequests picks from a piece how many of its requests the filter lists, for the filters whose
+// requests are counted apart there. Nil for the others.
+func countedRequests(f *models.ApiRequestFilter) func(*requestPiece) int {
+	anyStatus := f.MinStatus == 0 && f.MaxStatus == 0
+	if f.TraceID != "" || f.Search != "" || f.PathPrefix != "" {
+		return nil
+	}
+	of := func(groups []groupPart, key uint64) groupPart {
+		for _, g := range groups {
+			if g.Key == key {
+				return g
+			}
+		}
+		return groupPart{}
+	}
+	if f.PathTemplate != "" && len(f.Methods) == 1 {
+		if f.ErrorMessage != nil && !f.ErrorsOnly && !anyStatus && f.MinStatus == f.MaxStatus {
+			key := groupKey(f.Methods[0], f.PathTemplate, strconv.Itoa(f.MinStatus), *f.ErrorMessage)
+			return func(p *requestPiece) int { return int(of(p.Failures, key).Count) }
+		}
+		if f.ErrorMessage != nil || !anyStatus {
+			return nil
+		}
+		key := groupKey(f.Methods[0], f.PathTemplate)
+		if f.ErrorsOnly {
+			return func(p *requestPiece) int { return int(of(p.Endpoints, key).Errors) }
+		}
+		return func(p *requestPiece) int { return int(of(p.Endpoints, key).Count) }
+	}
+	if f.PathTemplate != "" || len(f.Methods) > 0 || f.ErrorMessage != nil {
+		return nil
+	}
+	if class := f.MinStatus/100 - 2; !f.ErrorsOnly && f.MinStatus%100 == 0 && f.MaxStatus == f.MinStatus+99 && class >= 0 && class < 4 {
+		return func(p *requestPiece) int { return p.Classes[class] }
+	}
+	if f.ErrorsOnly && anyStatus {
+		return func(p *requestPiece) int { return p.Errors }
+	}
+	return nil
 }
 
 // requestTraffic is the filter's agent and service as a scope to count.

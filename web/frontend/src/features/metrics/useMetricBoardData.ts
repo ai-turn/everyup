@@ -9,6 +9,7 @@ export interface TargetHealth { health: OtelMetricHealth | null; loading: boolea
 interface HealthSnapshot { source: string; health: OtelMetricHealth | null; loading: boolean; error: string | null }
 interface PointsSnapshot { window: MetricWindow; data: MetricQueryResult | null; error: string | null; pending: boolean }
 
+const GATHER_MS = 50;
 const nextTicket = (tickets: Record<string, number>, key: string) => (tickets[key] = (tickets[key] ?? 0) + 1);
 const sourceKey = (source: MetricSource) => JSON.stringify(source);
 export const readKey = (targetId: string, meta: OtelMetricName) => `${targetId}|${metricIdentity(meta)}`;
@@ -52,17 +53,35 @@ export function useMetricBoardData(targets: { id: string; source: MetricSource }
     for (const [id, source] of JSON.parse(targetsKey) as [string, MetricSource][]) void loadHealth(id, source);
   }, [targetsKey, refreshKey, loadHealth]);
 
+  // 표본은 메트릭 수만큼 따로 도착한다. 올 때마다 그리면 보드 전체를 수십 번 다시 그리므로 잠깐 모아 한 번에 반영한다.
+  const arrived = useRef<{ timer?: number; rows: Record<string, (old: PointsSnapshot) => PointsSnapshot> }>({ rows: {} });
+  const settle = useCallback((key: string, update: (old: PointsSnapshot) => PointsSnapshot) => {
+    const queue = arrived.current;
+    queue.rows[key] = update;
+    queue.timer ??= globalThis.window.setTimeout(() => {
+      const { rows } = queue;
+      queue.rows = {};
+      queue.timer = undefined;
+      setPoints(old => ({ ...old, ...Object.fromEntries(Object.entries(rows).map(([id, apply]) => [id, apply(old[id])])) }));
+    }, GATHER_MS);
+  }, []);
+  useEffect(() => {
+    const queue = arrived.current;
+    return () => { clearTimeout(queue.timer); queue.timer = undefined; };
+  }, []);
+
   const loadPoints = useCallback(async (key: string, source: MetricSource, meta: OtelMetricName, at: MetricWindow, signal: AbortSignal) => {
     const ticket = nextTicket(generation.current, `p:${key}`);
     const latest = () => generation.current[`p:${key}`] === ticket;
+    delete arrived.current.rows[key];
     setPoints(old => ({ ...old, [key]: { window: at, data: old[key]?.window.range === at.range ? old[key].data : null, error: null, pending: true } }));
     try {
       const data = await fetchPoints(source, meta, at, signal);
-      if (latest()) setPoints(old => ({ ...old, [key]: { window: at, data, error: null, pending: false } }));
+      if (latest()) settle(key, () => ({ window: at, data, error: null, pending: false }));
     } catch (cause) {
-      if (!signal.aborted && latest()) setPoints(old => ({ ...old, [key]: { ...old[key], error: getErrorMessage(cause), pending: false } }));
+      if (!signal.aborted && latest()) settle(key, old => ({ ...old, error: getErrorMessage(cause), pending: false }));
     }
-  }, []);
+  }, [settle]);
 
   // 메트릭 목록이 같으면 health 새로고침이 표본을 다시 부르지 않는다. 기간·새로고침이 바뀔 때만 다시 읽는다.
   const plan = targets.flatMap(t => {

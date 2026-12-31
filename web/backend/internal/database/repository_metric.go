@@ -3,7 +3,6 @@ package database
 import (
 	"context"
 	"database/sql"
-	"sort"
 	"time"
 
 	"github.com/aiturn/everyup/internal/models"
@@ -143,47 +142,35 @@ func (r *MetricRepository) GetSummary(serviceID string, duration time.Duration) 
 // GetUptimeData returns daily uptime for the last `days` days, newest first, with days cut in loc.
 // Checks/Success leave out checks taken during maintenance; Maintenance counts them, so a day spent in
 // maintenance has Checks 0.
-// ponytail: hour granularity, so a loc offset from the server's zone by half an hour shifts by 30 minutes at the day edge.
+// ponytail: hour granularity, so a loc offset from the server's zone by half an hour shifts by 30 minutes at the day edge,
+// and loc's offset of today is used for every day (KST has no daylight saving time).
 func (r *MetricRepository) GetUptimeData(serviceID string, days int, loc *time.Location) ([]models.UptimeData, error) {
-	rows, err := DB.Query(`SELECT hour, checks, success, maintenance, maintenance_failures FROM (`+metricHoursSince+`)
-		WHERE checks + maintenance > 0`, metricHoursSinceArgs(serviceID, time.Now().AddDate(0, 0, -days))...)
+	now := time.Now()
+	_, offset := now.In(loc).Zone()
+	// SQLite adds the hours up: handing 90 days of them over one by one takes longer than reading them.
+	rows, err := Reader.Query(`SELECT (hour + ?) / 86400 AS day, SUM(checks), SUM(success), SUM(maintenance), SUM(maintenance_failures)
+		FROM (`+metricHoursSince+`) WHERE checks + maintenance > 0 GROUP BY day ORDER BY day DESC`,
+		append([]any{offset}, metricHoursSinceArgs(serviceID, now.AddDate(0, 0, -days))...)...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	byDay := make(map[string]*models.UptimeData)
+	data := []models.UptimeData{}
 	for rows.Next() {
-		var hour int64
-		var checks, success, maintenance, maintenanceFailures int
-		if err := rows.Scan(&hour, &checks, &success, &maintenance, &maintenanceFailures); err != nil {
+		var day int64
+		var d models.UptimeData
+		if err := rows.Scan(&day, &d.Checks, &d.Success, &d.Maintenance, &d.MaintenanceFailures); err != nil {
 			return nil, err
 		}
-		date := time.Unix(hour, 0).In(loc).Format("2006-01-02")
-		d, ok := byDay[date]
-		if !ok {
-			d = &models.UptimeData{Date: date}
-			byDay[date] = d
-		}
-		d.Checks += checks
-		d.Success += success
-		d.Maintenance += maintenance
-		d.MaintenanceFailures += maintenanceFailures
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-
-	data := make([]models.UptimeData, 0, len(byDay))
-	for _, d := range byDay {
+		d.Date = time.Unix(day*86400, 0).UTC().Format("2006-01-02")
 		d.Failure = d.Checks - d.Success
 		if d.Checks > 0 {
 			d.Uptime = float64(d.Success) / float64(d.Checks) * 100
 		}
-		data = append(data, *d)
+		data = append(data, d)
 	}
-	sort.Slice(data, func(i, j int) bool { return data[i].Date > data[j].Date })
-	return data, nil
+	return data, rows.Err()
 }
 
 // GetRecentChecks returns recent check results (success + failure) across all non-log services

@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 // recharts는 차트가 첫 화면인 상세 페이지의 라우트 lazy 청크(App.tsx)에만 들어간다. 목록·개요는 받지 않는다.
 // 여기서 한 번 더 쪼개면 페이지 청크 → recharts 청크로 내려받기가 직렬이 될 뿐이다.
 // react-doctor-disable-next-line prefer-dynamic-import
@@ -267,8 +267,8 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
         <div className="space-y-label">
           {/* 보드가 SharedTimeCursor로 감싸면 모든 차트가 한 커서를 나눠 갖고, 혼자 놓이면 자기 커서를 쓴다. */}
           <SharedTimeCursor inherit>
-            <MetricPlot title={title} rows={chartData} series={plotSeries} hero={expanded && single} mode={mode} unit={unit} theme={theme}
-              window={[from, to]} maxValue={maxValue} formatValue={formatValue} thresholds={thresholds} breach={breach} ends={ends} />
+            <NearScreen always={expanded}><MetricPlot title={title} rows={chartData} series={plotSeries} hero={expanded && single} mode={mode} unit={unit} theme={theme}
+              window={[from, to]} maxValue={maxValue} formatValue={formatValue} thresholds={thresholds} breach={breach} ends={ends} /></NearScreen>
           </SharedTimeCursor>
           {expanded && !single && (
             <div data-scroll-x className="overflow-x-auto">
@@ -305,6 +305,24 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
       {activeTraceId && <TracePanel traceId={activeTraceId} target={source.kind === 'direct' ? { kind: 'direct', observedServiceId: source.observedServiceId } : { kind: 'agent', agentId: source.agentId, serviceKey: source.serviceKey }} onClose={() => setActiveTraceId(null)} />}
     </ChartCard>
   );
+}
+
+/**
+ * 화면에 가까워지면 그리고, 한 번 그린 뒤에는 그대로 둔다. 서버의 전체 보기는 차트가 수십 개라 한꺼번에 그리면
+ * 보이는 차트까지 몇 초씩 늦게 바뀐다. 그 전에는 차트와 같은 높이의 빈자리라 스크롤이 밀리지 않는다.
+ */
+function NearScreen({ always, children }: { always: boolean; children: ReactNode }) {
+  const [near, setNear] = useState(always);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (near || !ref.current) return;
+    // 화면 하나만큼 앞에서 그린다. 본문이 스크롤러라 여백이 먹도록 그 스크롤러를 기준으로 삼는다.
+    const observer = new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) setNear(true); },
+      { root: ref.current.closest('[data-scroll-y]'), rootMargin: '100% 0px' });
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, [near]);
+  return near ? children : <div ref={ref} style={{ height: CHART_HEIGHT }} />;
 }
 
 /**
