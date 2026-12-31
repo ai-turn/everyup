@@ -6,6 +6,7 @@ import { IncidentCard, IncidentCell } from '../incidents/IncidentCard';
 import { LogLine, LOG_LIST, LOG_ROW } from '../logs/components/LogLine';
 import { repeatLogs } from '../logs/repeatLogs';
 import { Skeleton } from '../../components/skeleton';
+import { ContainerRestarts } from './ContainerRestarts';
 import { outageCause } from './containerValues';
 
 /** 이 컨테이너의 7일 장애. 불러오는 중이면 undefined, 실패하면 null이다. */
@@ -21,7 +22,7 @@ export function ContainerIncidentCard({ service, incidents }: { service: AgentSe
   const resolved = (incidents ?? []).filter((incident) => !incident.active).length;
   return <IncidentCard durationSec={active?.durationSec} startedAt={active?.startedAt} cause={outageCause(service)}
     cells={<>
-      <IncidentCell label="재시작" narrow><span className="tabular-nums">{(service.restartCount ?? 0).toLocaleString()}회</span></IncidentCell>
+      <IncidentCell label="재시작" narrow><ContainerRestarts service={service} unit="회" /></IncidentCell>
       <IncidentCell label="장애 · 7일" narrow><span className="tabular-nums">{incidents === undefined ? '확인 중' : incidents ? `${incidents.length}건 · 복구 ${resolved}건` : '확인 불가'}</span></IncidentCell>
     </>} />;
 }
