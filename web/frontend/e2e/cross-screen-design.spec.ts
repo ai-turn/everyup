@@ -246,9 +246,11 @@ test('a clicked region draws no focus ring while the controls inside it still do
     await page.keyboard.press('Shift');
     expect(await focused()).toEqual({ visible: true, ring: false });
   };
-  await page.goto('./servers/server_mock_edge_host_01/api');
+  // 앱이 하나인 서버는 탭의 왼쪽 위 모서리에 앱 선택이 없다.
+  await page.goto('./servers/server_mock_inventory_api/api');
   await clickThenShift(page.locator('#server-panel-api'));
 
+  await page.goto('./servers/server_mock_edge_host_01/api');
   const errors = page.getByRole('table', { name: /오류 유형/ });
   await errors.getByRole('button').first().click();
   await page.getByRole('button', { name: /트레이스 상세 열기, POST 503$/ }).first().click();

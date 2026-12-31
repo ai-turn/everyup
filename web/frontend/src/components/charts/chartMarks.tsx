@@ -19,13 +19,13 @@ export function rangeAreas(ranges: [number, number][], color: string, opacity = 
   ));
 }
 
-/** `areaProps(id)`가 가리키는 세로 그라데이션 — 차트 안에 `{areaGradient(id, color)}`로 펼친다. */
-export function areaGradient(id: string, color: string) {
+/** `areaProps(id)`가 가리키는 세로 그라데이션(강조색) — 차트 안에 `{areaGradient(id)}`로 펼친다. */
+export function areaGradient(id: string) {
   return (
     <defs>
       <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stopColor={color} stopOpacity={0.2} />
-        <stop offset="100%" stopColor={color} stopOpacity={0} />
+        <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.26} />
+        <stop offset="100%" stopColor="var(--accent)" stopOpacity={0} />
       </linearGradient>
     </defs>
   );

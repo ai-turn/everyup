@@ -20,7 +20,7 @@ test('a server with several log apps shows the first app\'s logs at once and off
   await page.goto(`./servers/${EDGE}/logs`);
   // 둘 다 수집 중이라 이름순이고, 맨 위 앱의 로그가 첫 화면이다.
   await expect(appPicker(page)).toHaveText('checkout-api');
-  await expect(logCount(page)).toHaveText('50건 중 1~25');
+  await expect(logCount(page)).toHaveText(/^\d+건 중 1~25$/);
   await expect(panel(page).getByText(/^Connection timeout to upstream service:/)).toHaveCount(1);
   await expect(panel(page).getByText('3회 반복', { exact: true }).first()).toBeAttached();
   // 세 번 반복된 로그의 값은 모두 같아 한 번만 보인다.

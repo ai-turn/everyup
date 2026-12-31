@@ -16,6 +16,20 @@ export function filterMetricPoints(points: OtelMetricPoint[], query: URLSearchPa
   );
 }
 
+/** 서버처럼 창 안의 점 간격을 고르게 한다. 데모 표본은 최근일수록 촘촘하다(1분, 5분, 30분). 시리즈의 마지막 점은 늘 남는다. */
+export function evenly(points: OtelMetricPoint[], query: URLSearchParams) {
+  const span = (Date.parse(query.get('to') ?? '') || Date.now()) - Date.parse(query.get('from') ?? '');
+  const gap = span > 25 * 3_600_000 ? 29.5 * 60_000 : span > 2 * 3_600_000 ? 4.5 * 60_000 : 0;
+  if (!gap) return points;
+  const next = new Map<string, number>();
+  return [...points].reverse().filter((point) => {
+    const id = seriesID(point), at = Date.parse(point.createdAt);
+    if ((next.get(id) ?? Infinity) - at < gap) return false;
+    next.set(id, at);
+    return true;
+  }).reverse();
+}
+
 export function mockMetricQuery(points: OtelMetricPoint[], query: URLSearchParams): MetricQueryResult {
   const scoped = filterMetricPoints(points, query, false);
   const ids = [...new Set(scoped.map(point => seriesID(point)))].sort();

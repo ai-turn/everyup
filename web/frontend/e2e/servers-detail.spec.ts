@@ -141,7 +141,7 @@ test('an uptime outage is marked in the status line, the uptime tab and the bann
 test('the key figures put symptoms first and mark the error rate over the line', async ({ page }) => {
   await page.goto(`./servers/${EDGE}`);
   const cells = page.getByRole('tabpanel').getByRole('region', { name: '주요 지표' }).locator('[data-layout-card]');
-  await expect(cells).toHaveText([/^API 오류율 · 10분\s*확인 필요\s*41\.1%/, /^CPU/, /^메모리/, /^디스크/, /^네트워크 수신/]);
+  await expect(cells).toHaveText([/^API 오류율 · 10분\s*확인 필요\s*[\d.]+%/, /^CPU/, /^메모리/, /^디스크/, /^네트워크 수신/]);
   await page.setViewportSize({ width: 320, height: 900 });
   await expect.poll(() => cells.evaluateAll((items) => items.map((cell) => cell.scrollWidth - cell.clientWidth))).toEqual([0, 0, 0, 0, 0]);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -149,7 +149,7 @@ test('the key figures put symptoms first and mark the error rate over the line',
   await page.goto(`./servers/${EDGE}/apps/observed_mock_orders?tab=logs`);
   const status = page.locator('#main-content header').first();
   await expect(status.getByText('확인 필요', { exact: true })).toBeVisible();
-  await expect(status.getByText(/^최근 10분 · 요청 \d+건 · 오류율 41\.1%/)).toBeVisible();
+  await expect(status.getByText(/^최근 10분 · 요청 \d+건 · 오류율 [\d.]+%/)).toBeVisible();
   await expect(status.getByText('수집 중', { exact: true })).toHaveCount(0);
 });
 

@@ -4,10 +4,10 @@ import { useId, type ReactNode } from 'react';
 // recharts는 차트가 첫 화면인 상세 페이지의 라우트 lazy 청크(App.tsx)에만 들어간다. 목록·개요는 받지 않는다.
 // 여기서 한 번 더 쪼개면 페이지 청크 → recharts 청크로 내려받기가 직렬이 될 뿐이다.
 // react-doctor-disable-next-line prefer-dynamic-import
-import { CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { TimelineIncident } from '../../../services/api';
 import {
-  CHART_HEIGHT, CHART_INITIAL_DIMENSION, CHART_MARGIN, ChartAnnotations, ChartCard, ChartEmpty, ChartSkeleton,
+  CHART_HEIGHT, CHART_INITIAL_DIMENSION, CHART_MARGIN, areaGradient, areaProps, ChartAnnotations, ChartCard, ChartEmpty, ChartSkeleton,
   OPERATOR_LABEL, SeriesSwatch, formatAxisValue, formatTimeLabel, formatTimeTick, gapNote, gridProps, HeroGlow, tierLabel, tierLine, tierStyle,
   niceTicks, plotInset, ruleLabels, thresholdLines, timeXAxisProps, tooltipCursor, useChartTheme, yAxisProps,
 } from '../../../components/charts';
@@ -49,9 +49,9 @@ interface ResponseTimeCardProps {
 const number = (value: number) => Math.round(value).toLocaleString();
 const MARGIN = { ...CHART_MARGIN, top: 12, right: 12 };
 const INSET = plotInset(MARGIN);
-// 평균이 주인공, p95는 1단 중립색 `6 3` 파선이다(DESIGN.md §4.2 지연 백분위).
+// 평균이 주인공, p95는 1단 회색 파선이다(DESIGN.md §4.2 지연 백분위).
 const HERO = tierStyle('hero');
-const P95 = tierStyle(1, '6 3');
+const P95 = tierStyle(1);
 
 function responseAxis(values: number[]) {
   if (!values.length) return { domain: [0, 100] as [number, number], ticks: [0, 25, 50, 75, 100], interval: 0 };
@@ -184,7 +184,9 @@ export function ResponseTimeCard({ slots, p95 = null, caption, window, bucketMs,
                     const point = active ? points.find((candidate) => candidate.t === Number(label)) : undefined;
                     return point ? <ResponseTooltip point={point} messages={messagesAt(point)} outage={inOutage(point)} /> : null;
                   }} />
-                {hasP95Line && <Line {...tierLine(1, theme, P95.dash)} stroke={p95Stroke.color} dataKey="p95Ms" name="p95" />}
+                {hasP95Line && <Line {...tierLine(1, theme)} stroke={p95Stroke.color} dataKey="p95Ms" name="p95" />}
+                {areaGradient(`${id}-fill`)}
+                <Area {...areaProps(`${id}-fill`)} dataKey="latencyMs" />
                 {/* 번짐은 선이 상태색으로 바뀐 구간이 없을 때만이다(§4.2). */}
                 {averageStroke.color === HERO.color && <HeroGlow id={`${id}-glow`} dataKey="latencyMs" />}
                 <Line {...tierLine('hero', theme)} stroke={averageStroke.color} dataKey="latencyMs" name="평균 응답"
@@ -201,7 +203,7 @@ export function ResponseTimeCard({ slots, p95 = null, caption, window, bucketMs,
             </ResponsiveContainer>
             <ChartAnnotations inset={INSET} x={domain} y={axis.domain} curves={[averageCurve, p95Curve]}
               lines={ruleLabels(visibleThresholds, 'ms', number)} spans={spans}
-              ends={hasP95Line ? [{ id: 'avg', text: '평균', points: averageCurve, ...tierLabel('hero') }, { id: 'p95', text: 'p95', points: p95Curve, ...tierLabel(1, P95.dash) }] : []} />
+              ends={hasP95Line ? [{ id: 'avg', text: '평균', points: averageCurve, ...tierLabel('hero') }, { id: 'p95', text: 'p95', points: p95Curve, ...tierLabel(1) }] : []} />
             {values.length === 0 && <p className="pointer-events-none absolute inset-x-12 top-1/2 -translate-y-1/2 text-center type-body text-text-muted">성공한 응답이 없습니다</p>}
           </figure>
           {outsideThresholds.length > 0 && <p className="mt-2 type-caption text-text-muted">{outsideThresholds.map((rule) => `알림 ${OPERATOR_LABEL[rule.operator] ?? '>'} ${withUnit(number(rule.threshold), 'ms')}`).join(', ')}</p>}

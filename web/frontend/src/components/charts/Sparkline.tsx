@@ -40,7 +40,7 @@ const SMALL = { width: 80, height: 24, right: 3, y: 3 };
 
 /** 표 칸의 추세선. 행마다 하나씩 200개까지 놓이므로 recharts를 쓰지 않는다: 표를 펼칠 때 1초 동안 화면이 멈췄다. */
 function ValueLine({ values, small = false, attention = false }: { values: (number | null)[]; small?: boolean; attention?: boolean }) {
-  const { color: usual, width } = tierStyle(1);
+  const { color: usual, width } = tierStyle(2);
   const color = attention ? 'var(--attn)' : usual;
   const cell = small ? SMALL : CELL;
   const max = Math.max(...values.map((value) => value ?? 0)) || 1;

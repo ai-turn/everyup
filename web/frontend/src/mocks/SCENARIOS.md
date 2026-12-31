@@ -17,7 +17,7 @@ Every direct target (uptime monitor, app, `otel-collector` infrastructure resour
 
 | ID | Name | Targets | attention, partial-failure | normal |
 |---|---|---|---|---|
-| `server_mock_edge_host_01` | edge-host-01 | infra `infra_mock_edge_01`; monitors `uptime_mock_store`, `uptime_mock_checkout`; apps `observed_mock_checkout` (logs), `observed_mock_orders` (logs, traces, metrics) | 장애 (Checkout API 응답 없음), also orders-api API 오류율 41.1% and 메모리 72.8% | 정상 (CPU 47.6%, 메모리 58.4%) |
+| `server_mock_edge_host_01` | edge-host-01 | infra `infra_mock_edge_01`; monitors `uptime_mock_store`, `uptime_mock_checkout`; apps `observed_mock_checkout` (logs, traces), `observed_mock_orders` (logs, traces, metrics) | 장애 (Checkout API 응답 없음), also orders-api API 오류율 41.1% and 메모리 72.8% | 정상 (CPU 47.6%, 메모리 58.4%) |
 | `server_mock_db_primary_01` | db-primary-01 | infra `infra_mock_db_01`; app `observed_mock_catalog` (metrics); merged Docker Collector `agent_demo_05` (logs and metrics, containers `db/pgbouncer`, `db/backup-runner`) | 확인 필요 (메모리 84.6%) | 정상 (메모리 61.2%) |
 | `server_mock_payments_api` | payments-api | monitor `uptime_mock_payments`; app `observed_mock_payments` (traces, logs) | 정상 | 정상 |
 | `server_mock_inventory_api` | inventory-api | app `observed_mock_inventory` (logs, traces, metrics) | 정상 | 정상 |
@@ -36,15 +36,19 @@ Docker servers (ADR 0012): every Docker environment (`mockAgents`) is also a ser
 | `agent_demo_03` | worker-cluster | 3 containers | 확인 필요 (CPU 76.1%) | 정상 (CPU 46.3%) |
 | `agent_demo_04` | edge-node | 3 containers of two Compose projects: `search/nginx`, `search/api`, `inventory/api` (two services named `api`) | 정상 | 정상 |
 
-In `normal`, no server is 장애 or 확인 필요 on the server list or the overview: the hosts above the 70% usage warning (three direct, two Docker) get the lower values in the normal column (`NORMAL_USAGE` in `mockRouter.ts`), and the host charts follow them (the chart's swing, CPU ±12 and memory ±4 around the current value, stays below 70%). The other scenarios keep the high values.
+In `normal`, no server is 장애 or 확인 필요 on the server list or the overview: the hosts above the 70% usage warning (three direct, two Docker) get the lower values in the normal column (`NORMAL_USAGE` in `mockRouter.ts`), and the host charts follow them (the chart's movement in `demoSignal.ts` stays below 70%). The other scenarios keep the high values.
 
 In `attention` and `partial-failure`, `uptime_mock_checkout` is down with an outage that started six minutes ago; its timeline entry links to `/servers/server_mock_edge_host_01/monitors/uptime_mock_checkout`. In `partial-failure` the app list fails, so the apps drop out of the server rows. The outage turns the checks after its start into failures, and every uptime figure of the monitor (list and 24h KPI, today's bar, 30-day and 90-day uptime) is computed from those checks, so they agree with `체크 N회 중 실패 N회`.
 
 Uptime figures are never fixed values: 24h comes from the day's checks, the 90-day figure is the mean of the daily bars, and the 30-day figure is today's checks plus the previous 29 bars at the same check count. Docker service response history uses the API's buckets (2, 5 and 20 minutes for 1h, 6h and 24h). `demo-servers.spec.ts` checks both.
 
+## Values over time
+
+Every value is a function of the target and the absolute time (`demoSignal.ts`), so the same moment reads the same in every range and after zooming: busy days and quiet nights, small jitter and an occasional spike. A host's CPU and network follow the requests of its apps, memory moves slowly, and the disk grows a little every day. The last sample equals the current value of the lists. Host and container charts answer up to a year; app metrics and traces 7 days, requests 14 days (the week-over-week line) and logs 3 days, like the retention settings. What belongs to an ongoing or past incident is placed relative to now, and so are the requests of the last 30 minutes, so the verdict of the last 10 minutes does not depend on when the demo is opened. While Storefront and Payment endpoint did not respond (128 to 120 minutes ago, incidents 1002 and up), checkout-api and payments-api failed and slowed down too.
+
 ## Metrics (server metrics tab, 전체 보기)
 
-App and container metrics are 24 hours of samples (`demoMetrics.ts`): 1-minute points for the last hour, 5-minute points before that, so 1h, 6h and 24h charts are all filled without slowing the demo. Thresholds are the demo alert rules with `metric: 'otel_metric'` in `mockRouter.ts` (raw OTel units: seconds, bytes, ratio). `/otel-metrics/health` and `/observed-services/metric-catalog` are computed from the samples like the backend: a metric is `breached` when the latest value of a series in the last five minutes crosses an enabled rule of that target; `lastAt` is the last sample. The three servers below show every state; `demoMetrics.test.ts` checks them.
+App and container metrics are 7 days of samples (`demoMetrics.ts`): 1-minute points for the last hour, 5-minute points for the last day and 30-minute points before that, so every range is filled without slowing the demo. Thresholds are the demo alert rules with `metric: 'otel_metric'` in `mockRouter.ts` (raw OTel units: seconds, bytes, ratio). `/otel-metrics/health` and `/observed-services/metric-catalog` are computed from the samples like the backend: a metric is `breached` when the latest value of a series in the last five minutes crosses an enabled rule of that target; `lastAt` is the last sample. The three servers below show every state; `demoMetrics.test.ts` checks them.
 
 | Server | Targets | 기준 초과 (attention, partial-failure) | 복구 (all scenarios) | 기준 이내 | Other |
 |---|---|---|---|---|---|

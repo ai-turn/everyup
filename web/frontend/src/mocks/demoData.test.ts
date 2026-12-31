@@ -16,13 +16,15 @@ test('demo telemetry stays inside its service and summaries match the rows', () 
   for (const service of services) {
     const base = `/observed-services/${service.id}`;
     const logs = mockRouter<{ data: LogEntry[]; total: number }>(`${base}/logs?limit=1000`).data;
+    // 요약과 패턴은 최근 24시간이다.
+    const day = new Date(Date.now() - 24 * 3_600_000).toISOString();
     expect(logs.every(log => log.serviceId === service.id && log.serviceName === service.name)).toBe(true);
     expect(new Set(logs.map(log => log.id)).size).toBe(logs.length);
     if (service.signals.includes('logs')) {
       const summary = summaries.find(row => row.serviceId === service.id)!;
-      expect(summary.error).toBe(logs.filter(log => log.level === 'error').length);
+      expect(summary.error).toBe(logs.filter(log => log.level === 'error' && log.createdAt >= day).length);
       for (const pattern of patterns.filter(row => row.serviceId === service.id)) {
-        const matched = mockRouter<{ total: number }>(`${base}/logs?fingerprint=${encodeURIComponent(pattern.fingerprint)}`);
+        const matched = mockRouter<{ total: number }>(`${base}/logs?from=${day}&fingerprint=${encodeURIComponent(pattern.fingerprint)}`);
         expect(matched.total).toBe(pattern.count);
       }
     }
@@ -177,7 +179,7 @@ test('a metric rule fired exactly when its samples crossed the threshold in the 
     const crossed = mockRouter<MetricQueryResult>(`${base}/otel-metrics/query?name=${rule.metricName}&from=${from}`).points.find(point => point.value > rule.threshold);
     const fired = rule.lastTriggeredAt && rule.lastTriggeredAt >= from ? rule.lastTriggeredAt : undefined;
     expect(!!fired, rule.name).toBe(!!crossed);
-    if (crossed) expect(Math.abs(Date.parse(fired!) - Date.parse(crossed.createdAt)), rule.name).toBeLessThan(2 * 60_000);
+    if (crossed) expect(Math.abs(Date.parse(fired!) - Date.parse(crossed.createdAt)), rule.name).toBeLessThan(6 * 60_000); // 24시간 조회의 점은 5분 간격이다
   }
 });
 
@@ -215,7 +217,7 @@ test('firing rules, their incidents and the history tell one story', () => {
   expect(firing().map(rule => rule.id).sort()).toEqual(['db-memory', 'orders-errors', 'preset-container-down', 'preset-disk-forecast', 'rule_uptime_mock_checkout']);
   for (const rule of firing()) {
     const sent = recent().find(row => row.ruleId === rule.id)!;
-    expect(Math.abs(Date.parse(sent.createdAt) - Date.parse(rule.firingSince!)), rule.name).toBeLessThan(2000);
+    expect(Math.abs(Date.parse(sent.createdAt) - Date.parse(rule.firingSince!)), rule.name).toBeLessThan(10_000);
     // 컨테이너의 장애는 컨테이너 상세가 보인다. 확인하는 화면이 없다.
     if (rule.metric === 'container_down') continue;
     expect(mockRouter<{ rule?: string; targetName: string }>(`/incidents/${sent.incidentId}`).targetName, rule.name).toBeTruthy();

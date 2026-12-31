@@ -1,10 +1,10 @@
 // 이 파일 자체가 Sparkline이 lazy()로 부르는 본체다.
 import { useId } from 'react';
 // react-doctor-disable-next-line prefer-dynamic-import
-import { ComposedChart, Line, ReferenceLine, ResponsiveContainer, XAxis, YAxis } from 'recharts';
+import { Area, ComposedChart, Line, ReferenceLine, ResponsiveContainer, XAxis, YAxis } from 'recharts';
 import { ChartAnnotations } from './ChartAnnotations';
-import { thresholdStroke } from './chartMarks';
-import { CHART_INITIAL_DIMENSION, lineDot, tierLine, tierStyle, useChartTheme } from './chartTheme';
+import { areaGradient, thresholdStroke } from './chartMarks';
+import { areaProps, CHART_INITIAL_DIMENSION, lineDot, tierLine, tierStyle, useChartTheme } from './chartTheme';
 import { plotInset } from './timeCursor';
 import type { SparkTrend } from './Sparkline';
 
@@ -17,7 +17,7 @@ export default function SparklineChart({ points, window, yMax, base }: SparkTren
   const theme = useChartTheme();
   const id = useId().replace(/[^\w-]/g, '');
   const values = points.map((point) => point.v);
-  const color = tierStyle(1).color;
+  const color = tierStyle('lead').color;
   const stroke = thresholdStroke(id, values.filter((value) => value != null), base ? [{ id: 'base', operator: 'gte', threshold: base.value, severity: 'warning' }] : [], color);
   return (
     <div className="relative h-16 w-full" aria-hidden="true" data-plot>
@@ -28,8 +28,10 @@ export default function SparklineChart({ points, window, yMax, base }: SparkTren
           {/* 값의 선도 넘은 부분이 attn이라, 기준선은 점선으로 갈라 보인다. */}
           {base && <ReferenceLine y={base.value} stroke={theme.warnColor} strokeDasharray="2 3" />}
           {stroke.gradient}
-          <Line {...tierLine(2, theme, '6 3')} dataKey="v2" activeDot={false} />
-          <Line {...tierLine(1, theme)} stroke={stroke.color} dataKey="v" activeDot={false} dot={lineDot(color, values, { stub: true })} />
+          {areaGradient(`${id}-fill`)}
+          <Area {...areaProps(`${id}-fill`)} dataKey="v" />
+          <Line {...tierLine(1, theme)} dataKey="v2" activeDot={false} />
+          <Line {...tierLine('lead', theme)} stroke={stroke.color} dataKey="v" activeDot={false} dot={lineDot(color, values, { stub: true })} />
         </ComposedChart>
       </ResponsiveContainer>
       {base && <ChartAnnotations inset={TREND_INSET} x={window} y={[0, yMax]} curves={[points.map(({ t, v }) => [t, v])]}

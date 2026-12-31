@@ -2,9 +2,9 @@ import type { DiskForecast, SystemInfo, SystemMetricsHistory } from '../services
 import type { GaugeData, ChartData, Resource } from '../types/infra';
 import { tierStyle } from '../components/charts/chartTheme';
 
-// 인프라 2×2는 격자 화면이라 주인공이 없다: 모든 선이 중립 1단이고, 네트워크 송신만 2단 `6 3` 파선이다(DESIGN.md §1.6).
-const LINE = tierStyle(1).color;
-const NET_OUT = tierStyle(2, '6 3');
+// 그래프마다 첫 선은 강조색이고, 네트워크의 송신은 1단 회색 파선이다(DESIGN.md §1.6).
+const LINE = tierStyle('lead').color;
+const NET_OUT = tierStyle(1);
 
 // --- SystemInfo → Resource[] (legacy, kept for backward compatibility) ---
 export function systemInfoToResources(info: SystemInfo): Resource[] {

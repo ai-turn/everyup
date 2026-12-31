@@ -288,8 +288,8 @@ test.describe('desktop', () => {
   test('all logs names the server of each recurring pattern', async ({ page }) => {
     await page.goto('./logs');
     const patterns = page.locator('section', { has: page.getByRole('heading', { name: '자주 발생한 오류·경고' }) });
-    const checkout = patterns.getByRole('row').filter({ has: page.getByRole('link', { name: /checkout-api/ }) }).first();
-    await expect(checkout).toContainText('서버 edge-host-01');
+    const orders = patterns.getByRole('row').filter({ has: page.getByRole('link', { name: /orders-api/ }) }).first();
+    await expect(orders).toContainText('서버 edge-host-01');
   });
 
   test('the command palette finds servers and all logs, not the old menus', async ({ page }) => {
