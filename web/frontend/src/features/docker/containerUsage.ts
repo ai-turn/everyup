@@ -63,16 +63,17 @@ export function usageCharts(usage: ContainerServiceUsage, { cpuLimit, memoryLimi
   const data = [...rows.values()].sort((a, b) => a.t - b.t);
   const window: [number, number] = [now - rangeMs(range), now];
   const color = tierStyle('lead').color;
+  const step = (usage.stepSeconds ?? 0) * 1000;
   const text = (value?: string) => value ? [{ text: value }] : undefined;
   const memory = latest(usage.memory, now);
   return [
-    { title: 'CPU', unit: cores > 0 ? '%' : '코어', caption: text(cpuBasis(cores)), window, data,
+    { title: 'CPU', unit: cores > 0 ? '%' : '코어', caption: text(cpuBasis(cores)), window, step, data,
       series: [{ key: 'containerCpu', label: '사용률', color }],
       container: {
         format: (value) => value.toFixed(cores > 0 || value >= 0.1 ? 1 : 2),
         limit: cpuLimit ? { value: cpuLimit * cpuScale, label: `한도 ${cpuLimit}코어` } : undefined, marks: [],
       } },
-    { title: '메모리', unit: gb ? 'GB' : 'MB', window, data,
+    { title: '메모리', unit: gb ? 'GB' : 'MB', window, step, data,
       caption: text(memory === null ? memoryLimit && memoryLimitText(memoryLimit) || undefined : memoryBasis(memory, memoryLimit, memoryTotal)),
       series: [{ key: 'containerMemory', label: '사용량', color }],
       container: {

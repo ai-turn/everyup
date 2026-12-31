@@ -329,8 +329,12 @@ export function windowGaps(times: number[], [from, to]: [number, number]): [numb
   return gaps.filter(([a, b]) => b > a);
 }
 
-/** 수집 공백 — 간격이 평소(step, 없으면 중앙값)의 2배를 넘는 곳에 값 없는 행을 넣어 선을 끊고, 그 구간을 돌려준다. */
-export function splitGaps<T extends { t: number }>(rows: T[], step = medianStep(rows.map((r) => r.t))) {
+/**
+ * 수집 공백 — 간격이 평소(중앙값)의 2배를 넘는 곳에 값 없는 행을 넣어 선을 끊고, 그 구간을 돌려준다.
+ * `stepMs`는 서버가 측정값을 줄인 구간의 길이다. 줄인 점은 간격이 고르지 않아 중앙값이 이보다 짧을 수 있다.
+ */
+export function splitGaps<T extends { t: number }>(rows: T[], stepMs = 0) {
+  const step = Math.max(stepMs, medianStep(rows.map((r) => r.t)));
   const out: (T | { t: number })[] = [];
   const gaps: [number, number][] = [];
   rows.forEach((row, i) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from 'vitest';
-import { compareTier, seriesStyle, tierStyle, tickFits, getChartTheme, tierLabel, tierLine, formatAxisValue, lineDots, metricDisplayUnit, metricValueFormatter, niceTicks, niceYAxis, windowGaps } from './chartTheme';
+import { compareTier, seriesStyle, tierStyle, tickFits, getChartTheme, tierLabel, tierLine, formatAxisValue, lineDots, metricDisplayUnit, metricValueFormatter, niceTicks, niceYAxis, splitGaps, windowGaps } from './chartTheme';
 
 test('metric values are scaled to a readable unit before ticks are picked', () => {
   expect(metricDisplayUnit('s', 0.08)).toEqual({ unit: 'ms', factor: 1000 });
@@ -53,6 +53,13 @@ test('collection gaps keep the queried window: before the first sample, between 
   expect(windowGaps(times, [0, 120 * minute])).toEqual([[0, 60 * minute], [62 * minute, 90 * minute], [91 * minute, 120 * minute]]);
   expect(windowGaps([0, minute, 2 * minute], [0, 2 * minute])).toEqual([]);
   expect(windowGaps([], [0, minute])).toEqual([[0, minute]]);
+});
+
+test('points the server thinned out are gaps only beyond twice the length of its steps', () => {
+  const minute = 60_000;
+  const rows = [0, 1, 2, 3, 21, 22, 60].map((n) => ({ t: n * minute }));
+  expect(splitGaps(rows).gaps).toEqual([[3 * minute, 21 * minute], [22 * minute, 60 * minute]]);
+  expect(splitGaps(rows, 10 * minute).gaps).toEqual([[22 * minute, 60 * minute]]);
 });
 
 test('a slower collection interval is not a gap: 5-minute samples before 1-minute samples', () => {

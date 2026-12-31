@@ -172,6 +172,8 @@ export interface ContainerUsageList extends HostCapacity {
 
 /** 컨테이너 하나의 CPU(코어 수)와 메모리(바이트) 표본. 시각은 epoch ms다. */
 export interface ContainerServiceUsage extends HostCapacity {
+  /** 서버가 표본을 줄인 구간의 길이(초). */
+  stepSeconds?: number;
   cpu: [number, number][];
   memory: [number, number][];
 }
