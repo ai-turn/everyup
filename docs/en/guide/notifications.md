@@ -377,7 +377,6 @@ The title names the server, the disk, and the time left; the body gives the usag
   If the deletes are more than 6 hours apart, an alert can still arrive while the disk grows.
 - Each disk alerts once. The recovery follows when files are deleted, the disk is enlarged, or it stops growing. A nearly full disk
   (95% or more) does not count as recovered just because it stopped growing.
-- The Docker Collector measures a single disk of the server, so its alerts do not name the disk.
 
 ### Firing state in the rule list
 
