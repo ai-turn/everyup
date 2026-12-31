@@ -2,11 +2,16 @@ import type { MouseEvent as ReactMouseEvent } from 'react';
 
 const INTERACTIVE = 'a,button,input,select,textarea,summary,label,[role="button"],[role="switch"],[role="combobox"],[contenteditable]:not([contenteditable="false"])';
 
+/** 이 안의 글자를 끌어서 고르는 중인가. 그때의 클릭은 행이나 값의 동작이 아니다. */
+export function hasSelectionIn(element: Element) {
+  const selection = window.getSelection();
+  return Boolean(selection && !selection.isCollapsed && element.contains(selection.anchorNode));
+}
+
 function followRowLink(event: ReactMouseEvent<HTMLTableRowElement>) {
   if (event.defaultPrevented || !(event.target instanceof Element) || event.target.closest(INTERACTIVE)) return;
   if ((event.type === 'click' && event.button !== 0) || (event.type === 'auxclick' && event.button !== 1)) return;
-  const selection = window.getSelection();
-  if (selection && !selection.isCollapsed && event.currentTarget.contains(selection.anchorNode)) return;
+  if (hasSelectionIn(event.currentTarget)) return;
   // 펼침 행(감사 로그)은 링크 대신 버튼을 행 동작으로 둔다.
   const toggle = event.currentTarget.querySelector<HTMLButtonElement>('button[data-row-link]');
   if (toggle) {

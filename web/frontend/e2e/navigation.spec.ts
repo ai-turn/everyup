@@ -278,7 +278,7 @@ test.describe('desktop', () => {
 
   test('a trace opened in an app jumps to the same app in the same server', async ({ page }) => {
     await page.goto(`./servers/${EDGE}/logs/observed_mock_orders`);
-    await page.getByRole('tabpanel').getByRole('button', { name: '트레이스', exact: true }).first().click();
+    await page.getByRole('tabpanel').getByRole('button', { name: /트레이스 보기$/ }).first().click();
     const trace = page.getByRole('dialog', { name: '트레이스 상세' });
     await trace.getByRole('button', { name: 'API 요청 목록에서 보기' }).click();
     await expect(page).toHaveURL(new RegExp(`/servers/${EDGE}/apps/observed_mock_orders\\?tab=requests&traceId=[0-9a-f]+&range=6h#all-requests$`));

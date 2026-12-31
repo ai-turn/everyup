@@ -626,10 +626,10 @@ function filterMockLogs(rows: LogEntry[], endpoint: string): LogEntry[] {
 }
 
 const mockAgentServiceLogs: LogEntry[] = [
-  { id: 101, serviceId: '', serviceName: 'shop/api', level: 'error', message: 'Connection timeout to upstream: auth.internal:8080 after 5000ms', source: 'otlp', traceId: mockTraceIds.apiGatewayAuth, metadata: { attributes: { 'http.route': '/api/v1/auth/login', 'http.status_code': 504, 'deployment.environment': 'prod' } }, createdAt: new Date(nowAgent - 25_000).toISOString() },
-  { id: 102, serviceId: '', serviceName: 'shop/api', level: 'warn',  message: 'Rate limit exceeded for client IP 203.0.113.42 — throttling to 10 req/s', source: 'otlp', metadata: { attributes: { 'http.route': '/users/:id', 'http.status_code': 429, 'deployment.environment': 'prod' } }, createdAt: new Date(nowAgent - 180_000).toISOString() },
+  { id: 101, serviceId: '', serviceName: 'shop/api', level: 'error', message: 'Connection timeout to upstream: auth.internal:8080 after 5000ms', source: 'otlp', traceId: mockTraceIds.apiGatewayAuth, metadata: { attributes: { 'http.request.method': 'POST', 'http.route': '/api/v1/auth/login', 'http.status_code': 504, 'deployment.environment': 'prod' } }, createdAt: new Date(nowAgent - 25_000).toISOString() },
+  { id: 102, serviceId: '', serviceName: 'shop/api', level: 'warn',  message: 'Rate limit exceeded for client IP 203.0.113.42 — throttling to 10 req/s', source: 'otlp', metadata: { attributes: { 'http.request.method': 'GET', 'http.route': '/users/:id', 'http.status_code': 429, 'deployment.environment': 'prod' } }, createdAt: new Date(nowAgent - 180_000).toISOString() },
   { id: 103, serviceId: '', serviceName: 'shop/api', level: 'info',  message: 'Server listening on :8080', source: 'otlp', metadata: { attributes: { 'deployment.environment': 'prod' } }, createdAt: new Date(nowAgent - 600_000).toISOString() },
-  { id: 104, serviceId: '', serviceName: 'shop/api', level: 'error', message: 'Payment gateway timeout after 5000ms', source: 'otlp', traceId: mockTraceIds.paymentWebhook, metadata: { attributes: { 'http.route': '/api/v1/payments', 'http.status_code': 503, 'deployment.environment': 'prod' } }, createdAt: new Date(nowAgent - 395_000).toISOString() },
+  { id: 104, serviceId: '', serviceName: 'shop/api', level: 'error', message: 'Payment gateway timeout after 5000ms', source: 'otlp', traceId: mockTraceIds.paymentWebhook, metadata: { attributes: { 'http.request.method': 'POST', 'http.route': '/api/v1/payments', 'http.status_code': 503, 'deployment.environment': 'prod' } }, createdAt: new Date(nowAgent - 395_000).toISOString() },
 ];
 
 // limit/offset window the real handlers apply; total stays the unpaged count.
@@ -1153,6 +1153,15 @@ const mockInfrastructureResources: InfrastructureResource[] = [
   ...additionalInfrastructure,
 ];
 
+/** 같은 로그 `count`건. 한 줄로 묶이도록(repeatLogs) 다음 1초 안에 간격을 조금씩 달리해 놓는다. */
+function repeatSeed(log: LogEntry, count: number): LogEntry[] {
+  const second = Math.ceil(Date.parse(log.createdAt) / 1000) * 1000;
+  return Array.from({ length: count }, (_, i) => ({
+    ...log, id: log.id * 1000 + i,
+    createdAt: count === 1 ? log.createdAt : new Date(second + 60 + Math.floor((i + (i % 3) * 0.2) * 880 / count)).toISOString(),
+  }));
+}
+
 const serviceTelemetry = new Map<string, DemoTelemetry>();
 // normal 시나리오의 앱·컨테이너 데이터: 진행 중 장애(orders-api의 inventory.internal 지연, 지금 기준을 넘는 메트릭, 멈춘 메트릭)가 없다.
 const calmTelemetry = new Map<string, DemoTelemetry>();
@@ -1163,7 +1172,7 @@ mockAgentServicesFlat.forEach((service, index) => {
     service.key, service.name, index, service.agentId,
     // 같은 오류가 여러 번 있어도 트레이스로 이어지는 로그는 그 요청의 한 건이다.
     (api ? mockAgentServiceLogs.filter(log => log.id !== 104) : worker ? [mockAgentServiceLogs[3]] : []).flatMap(log =>
-      Array.from({ length: log.id === 101 ? 5 : log.id === 102 ? 8 : log.id === 104 ? 24 : 1 }, (_, i) => ({ ...log, id: log.id * 1000 + i, ...(i > 0 && { traceId: undefined }) }))),
+      repeatSeed(log, log.id === 101 ? 5 : log.id === 102 ? 8 : log.id === 104 ? 24 : 1).map((row, i, all) => ({ ...row, ...(i < all.length - 1 && { traceId: undefined }) }))),
     api ? mockAgentServiceRequests.filter(request => request.id !== 203) : worker ? mockAgentServiceRequests.filter(request => request.id === 203) : [],
     api ? [mockTraceDetails[mockTraceIds.apiGatewayAuth], mockTraceDetails[consumerTraceId]] : worker ? [mockTraceDetails[mockTraceIds.paymentWebhook]] : [],
     withIncident,
@@ -1174,7 +1183,7 @@ mockAgentServicesFlat.forEach((service, index) => {
 mockObservedServices.forEach((service, index) => {
   // Keep the recognizable checkout error while giving every direct service its own data.
   const seeds = service.id === 'observed_mock_checkout'
-    ? allMockLogs.filter(log => log.serviceId === '1').flatMap(log => Array.from({ length: log.id === 1 ? 3 : 1 }, (_, i) => ({ ...log, id: log.id * 1000 + i, traceId: undefined, spanId: undefined })))
+    ? allMockLogs.filter(log => log.serviceId === '1').flatMap(log => repeatSeed(log, log.id === 1 ? 3 : 1).map(row => ({ ...row, traceId: undefined, spanId: undefined })))
     : [];
   const telemetry = createServiceTelemetry(service.id, service.name, index + 20, undefined, seeds);
   serviceTelemetry.set(service.id, telemetry);

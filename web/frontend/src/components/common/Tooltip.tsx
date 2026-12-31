@@ -17,8 +17,8 @@ interface TooltipProps {
    * 글자만 자를 때는 아래 `Truncate`가 이 모드를 감싼다.
    */
   overflow?: boolean;
-  /** 위에 두면 이웃을 가리는 자리(메뉴 항목)만 옆으로 연다. */
-  placement?: 'top' | 'left';
+  /** 위에 두면 이웃을 가리는 자리만 옆(메뉴 항목)이나 아래(펼친 로그의 값)로 연다. */
+  placement?: 'top' | 'left' | 'bottom';
 }
 
 export function TooltipProvider({ children }: { children: ReactNode }) {

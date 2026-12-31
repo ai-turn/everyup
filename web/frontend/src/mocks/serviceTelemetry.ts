@@ -5,7 +5,8 @@ import type {
   TraceDetail, TraceSummary,
 } from '../services/api';
 
-const now = Date.now();
+// 초에 맞춘다: 같은 초에 반복된 로그의 시각을 밀리초로 정한다(burst).
+const now = Math.floor(Date.now() / 1000) * 1000;
 const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
 
 // Each service has its own operations, log vocabulary and metric series.
@@ -15,11 +16,24 @@ const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
 // incident: the demo's live failure (attention scenario) — a dependency degrades over the last
 // `minutes`, so the listed routes fail more and more often and slow down.
 interface Incident { minutes: number; routes: string[]; statusCode: number }
-const profiles: Record<string, { routes: string[]; operation: string; dependency: string; latency: number; volume?: number; failEvery?: number; incident?: Incident }> = {
+// burst: 20분 전의 실패(trace 6)와 같은 초에 실패한 배경 요청. request번째 요청과 log번째 로그를 그 시각으로 옮기므로 건수는 그대로다.
+// 로그 하나로 묶이지만 Endpoint와 트레이스가 서로 다르다.
+interface Burst { request: number; log: number; offsetMs: number }
+const profiles: Record<string, { routes: string[]; operation: string; dependency: string; latency: number; volume?: number; failEvery?: number; incident?: Incident; burst?: Burst[]; exception?: { type: string; stack: string } }> = {
   api: { routes: ['POST /api/v1/auth/login', 'GET /api/v1/users/:id', 'GET /api/v1/products'], operation: 'HTTP request completed', dependency: 'auth.internal', latency: 42 },
   postgres: { routes: [], operation: 'Checkpoint completed', dependency: 'replica-02', latency: 5 },
   'payment-worker': { routes: [], operation: 'Payment processed successfully', dependency: 'payments.partner.io', latency: 480 },
-  'checkout-api': { routes: ['POST /checkout/sessions', 'GET /checkout/cart/:id', 'POST /checkout/confirm'], operation: 'Checkout session created', dependency: 'auth.internal', latency: 128 },
+  'checkout-api': { routes: ['POST /checkout/sessions', 'GET /checkout/cart/:id', 'POST /checkout/confirm'], operation: 'Checkout session created', dependency: 'auth.internal', latency: 128,
+    burst: [{ request: 16, log: 19, offsetMs: -412 }, { request: 33, log: 38, offsetMs: 370 }],
+    exception: { type: 'ReadTimeout', stack: [
+      'Traceback (most recent call last):',
+      '  File "/app/checkout/confirm.py", line 88, in confirm_order',
+      '    session = verify_token(request.headers["authorization"])',
+      '  File "/app/checkout/auth.py", line 41, in verify_token',
+      '    response = client.post(AUTH_URL, json=payload, timeout=1.5)',
+      'requests.exceptions.ReadTimeout: auth.internal deadline exceeded after 1500ms',
+    ].join('\n') },
+  },
   'payments-api': { routes: ['POST /v1/payments', 'POST /v1/refunds', 'GET /v1/payments/:id'], operation: 'Payment authorization completed', dependency: 'payments.partner.io', latency: 214, volume: 96, failEvery: 6 },
   'orders-api': {
     routes: ['POST /v1/orders', 'GET /v1/orders/:id', 'POST /v1/orders/:id/cancel', 'GET /v1/orders'], operation: 'Order reservation completed', dependency: 'inventory.internal', latency: 86, volume: 420, failEvery: 60,
@@ -77,7 +91,10 @@ export function createServiceTelemetry(
   const profile = profileOf(serviceName);
   const baseId = (index + 1) * 10_000;
   const scope = { serviceId, serviceName, agentId };
-  const logs: LogEntry[] = seedLogs.map(log => ({ ...log, ...scope }));
+  const logs: LogEntry[] = seedLogs.map(log => ({
+    ...log, ...scope,
+    ...(log.metadata?.resource ? { metadata: { ...log.metadata, resource: { ...log.metadata.resource, 'service.name': serviceName } } } : {}),
+  }));
   const requests: ApiRequest[] = seedRequests.map(row => ({ ...row, ...scope }));
   const traces: TraceDetail[] = seedTraces.map(trace => ({
     ...trace,
@@ -139,8 +156,23 @@ export function createServiceTelemetry(
   }
   const volume = profile.volume ?? 64;
   const failEvery = profile.failEvery ?? 17;
+  /** burst의 로그 번호 → 그 요청. */
+  const burstRequests = new Map<number, ApiRequest>();
   for (let i = 0; profile.routes.length && i < volume; i += 1) {
     const route = profile.routes[i % profile.routes.length];
+    const burst = profile.burst?.find(row => row.request === i);
+    if (burst) {
+      const id = baseId + 100 + i, durationMs = timeout + FAILED_OVERHEAD_MS;
+      const createdAt = new Date(Date.parse(ago(20)) + burst.offsetMs).toISOString();
+      const request: ApiRequest = {
+        ...scope, id, requestId: `${serviceId}-request-${i}`, method: routeMethod(route), path: concretePath(route, 8000 + i), pathTemplate: routePath(route),
+        statusCode: 503, durationMs, isError: true, error: timeoutError, traceId: hex(id, 32), spanId: hex(id, 16), createdAt,
+      };
+      requests.push(request);
+      addTrace(id, route, timeoutError, durationMs, createdAt, request);
+      burstRequests.set(burst.log, request);
+      continue;
+    }
     // 4xx는 몇 가지 뻔한 실패뿐이다: 본문 검증(POST 422), 없는 id(GET …/:id 404). GET 목록에 422는 없다.
     const post = routeMethod(route) === 'POST', byId = routePath(route).includes(':id');
     // 배경 500은 N건마다 하나이되 첫 요청(지금)은 아니다: 평소 상태의 앱이 최근 10분에 오류를 갖지 않게.
@@ -195,19 +227,31 @@ export function createServiceTelemetry(
   }
   for (let i = 0; i < 144; i += 1) {
     const trace = traces[seedTraces.length + i % 8];
+    const burst = burstRequests.get(i);
     const level = (i < 8 ? trace.spans[0].statusCode === 'ERROR' : i % 19 === 0) ? 'error' : i % 13 === 0 ? 'warn' : 'info';
     const message = level === 'error' ? `${serviceName}: ${timeoutError}`
       : level === 'warn' ? `${serviceName}: retry queue above threshold — ${20 + i} pending jobs`
         : `${profile.operation} — batch ${1000 + i}`;
     logs.push({
       ...scope, id: baseId + 1000 + i, level, message, source: 'otlp',
-      traceId: i < 8 ? trace.traceId : undefined, spanId: i < 8 ? trace.spans[0].spanId : undefined,
-      metadata: { attributes: { 'service.name': serviceName, 'deployment.environment': 'demo', 'server.address': profile.dependency, 'batch.id': 1000 + i } },
-      createdAt: i < 8 ? endedAt(trace.spans[0].createdAt, trace.spans[0].durationMs) : ago(1 + i * 9),
+      traceId: burst?.traceId ?? (i < 8 ? trace.traceId : undefined), spanId: burst?.spanId ?? (i < 8 ? trace.spans[0].spanId : undefined),
+      metadata: { attributes: {
+        'service.name': serviceName, 'deployment.environment': 'demo', 'server.address': profile.dependency,
+        ...(level === 'info' && { 'batch.id': 1000 + i }),
+        // 스택 트레이스는 가장 최근 실패의 로그 하나에 있다.
+        ...(level === 'error' && i === 2 && profile.exception && { 'exception.type': profile.exception.type, 'exception.message': timeoutError, 'exception.stacktrace': profile.exception.stack }),
+      } },
+      createdAt: burst ? endedAt(burst.createdAt, burst.durationMs) : i < 8 ? endedAt(trace.spans[0].createdAt, trace.spans[0].durationMs) : ago(1 + i * 9),
     });
   }
   logs.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   requests.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  // 서버처럼 같은 트레이스에서 가장 먼저 온 요청을 로그에 붙인다.
+  const byTrace = new Map(requests.map(request => [request.traceId, request]));
+  for (const log of logs) {
+    const request = log.traceId ? byTrace.get(log.traceId) : undefined;
+    if (request) log.linkedRequest = { id: request.id, method: request.method, path: request.path, pathTemplate: request.pathTemplate || request.path, statusCode: request.statusCode, isError: request.isError };
+  }
   for (const trace of traces) {
     trace.logs = logs.filter(log => log.traceId === trace.traceId);
     trace.apiRequests = requests.filter(request => request.traceId === trace.traceId);

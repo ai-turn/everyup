@@ -37,7 +37,7 @@ test.describe('live demo', () => {
     // The row's summary line holds the message and its trace button (the row itself is not a button).
     const timeoutLog = page.getByText('Connection timeout to upstream: auth.internal:8080 after 5000ms', { exact: true }).first().locator('xpath=..');
     await expect(timeoutLog).toBeVisible();
-    await timeoutLog.getByRole('button', { name: '트레이스', exact: true }).click();
+    await timeoutLog.getByRole('button', { name: 'POST /api/v1/auth/login 상태 코드 504 트레이스 보기', exact: true }).click();
 
     await expect(page.getByRole('dialog', { name: '트레이스 상세' })).toBeVisible();
     await page.getByRole('dialog', { name: '트레이스 상세' }).getByRole('button', { name: 'API 요청 목록에서 보기' }).click();

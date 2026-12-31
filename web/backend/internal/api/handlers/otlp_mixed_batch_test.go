@@ -232,3 +232,61 @@ func TestContainerLogs_HistogramFollowsAttributeFilter(t *testing.T) {
 		}
 	}
 }
+
+// Both log lists carry the request behind each log: an app's own, and in a trace that crosses
+// containers the request the log's container served, not the one that started the trace.
+func TestLogListsCarryTheLinkedRequest(t *testing.T) {
+	d := newDockerServer(t)
+	server := mustCreateServer(t, d.ts, d.auth, "direct")
+	app := mustCreateApp(t, d.ts, d.auth, map[string]interface{}{"name": "orders", "signals": []string{"logs", "traces"}, "serverId": server.ID})
+	now := time.Now()
+	trace := []byte("linked-request-1")
+
+	send := func(key, name string, after time.Duration, path, route string, status int64) {
+		t.Helper()
+		start := now.Add(after - time.Minute)
+		attrs := []*commonpb.KeyValue{
+			{Key: "http.request.method", Value: stringValue("get")}, {Key: "url.path", Value: stringValue(path)},
+			{Key: "http.response.status_code", Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_IntValue{IntValue: status}}},
+		}
+		if route != "" {
+			attrs = append(attrs, &commonpb.KeyValue{Key: "http.route", Value: stringValue(route)})
+		}
+		postOTLP(t, d.ts, "/api/v1/otlp/v1/traces", key, &collectortracepb.ExportTraceServiceRequest{ResourceSpans: []*tracepb.ResourceSpans{{
+			Resource: resourceOf(name),
+			ScopeSpans: []*tracepb.ScopeSpans{{Spans: []*tracepb.Span{{
+				TraceId: trace, SpanId: []byte((name + "-span-id")[:8]), Name: "GET", Kind: tracepb.Span_SPAN_KIND_SERVER,
+				StartTimeUnixNano: uint64(start.UnixNano()), EndTimeUnixNano: uint64(start.Add(20 * time.Millisecond).UnixNano()), Attributes: attrs,
+			}}}},
+		}}})
+		postOTLP(t, d.ts, "/api/v1/otlp/v1/logs", key, &collectorlogspb.ExportLogsServiceRequest{ResourceLogs: []*logspb.ResourceLogs{{
+			Resource: resourceOf(name),
+			ScopeLogs: []*logspb.ScopeLogs{{LogRecords: []*logspb.LogRecord{
+				{TimeUnixNano: uint64(start.UnixNano()), Body: stringValue("traced"), TraceId: trace},
+				{TimeUnixNano: uint64(start.Add(-time.Second).UnixNano()), Body: stringValue("untraced")},
+			}}},
+		}}})
+	}
+	send(app.ApiKey, "orders", 0, "/orders/42", "/orders/:id", 503)
+	send(d.apiKey, "web", 0, "/checkout", "", 200)
+	send(d.apiKey, "worker", time.Second, "/stock/7", "/stock/:id", 404)
+
+	for path, want := range map[string]models.LinkedRequest{
+		"/api/v1/observed-services/" + app.ID + "/logs":      {Method: "GET", Path: "/orders/42", PathTemplate: "/orders/:id", StatusCode: 503, IsError: true},
+		"/api/v1/agents/" + d.id + "/services/k-web/logs":    {Method: "GET", Path: "/checkout", PathTemplate: "/checkout", StatusCode: 200},
+		"/api/v1/agents/" + d.id + "/services/k-worker/logs": {Method: "GET", Path: "/stock/7", PathTemplate: "/stock/:id", StatusCode: 404},
+	} {
+		var page struct {
+			Data []models.Log `json:"data"`
+		}
+		getJSON(t, d.ts, path, &page, d.auth...)
+		logs := page.Data
+		if len(logs) != 2 || logs[0].LinkedRequest == nil || logs[1].LinkedRequest != nil {
+			t.Fatalf("%s = %+v, want the traced log alone to carry its request", path, logs)
+		}
+		got := *logs[0].LinkedRequest
+		if want.ID = got.ID; got.ID == 0 || got != want {
+			t.Errorf("%s: linkedRequest = %+v, want %+v", path, got, want)
+		}
+	}
+}

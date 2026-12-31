@@ -59,6 +59,8 @@ export interface LinkedRequest {
   id: number;
   method: string;
   path: string;
+  /** API 요청 탭의 Endpoint(`/orders/:id`). 비어 있으면 path다. */
+  pathTemplate: string;
   statusCode: number;
   isError: boolean;
 }

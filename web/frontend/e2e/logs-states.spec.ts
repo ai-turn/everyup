@@ -18,7 +18,7 @@ const log: LogEntry = {
   metadata: { attributes: { 'http.route': '/api/v1/auth/login' } },
 } as LogEntry;
 
-interface LogState { failLogs?: boolean; failHistogram?: boolean; failFilter?: boolean }
+interface LogState { failLogs?: boolean; failHistogram?: boolean; failFilter?: boolean; logs?: LogEntry[] }
 
 async function mockLogs(page: Page, state: LogState) {
   await page.route('**/api/v1/**', async route => {
@@ -37,7 +37,7 @@ async function mockLogs(page: Page, state: LogState) {
     else if (path === '/observed-services') data = [service];
     else if (path === `/observed-services/${service.id}`) data = service;
     else if (path.endsWith('/setup-status')) data = { signals: [], rejections: [] };
-    else if (path.endsWith('/logs')) data = { data: [log], total: 1 };
+    else if (path.endsWith('/logs')) data = { data: state.logs ?? [log], total: state.logs?.length ?? 1 };
     else if (path.endsWith('/log-histogram')) data = [{ time: log.createdAt, error: 1, warn: 0, info: 0, debug: 0, trace: 0 }];
     else if (path.endsWith('/log-filter')) data = { levels: ['error', 'warn', 'info'] };
     await route.fulfill({ json: { success: true, data } });
@@ -81,6 +81,43 @@ test('keyboard picks a histogram slice; rows expand without nested buttons', asy
   const toggle = page.getByRole('button', { name: '로그 상세 보기', expanded: false });
   await toggle.click();
   await expect(page.getByRole('button', { name: '로그 상세 보기' })).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('a log value filters without collapsing its row, and dragging selects it', async ({ page }) => {
+  await mockLogs(page, {});
+  await page.goto(`./servers/${server.id}/logs/${service.id}?range=24h`);
+  const toggle = page.getByRole('button', { name: '로그 상세 보기' });
+  await toggle.click();
+  const value = page.getByRole('definition').getByRole('button', { name: '/api/v1/auth/login', exact: true });
+  const filter = page.getByRole('button', { name: 'http.route=/api/v1/auth/login 필터 해제' });
+  const box = (await value.boundingBox())!;
+  await page.mouse.move(box.x + 1, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width - 1, box.y + box.height / 2, { steps: 5 });
+  await page.mouse.up();
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toContain('api/v1/auth');
+  await expect(filter).toHaveCount(0);
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await value.press('Enter');
+  await expect(filter).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await filter.click();
+  await value.click();
+  await expect(filter).toBeVisible();
+});
+
+test('an expanded row stays open when the same log repeats in live view', async ({ page }) => {
+  const second = Math.floor(Date.now() / 1000) * 1000;
+  const at = (id: number): LogEntry => ({ ...log, id, createdAt: new Date(second + id).toISOString() });
+  const state: LogState = { logs: [at(1)] };
+  await mockLogs(page, state);
+  await page.goto(`./servers/${server.id}/logs/${service.id}?range=24h`);
+  const toggle = page.getByRole('button', { name: '로그 상세 보기' });
+  await toggle.click();
+  state.logs = [at(2), at(1)];
+  await page.getByRole('button', { name: '실시간' }).click();
+  await expect(page.getByText('2회 반복', { exact: true })).toBeAttached({ timeout: 10_000 });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
 });
 
 // 조건을 바꾼 뒤에 이전 조건의 응답이 늦게 오면, `error`를 골랐는데 모든 레벨의 로그와 합계가 남았다.
