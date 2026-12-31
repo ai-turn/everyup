@@ -197,8 +197,12 @@ func main() {
 	// Count the busy apps' finished traffic ahead of the screens
 	go database.KeepTrafficSlots(evalCtx)
 
-	// After an upgrade, move the stored metrics into their new tables
-	go database.MoveMetrics(evalCtx)
+	go func() {
+		// After an upgrade, move the stored metrics into their new tables
+		database.MoveMetrics(evalCtx)
+		// Keep the usage of servers and containers by the hour, also of the metrics that were just moved
+		database.KeepUsageHours(evalCtx)
+	}()
 
 	// Send server boot notification
 	go alertMgr.DispatchBootNotification()

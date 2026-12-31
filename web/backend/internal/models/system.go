@@ -91,6 +91,17 @@ type SystemMetricPoint struct {
 	DiskUsage float64  `json:"diskUsage"`
 	NetIn     *float64 `json:"netIn"`
 	NetOut    *float64 `json:"netOut"`
+	// Max is set when the point stands for hours: the values above are averages then.
+	Max *SystemMetricMax `json:"max,omitempty"`
+}
+
+// SystemMetricMax has the highest values of the time a point stands for.
+type SystemMetricMax struct {
+	CPU       float64  `json:"cpu"`
+	MemUsage  float64  `json:"memUsage"`
+	DiskUsage float64  `json:"diskUsage"`
+	NetIn     *float64 `json:"netIn"`
+	NetOut    *float64 `json:"netOut"`
 }
 
 // ProcessInfo represents a running process

@@ -362,8 +362,13 @@ func (r *OtelMetricRepository) ListPoints(f *models.OtelMetricFilter) ([]models.
 }
 
 // DeleteOlderThan removes metric points older than the cutoff, and the series that are left without any.
-// A series' points lie together, so it walks the series instead of the points.
+// A series' points lie together, so it walks the series instead of the points. It deletes whole hours, after
+// the usage of the containers in them was counted.
 func (r *OtelMetricRepository) DeleteOlderThan(ctx context.Context, cutoff time.Time) (int64, error) {
+	cutoff = cutoff.Truncate(time.Hour)
+	if err := countDueUsage(ctx, cutoff, firstContainerUsage, containerUsage); err != nil {
+		return 0, err
+	}
 	var after int64
 	return deletePaced(ctx, func(tx *sql.Tx) (deleted int64, done bool, err error) {
 		for range retentionScan / 10 {

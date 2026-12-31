@@ -278,6 +278,9 @@ func (r *AgentRepository) DeactivateAgent(id string) error {
 		if err := deleteInventoryTx(tx, "agent:"+id, id); err != nil {
 			return err
 		}
+		if err := deleteUsageHoursTx(tx, id); err != nil {
+			return err
+		}
 		if !serverID.Valid {
 			return nil
 		}

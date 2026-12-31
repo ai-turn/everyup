@@ -93,6 +93,53 @@ func (r *SystemMetricRepository) GetHistory(hostID string, from, to time.Time, s
 		NetIn: totals[3].summary(3), NetOut: totals[4].summary(3)}, nil
 }
 
+// GetLongHistory is GetHistory from the hours that outlive the measurements: a point has the average and the
+// highest of its step. disks are the same for each disk, by mount.
+func (r *SystemMetricRepository) GetLongHistory(hostID string, from, to time.Time, step time.Duration) (points []models.SystemMetricPoint, summary *SystemMetricsSummary, disks map[string][]UsageStep, err error) {
+	lines, err := usageHours(hoursOfServer, hostID, "", from, to, step, func(metric string) int {
+		if metric == usageNetIn || metric == usageNetOut {
+			return 3
+		}
+		return 1
+	})
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	// Every report has a CPU, so its steps are the points.
+	points = make([]models.SystemMetricPoint, len(lines[usageKind{metric: usageCPU}].steps))
+	byTime := map[time.Time]*models.SystemMetricPoint{}
+	for i, step := range lines[usageKind{metric: usageCPU}].steps {
+		points[i] = models.SystemMetricPoint{Timestamp: step.At.Format("2006-01-02T15:04:05Z"), CPU: step.Average, Max: &models.SystemMetricMax{CPU: step.Max}}
+		byTime[step.At] = &points[i]
+	}
+	disks = map[string][]UsageStep{}
+	for key, line := range lines {
+		if key.metric == usageMount {
+			disks[key.part] = line.steps
+			continue
+		}
+		for i := range line.steps {
+			step := &line.steps[i]
+			p := byTime[step.At]
+			if p == nil {
+				continue
+			}
+			switch key.metric {
+			case usageMemory:
+				p.MemUsage, p.Max.MemUsage = step.Average, step.Max
+			case usageDisk:
+				p.DiskUsage, p.Max.DiskUsage = step.Average, step.Max
+			case usageNetIn:
+				p.NetIn, p.Max.NetIn = &step.Average, &step.Max
+			case usageNetOut:
+				p.NetOut, p.Max.NetOut = &step.Average, &step.Max
+			}
+		}
+	}
+	of := func(metric string) *UsageSummary { return lines[usageKind{metric: metric}].summary }
+	return points, &SystemMetricsSummary{CPU: of(usageCPU), MemUsage: of(usageMemory), DiskUsage: of(usageDisk), NetIn: of(usageNetIn), NetOut: of(usageNetOut)}, disks, nil
+}
+
 // SystemMetricsSummary has the average and the highest of each line of a host.
 type SystemMetricsSummary struct {
 	CPU       *UsageSummary `json:"cpu"`
@@ -244,9 +291,13 @@ func (r *SystemMetricRepository) GetLatestByHost(hostID string) (*models.SystemM
 	return &m, nil
 }
 
-// DeleteOld deletes system metrics and disk usage older than the specified duration
+// DeleteOld deletes system metrics and disk usage older than the specified duration, in whole hours, after
+// those hours were counted.
 func (r *SystemMetricRepository) DeleteOld(ctx context.Context, retention time.Duration) (int64, error) {
-	cutoff := time.Now().Add(-retention)
+	cutoff := time.Now().Add(-retention).Truncate(time.Hour)
+	if err := countDueUsage(ctx, cutoff, firstHostUsage, hostUsage); err != nil {
+		return 0, err
+	}
 	n, err := deleteBefore(ctx, "system_metrics", "created_at", cutoff)
 	if err == nil {
 		_, err = DB.ExecContext(ctx, `DELETE FROM disk_usage WHERE at < ?`, cutoff.Unix())

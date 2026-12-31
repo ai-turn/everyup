@@ -168,6 +168,6 @@ func (r *InfrastructureResourceRepository) Delete(id string) error {
 				return err
 			}
 		}
-		return nil
+		return deleteUsageHoursTx(tx, id)
 	})
 }

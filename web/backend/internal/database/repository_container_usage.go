@@ -49,8 +49,9 @@ func (r *OtelMetricRepository) ServicesWithAppMetrics(agentID string, since time
 	return names, rows.Err()
 }
 
-// UsageSample is one measurement: unix milliseconds and the value.
-type UsageSample [2]float64
+// UsageSample is one measurement: unix milliseconds and the value. One that stands for hours has the
+// average as its value and the highest after it.
+type UsageSample []float64
 
 // ContainerUsage is what the Docker Collector measured of one container, oldest first.
 type ContainerUsage struct {
@@ -130,6 +131,24 @@ func (r *OtelMetricRepository) ContainerUsage(agentID, name string, from, to tim
 	return usage, err
 }
 
+// ContainerLongUsage is ContainerUsage from the hours that outlive the samples.
+func (r *OtelMetricRepository) ContainerLongUsage(agentID, name string, from, to time.Time, step time.Duration) (*ContainerUsage, error) {
+	lines, err := usageHours(hoursOfContainer, agentID, name, from, to, step, func(metric string) int { return map[string]int{usageCPU: 4}[metric] })
+	if err != nil {
+		return nil, err
+	}
+	samples := func(metric string) []UsageSample {
+		out := []UsageSample{}
+		for _, step := range lines[usageKind{metric: metric}].steps {
+			out = append(out, UsageSample{float64(step.At.UnixMilli()), step.Average, step.Max})
+		}
+		return out
+	}
+	usage := &ContainerUsage{CPU: samples(usageCPU), Memory: samples(usageMemory)}
+	usage.Summary.CPU, usage.Summary.Memory = lines[usageKind{metric: usageCPU}].summary, lines[usageKind{metric: usageMemory}].summary
+	return usage, nil
+}
+
 func usageSamples(agentID, name string, from, to time.Time, each func(service, metric string, sample UsageSample)) error {
 	// From agent_services: with the name known, the index leads straight to the samples of the window.
 	rows, err := Reader.Query(`SELECT s.name, m.metric_name, p.at / 1000000, p.value
@@ -144,7 +163,7 @@ func usageSamples(agentID, name string, from, to time.Time, each func(service, m
 	defer rows.Close()
 	for rows.Next() {
 		var service, metric string
-		var sample UsageSample
+		sample := UsageSample{0, 0}
 		if err := rows.Scan(&service, &metric, &sample[0], &sample[1]); err != nil {
 			return err
 		}
