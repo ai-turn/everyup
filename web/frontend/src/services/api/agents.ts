@@ -1,4 +1,4 @@
-import { metricQueryString, requestGroupQuery, type MetricQuery, type MetricQueryResult, type RequestGroupParams } from './telemetry';
+import { metricQueryString, requestGroupQuery, unpackMetricQuery, type MetricQuery, type PackedMetricQueryResult, type RequestGroupParams } from './telemetry';
 import type { LogEntry, ApiRequest, LogHistogramBucket } from './services';
 import type { DirectApiRequestQuery } from './observedServices';
 import type {
@@ -414,7 +414,7 @@ export const agentsApi = {
     return request<OtelMetricPoint[]>(`/agents/${agentId}/services/${encodeURIComponent(key)}/otel-metrics/points?${p}`);
   },
   queryAgentServiceMetric: (agentId: string, key: string, params: MetricQuery, signal?: AbortSignal) =>
-    request<MetricQueryResult>(`/agents/${agentId}/services/${encodeURIComponent(key)}/otel-metrics/query?${metricQueryString(params)}`, { signal }),
+    request<PackedMetricQueryResult>(`/agents/${agentId}/services/${encodeURIComponent(key)}/otel-metrics/query?${metricQueryString(params)}`, { signal }).then(unpackMetricQuery),
   // Trace discovery: the only path to a trace api_requests did not project.
   getAgentServiceTraces: (agentId: string, key: string, params?: TraceListQuery) =>
     request<TraceSummary[]>(`/agents/${agentId}/services/${encodeURIComponent(key)}/traces?${traceQuery(params)}`),

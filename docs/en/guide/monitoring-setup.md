@@ -543,9 +543,13 @@ See the [OpenTelemetry metrics data model](https://opentelemetry.io/docs/specs/o
 
 ### Display limits
 
-Charts show the latest 5,000 points of the selected series, and summary averages are based on the displayed points. Narrow the period or attribute filters when
-this limit is exceeded. Distributions cover the selected series over the full query period, but show a
+When there are more points than a chart can draw, it shows the lowest and the highest value of each short interval, or the last
+value for totals that only grow. Summary averages are based on the displayed points. Distributions cover the selected series over the full query period, but show a
 limit message instead of statistics when more than 50,000 points match.
+
+Every combination of attributes makes a series. An app can start 5,000 new series in 24 hours; beyond that, only the series it
+already has keep being stored. The metrics tab shows a notice, and Web writes it to its log. Do not put values that keep growing
+in number, such as request or user IDs, in metric attributes.
 
 ## Detailed header and body capture
 

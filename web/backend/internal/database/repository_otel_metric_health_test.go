@@ -73,7 +73,7 @@ func TestMetricReceiptUnknownAndMetadataRoundTrip(t *testing.T) {
 		t.Fatalf("metadata lost: %+v", points)
 	}
 	// Pre-migration rows retain unknown receipt time, never backfilled from measurement.
-	if _, err := database.DB.Exec("UPDATE otel_metrics SET received_at = 0"); err != nil {
+	if _, err := database.DB.Exec("UPDATE otel_metric_points SET delay = NULL"); err != nil {
 		t.Fatal(err)
 	}
 	names, err := repo.ListNames(&models.OtelMetricFilter{ServiceID: "metadata"})

@@ -272,6 +272,9 @@ func (r *ObservedServiceRepository) Delete(id string) error {
 		if err := tx.QueryRow(`SELECT 1 FROM observed_services WHERE id = ?`, id).Scan(&exists); err != nil {
 			return err
 		}
+		if err := deleteUnmovedMetrics(tx, id); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(`DELETE FROM alert_rule_channels
 			WHERE rule_id IN (SELECT id FROM alert_rules WHERE service_id = ?)`, id); err != nil {
 			return err
@@ -282,7 +285,8 @@ func (r *ObservedServiceRepository) Delete(id string) error {
 			`DELETE FROM logs WHERE service_id = ? AND service_id != ''`, // the index covers only these
 			`DELETE FROM api_requests WHERE service_id = ?`,
 			`DELETE FROM spans WHERE service_id = ?`,
-			`DELETE FROM otel_metrics WHERE service_id = ?`,
+			`DELETE FROM otel_metric_points WHERE series_id IN (SELECT id FROM otel_metric_series WHERE service_id = ? AND service_id != '')`,
+			`DELETE FROM otel_metric_series WHERE service_id = ? AND service_id != ''`,
 			`DELETE FROM app_runtimes WHERE owner = ?`,
 			`DELETE FROM reissued_api_keys WHERE observed_service_id = ?`,
 			`DELETE FROM direct_telemetry_connections WHERE observed_service_id = ?`,

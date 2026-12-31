@@ -54,7 +54,9 @@ func TestMigrateV95_ForgetsReceiptsOfTheCollectorsOwnMetrics(t *testing.T) {
 	}
 	t.Cleanup(func() { database.Close() })
 	receipts := &database.ConnectionSetupRepository{}
-	var rows []models.OtelMetric
+	if err := database.MigrateV37ForTest(); err != nil { // the table as an older version left it
+		t.Fatal(err)
+	}
 	for name, metrics := range map[string][]string{
 		"collector-only": {"container.cpu.throttled", "container.cpu.usage"},
 		"app":            {"container.cpu.throttled", "http.server.duration"},
@@ -64,11 +66,10 @@ func TestMigrateV95_ForgetsReceiptsOfTheCollectorsOwnMetrics(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, metric := range metrics {
-			rows = append(rows, models.OtelMetric{AgentID: "a", ServiceName: name, MetricName: metric, MetricType: "gauge", CreatedAt: time.Now().UTC()})
+			if _, err := database.DB.Exec(`INSERT INTO otel_metrics (agent_id, service_name, metric_name, metric_type, created_at) VALUES ('a', ?, ?, 'gauge', ?)`, name, metric, time.Now().UTC()); err != nil {
+				t.Fatal(err)
+			}
 		}
-	}
-	if _, err := database.NewOtelMetricRepository().CreateBatch(rows); err != nil {
-		t.Fatal(err)
 	}
 	database.Close()
 	if err := database.Connect(path); err != nil {

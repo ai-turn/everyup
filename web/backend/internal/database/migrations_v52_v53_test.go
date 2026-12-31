@@ -15,6 +15,7 @@ func TestTelemetryMigrationsAreIdempotent(t *testing.T) {
 		name string
 		run  func() error
 	}{
+		{"v37", database.MigrateV37ForTest}, // V96 dropped its table
 		{"v52", database.MigrateV52ForTest},
 		{"v53", database.MigrateV53ForTest},
 		{"v56", database.MigrateV56ForTest},

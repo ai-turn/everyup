@@ -365,7 +365,12 @@ func (h *OTLPIngestHandler) IngestMetrics(c *fiber.Ctx) error {
 		recordReceipt(principal, name, "metrics")
 	}
 
-	respBody, err := proto.Marshal(&collectormetricspb.ExportMetricsServiceResponse{})
+	response := &collectormetricspb.ExportMetricsServiceResponse{}
+	if rejected := len(rows) - inserted; rejected > 0 {
+		response.PartialSuccess = &collectormetricspb.ExportMetricsPartialSuccess{RejectedDataPoints: int64(rejected),
+			ErrorMessage: "points without a finite value, or of more new series than an app may start in a day, were not stored"}
+	}
+	respBody, err := proto.Marshal(response)
 	if err != nil {
 		return err
 	}

@@ -53,7 +53,7 @@ API 응답 시간으로 반영하지 않습니다. access log가 없으면 이 �
 
 ## 컨테이너 CPU와 메모리 {#container-usage}
 
-Docker Collector는 실행 중인 컨테이너의 CPU와 메모리 사용량을 2분마다 Web으로 보냅니다.
+Docker Collector는 실행 중인 컨테이너의 CPU와 메모리 사용량을 30초마다 Web으로 보냅니다.
 
 - 서버의 **컨테이너** 탭에는 컨테이너마다 지금 값과 최근 6시간의 추이가 나옵니다. **CPU**나 **메모리** 열 이름을 누르면 많이 쓰는 순서로 정렬됩니다.
 - 컨테이너 페이지의 **개요** 탭에는 지금 값이, **인프라** 탭에는 고른 기간의 차트가 한도, 재시작 시각과 함께 나옵니다.
@@ -64,7 +64,7 @@ CPU는 서버의 모든 코어를 100%로 본 비율입니다. 메모리 사용�
 
 | 메트릭 | 값 |
 | --- | --- |
-| `container.cpu.usage` | 2분 동안 평균으로 사용한 CPU 코어 수 |
+| `container.cpu.usage` | 30초 동안 평균으로 사용한 CPU 코어 수 |
 | `container.memory.usage` | 메모리 사용량(바이트). `docker stats`처럼 파일 캐시(`inactive_file`)를 뺀 값입니다. |
 | `container.cpu.throttled` | CPU 한도에 걸려 실행이 멈춘 구간의 비율(%). CPU 한도를 정한 컨테이너만 보냅니다. |
 

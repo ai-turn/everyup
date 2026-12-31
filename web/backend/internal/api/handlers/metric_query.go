@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"strconv"
 	"time"
 
 	"github.com/aiturn/everyup/internal/models"
@@ -45,6 +46,11 @@ func applyMetricSelection(c *fiber.Ctx, f *models.OtelMetricFilter) error {
 	return nil
 }
 
+const (
+	metricWindowMax  = 14 * 24 * time.Hour
+	metricSamplesMax = 2000
+)
+
 func applyMetricExplorerQuery(c *fiber.Ctx, f *models.OtelMetricFilter) error {
 	if err := applyMetricSelection(c, f); err != nil {
 		return err
@@ -65,8 +71,15 @@ func applyMetricExplorerQuery(c *fiber.Ctx, f *models.OtelMetricFilter) error {
 		}
 		f.From = parsed
 	}
-	if !f.From.Before(f.To) || f.To.Sub(f.From) > 24*time.Hour {
-		return fiber.NewError(400, "window must be within 24 hours")
+	if !f.From.Before(f.To) || f.To.Sub(f.From) > metricWindowMax {
+		return fiber.NewError(400, "window must be within 14 days")
+	}
+	if raw := c.Query("samples"); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 1 || n > metricSamplesMax {
+			return fiber.NewError(400, "samples must be between 1 and 2000")
+		}
+		f.MaxSamples = n
 	}
 	return nil
 }

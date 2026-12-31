@@ -149,6 +149,7 @@ func TestHistogramDistributionCapDoesNotReturnPartialStatistics(t *testing.T) {
 	points := make([]models.OtelMetric, 50001)
 	for i := range points {
 		points[i] = point
+		points[i].CreatedAt = point.CreatedAt.Add(-time.Duration(i) * time.Millisecond)
 	}
 	if _, err := repo.CreateBatch(points); err != nil {
 		t.Fatal(err)

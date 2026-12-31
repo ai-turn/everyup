@@ -10,6 +10,8 @@ interface HealthSnapshot { source: string; health: OtelMetricHealth | null; load
 interface PointsSnapshot { window: MetricWindow; data: MetricQueryResult | null; error: string | null; pending: boolean }
 
 const GATHER_MS = 50;
+/** 격자 차트의 플롯은 가장 넓을 때도 700px쯤이라 2px마다 한 칸이면 충분하다. */
+const GRID_SAMPLES = 360;
 const nextTicket = (tickets: Record<string, number>, key: string) => (tickets[key] = (tickets[key] ?? 0) + 1);
 const sourceKey = (source: MetricSource) => JSON.stringify(source);
 export const readKey = (targetId: string, meta: OtelMetricName) => `${targetId}|${metricIdentity(meta)}`;
@@ -18,7 +20,7 @@ async function fetchHealth(source: MetricSource) {
   return source.kind === 'agent' ? api.getAgentServiceMetricHealth(source.agentId, source.serviceKey) : api.getObservedServiceMetricHealth(source.observedServiceId);
 }
 async function fetchPoints(source: MetricSource, meta: OtelMetricName, window: MetricWindow, signal: AbortSignal) {
-  const params = { name: meta.metricName, type: meta.metricType, unit: meta.unit ?? '', from: window.from, to: window.to };
+  const params = { name: meta.metricName, type: meta.metricType, unit: meta.unit ?? '', from: window.from, to: window.to, samples: GRID_SAMPLES };
   return source.kind === 'direct'
     ? api.queryObservedServiceMetric(source.observedServiceId, params, signal)
     : api.queryAgentServiceMetric(source.agentId, source.serviceKey, params, signal);

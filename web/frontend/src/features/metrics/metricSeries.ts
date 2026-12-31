@@ -11,8 +11,12 @@ function canonicalValue(value: unknown): unknown {
   return value;
 }
 
-export function metricSeriesIdentity(attributes?: Record<string, unknown>) {
-  return JSON.stringify(canonicalValue(attributes ?? {}));
+// 한 시리즈의 표본은 Attribute 객체를 나눠 갖는다(unpackMetricQuery). 표본마다 다시 만들면 차트 하나에 수천 번이다.
+const identities = new WeakMap<Record<string, unknown>, string>();
+export function metricSeriesIdentity(attributes: Record<string, unknown> = {}) {
+  let id = identities.get(attributes);
+  if (id === undefined) identities.set(attributes, id = JSON.stringify(canonicalValue(attributes)));
+  return id;
 }
 
 export function metricSeriesLabel(attributes: Record<string, unknown>, streamKey = '', streamLabel = '') {

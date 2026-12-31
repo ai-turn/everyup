@@ -135,8 +135,8 @@ func TestDirectMetricsSetupReadAlertAndDelete(t *testing.T) {
 		t.Fatalf("delete direct metrics target status=%d, want 204", deleteResponse.StatusCode)
 	}
 	for table, column := range map[string]string{
-		"otel_metrics": "service_id",
-		"alert_rules":  "service_id",
+		"otel_metric_series": "service_id",
+		"alert_rules":        "service_id",
 	} {
 		var count int
 		if err := database.DB.QueryRow("SELECT COUNT(*) FROM "+table+" WHERE "+column+" = ?", created.ID).Scan(&count); err != nil {

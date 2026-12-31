@@ -16,6 +16,8 @@ export interface OtelMetricHealth {
   metrics: OtelMetricName[];
   checkedAt: string;
   freshnessSeconds: number;
+  /** 하루에 새로 저장하는 시리즈의 상한. 앱이 이 수를 넘었을 때만 있다. */
+  seriesLimit?: number;
 }
 
 export interface ObservedServiceMetricName extends OtelMetricName {
@@ -57,6 +59,8 @@ export interface MetricQuery {
   unit?: string;
   attributes?: string;
   series?: string;
+  /** 차트가 기간을 몇 칸으로 그리는가. 서버가 칸마다 필요한 표본만 보낸다. */
+  samples?: number;
 }
 
 export interface MetricQueryResult {
@@ -66,6 +70,23 @@ export interface MetricQueryResult {
   seriesTruncated: boolean;
   pointsTruncated: boolean;
   pointLimit: number;
+}
+
+/** `samples`를 준 조회의 응답. 시리즈마다 같은 것은 `streams`에 한 번만 있고, 표본은 `s`번째 시리즈의 것이다. */
+export interface PackedMetricQueryResult extends MetricQueryResult {
+  streams?: Omit<OtelMetricPoint, 'id' | 'value' | 'createdAt' | 'bucketCounts'>[];
+  samples?: { s: number; t: string; v: number; c?: number; sum?: number; start?: number; b?: number[] }[];
+}
+
+export function unpackMetricQuery({ streams, samples, ...result }: PackedMetricQueryResult): MetricQueryResult {
+  if (!streams || !samples) return result;
+  return {
+    ...result,
+    points: samples.map(({ s, t, v, c, sum, start, b }, id) => ({
+      ...streams[s], id, createdAt: t, value: v, count: c, total: sum, startTimeUnixNano: start,
+      bucketBounds: b && streams[s].bucketBounds, bucketCounts: b,
+    })),
+  };
 }
 
 export function metricQueryString(params: MetricQuery) {

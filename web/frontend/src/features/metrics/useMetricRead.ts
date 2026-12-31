@@ -7,6 +7,9 @@ export type MetricSource =
   | { kind: 'agent'; agentId: string; serviceKey: string }
   | { kind: 'direct'; observedServiceId: string };
 
+/** 상세 보기의 플롯은 약 1,100px이다. 24시간을 1분마다 한 칸으로 본다. */
+const DETAIL_SAMPLES = 1440;
+
 export function useMetricRead(source: MetricSource, meta: OtelMetricName, window: MetricWindow, attributes: string, series: string, expanded: boolean, refreshKey = 0, enabled = true) {
   const [retryKey, setRetryKey] = useState(0);
   const [snapshot, setSnapshot] = useState<{ key: string; window: MetricWindow; data: MetricQueryResult } | null>(null);
@@ -29,8 +32,8 @@ export function useMetricRead(source: MetricSource, meta: OtelMetricName, window
       setError(null);
       try {
         const data = input.source.kind === 'direct'
-          ? await api.queryObservedServiceMetric(input.source.observedServiceId, params, controller.signal)
-          : await api.queryAgentServiceMetric(input.source.agentId, input.source.serviceKey, params, controller.signal);
+          ? await api.queryObservedServiceMetric(input.source.observedServiceId, { ...params, samples: DETAIL_SAMPLES }, controller.signal)
+          : await api.queryAgentServiceMetric(input.source.agentId, input.source.serviceKey, { ...params, samples: DETAIL_SAMPLES }, controller.signal);
         if (cancelled) return;
         setSnapshot({ key, window, data });
         if (input.expanded && type === 'histogram') {
