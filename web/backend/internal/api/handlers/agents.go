@@ -70,14 +70,20 @@ type agentEventsRequest struct {
 }
 
 type agentMetricsRequest struct {
-	AgentID    string    `json:"agentId"`
-	CPUUsage   float64   `json:"cpuUsage"`
-	MemTotal   float64   `json:"memTotal"`
-	MemUsed    float64   `json:"memUsed"`
-	MemUsage   float64   `json:"memUsage"`
-	DiskTotal  float64   `json:"diskTotal"`
-	DiskUsed   float64   `json:"diskUsed"`
-	DiskUsage  float64   `json:"diskUsage"`
+	AgentID   string  `json:"agentId"`
+	CPUUsage  float64 `json:"cpuUsage"`
+	MemTotal  float64 `json:"memTotal"`
+	MemUsed   float64 `json:"memUsed"`
+	MemUsage  float64 `json:"memUsage"`
+	DiskTotal float64 `json:"diskTotal"`
+	DiskUsed  float64 `json:"diskUsed"`
+	DiskUsage float64 `json:"diskUsage"`
+	DiskMount string  `json:"diskMount"` // the disk of the three values above: the fullest one
+	Disks     []struct {
+		Mount string  `json:"mount"`
+		Used  float64 `json:"used"` // bytes
+		Size  float64 `json:"size"`
+	} `json:"disks"` // empty from a Collector that measures one path
 	NetIn      *float64  `json:"netIn"` // null: could not be measured
 	NetOut     *float64  `json:"netOut"`
 	RecordedAt time.Time `json:"recordedAt"`
@@ -241,7 +247,13 @@ func (h *AgentHandler) SyncMetrics(c *fiber.Ctx) error {
 		NetOut:    req.NetOut,
 		CreatedAt: req.RecordedAt,
 	}
-	if req.DiskTotal > 0 && req.DiskUsed > 0 && req.DiskUsage > 0 { // the Collector measures one disk
+	metric.DiskMount = req.DiskMount
+	for _, disk := range req.Disks {
+		if disk.Mount != "" && disk.Used >= 0 && disk.Size > 0 {
+			metric.Disks = append(metric.Disks, models.DiskUsage{Mount: disk.Mount, Used: disk.Used, Size: disk.Size})
+		}
+	}
+	if len(req.Disks) == 0 && req.DiskTotal > 0 && req.DiskUsed > 0 && req.DiskUsage > 0 { // the Collector measures one path
 		const gib = 1 << 30
 		metric.Disks = []models.DiskUsage{{Used: req.DiskUsed * gib, Size: req.DiskUsed * gib / req.DiskUsage * 100}}
 	}

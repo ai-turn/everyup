@@ -167,3 +167,56 @@ func TestAgentNetworkThatCannotBeMeasuredStaysEmpty(t *testing.T) {
 		t.Errorf("history = %s", history.Data)
 	}
 }
+
+// The Docker Collector sends every disk by name. One that measures a single path sends the disk without a name.
+func TestAgentSyncStoresEachDisk(t *testing.T) {
+	ts := setupTestServer(t)
+	auth := authHeader(ts.setupAdmin(t, "admin", "agent-sync-disks-1"))
+	const gib = 1 << 30
+	one := map[string]any{"diskTotal": 100, "diskUsed": 45, "diskUsage": 50}
+	every := map[string]any{"diskTotal": 100, "diskUsed": 72, "diskUsage": 80, "diskMount": "/data", "disks": []map[string]any{
+		{"mount": "/", "used": 10 * gib, "size": 40 * gib}, {"mount": "/data", "used": 72 * gib, "size": 90 * gib}, {"mount": "/bad", "used": 1, "size": 0},
+	}}
+	for name, tc := range map[string]struct {
+		body  map[string]any
+		mount string
+		disks map[string]float64
+	}{
+		"one path":   {one, "", map[string]float64{"": 50}},
+		"every disk": {every, "/data", map[string]float64{"/": 25, "/data": 80}},
+	} {
+		_, created := ts.doRequest(t, "POST", "/api/v1/agents", map[string]any{"name": name}, auth...)
+		agentID := decodeData[struct{ ID string }](t, created.Data).ID
+		_, rotated := ts.doRequest(t, "POST", "/api/v1/agents/"+agentID+"/rotate-key", nil, auth...)
+		key := authHeader(decodeData[struct{ ApiKey string }](t, rotated.Data).ApiKey)
+		if resp, res := ts.doRequest(t, "POST", "/api/v1/agents/"+agentID+"/metrics", tc.body, key...); resp.StatusCode != 204 {
+			t.Fatalf("%s: %d %+v", name, resp.StatusCode, res.Error)
+		}
+		var mount string
+		if err := database.DB.QueryRow(`SELECT disk_mount FROM system_metrics WHERE host_id = ?`, agentID).Scan(&mount); err != nil || mount != tc.mount {
+			t.Fatalf("%s: disk_mount %q, %v", name, mount, err)
+		}
+		rows, err := database.DB.Query(`SELECT mount, 100.0 * used / size FROM disk_usage WHERE host_id = ?`, agentID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := map[string]float64{}
+		for rows.Next() {
+			var disk string
+			var percent float64
+			if err := rows.Scan(&disk, &percent); err != nil {
+				t.Fatal(err)
+			}
+			got[disk] = percent
+		}
+		rows.Close()
+		if len(got) != len(tc.disks) {
+			t.Fatalf("%s: %v", name, got)
+		}
+		for disk, percent := range tc.disks {
+			if got[disk] < percent-0.01 || got[disk] > percent+0.01 {
+				t.Fatalf("%s: %v, want %v", name, got, tc.disks)
+			}
+		}
+	}
+}

@@ -79,11 +79,11 @@ func TestNetThroughputIsUnknownWithoutHostInterfaces(t *testing.T) {
 // The same numbers as df: 100 GiB with 5 GiB reserved for root, 38 GiB used, 57 GiB available.
 func TestDiskUsageMatchesDf(t *testing.T) {
 	const gib = 1024 * 1024 * 1024 / 4096
-	pct, total, used := diskUsage(100*gib, 62*gib, 57*gib, 4096)
-	if pct != 40 || total != 100 || used != 38 {
-		t.Fatalf("pct=%v total=%v used=%v, want 40 100 38", pct, total, used)
+	disk := newDisk(100*gib, 62*gib, 57*gib, 4096)
+	if disk.Percent() != 40 || disk.Total != 100*bytesPerGiB || disk.Used != 38*bytesPerGiB {
+		t.Fatalf("%+v (%v%%), want 40%%, 100 and 38 GiB", disk, disk.Percent())
 	}
-	if pct, _, _ := diskUsage(0, 0, 0, 4096); pct != 0 {
+	if pct := newDisk(0, 0, 0, 4096).Percent(); pct != 0 {
 		t.Fatalf("empty filesystem pct = %v", pct)
 	}
 }

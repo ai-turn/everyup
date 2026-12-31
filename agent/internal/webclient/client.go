@@ -145,6 +145,13 @@ func (c *Client) SendEvents(ctx context.Context, req EventRequest) error {
 	return c.post(ctx, fmt.Sprintf("/api/v1/agents/%s/events", url.PathEscape(req.AgentID)), req, nil)
 }
 
+// Disk is one disk in bytes. Size is the space that can be filled.
+type Disk struct {
+	Mount string  `json:"mount"`
+	Used  float64 `json:"used"`
+	Size  float64 `json:"size"`
+}
+
 type MetricsRequest struct {
 	AgentID    string    `json:"agentId"`
 	CPUUsage   float64   `json:"cpuUsage"`
@@ -154,6 +161,8 @@ type MetricsRequest struct {
 	DiskTotal  float64   `json:"diskTotal"`
 	DiskUsed   float64   `json:"diskUsed"`
 	DiskUsage  float64   `json:"diskUsage"`
+	DiskMount  string    `json:"diskMount,omitempty"` // the disk of the three values above: the fullest one
+	Disks      []Disk    `json:"disks,omitempty"`
 	NetIn      *float64  `json:"netIn"` // null: could not be measured
 	NetOut     *float64  `json:"netOut"`
 	RecordedAt time.Time `json:"recordedAt"`

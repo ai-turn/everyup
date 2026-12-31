@@ -427,6 +427,10 @@ func (a *Agent) flushWebMetrics(ctx context.Context) {
 		log.Printf("EveryUp Web metrics snapshot failed: %v", err)
 		return
 	}
+	var disks []webclient.Disk
+	for _, disk := range snapshot.Disks {
+		disks = append(disks, webclient.Disk{Mount: disk.Mount, Used: disk.Used, Size: disk.Size})
+	}
 	if err := a.web.SendMetrics(ctx, webclient.MetricsRequest{
 		AgentID:    a.webAgentID,
 		CPUUsage:   snapshot.CPUPercent,
@@ -436,6 +440,8 @@ func (a *Agent) flushWebMetrics(ctx context.Context) {
 		DiskTotal:  snapshot.DiskTotalGB,
 		DiskUsed:   snapshot.DiskUsedGB,
 		DiskUsage:  snapshot.DiskPercent,
+		DiskMount:  snapshot.DiskMount,
+		Disks:      disks,
 		NetIn:      snapshot.NetInMBps,
 		NetOut:     snapshot.NetOutMBps,
 		RecordedAt: time.Now(),
@@ -878,7 +884,7 @@ func hostResourceViolations(snapshot hostmetrics.Snapshot, cpuThreshold, memoryT
 		violations = append(violations, fmt.Sprintf("host memory %.1f%% >= %.1f%%", snapshot.MemoryPercent, memoryThreshold))
 	}
 	if diskThreshold > 0 && snapshot.DiskPercent >= diskThreshold {
-		violations = append(violations, fmt.Sprintf("host disk %.1f%% >= %.1f%%", snapshot.DiskPercent, diskThreshold))
+		violations = append(violations, fmt.Sprintf("%s %.1f%% >= %.1f%%", strings.TrimSpace("host disk "+snapshot.DiskMount), snapshot.DiskPercent, diskThreshold))
 	}
 	return violations
 }

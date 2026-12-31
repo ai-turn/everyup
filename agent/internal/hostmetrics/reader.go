@@ -23,6 +23,8 @@ type Snapshot struct {
 	DiskPercent   float64
 	DiskTotalGB   float64
 	DiskUsedGB    float64
+	DiskMount     string // the fullest disk, which the three values above are of
+	Disks         []Disk // empty where only the path of EVERYUP_HOST_DISK_PATH is measured
 	// nil where the host's interfaces cannot be read.
 	NetInMBps  *float64
 	NetOutMBps *float64
@@ -37,6 +39,8 @@ type Reader struct {
 	lastNet   map[string]netSample
 	lastNetAt time.Time
 	diskPath  string
+	stat      func(path string) (Disk, error)
+	waiting   map[string]bool // paths of disks that have not answered yet
 }
 
 type cpuSample struct {
@@ -53,10 +57,12 @@ func New(root, diskPath string) *Reader {
 	if strings.TrimSpace(root) == "" {
 		root = "/hostfs"
 	}
-	if strings.TrimSpace(diskPath) == "" {
-		diskPath = root
+	return &Reader{
+		root:     strings.TrimRight(root, string(os.PathSeparator)),
+		diskPath: strings.TrimSpace(diskPath),
+		stat:     statDisk,
+		waiting:  map[string]bool{},
 	}
-	return &Reader{root: strings.TrimRight(root, string(os.PathSeparator)), diskPath: diskPath}
 }
 
 func (r *Reader) Snapshot(ctx context.Context) (Snapshot, error) {
@@ -79,7 +85,7 @@ func (r *Reader) Snapshot(ctx context.Context) (Snapshot, error) {
 	if err != nil {
 		return Snapshot{}, err
 	}
-	diskPct, diskTotal, diskUsed, err := diskStats(r.diskPath)
+	disk, disks, err := r.disks()
 	if err != nil {
 		return Snapshot{}, err
 	}
@@ -89,9 +95,11 @@ func (r *Reader) Snapshot(ctx context.Context) (Snapshot, error) {
 		MemoryPercent: memPct,
 		MemTotalGB:    memTotal,
 		MemUsedGB:     memUsed,
-		DiskPercent:   diskPct,
-		DiskTotalGB:   diskTotal,
-		DiskUsedGB:    diskUsed,
+		DiskPercent:   disk.Percent(),
+		DiskTotalGB:   disk.Total / bytesPerGiB,
+		DiskUsedGB:    disk.Used / bytesPerGiB,
+		DiskMount:     disk.Mount,
+		Disks:         disks,
 		NetInMBps:     netIn,
 		NetOutMBps:    netOut,
 	}, nil
@@ -177,19 +185,6 @@ func (r *Reader) memoryStats() (pct, totalGB, usedGB float64, err error) {
 	totalGB = float64(total) / bytesPerGiB
 	usedGB = float64(used) / bytesPerGiB
 	return
-}
-
-// diskUsage counts the way df does: blocks reserved for root are not used space, and the
-// percentage is of the space an ordinary user can fill (used + available).
-func diskUsage(blocks, free, available, blockSize uint64) (pct, totalGB, usedGB float64) {
-	if blocks == 0 || free > blocks {
-		return
-	}
-	used := blocks - free
-	if used+available > 0 {
-		pct = float64(used) / float64(used+available) * 100
-	}
-	return pct, float64(blocks*blockSize) / bytesPerGiB, float64(used*blockSize) / bytesPerGiB
 }
 
 func readCPUSample(path string) (cpuSample, error) {

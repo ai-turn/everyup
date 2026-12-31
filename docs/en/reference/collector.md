@@ -178,16 +178,27 @@ Only the three variables marked **required** must be set; everything else has a 
 - **`EVERYUP_HOST_METRICS_ROOT`** · default `/hostfs`\
   Mount point of the host filesystem. CPU and memory come from `/proc` under it, network from `/sys/class/net`.
   Traffic that passes a bond, bridge, or VLAN is counted once. If the network cannot be read, the value is left empty, not 0.
-- **`EVERYUP_HOST_DISK_PATH`** · default `/hostfs`\
-  Path used for disk usage stats
+- **`EVERYUP_HOST_DISK_PATH`**\
+  To measure a single disk, its path, such as `/hostfs/data`. When empty, [every disk of the server](#host-disks) is measured.
 - **`EVERYUP_HOST_CPU_PERCENT`** · default `0`\
   When host CPU% reaches this value, the Collector writes an entry to `audit.jsonl`. No alert is sent. `0` turns it off (does not affect collection).
 - **`EVERYUP_HOST_MEMORY_PERCENT`** · default `0`\
   Host memory% threshold for the same entry; `0` turns it off.
 - **`EVERYUP_HOST_DISK_PERCENT`** · default `0`\
-  Host disk% threshold for the same entry; `0` turns it off.
+  Threshold for the usage (%) of the fullest disk, for the same entry; `0` turns it off.
 
 For host resource alerts, use Web's [infrastructure alert rules](/en/guide/notifications#rules).
+
+#### Which disks are measured {#host-disks}
+
+Every disk mounted on the server is measured, such as `/` and `/data`. The **인프라** (Infrastructure) tab shows the fullest one, and
+the **디스크가 곧 가득 참** (Disk full soon) alert judges each disk on its own.
+
+- Network disks (NFS, CIFS), in-memory filesystems (tmpfs), read-only images (squashfs and the like), and the filesystems of
+  containers are left out. A disk mounted in several places is measured once.
+- A disk you attach later is picked up by itself. If it does not appear on a server without systemd, run
+  `docker restart everyup-agent`.
+- A disk mounted inside a folder that other users cannot enter is not measured, because the Docker Collector does not run as root.
 
 ### Program versions {#versions}
 
