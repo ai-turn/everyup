@@ -232,3 +232,30 @@ test.describe('fixtures', () => {
     await expect(page.getByRole('link', { name: 'Public API', exact: true })).toBeVisible();
   });
 });
+
+// 구역은 포커스를 잠시 맡기만 한다(DESIGN.md §8). 빈 곳을 누르고 아무 키나 누르면 :focus-visible이 켜져 구역 전체에 테두리가 생겼다.
+test('a clicked region draws no focus ring while the controls inside it still do', async ({ page }) => {
+  const focused = () => page.evaluate(() => {
+    const element = document.activeElement!;
+    return { visible: element.matches(':focus-visible'), ring: getComputedStyle(element).outlineStyle !== 'none' };
+  });
+  const clickThenShift = async (region: Locator) => {
+    // 글자나 조작이 없는 왼쪽 위 모서리를 누른다.
+    await region.click({ position: { x: 2, y: 2 } });
+    await expect(region).toBeFocused();
+    await page.keyboard.press('Shift');
+    expect(await focused()).toEqual({ visible: true, ring: false });
+  };
+  await page.goto('./servers/server_mock_edge_host_01/api');
+  await clickThenShift(page.locator('#server-panel-api'));
+
+  const errors = page.getByRole('table', { name: /오류 유형/ });
+  await errors.getByRole('button').first().click();
+  await page.getByRole('button', { name: /트레이스 상세 열기, POST 503$/ }).first().click();
+  const panel = page.getByRole('dialog', { name: '트레이스 상세' }).locator('[data-modal-panel]');
+  await expect(panel).toContainText('inventory.internal deadline exceeded after 1000ms');
+  await clickThenShift(panel);
+  await page.keyboard.press('Tab');
+  await expect(panel.getByRole('button', { name: '트레이스 ID 복사' })).toBeFocused();
+  expect(await focused()).toEqual({ visible: true, ring: true });
+});

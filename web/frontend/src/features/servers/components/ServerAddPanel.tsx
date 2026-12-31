@@ -177,18 +177,18 @@ function ServerAddFlow({ open, initialConnection, onClose, onCreated, onConnecte
           </fieldset>
         </form>
       ) : step === 'install' ? (
-        <div ref={bodyRef} tabIndex={-1} className="space-y-item outline-none">
+        <div ref={bodyRef} tabIndex={-1} className="space-y-item">
           <SetupProgress step="install" connected={install.connected} diagnosed={install.diagnosed} />
           <p className="type-body text-text">서버 <span className="font-medium">{server?.name}</span>에 Docker Collector를 설치합니다.</p>
           <DockerInstallBody install={install} />
         </div>
       ) : step === 'collector-failed' ? (
-        <div ref={bodyRef} tabIndex={-1} className="outline-none">
+        <div ref={bodyRef} tabIndex={-1}>
           <LoadErrorBanner inline title="Docker Collector 설치 명령을 발급하지 못했습니다"
             message={<><span className="font-medium">{server?.name}</span> 서버는 추가했습니다. {collectorError} 닫으면 서버 화면의 개요에서 설치할 수 있습니다.</>} />
         </div>
       ) : (
-        <div ref={bodyRef} tabIndex={-1} role="status" className="outline-none flex items-start gap-3 surface-sunken p-4">
+        <div ref={bodyRef} tabIndex={-1} role="status" className="flex items-start gap-3 surface-sunken p-4">
           <CircleCheck className="icon-lead text-ok-text" />
           <div className="min-w-0">
             <p className="type-label text-text">{server?.name} 서버를 추가했습니다</p>

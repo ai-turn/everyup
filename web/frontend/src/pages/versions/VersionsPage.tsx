@@ -135,7 +135,7 @@ export function VersionsPage() {
         <div className="space-y-heading" aria-busy={loading || undefined}>
           {error && <LoadErrorBanner title="버전 목록을 불러오지 못했습니다" message={error} onRetry={reload} retrying={loading} />}
           {/* 늘 있는 상태 영역이다: 검색 결과 수가 바뀌면 화면 낭독기가 읽는다. `더 보기`를 누르면 포커스가 여기로 온다. */}
-          <p ref={countRef} tabIndex={-1} role="status" className="type-body text-text-muted outline-none empty:hidden">{countText}</p>
+          <p ref={countRef} tabIndex={-1} role="status" className="type-body text-text-muted empty:hidden">{countText}</p>
           {!data && !error && <Skeleton className="h-4.5 w-96 max-w-full" />}
           {!data ? !error && <ResourceTableSkeleton label="버전 목록" />
             : data.rows.length > 0 ? <ResourceTable ariaLabel="버전 목록" rows={data.rows} columns={columns} rowKey={(row) => row.id ?? `${row.name}\n${row.version}`} />

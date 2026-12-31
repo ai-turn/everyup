@@ -481,7 +481,7 @@ export function AddServiceModal({
         />
       ) : (
         <>
-          <div ref={installBodyRef} tabIndex={-1} className="modal-body p-6 space-y-item outline-none">
+          <div ref={installBodyRef} tabIndex={-1} className="modal-body p-6 space-y-item">
             <DockerInstallBody install={install} purpose={purpose} onInstrument={instrument} />
           </div>
 
