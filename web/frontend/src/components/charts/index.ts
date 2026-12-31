@@ -1,7 +1,7 @@
 export {
   useChartTheme, formatAxisValue, formatMetricValue, metricValueFormatter, metricDisplayUnit, CHART_HEIGHT, CHART_STRIP_HEIGHT, CHART_MARGIN,
-  CHART_INITIAL_DIMENSION, SERIES, getSeriesPalette, getSeriesDash,
-  tierLine, tierLabel, tierStyle, compareTier, SELECTED_AREA,
+  CHART_INITIAL_DIMENSION, DEPLOY_COLOR,
+  tierLine, tierLabel, tierStyle, seriesStyle, compareTier, SELECTED_AREA,
   gridProps, xAxisProps, yAxisProps, tooltipCursor, lineProps, areaProps,
   niceTicks, niceYAxis, lineDots, lineDot, timeTicks, timeXAxisProps, formatTimeTick, formatTimeLabel, medianStep, splitGaps, windowGaps, fillBuckets,
 } from './chartTheme';

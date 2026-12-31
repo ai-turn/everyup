@@ -6,6 +6,7 @@ import { Fragment, useId, useState, type ReactNode } from 'react';
 // react-doctor-disable-next-line prefer-dynamic-import
 import {
   ResponsiveContainer,
+  Area,
   ComposedChart,
   Line,
   XAxis,
@@ -17,7 +18,7 @@ import {
 } from 'recharts';
 import { EmptyState, LoadErrorBanner, Section, StatusLight, type GlobalTimeRange } from '../../../components/common';
 import {
-  CHART_HEIGHT, CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartCard, ChartKeyboardReadout, formatMetricValue, formatTimeLabel, formatTimeTick, ChartAnnotations, ChartEmpty, ChartSkeleton, ChartSpanRow, ChartStats, ChartSummary, ChartTooltip, formatAxisValue,
+  CHART_HEIGHT, CHART_MARGIN, CHART_INITIAL_DIMENSION, areaGradient, areaProps, ChartCard, ChartKeyboardReadout, formatMetricValue, formatTimeLabel, formatTimeTick, ChartAnnotations, ChartEmpty, ChartSkeleton, ChartSpanRow, ChartStats, ChartSummary, ChartTooltip, formatAxisValue,
   gapNote, gridProps, lineProps, niceYAxis, plotInset, rangeAreas, ruleLabels, splitGaps, thresholdLines, timeXAxisProps, cardTooltipProps, CardTooltip, useChartKeyboard, useChartTheme, yAxisProps,
   type ChartTheme, type TooltipPayloadItem,
 } from '../../../components/charts';
@@ -282,6 +283,8 @@ function TrendCard({
                     payload={(payload as TooltipPayloadItem[] | undefined)?.map((item) => ({ ...item, dash: chart.series.find((s) => s.key === item.dataKey)?.dash }))} /></CardTooltip>
                 )}
               />
+              {areaGradient(gradientId)}
+              <Area {...areaProps(gradientId)} dataKey={chart.series[0].key} />
               {chart.series.map((s) => (
                 <Line key={`${s.key}-line`} {...lineProps(s.color, theme)} stroke={stroke?.color ?? s.color} strokeDasharray={s.dash} dataKey={s.key} name={s.label} />
               ))}

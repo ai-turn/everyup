@@ -6,8 +6,6 @@ export interface ChartTheme {
   tickColor: string;
   /** Card surface — hairline strokes between stacked bars and active-dot rings. */
   surfaceColor: string;
-  /** First series color (chart-1). */
-  primaryColor: string;
   /** crit — error bars and failed-check ranges. Alert-rule lines take their rule's severity (chartMarks `ruleColor`). */
   errorColor: string;
   /** attn — warn bars. */
@@ -42,51 +40,32 @@ export const CHART_INITIAL_DIMENSION = { width: 1, height: 1 } as const;
 /* ── EveryUp 차트 스펙 (Grafana풍) ────────────────────────────────
  * 모든 recharts 차트는 아래 팩토리/상수를 사용한다. 개별 차트에서
  * 선 굵기·그리드·축 스타일을 다시 정의하지 말 것.
- * 규칙: 첫 시리즈=프라이머리, monotoneX+둥근 캡, 얇은 1.5px 라인,
- *       단일 시리즈만 아래로 옅어지는 채움, 얕은 실선 그리드, medium 12px 눈금,
+ * 규칙: 첫 선=강조색과 아래로 옅어지는 채움, 나머지는 회색 단계(아래 "선 단계"),
+ *       monotoneX+둥근 캡, 얇은 1.5px 라인, 얕은 실선 그리드, medium 12px 눈금,
  *       숫자 시간축(정시 눈금·24시간제), 수집 공백은 선을 끊는다, 애니메이션 없음.
  *       통계: 단일 시리즈는 카드 제목 옆 ChartSummary, 다중 시리즈는 ChartStatsLegend. */
 
-/* 시리즈 색 — 테마 토큰(tokens.css의 chart-1~5)을 var()로 가리킨다. SVG 속성과 인라인 스타일 모두 var()를
- * 그대로 풀기 때문에 테마가 바뀌어도 차트를 다시 그릴 필요가 없다. 정적 컨텍스트(데이터 변환)도 이 값을 쓴다.
- * chart-4는 회색이라 다중 시리즈 순환에서는 뒤로 뺐다. 4슬롯째부터는 선 스타일을 함께 쓴다(아래). */
-export const SERIES = {
-  primary: 'var(--chart-1)',
-  second: 'var(--chart-2)',
-  third: 'var(--chart-3)',
-  fourth: 'var(--chart-5)',
-  neutral: 'var(--chart-4)',
-  /** 배포선 — 강조색은 주인공 선 몫이라 중립색이다(§1.6). */
-  deploy: 'var(--text-muted)',
-} as const;
-
-/** 다중 시리즈 순환 팔레트(메트릭 상세 보기) — chart-1 → chart-5 → chart-4. chart-2·chart-3은 여러 테마에서 ok·attn과 같은 값이라 뺀다. crit은 넣지 않는다: 여섯째 시리즈가 장애 빨강으로 읽혔다. */
-export function getSeriesPalette(theme: ChartTheme): string[] {
-  return [theme.primaryColor, SERIES.fourth, SERIES.neutral];
-}
-
-/* 선 모양 — 둘째 시리즈부터 파선이다. 정지 화면에서 색을 구별하지 못해도 어느 선이 어느 시리즈인지 읽힌다
- * (2026-12-17 메트릭 점검 HIGH: 앞 세 선이 모두 실선이라 범례 점 색으로만 이어졌다). 선 끝 이름표·툴팁의 견본도 같은 값을 쓴다. */
-const DASH_PATTERNS = [undefined, '6 3', '2 2', '8 3 2 3', '12 4', '4 2 1 2'] as const;
-
-export function getSeriesDash(index: number): string | undefined {
-  return DASH_PATTERNS[index % DASH_PATTERNS.length];
-}
+/** 배포선. 강조색은 첫 선 몫이라 중립색이다(§1.6). */
+export const DEPLOY_COLOR = 'var(--text-muted)';
 
 /* ── 선 단계 (DESIGN.md §1.6) ─────────────────────────────────────
- * 화면마다 주인공 선은 하나(accent 2px)이고 나머지는 중립색 단계다. 화면 코드는 색·굵기를 정하지 않고 단계만 고른다:
- *   <Line {...tierLine('hero', theme)} dataKey="p95" />          주인공
+ * 그래프마다 첫 선은 강조색이고 아래를 옅게 채운다. 나머지는 중립색 단계다. 화면 코드는 색·굵기를 정하지 않고 단계만 고른다:
+ *   <Line {...tierLine('lead', theme)} dataKey="cpu" />          첫 선
+ *   <Line {...tierLine('hero', theme)} dataKey="p95" />          화면의 주인공 차트에서만: 2px와 번짐(HeroGlow)
  *   <Line {...tierLine(compareTier(i), theme)} dataKey={key} />  i번째 비교 선(0부터): 1단 → 2단 → 3단 → 나머지 묶음
- *   ends={[{ id, text, points, ...tierLabel('hero') }]}           선 끝 이름표(주인공만 text 글자, 견본은 같은 선 모양)
- * 같은 단에 다른 모양이 필요하면 dash를 넘긴다(p99 `2 2`, 업타임 p95 `6 3`, 인프라 송신 `6 3`).
- * 격자 화면(인프라 2×2, 메트릭 보드)에는 주인공이 없다: 1단부터 쓴다. */
-export type LineTier = 'hero' | 1 | 2 | 3 | 'rest';
+ *   ends={[{ id, text, points, ...tierLabel('lead') }]}           선 끝 이름표(첫 선만 text 글자, 견본은 같은 선 모양)
+ * 채움은 `areaGradient(id)`와 `<Area {...areaProps(id)} />`다. 기준을 넘어 선이 상태색으로 바뀌어도 채움은 강조색 그대로다.
+ * 색은 토큰(var())이라 SVG 속성과 인라인 스타일이 그대로 푼다. 테마가 바뀌어도 차트를 다시 그리지 않는다. */
+export type LineTier = 'hero' | 'lead' | 1 | 2 | 3 | 'past' | 'rest';
 
 const TIERS: Record<LineTier, { color: string; width: number; dash?: string }> = {
   hero: { color: 'var(--accent)', width: 2 },
-  1: { color: 'var(--text-muted)', width: 1.5 },
-  2: { color: 'var(--text-faint)', width: 1.5 },
-  3: { color: 'var(--text-faint)', width: 1.5, dash: '4 3' },
+  lead: { color: 'var(--accent)', width: 1.5 },
+  1: { color: 'var(--text-faint)', width: 1.5, dash: '6 3' },
+  2: { color: 'var(--text-muted)', width: 1.5 },
+  3: { color: 'var(--text-faint)', width: 1.5 },
+  // 지난주 같은 시간. 1단의 파선과 갈리게 촘촘하고, 혼자인 값은 고리로 찍는다(lineDot hollow).
+  past: { color: 'var(--text-faint)', width: 1.5, dash: '2 3' },
   rest: { color: 'color-mix(in oklab, var(--text-faint) 50%, transparent)', width: 1 },
 };
 
@@ -96,16 +75,21 @@ export const tierStyle = (tier: LineTier, dash?: string) => ({ ...TIERS[tier], d
 /** index번째(0부터) 비교 선의 단계 — 셋째까지 1~3단, 넷째부터는 나머지 묶음(이름표 `그 밖 N개` 하나). */
 export const compareTier = (index: number): LineTier => (index < 3 ? ((index + 1) as 1 | 2 | 3) : 'rest');
 
+/** 모든 시리즈에 이름을 다는 차트(메트릭 상세)의 rank번째(0부터) 선. 단계가 다 떨어진 다섯째부터는 선 모양으로 가른다. */
+const EXTRA_DASHES = ['2 2', '8 3 2 3'];
+export const seriesStyle = (rank: number) => rank === 0 ? tierStyle('lead')
+  : rank <= 3 ? tierStyle(compareTier(rank - 1)) : tierStyle(2, EXTRA_DASHES[(rank - 4) % EXTRA_DASHES.length]);
+
 /** 단계별 `<Line>` 속성. `lineProps`에 단계의 색·굵기·파선을 얹는다. */
 export function tierLine(tier: LineTier, theme: ChartTheme, dash?: string) {
   const { color, width, dash: d } = tierStyle(tier, dash);
   return { ...lineProps(color, theme), strokeWidth: width, strokeDasharray: d };
 }
 
-/** 선 끝 이름표(`EndLabel`)의 글자색과 견본. 주인공만 `text`, 나머지는 `text-muted`(둘 다 500). */
+/** 선 끝 이름표(`EndLabel`)의 글자색과 견본. 첫 선만 `text`, 나머지는 `text-muted`(둘 다 500). */
 export function tierLabel(tier: LineTier, dash?: string) {
   const { color, dash: d } = tierStyle(tier, dash);
-  return { tone: tier === 'hero' ? 'strong' : 'muted', swatch: { color, dash: d } } as const;
+  return { tone: tier === 'hero' || tier === 'lead' ? 'strong' : 'muted', swatch: { color, dash: d } } as const;
 }
 
 /** 고른 구간(`ReferenceArea`) — `text` 8% 채움 + 1px `control-border`. 강조색이 아니다(§1.6). */
@@ -172,8 +156,8 @@ export function lineProps(color: string, theme: ChartTheme) {
 }
 
 /**
- * 라인 아래 채움 — 선은 별도 Line으로 그린다. 위 20%에서 바닥 0%로 옅어진다(`areaGradient`와 짝):
- * 평면 채움은 값이 높을수록 차트 전체를 덮는 파란 판이 됐다. 시리즈가 2개 이상이면 쓰지 않는다.
+ * 라인 아래 채움 — 선은 별도 Line으로 그린다. 위에서 바닥으로 옅어진다(`areaGradient`와 짝):
+ * 평면 채움은 값이 높을수록 차트 전체를 덮는 파란 판이 됐다. 차트마다 첫 선에만 쓴다: 겹치면 탁해진다.
  */
 export function areaProps(gradientId: string) {
   return {
@@ -182,6 +166,8 @@ export function areaProps(gradientId: string) {
     fill: `url(#${gradientId})`,
     // 채움은 장식이다 — 툴팁 행은 같은 dataKey의 Line이 이름과 함께 낸다.
     tooltipType: 'none',
+    activeDot: false,
+    connectNulls: false,
     isAnimationActive: false,
   } as const;
 }
@@ -191,7 +177,6 @@ const CHART_THEME: ChartTheme = {
   tickColor: 'var(--text-muted)',
   // 차트가 놓이는 카드 면. 누적 막대 사이 틈과 활성 점 테두리가 카드와 같은 색이어야 틈으로 보인다.
   surfaceColor: 'var(--chart-surface, var(--card))',
-  primaryColor: SERIES.primary,
   errorColor: 'var(--crit)',
   warnColor: 'var(--attn)',
 };

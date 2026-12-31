@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from 'vitest';
-import { compareTier, tickFits, getChartTheme, tierLabel, tierLine, formatAxisValue, getSeriesDash, lineDots, metricDisplayUnit, metricValueFormatter, niceTicks, niceYAxis, windowGaps } from './chartTheme';
+import { compareTier, seriesStyle, tierStyle, tickFits, getChartTheme, tierLabel, tierLine, formatAxisValue, lineDots, metricDisplayUnit, metricValueFormatter, niceTicks, niceYAxis, windowGaps } from './chartTheme';
 
 test('metric values are scaled to a readable unit before ticks are picked', () => {
   expect(metricDisplayUnit('s', 0.08)).toEqual({ unit: 'ms', factor: 1000 });
@@ -42,11 +42,9 @@ test('one chart writes every number with the same digits: counts stay whole, mix
   expect([0, 50, 100].map(tick => formatAxisValue(tick, '%', [0, 50, 100]))).toEqual(['0', '50', '100']);
 });
 
-test('series differ by line pattern from the second one, so lines and legend match without color', () => {
-  expect(getSeriesDash(0)).toBeUndefined();
-  const dashes = [1, 2, 3, 4, 5].map(getSeriesDash);
-  expect(new Set(dashes).size).toBe(5);
-  expect(dashes.every(Boolean)).toBe(true);
+test('the first series is the accent line and every series of a chart looks different', () => {
+  expect(seriesStyle(0)).toEqual(tierStyle('lead'));
+  expect(new Set([0, 1, 2, 3, 4, 5].map((rank) => `${seriesStyle(rank).color} ${seriesStyle(rank).dash}`)).size).toBe(6);
 });
 
 test('collection gaps keep the queried window: before the first sample, between samples, after the last', () => {
@@ -95,9 +93,9 @@ describe('선 단계', () => {
   it('주인공은 강조색 2px, 비교 선은 중립 1~3단을 거쳐 나머지 묶음이 된다', () => {
     expect(tierLine('hero', getChartTheme())).toMatchObject({ stroke: 'var(--accent)', strokeWidth: 2, strokeDasharray: undefined });
     expect([0, 1, 2, 3, 7].map(compareTier)).toEqual([1, 2, 3, 'rest', 'rest']);
-    expect(tierLine(3, getChartTheme())).toMatchObject({ stroke: 'var(--text-faint)', strokeWidth: 1.5, strokeDasharray: '4 3' });
+    expect(tierLine(3, getChartTheme())).toMatchObject({ stroke: 'var(--text-faint)', strokeWidth: 1.5, strokeDasharray: undefined });
     expect(tierLine(3, getChartTheme(), '2 2').strokeDasharray).toBe('2 2');
     expect(tierLabel('hero').tone).toBe('strong');
-    expect(tierLabel(1)).toEqual({ tone: 'muted', swatch: { color: 'var(--text-muted)', dash: undefined } });
+    expect(tierLabel(1)).toEqual({ tone: 'muted', swatch: { color: 'var(--text-faint)', dash: '6 3' } });
   });
 });

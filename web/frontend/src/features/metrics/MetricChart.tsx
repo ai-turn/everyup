@@ -6,8 +6,8 @@ import { ResponsiveContainer, ComposedChart, Area, Line, XAxis, YAxis, Cartesian
 import { Button, FOLD_SUMMARY, FoldChevron, IconButton, StatusLight } from '../../components/common';
 import {
   CHART_HEIGHT, CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartCard, ChartKeyboardReadout, ChartEmpty, ChartSkeleton, ChartStats, ChartStatsLegend, ChartSummary,
-  areaGradient, areaProps, formatAxisValue, formatTimeLabel, formatTimeTick, getSeriesPalette, medianStep, metricValueFormatter,
-  HeroGlow, compareTier, tierStyle, getSeriesDash, gridProps, lineProps, niceYAxis, gapNote, ruleLabels, thresholdLines, timeXAxisProps, useChartKeyboard, useChartTheme, yAxisProps,
+  areaGradient, areaProps, formatAxisValue, formatTimeLabel, formatTimeTick, medianStep, metricValueFormatter,
+  HeroGlow, seriesStyle, tierStyle, gridProps, lineProps, niceYAxis, gapNote, ruleLabels, thresholdLines, timeXAxisProps, useChartKeyboard, useChartTheme, yAxisProps,
   ChartAnnotations, rangeAreas, ruleColor, windowGaps, SharedTimeCursor, TimeReadout, nearestRow, plotInset, pointerTime, useTimeCursor,
   type ChartEvent, type ChartTheme,
 } from '../../components/charts';
@@ -81,7 +81,6 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
   }, [points, meta.unit, preferredMode, autoMode]);
 
   const theme = useChartTheme();
-  const seriesColors = getSeriesPalette(theme);
   const { unit, factor } = display;
   const from = Date.parse(displayedWindow.from);
   const to = Date.parse(displayedWindow.to);
@@ -146,18 +145,16 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
   const streams = new Set(points.map(pointIdentity)).size;
   const flags = metricFlags(meta);
   // 격자의 다중 시리즈는 선 끝 이름표다(칩 범례는 플롯 높이의 35%를 차지했다). 넷 이상이면 가장 나쁜(규칙이 없으면 가장 큰) 셋만
-  // 중립 1~3단(§1.6)과 이름표로 그리고, 나머지는 회색 가는 선 묶음에 `그 밖 N개` 하나다. 시리즈별 값은 상세 보기의 표가 맡는다.
+  // 첫 선과 1~2단(§1.6)과 이름표로 그리고, 나머지는 회색 가는 선 묶음에 `그 밖 N개` 하나다. 시리즈별 값은 상세 보기의 표가 맡는다.
   const ranked = [...latest].sort((a, b) => (worstOf([a, b], rules) === a ? -1 : 1));
-  // 상세 보기는 시리즈가 하나면 주인공 선이고, 둘 이상이면 팔레트다(가장 나쁜 시리즈가 첫 색).
+  // 상세 보기는 시리즈가 하나면 주인공 선이고, 둘 이상이면 가장 나쁜 시리즈가 첫 선이다.
   const named = expanded ? [...ranked.map(entry => entry.item), ...series.filter(item => !ranked.some(entry => entry.item === item))]
     : series.length <= 3 ? series : ranked.slice(0, 3).map(entry => entry.item);
   const plotSeries = series.map(item => {
     const rank = named.indexOf(item);
     const style = rank < 0 ? tierStyle('rest')
-      : !expanded ? tierStyle(compareTier(rank))
-      : single ? tierStyle('hero')
-      : { color: seriesColors[rank % seriesColors.length], dash: getSeriesDash(rank), width: 1.5 };
-    return { key: item.key, label: single ? title : item.label, muted: rank < 0, ...style };
+      : expanded && single ? tierStyle('hero') : seriesStyle(rank);
+    return { key: item.key, label: single ? title : item.label, muted: rank < 0, lead: rank === 0, ...style };
   });
   const rest = totalSeries - named.length;
   const restKey = plotSeries.find(item => item.muted)?.key;
@@ -330,8 +327,8 @@ function NearScreen({ always, children }: { always: boolean; children: ReactNode
  * 포인터와 방향키가 고른 시각을 보드 전체에 나누고, 각 차트의 TimeReadout이 그 시각의 선과 값을 그린다.
  */
 function MetricPlot({ title, rows, series, hero, mode, unit, theme, window: [from, to], maxValue, formatValue, thresholds, breach, ends }: {
-  title: string; rows: Row[]; series: { key: string; label: string; color: string; width: number; dash?: string; muted: boolean }[];
-  /** 상세 보기의 시리즈 하나: 주인공 선(채움·번짐). 격자에는 주인공이 없다. */
+  title: string; rows: Row[]; series: { key: string; label: string; color: string; width: number; dash?: string; muted: boolean; lead: boolean }[];
+  /** 상세 보기의 시리즈 하나: 주인공 선(번짐). 격자에는 주인공이 없다. */
   hero: boolean; mode: 'raw' | 'rate';
   unit: string; theme: ChartTheme; window: [number, number]; maxValue: number; formatValue: (value: number) => string;
   thresholds: AlertRule[]; breach?: { value: number; color: string; event: ChartEvent };
@@ -361,6 +358,7 @@ function MetricPlot({ title, rows, series, hero, mode, unit, theme, window: [fro
   // 공백 가운데에 빈 행을 넣는다. 초당 증가량은 계산하지 못한 점(NaN)에서도 끊는다.
   const lineRows = series.map(item => breakAtGaps(mode === 'rate' ? rows : rows.filter(row => Number.isFinite(row[item.key])), gaps));
   // 이름표 자리 계산은 선과 같은 배열을 받아야 자기 선과 다른 선을 가른다(placeLabels).
+  const lead = series.findIndex(item => item.lead);
   const curves = series.map((item, index) => lineRows[index].map(row => [row.t, row[item.key]] as [number, number]));
 
   return (
@@ -381,13 +379,13 @@ function MetricPlot({ title, rows, series, hero, mode, unit, theme, window: [fro
     >
       <ResponsiveContainer width="100%" height={CHART_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
         <ComposedChart data={rows} margin={MARGIN} accessibilityLayer={false}>
-          {hero && areaGradient(gradientId, series[0].color)}
+          {areaGradient(gradientId)}
           <CartesianGrid {...gridProps(theme)} />
           <XAxis {...timeXAxisProps(theme, [from, to])} />
           <YAxis {...yAxisProps(theme)} {...yAxis} tickFormatter={value => formatAxisValue(value, unit, yAxis.ticks)} />
           {rangeAreas(gaps, theme.tickColor, 0.06)}
           {thresholdLines(thresholds)}
-          {hero && <Area {...areaProps(gradientId)} data={lineRows[0]} dataKey={series[0].key} />}
+          {lead >= 0 && <Area {...areaProps(gradientId)} data={lineRows[lead]} dataKey={series[lead].key} />}
           {hero && <HeroGlow id={`${gradientId}-glow`} data={lineRows[0]} dataKey={series[0].key} />}
           {/* 이름 없는 회색 묶음(`그 밖 N개`)을 먼저 그려 이름 있는 선이 위에 온다. */}
           {[true, false].flatMap(muted => series.map((item, index) => item.muted === muted && (

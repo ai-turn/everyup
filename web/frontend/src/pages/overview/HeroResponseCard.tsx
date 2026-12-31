@@ -5,7 +5,7 @@ import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveCont
 import type { ServiceHistoryPoint, UptimeMonitor } from '../../services/api';
 import {
   CHART_HEIGHT, CHART_INITIAL_DIMENSION, CHART_MARGIN, ChartAnnotations, areaGradient, areaProps, ChartCard, ChartEmpty, ChartKeyboardReadout, ChartSkeleton, ChartTooltip, HeroGlow,
-  compareTier, formatAxisValue, formatTimeLabel, gridProps, niceYAxis, plotInset, tierLabel, tierLine, tierStyle, timeXAxisProps, tooltipCursor, useChartKeyboard, useChartTheme, yAxisProps,
+  compareTier, formatAxisValue, formatTimeLabel, gridProps, niceYAxis, plotInset, tierLabel, tierLine, timeXAxisProps, tooltipCursor, useChartKeyboard, useChartTheme, yAxisProps,
   type ChartTheme, type Point,
 } from '../../components/charts';
 import { incidentBands, incidentSpans, type ChartIncident } from '../../components/charts/incidentSpans';
@@ -155,7 +155,7 @@ function HeroPlot({ id, hero, compares, rows, curves, yAxis, spans, ends, domain
     </p>
     <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
       <ComposedChart data={rows} margin={margin} accessibilityLayer={false}>
-        {areaGradient(`${id}-fill`, tierStyle('hero').color)}
+        {areaGradient(`${id}-fill`)}
         <CartesianGrid {...gridProps(theme)} />
         <XAxis {...timeXAxisProps(theme, domain)} />
         <YAxis {...yAxisProps(theme)} {...yAxis} tickFormatter={(tick: number) => formatAxisValue(tick, 'ms', yAxis.ticks)} />
@@ -170,7 +170,7 @@ function HeroPlot({ id, hero, compares, rows, curves, yAxis, spans, ends, domain
         {[...compares.keys()].reverse().map((k) => (
           <Line key={compares[k].id} {...tierLine(compareTier(k), theme)} dataKey={`s${k + 1}`} name={compares[k].name} />
         ))}
-        {/* 주인공 선만 아래 채움(accent 20% → 0)과 번짐이 있다(§1.6). 장애 중에도 선은 상태색이 아니라 강조색이라 번짐을 그대로 둔다. */}
+        {/* 채움과 번짐은 주인공 선에만 있다(§1.6). 장애 중에도 선은 상태색이 아니라 강조색이라 번짐을 그대로 둔다. */}
         <Area {...areaProps(`${id}-fill`)} dataKey="s0" />
         <HeroGlow id={`${id}-glow`} dataKey="s0" />
         <Line {...tierLine('hero', theme)} dataKey="s0" name={hero.name} />

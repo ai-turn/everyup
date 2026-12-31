@@ -4,13 +4,13 @@ import { useCallback, useId, useMemo, useRef, useState, type KeyboardEvent, type
 // 여기서 한 번 더 쪼개면 페이지 청크 → recharts 청크로 내려받기가 직렬이 될 뿐이다.
 // react-doctor-disable-next-line prefer-dynamic-import
 import {
-  ResponsiveContainer, ComposedChart, Line, Bar,
+  ResponsiveContainer, Area, ComposedChart, Line, Bar,
   XAxis, YAxis, CartesianGrid, Tooltip, ReferenceArea, ReferenceLine,
 } from 'recharts';
 import {
-  CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartAnnotations, ChartCard, ChartSpanRow, ChartKeyboardReadout, ChartSkeleton, ChartStats, ChartTooltip, LEVEL_MARK, LevelBlock, SERIES,
+  CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartAnnotations, ChartCard, ChartSpanRow, ChartKeyboardReadout, ChartSkeleton, ChartStats, ChartTooltip, LEVEL_MARK, LevelBlock, DEPLOY_COLOR, areaGradient, areaProps,
   fillBuckets, formatAxisValue, formatTimeLabel, gridProps, levelBarShape, levelPatternId, levelPatterns, lineDot, lineProps, niceTicks, niceYAxis, timeXAxisProps,
-  cardTooltipProps, CardTooltip, useHoverOwner, useChartKeyboard, useChartTheme, yAxisProps, type ChartTheme, type LevelMark, type TooltipPayloadItem,
+  cardTooltipProps, CardTooltip, useHoverOwner, useChartKeyboard, useChartTheme, yAxisProps, type LevelMark, type TooltipPayloadItem,
   plotInset, type Point, type SpanLabel, HeroGlow, tierLabel, tierLine, tierStyle, SELECTED_AREA,
 } from '../../components/charts';
 import { api, type AgentEvent, type ApiRequestStatBucket } from '../../services/api';
@@ -277,7 +277,7 @@ function ServiceRequestTrends({
         <CardTooltip coordinate={coordinate}><ChartTooltip
           active={active}
           label={label}
-          payload={bucketRows(point(payload), theme)}
+          payload={bucketRows(point(payload))}
           unit=""
           theme={theme}
           valueFormatter={(v) => (Math.round(v * 10) / 10).toLocaleString('en-US')}
@@ -298,7 +298,7 @@ function ServiceRequestTrends({
     )}
     {kbdPoint && <ReferenceLine x={kbdPoint.t} stroke={theme.tickColor} strokeDasharray="3 3" />}
     {deploys.map((d) => (
-      <ReferenceLine key={d.id} x={Date.parse(d.time) - bucketMs / 2} stroke={SERIES.deploy} strokeWidth={1.5} ifOverflow="hidden" />
+      <ReferenceLine key={d.id} x={Date.parse(d.time) - bucketMs / 2} stroke={DEPLOY_COLOR} strokeWidth={1.5} ifOverflow="hidden" />
     ))}
   </>;
 
@@ -332,11 +332,11 @@ function ServiceRequestTrends({
                   <Bar key={cls.key} dataKey={cls.key} stackId="requests" name={cls.label} fill={STATUS_MARK[cls.key].color}
                     shape={levelBarShape(STATUS_MARK[cls.key], levelPatternId(patterns, cls.key))} isAnimationActive={false} />
                 ))}
-                {prevCounts.length > 0 && <Line {...lineProps(theme.tickColor, theme)} dataKey="prevCount" name="요청 · 지난주" strokeDasharray="4 3" dot={lineDot(theme.tickColor, data.map((d) => d.prevCount), { hollow: true })} />}
+                {prevCounts.length > 0 && <Line {...tierLine('past', theme)} dataKey="prevCount" name="요청 · 지난주" dot={lineDot(tierStyle('past').color, data.map((d) => d.prevCount), { hollow: true })} />}
               </ComposedChart>
             </ResponsiveContainer>
             <ChartAnnotations inset={BAR_INSET} x={timeWindow} y={countAxis.domain} curves={prevCounts.length > 0 ? [prevCount] : []}
-              areas={[data.map((d) => [d.t, d.count])]} ends={prevCounts.length > 0 ? [{ id: 'prev', text: '지난주', points: prevCount }] : []} />
+              areas={[data.map((d) => [d.t, d.count])]} ends={prevCounts.length > 0 ? [{ id: 'prev', text: '지난주', points: prevCount, ...tierLabel('past') }] : []} />
             </div>
             <div className="relative mt-heading" {...hover.bind('errors')}>
               <p className={PANE_TITLE_CLASS} style={{ marginLeft: Y_WIDTH + LINE_MARGIN.left }}>오류율(%)</p>
@@ -369,8 +369,10 @@ function ServiceRequestTrends({
                   {marks}
                   {/* 앞뒤 구간에 요청이 없는 값은 선이 생기지 않는다 — 점을 찍는다(요청 1건의 p95 5,001ms가 보이지 않았다).
                       지난주는 고리이고 먼저 그린다: 같은 자리의 지금 값 점을 덮어 지난주 점만 보였다. */}
-                  {prevP95s.length > 0 && <Line {...tierLine(3, theme)} dataKey="prevP95" name="p95 · 지난주" dot={lineDot(tierStyle(3).color, data.map((d) => d.prevP95), { hollow: true })} />}
+                  {prevP95s.length > 0 && <Line {...tierLine('past', theme)} dataKey="prevP95" name="p95 · 지난주" dot={lineDot(tierStyle('past').color, data.map((d) => d.prevP95), { hollow: true })} />}
                   <Line {...tierLine(1, theme)} dataKey="p50" name="p50" dot={lineDot(tierStyle(1).color, data.map((d) => d.p50))} />
+                  {areaGradient(`${patterns}-fill`)}
+                  <Area {...areaProps(`${patterns}-fill`)} dataKey="p95" />
                   <HeroGlow id={`${patterns}-glow`} dataKey="p95" />
                   <Line {...tierLine('hero', theme)} dataKey="p95" name="p95" dot={lineDot(tierStyle('hero').color, data.map((d) => d.p95))} />
                 </ComposedChart>
@@ -379,7 +381,7 @@ function ServiceRequestTrends({
                 curves={[p50, p95, prevP95]} ends={[
                   { id: 'p95', text: 'p95', points: p95, ...tierLabel('hero') },
                   { id: 'p50', text: 'p50', points: p50, ...tierLabel(1) },
-                  ...(prevP95s.length > 0 ? [{ id: 'prev', text: '지난주', points: prevP95, ...tierLabel(3) }] : []),
+                  ...(prevP95s.length > 0 ? [{ id: 'prev', text: '지난주', points: prevP95, ...tierLabel('past') }] : []),
                 ]} />
               </div>
               </div>
@@ -435,20 +437,20 @@ function errorRatePct(b: ApiRequestStatBucket): number {
 /** Every measure of the hovered bucket, whichever panel the pointer is on, plus last week's values. */
 /**
  * 값 상자의 항목 — 견본은 그림의 표지다(DESIGN.md §7 차트 값 상자). 막대 단: 합계 `요청`·`오류`(그림에 그 표지가 없어 견본 없음),
- * 상태 분류는 막대 표지(쌓인 순서대로 5xx가 위), `요청 · 지난주`는 파선. 헤어라인 뒤 지연 단: `p95` 실선, `p95 · 지난주` 파선.
+ * 상태 분류는 막대 표지(쌓인 순서대로 5xx가 위), `요청 · 지난주`는 파선. 헤어라인 뒤 지연 단: `p95` 실선, `p50`과 `p95 · 지난주` 파선.
  */
-function bucketRows(row: ChartPoint | undefined, theme: ChartTheme): TooltipPayloadItem[] {
+function bucketRows(row: ChartPoint | undefined): TooltipPayloadItem[] {
   if (!row) return [];
   const rows: TooltipPayloadItem[] = [
     { name: '요청', value: row.count, unit: '건', indicator: 'none' },
     { name: '오류', value: row.errors, unit: row.errorRate === null ? '건' : `건 · ${errorRateText(row.errors, row.count)}`, indicator: 'none' },
     ...CLASSES.filter((cls) => row[cls.key] > 0).reverse().map((cls) => ({ name: cls.label, value: row[cls.key], unit: '건', mark: STATUS_MARK[cls.key] })),
   ];
-  if (row.prevCount !== null) rows.push({ name: '요청 · 지난주', value: row.prevCount, unit: '건', color: theme.tickColor, indicator: 'dashed', dash: '4 3' });
+  if (row.prevCount !== null) rows.push({ name: '요청 · 지난주', value: row.prevCount, unit: '건', color: tierStyle('past').color, indicator: 'dashed', dash: tierStyle('past').dash });
   const latency: TooltipPayloadItem[] = [];
-  if (row.p50 !== null) latency.push({ name: 'p50', value: row.p50, unit: 'ms', color: tierStyle(1).color, indicator: 'line' });
+  if (row.p50 !== null) latency.push({ name: 'p50', value: row.p50, unit: 'ms', color: tierStyle(1).color, indicator: 'dashed', dash: tierStyle(1).dash });
   if (row.p95 !== null) latency.push({ name: 'p95', value: row.p95, unit: 'ms', color: tierStyle('hero').color, indicator: 'line' });
-  if (row.prevP95 !== null) latency.push({ name: 'p95 · 지난주', value: row.prevP95, unit: 'ms', color: tierStyle(3).color, indicator: 'dashed', dash: tierStyle(3).dash });
+  if (row.prevP95 !== null) latency.push({ name: 'p95 · 지난주', value: row.prevP95, unit: 'ms', color: tierStyle('past').color, indicator: 'dashed', dash: tierStyle('past').dash });
   if (latency.length) latency[0].divider = true;
   return [...rows, ...latency].map((item) => ({ ...item, dataKey: item.name }));
 }

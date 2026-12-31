@@ -21,11 +21,12 @@ export function memoryFigure(bytes: number): Figure {
   return { value: (bytes / MB).toFixed(bytes < 10 * MB ? 1 : 0), unit: 'MB' };
 }
 
-/** `한도 1 GB`. 사람이 정한 값이라 `.0`을 붙이지 않는다. */
-export function memoryLimitText(limit: number) {
+/** `1 GB`. 사람이 정한 값이라 `.0`을 붙이지 않는다. */
+export function limitSize(limit: number) {
   const { value, unit } = memoryFigure(limit);
-  return `한도 ${withUnit(value.replace(/\.0$/, ''), unit)}`;
+  return withUnit(value.replace(/\.0$/, ''), unit);
 }
+export const memoryLimitText = (limit: number) => `한도 ${limitSize(limit)}`;
 
 /** 한도의 90%부터 값과 선이 `attn`이다. 컨테이너의 상태는 바꾸지 않는다. */
 export const nearLimit = (bytes?: number | null, limit?: number) => Boolean(bytes && limit && bytes >= limit * 0.9);
@@ -61,7 +62,7 @@ export function usageCharts(usage: ContainerServiceUsage, { cpuLimit, memoryLimi
   put(usage.memory, 'containerMemory', 1 / memoryScale);
   const data = [...rows.values()].sort((a, b) => a.t - b.t);
   const window: [number, number] = [now - rangeMs(range), now];
-  const color = tierStyle(1).color;
+  const color = tierStyle('lead').color;
   const text = (value?: string) => value ? [{ text: value }] : undefined;
   const memory = latest(usage.memory, now);
   return [
