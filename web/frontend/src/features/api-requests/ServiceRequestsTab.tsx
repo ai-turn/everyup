@@ -58,7 +58,7 @@ function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter,
   if (shownSearch !== search) { setShownSearch(search); setDraft(search); }
   const searchRef = useRef<HTMLInputElement>(null);
   const resultsRef = useRef<HTMLHeadingElement>(null);
-  // 거른 목록을 여는 링크(규칙 위반 화면의 `모두 보기`, 트레이스 패널의 `API 요청 N건 보기`)는 목록에서 시작한다. 같은 링크를 다시 눌러도 내려가도록 key를 본다.
+  // 거른 목록을 여는 링크(규칙 위반 화면의 `모두 보기`, 트레이스 패널의 `API 요청 목록에서 보기`)는 목록에서 시작한다. 같은 링크를 다시 눌러도 내려가도록 key를 본다.
   // 뒤로 가기는 MainLayout이 보던 위치를 되살린다. 위의 차트와 표가 늦게 와도 브라우저의 스크롤 앵커가 제목을 그 자리에 둔다.
   const location = useLocation();
   const navigationType = useNavigationType();

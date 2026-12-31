@@ -26,6 +26,8 @@ interface CopyButtonProps {
   onCopy: () => Promise<boolean> | boolean | void;
   /** 버튼의 이름이자 툴팁(`설치 명령 복사`). 비활성이어도 바뀌지 않는다. */
   title: string;
+  /** 툴팁에 이름 대신 보일 것(복사할 값). 이름이 버튼에 글자로 보일 때만 쓴다. */
+  hint?: string;
   /** 비활성일 때 툴팁에 보일 이유(`연결 주소를 먼저 입력하세요`). */
   disabledReason?: string;
   className: string;
@@ -39,6 +41,7 @@ interface CopyButtonProps {
 export function CopyButton({
   onCopy,
   title,
+  hint,
   disabledReason,
   className,
   children,
@@ -68,7 +71,7 @@ export function CopyButton({
   // 성공은 아이콘이 바뀌어 보이고, 화면 낭독기에는 늘 그려 둔 상태 줄이 말한다(토스트를 띄우지 않는 복사가 성공을 알리지 못했다).
   // 상태 줄은 버튼 안에 두고 버튼을 relative로 한다: 밖에 두면 sr-only(absolute)가 대화 상자 기준으로 놓여 창이 스크롤되었다.
   return (
-    <Tooltip content={copied ? '복사했습니다' : disabled && disabledReason ? disabledReason : title}><button
+    <Tooltip content={copied ? '복사했습니다' : disabled && disabledReason ? disabledReason : hint ?? title}><button
       type="button"
       onClick={handleClick}
       aria-disabled={disabled || undefined}

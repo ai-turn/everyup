@@ -164,7 +164,13 @@ test('request paths advertise their trace panel and support pointer and keyboard
     await trigger.getByText('/v1/payments', { exact: true }).click();
     const panel = page.getByRole('dialog', { name: '트레이스 상세', exact: true });
     await expect(panel).toBeVisible();
-    await expect(panel.getByText('trace-0', { exact: true })).toBeVisible();
+    await expect(panel.getByRole('heading', { level: 3 })).toHaveText('GET /v1/payments');
+    // 열리며 받은 첫 포커스에는 힌트가 없고, 마우스를 올리면 트레이스 ID가 보인다.
+    const copyId = panel.getByRole('button', { name: '트레이스 ID 복사', exact: true });
+    await expect(copyId).toBeFocused();
+    await expect(page.getByRole('tooltip')).toHaveCount(0);
+    await copyId.hover();
+    await expect(page.getByRole('tooltip')).toHaveText('trace-0');
     await panel.getByRole('button', { name: '트레이스 상세 닫기', exact: true }).click();
     // The reopened panel slides in under a resting pointer; keep the pointer away so no hover tooltip opens.
     await page.mouse.move(0, 0);
@@ -492,7 +498,7 @@ test('the trace panel leads to the filtered list and stays there while the chart
   await mockApi(page, state);
   const heading = page.getByRole('region', { name: '전체 요청' }).getByRole('heading', { name: '전체 요청' });
   const top = async () => Math.round((await heading.boundingBox())!.y);
-  const jump = page.getByRole('dialog', { name: '트레이스 상세' }).getByRole('button', { name: 'API 요청 1건 보기' });
+  const jump = page.getByRole('dialog', { name: '트레이스 상세' }).getByRole('button', { name: 'API 요청 목록에서 보기' });
 
   // 다른 탭에서 온다. 위의 차트와 표는 아직 비어 있다.
   await page.goto('./servers/server-1/apps/api-test?tab=traces');
