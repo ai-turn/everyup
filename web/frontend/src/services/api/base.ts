@@ -15,7 +15,7 @@ export interface ApiResponse<T> {
 }
 
 /** 응답을 기다리는 조회. 사이드바와 본문이 같은 목록을 함께 부르면 한 번만 보내고 답을 나눠 갖는다. 답이 오면 지우므로 캐시가 아니다. */
-const inFlight = new Map<string, Promise<unknown>>();
+const inFlight = new Map<string, { sent: Promise<unknown>; at: number }>();
 
 /** 기본 설정의 조회(옵션 없음)는 같은 주소로 진행 중인 요청에 합친다. 나머지는 그대로 보낸다. */
 export async function request<T>(endpoint: string, options?: RequestInit, settings?: RequestSettings): Promise<T> {
@@ -26,9 +26,10 @@ export async function request<T>(endpoint: string, options?: RequestInit, settin
   }
   if (options || settings) return send<T>(endpoint, options, settings);
   const pending = inFlight.get(endpoint);
-  if (pending) return pending as Promise<T>;
-  const sent = send<T>(endpoint).finally(() => { if (inFlight.get(endpoint) === sent) inFlight.delete(endpoint); });
-  inFlight.set(endpoint, sent);
+  // 시간 제한을 넘긴 요청에는 합치지 않는다. 절전에서 깨어난 직후의 조회가 곧 끊길 요청과 함께 실패하지 않게 한다.
+  if (pending && Date.now() - pending.at < REQUEST_TIMEOUT_MS) return pending.sent as Promise<T>;
+  const sent = send<T>(endpoint).finally(() => { if (inFlight.get(endpoint)?.sent === sent) inFlight.delete(endpoint); });
+  inFlight.set(endpoint, { sent, at: Date.now() });
   return sent;
 }
 

@@ -53,6 +53,11 @@ test('the same read asked twice at once is sent once, and again after its answer
   await write;
   const after = request('/servers');
   expect(fetch).toHaveBeenCalledTimes(5);
+  // 절전에서 깨어난 뒤처럼 시간 제한이 지난 요청에는 합치지 않는다.
+  vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 15_000);
+  const late = request('/servers');
+  expect(fetch).toHaveBeenCalledTimes(6);
+  vi.mocked(Date.now).mockRestore();
   answers.forEach(answer => answer());
-  await Promise.all([before, during, after]);
+  await Promise.all([before, during, after, late]);
 });
