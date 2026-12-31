@@ -12,6 +12,7 @@ var MigrateV20ForTest = migrateV20
 // They add columns/indexes to tables that already exist in an upgraded
 // install, so re-running them must be a no-op rather than an error.
 var (
+	MigrateV37ForTest = migrateV37
 	MigrateV52ForTest = migrateV52
 	MigrateV53ForTest = migrateV53
 	MigrateV56ForTest = migrateV56

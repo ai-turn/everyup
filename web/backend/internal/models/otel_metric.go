@@ -109,6 +109,9 @@ type OtelMetricFilter struct {
 	// Series contains opaque series IDs, as returned by Query. Nil
 	// means automatic selection; an empty non-nil slice selects no series.
 	Series []string
+	// MaxSamples is how many steps the asking chart can show. With it, Query answers with Streams and
+	// Samples instead of Points.
+	MaxSamples int
 }
 
 type OtelMetricSeries struct {
@@ -125,10 +128,42 @@ type OtelMetricQueryResult struct {
 	SeriesTruncated bool               `json:"seriesTruncated"`
 	PointsTruncated bool               `json:"pointsTruncated"`
 	PointLimit      int                `json:"pointLimit"`
+	// Streams and Samples replace Points when the caller says how many samples it can show.
+	Streams []OtelMetricStream `json:"streams,omitempty"`
+	Samples []OtelMetricSample `json:"samples,omitempty"`
+}
+
+// OtelMetricStream is what the samples of one stored series share.
+type OtelMetricStream struct {
+	MetricName   string          `json:"metricName"`
+	MetricType   string          `json:"metricType"`
+	Unit         string          `json:"unit,omitempty"`
+	Description  string          `json:"description,omitempty"`
+	Attributes   json.RawMessage `json:"attributes,omitempty"`
+	StreamKey    string          `json:"streamKey,omitempty"`
+	StreamLabel  string          `json:"streamLabel,omitempty"`
+	Temporality  int             `json:"temporality,omitempty"`
+	IsMonotonic  bool            `json:"isMonotonic,omitempty"`
+	BucketBounds json.RawMessage `json:"bucketBounds,omitempty"`
+	Resource     json.RawMessage `json:"resource,omitempty"`
+	Scope        json.RawMessage `json:"scope,omitempty"`
+}
+
+// OtelMetricSample is one point of Streams[Stream]. A chart gets hundreds, so the names are short.
+type OtelMetricSample struct {
+	Stream  int      `json:"s"`
+	At      string   `json:"t"`
+	Value   float64  `json:"v"`
+	Count   uint64   `json:"c,omitempty"`
+	Total   float64  `json:"sum,omitempty"`
+	Start   uint64   `json:"start,omitempty"`
+	Buckets []uint64 `json:"b,omitempty"`
 }
 
 type OtelMetricHealth struct {
 	Metrics          []OtelMetricName `json:"metrics"`
 	CheckedAt        time.Time        `json:"checkedAt"`
 	FreshnessSeconds int              `json:"freshnessSeconds"`
+	// SeriesLimit is how many new series a day are stored, set only while the app is beyond it.
+	SeriesLimit int `json:"seriesLimit,omitempty"`
 }

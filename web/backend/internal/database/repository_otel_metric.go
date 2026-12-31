@@ -1,12 +1,19 @@
 package database
 
 import (
+	"cmp"
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/binary"
 	"encoding/json"
+	"log"
+	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/aiturn/everyup/internal/models"
@@ -31,6 +38,11 @@ func migrateV52() error {
 	return nil
 }
 
+// metricSeriesPerDay is how many new series one app may start in a day. An attribute with a request id in
+// it makes a series of every point, and each costs more than its points. An app that restarts often starts
+// its few series again each time and stays far below. A variable for tests.
+var metricSeriesPerDay = 5000
+
 // OtelMetricRepository handles OTLP metric data point persistence.
 type OtelMetricRepository struct{}
 
@@ -39,101 +51,265 @@ func NewOtelMetricRepository() *OtelMetricRepository {
 	return &OtelMetricRepository{}
 }
 
-// CreateBatch inserts metric data points.
-func (r *OtelMetricRepository) CreateBatch(metrics []models.OtelMetric) (int, error) {
+// CreateBatch stores metric data points and returns how many. Those without a finite value and those that
+// would start a series beyond the app's metricSeriesPerDay are left out. A point sent again replaces the first one.
+func (r *OtelMetricRepository) CreateBatch(metrics []models.OtelMetric) (stored int, err error) {
 	if len(metrics) == 0 {
 		return 0, nil
 	}
-
-	count := 0
-	err := Transaction(func(tx *sql.Tx) error {
-		stmt, err := tx.Prepare(`
-			INSERT INTO otel_metrics (
-				service_id, agent_id, service_name, metric_name, metric_type, unit,
-				attributes, value, count, total, time_unix_nano, created_at,
-				bucket_bounds, bucket_counts, temporality, exemplars, start_time_unix_nano, is_monotonic, stream_key, stream_label, received_at, description, resource, scope
-			)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		`)
-		if err != nil {
-			return err
-		}
-		defer stmt.Close()
-
-		receivedAt := time.Now().UTC().UnixMilli()
-		for _, m := range metrics {
-			if _, err := stmt.Exec(
-				m.ServiceID, m.AgentID, m.ServiceName, m.MetricName, m.MetricType, m.Unit,
-				m.Attributes, m.Value, m.Count, m.Total, m.TimeUnixNano, m.CreatedAt,
-				jsonOrEmpty(m.BucketBounds), jsonOrEmpty(m.BucketCounts), m.Temporality, jsonOrEmpty(m.Exemplars), m.StartTimeUnixNano, m.IsMonotonic, m.StreamKey, m.StreamLabel, receivedAt, m.Description, jsonOrEmpty(m.Resource), jsonOrEmpty(m.Scope),
-			); err != nil {
-				return err
-			}
-			count++
-		}
-		return nil
-	})
-	return count, err
-}
-
-// ListNames returns the distinct metrics matching the filter scope, newest
-// first, for the metric picker. It steps through the health indexes from one metric to the next and
-// reads only its newest points, so it does not matter how many are stored.
-func (r *OtelMetricRepository) ListNames(f *models.OtelMetricFilter) ([]models.OtelMetricName, error) {
-	where, args := otelMetricScope(f)
-	next, err := Reader.Prepare(`SELECT metric_name, metric_type, unit FROM otel_metrics WHERE ` + where + `
-		AND (metric_name, metric_type, unit) > (?, ?, ?) ORDER BY metric_name, metric_type, unit LIMIT 1`)
-	if err != nil {
-		return nil, err
-	}
-	defer next.Close()
-	points, err := Reader.Prepare(`SELECT created_at, received_at, description FROM otel_metrics WHERE ` + where + `
-		AND metric_name = ? AND metric_type = ? AND unit = ? ORDER BY created_at DESC, id DESC LIMIT 100`)
-	if err != nil {
-		return nil, err
-	}
-	defer points.Close()
-
-	var names []models.OtelMetricName
-	for n := (models.OtelMetricName{}); ; {
-		key := append(args[:len(args):len(args)], n.MetricName, n.MetricType, n.Unit)
-		n = models.OtelMetricName{}
-		if err := next.QueryRow(key...).Scan(&n.MetricName, &n.MetricType, &n.Unit); err == sql.ErrNoRows {
-			break
-		} else if err != nil {
-			return nil, err
-		}
-		if err := readNewest(points, append(args[:len(args):len(args)], n.MetricName, n.MetricType, n.Unit), &n); err != nil {
-			return nil, err
-		}
-		names = append(names, n)
-	}
-	sort.SliceStable(names, func(i, j int) bool { return names[i].LastAt.After(names[j].LastAt) })
-	return names, nil
-}
-
-// readNewest fills n from its newest points. The last one to arrive need not be the newest.
-func readNewest(points *sql.Stmt, args []any, n *models.OtelMetricName) error {
-	rows, err := points.Query(args...)
-	if err != nil {
+	err = Transaction(func(tx *sql.Tx) (err error) {
+		stored, err = storeMetrics(tx, metrics, false)
 		return err
+	})
+	return stored, err
+}
+
+type metricApp struct{ serviceID, agentID, serviceName string }
+
+// storeMetrics writes points and the series they start. moving is for points of the old table: all of them
+// are kept, and one that is there already stays.
+func storeMetrics(tx *sql.Tx, metrics []models.OtelMetric, moving bool) (stored int, err error) {
+	find, err := tx.Prepare(`SELECT id, description FROM otel_metric_series WHERE hash = ?`)
+	if err != nil {
+		return 0, err
+	}
+	defer find.Close()
+	insert := `INSERT OR REPLACE INTO otel_metric_points VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+	if moving {
+		insert = strings.Replace(insert, "REPLACE", "IGNORE", 1)
+	}
+	point, err := tx.Prepare(insert)
+	if err != nil {
+		return 0, err
+	}
+	defer point.Close()
+
+	now := time.Now()
+	ids := map[[16]byte]int64{} // 0: refused
+	room := map[metricApp]int{}
+	for i := range metrics {
+		m := &metrics[i]
+		if sum := m.Value + m.Total; math.IsNaN(sum) || math.IsInf(sum, 0) { // neither SQLite nor JSON holds these
+			continue
+		}
+		hash := seriesHash(m)
+		id, known := ids[hash]
+		if !known {
+			var description string
+			switch err := find.QueryRow(hash[:]).Scan(&id, &description); err {
+			case nil:
+				if !moving && description != m.Description {
+					if _, err := tx.Exec(`UPDATE otel_metric_series SET description = ? WHERE id = ?`, m.Description, id); err != nil {
+						return 0, err
+					}
+				}
+			case sql.ErrNoRows:
+				app, started := metricApp{m.ServiceID, m.AgentID, m.ServiceName}, m.CreatedAt
+				if !moving {
+					started = now
+					left, counted := room[app]
+					if !counted {
+						n, err := newMetricSeries(tx, app, now)
+						if err != nil {
+							return 0, err
+						}
+						left = metricSeriesPerDay - n
+					}
+					room[app] = left - 1
+					if left <= 0 {
+						ids[hash] = 0
+						continue
+					}
+				}
+				result, err := tx.Exec(`INSERT INTO otel_metric_series (hash, service_id, agent_id, service_name, metric_name, metric_type, unit, description,
+						attributes, stream_key, stream_label, temporality, is_monotonic, bucket_bounds, resource, scope, created_at)
+					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, hash[:], m.ServiceID, m.AgentID, m.ServiceName, m.MetricName, m.MetricType, m.Unit, m.Description,
+					metricAttributes(m), m.StreamKey, m.StreamLabel, m.Temporality, m.IsMonotonic, string(m.BucketBounds), string(m.Resource), string(m.Scope), started.UnixMilli())
+				if err != nil {
+					return 0, err
+				}
+				if id, err = result.LastInsertId(); err != nil {
+					return 0, err
+				}
+			default:
+				return 0, err
+			}
+			ids[hash] = id
+		}
+		if id == 0 {
+			continue
+		}
+		var delay, counts, exemplars any
+		if !moving {
+			delay = now.UnixMilli() - m.CreatedAt.UnixMilli()
+		} else if m.ReceivedAt != nil {
+			delay = m.ReceivedAt.UnixMilli() - m.CreatedAt.UnixMilli()
+		}
+		if len(m.BucketCounts) > 0 {
+			if counts, err = packCounts(m.BucketCounts); err != nil {
+				return 0, err
+			}
+		}
+		if len(m.Exemplars) > 0 {
+			exemplars = string(m.Exemplars)
+		}
+		if _, err := point.Exec(id, m.CreatedAt.UnixNano(), m.Value, m.Count, m.Total, int64(m.StartTimeUnixNano), delay, counts, exemplars); err != nil {
+			return 0, err
+		}
+		stored++
+	}
+	for app, left := range room {
+		if left < 0 {
+			warnMetricSeries(app, now)
+		}
+	}
+	return stored, nil
+}
+
+// newMetricSeries counts the series the app started in the day before now.
+func newMetricSeries(db interface {
+	QueryRow(query string, args ...any) *sql.Row
+}, app metricApp, now time.Time) (n int, err error) {
+	where, args := otelMetricScope(&models.OtelMetricFilter{ServiceID: app.serviceID, AgentID: app.agentID, ServiceName: app.serviceName})
+	err = db.QueryRow(`SELECT COUNT(*) FROM otel_metric_series WHERE `+where+` AND created_at > ?`, append(args, now.Add(-24*time.Hour).UnixMilli())...).Scan(&n)
+	return n, err
+}
+
+var warnedMetricSeries sync.Map // metricApp → time.Time of the last line
+
+func warnMetricSeries(app metricApp, now time.Time) {
+	if last, ok := warnedMetricSeries.Load(app); ok && now.Sub(last.(time.Time)) < time.Hour {
+		return
+	}
+	warnedMetricSeries.Store(app, now)
+	log.Printf("Metrics of %q (%s%s): more than %d new series in 24 hours, points of further series are not stored. Look for an attribute with an id in it.",
+		app.serviceName, app.serviceID, app.agentID, metricSeriesPerDay)
+}
+
+// seriesHash covers everything a chart tells series apart by, and everything its points need to be read.
+func seriesHash(m *models.OtelMetric) (out [16]byte) {
+	h := sha256.New()
+	for _, text := range []string{m.ServiceID, m.AgentID, m.ServiceName, m.MetricName, m.MetricType, m.Unit, metricAttributes(m), m.StreamKey, m.StreamLabel,
+		strconv.Itoa(m.Temporality), strconv.FormatBool(m.IsMonotonic), string(m.BucketBounds)} {
+		_ = binary.Write(h, binary.LittleEndian, uint32(len(text)))
+		h.Write([]byte(text))
+	}
+	copy(out[:], h.Sum(nil))
+	return out
+}
+
+func metricAttributes(m *models.OtelMetric) string {
+	if len(m.Attributes) == 0 {
+		return "{}"
+	}
+	return string(m.Attributes)
+}
+
+func packCounts(raw json.RawMessage) ([]byte, error) {
+	var counts []uint64
+	if err := json.Unmarshal(raw, &counts); err != nil {
+		return nil, err
+	}
+	out := make([]byte, 0, 2*len(counts))
+	for _, n := range counts {
+		out = binary.AppendUvarint(out, n)
+	}
+	return out, nil
+}
+
+func unpackCounts(packed []byte) []uint64 {
+	var counts []uint64
+	for len(packed) > 0 {
+		n, size := binary.Uvarint(packed)
+		if size <= 0 {
+			return nil
+		}
+		counts, packed = append(counts, n), packed[size:]
+	}
+	return counts
+}
+
+// ListNames returns the distinct metrics matching the filter scope, newest first, for the metric picker.
+func (r *OtelMetricRepository) ListNames(f *models.OtelMetricFilter) ([]models.OtelMetricName, error) {
+	names, _, err := newestMetrics(f, time.Time{})
+	return names, err
+}
+
+type metricKey struct{ name, kind, unit string }
+
+// freshSeries is the newest point of one series of a chart in the five minutes before now.
+type freshSeries struct {
+	metricKey
+	value float64
+	at    int64
+}
+
+// newestMetrics reads the newest points of every series in the scope: one seek each, however many are
+// stored. Without now, it leaves the fresh ones out.
+func newestMetrics(f *models.OtelMetricFilter, now time.Time) (names []models.OtelMetricName, fresh []freshSeries, err error) {
+	where, args := otelMetricScope(f)
+	// The last point to arrive need not be the newest, so the arrival is that of the last few.
+	query := `SELECT s.metric_name, s.metric_type, s.unit, s.description, s.stream_key, s.attributes, p.at,
+			(SELECT MAX(at / 1000000 + delay) FROM (SELECT at, delay FROM otel_metric_points WHERE series_id = s.id ORDER BY at DESC LIMIT 10)),
+			f.at, f.value
+		FROM otel_metric_series s
+		JOIN otel_metric_points p ON p.series_id = s.id AND p.at = (SELECT MAX(at) FROM otel_metric_points WHERE series_id = s.id)
+		LEFT JOIN otel_metric_points f ON f.series_id = s.id AND f.at = (SELECT MAX(at) FROM otel_metric_points WHERE series_id = s.id AND at >= ? AND at <= ?)
+		WHERE ` + where
+	bounds := []any{0, -1}
+	if !now.IsZero() {
+		bounds = []any{now.Add(-5 * time.Minute).UnixNano(), now.UnixNano()}
+	}
+	rows, err := Reader.Query(query, append(bounds, args...)...)
+	if err != nil {
+		return nil, nil, err
 	}
 	defer rows.Close()
-	var last int64
-	for rows.Next() {
-		var at time.Time
-		var received int64
-		var description string
-		if err := rows.Scan(&at, &received, &description); err != nil {
-			return err
-		}
-		if n.LastAt.IsZero() {
-			n.LastAt, n.Description = at, description
-		}
-		last = max(last, received)
+	index := map[metricKey]int{}
+	received := map[metricKey]int64{}
+	type chartSeries struct {
+		metricKey
+		stream, attributes string
 	}
-	n.LastReceivedAt = receiptTime(last)
-	return rows.Err()
+	freshIndex := map[chartSeries]int{}
+	for rows.Next() {
+		var s chartSeries
+		var description string
+		var at int64
+		var arrived, freshAt sql.NullInt64
+		var value sql.NullFloat64
+		if err := rows.Scan(&s.name, &s.kind, &s.unit, &description, &s.stream, &s.attributes, &at, &arrived, &freshAt, &value); err != nil {
+			return nil, nil, err
+		}
+		i, ok := index[s.metricKey]
+		if !ok {
+			i = len(names)
+			index[s.metricKey] = i
+			names = append(names, models.OtelMetricName{MetricName: s.name, MetricType: s.kind, Unit: s.unit})
+		}
+		if last := time.Unix(0, at).UTC(); last.After(names[i].LastAt) {
+			names[i].LastAt, names[i].Description = last, description
+		}
+		if arrived.Int64 > received[s.metricKey] {
+			received[s.metricKey] = arrived.Int64
+			names[i].LastReceivedAt = receiptTime(arrived.Int64)
+		}
+		if !freshAt.Valid {
+			continue
+		}
+		// Stored apart when only the histogram's bounds differ, but one series in the chart.
+		if i, ok := freshIndex[s]; !ok {
+			freshIndex[s] = len(fresh)
+			fresh = append(fresh, freshSeries{s.metricKey, value.Float64, freshAt.Int64})
+		} else if freshAt.Int64 > fresh[i].at {
+			fresh[i] = freshSeries{s.metricKey, value.Float64, freshAt.Int64}
+		}
+	}
+	sort.Slice(names, func(i, j int) bool {
+		a, b := names[i], names[j]
+		return cmp.Or(b.LastAt.Compare(a.LastAt), strings.Compare(a.MetricName, b.MetricName), strings.Compare(a.MetricType, b.MetricType), strings.Compare(a.Unit, b.Unit)) < 0
+	})
+	return names, fresh, rows.Err()
 }
 
 // MetricSource is a direct app (ServiceID) or a Docker container (the rest) that has sent metrics.
@@ -148,9 +324,9 @@ type MetricSource struct {
 // are stored by agent and OTLP service.name, which is the agent service name.
 func (r *OtelMetricRepository) ListMetricSources() ([]MetricSource, error) {
 	rows, err := Reader.Query(`SELECT id, '' AS agent_id, '' AS key, '' FROM observed_services o
-			WHERE EXISTS (SELECT 1 FROM otel_metrics m WHERE m.service_id = o.id)
+			WHERE EXISTS (SELECT 1 FROM otel_metric_series m WHERE m.service_id = o.id AND m.service_id != '')
 		UNION ALL SELECT '', s.agent_id, s.key, s.name FROM agent_services s
-			WHERE EXISTS (SELECT 1 FROM otel_metrics m WHERE m.agent_id = s.agent_id AND m.service_name = s.name)
+			WHERE EXISTS (SELECT 1 FROM otel_metric_series m WHERE m.agent_id = s.agent_id AND m.agent_id != '' AND m.service_name = s.name)
 		ORDER BY agent_id, key, id`)
 	if err != nil {
 		return nil, err
@@ -174,107 +350,79 @@ func (r *OtelMetricRepository) ListPoints(f *models.OtelMetricFilter) ([]models.
 	if limit <= 0 || limit > MetricPointLimit {
 		limit = MetricPointLimit
 	}
-	return r.listPoints(f, limit)
-}
-
-func (r *OtelMetricRepository) listPoints(f *models.OtelMetricFilter, limit int) ([]models.OtelMetric, error) {
-	where, args := metricQueryScope(f)
-	where, args = metricSeriesScope(where, args, f.Series)
-	args = append(args, limit)
-
-	// Newest N points selected, then re-sorted ascending for the chart.
-	rows, err := Reader.Query(`
-		SELECT * FROM (
-			SELECT id, service_id, agent_id, service_name, metric_name, metric_type, unit,
-				attributes, value, count, total, time_unix_nano, created_at, temporality, start_time_unix_nano, is_monotonic, stream_key, stream_label, received_at, description, resource, scope,
-				bucket_bounds, bucket_counts
-			FROM otel_metrics
-			WHERE `+where+`
-			ORDER BY created_at DESC, id DESC
-			LIMIT ?
-		) ORDER BY created_at ASC, id ASC
-	`, args...)
+	series, err := listSeries(f)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-
-	var points []models.OtelMetric
-	for rows.Next() {
-		var m models.OtelMetric
-		var received int64
-		var resource, scope, bounds, counts string
-		var attributes sql.NullString
-		if err := rows.Scan(
-			&m.ID, &m.ServiceID, &m.AgentID, &m.ServiceName, &m.MetricName, &m.MetricType, &m.Unit,
-			&attributes, &m.Value, &m.Count, &m.Total, &m.TimeUnixNano, &m.CreatedAt, &m.Temporality, &m.StartTimeUnixNano, &m.IsMonotonic, &m.StreamKey, &m.StreamLabel, &received, &m.Description, &resource, &scope,
-			&bounds, &counts,
-		); err != nil {
-			return nil, err
-		}
-		if attributes.Valid {
-			m.Attributes = []byte(attributes.String)
-		}
-		m.ReceivedAt = receiptTime(received)
-		if resource != "" {
-			m.Resource = json.RawMessage(resource)
-		}
-		if scope != "" {
-			m.Scope = json.RawMessage(scope)
-		}
-		// Explicit histogram buckets let the chart draw p95 per point instead of
-		// the average, which hides tail latency.
-		if bounds != "" && counts != "" {
-			m.BucketBounds = json.RawMessage(bounds)
-			m.BucketCounts = json.RawMessage(counts)
-		}
-		points = append(points, m)
+	points, err := newestPoints(series, f, limit)
+	if err != nil || len(points) == 0 {
+		return nil, err
 	}
-	return points, rows.Err()
+	return fullPoints(series, points), nil
 }
 
-// DeleteOlderThan removes metric points older than the cutoff.
+// DeleteOlderThan removes metric points older than the cutoff, and the series that are left without any.
+// A series' points lie together, so it walks the series instead of the points.
 func (r *OtelMetricRepository) DeleteOlderThan(ctx context.Context, cutoff time.Time) (int64, error) {
-	return deleteBefore(ctx, "otel_metrics", "created_at", cutoff)
+	var after int64
+	return deletePaced(ctx, func(tx *sql.Tx) (deleted int64, done bool, err error) {
+		for range retentionScan / 10 {
+			var id int64
+			if err := tx.QueryRow(`SELECT id FROM otel_metric_series WHERE id > ? ORDER BY id LIMIT 1`, after).Scan(&id); err == sql.ErrNoRows {
+				return deleted, true, nil
+			} else if err != nil {
+				return deleted, false, err
+			}
+			// The first point to keep when more than a batch is due.
+			until := cutoff.UnixNano()
+			if err := tx.QueryRow(`SELECT at FROM otel_metric_points WHERE series_id = ? AND at < ? ORDER BY at LIMIT 1 OFFSET ?`, id, until, retentionScan).Scan(&until); err != nil && err != sql.ErrNoRows {
+				return deleted, false, err
+			}
+			result, err := tx.Exec(`DELETE FROM otel_metric_points WHERE series_id = ? AND at < ?`, id, until)
+			if err != nil {
+				return deleted, false, err
+			}
+			n, err := result.RowsAffected()
+			if err != nil {
+				return deleted, false, err
+			}
+			deleted += n
+			if until != cutoff.UnixNano() {
+				return deleted, false, nil // the same series again
+			}
+			if _, err := tx.Exec(`DELETE FROM otel_metric_series WHERE id = ? AND NOT EXISTS (SELECT 1 FROM otel_metric_points WHERE series_id = ?)`, id, id); err != nil {
+				return deleted, false, err
+			}
+			after = id
+			if deleted >= retentionScan {
+				return deleted, false, nil
+			}
+		}
+		return deleted, false, nil
+	})
 }
 
 func otelMetricScope(f *models.OtelMetricFilter) (string, []interface{}) {
 	if f.AgentID != "" {
-		return "agent_id = ? AND service_name = ?", []interface{}{f.AgentID, f.ServiceName}
+		return "agent_id = ? AND agent_id != '' AND service_name = ?", []interface{}{f.AgentID, f.ServiceName}
 	}
-	return "service_id = ?", []interface{}{f.ServiceID}
+	return "service_id = ? AND service_id != ''", []interface{}{f.ServiceID} // the index covers only these
 }
 
-func jsonOrEmpty(raw json.RawMessage) string {
-	if len(raw) == 0 {
-		return ""
-	}
-	return string(raw)
-}
+// quantilePoints is how many histogram points a distribution is computed from at most.
+const quantilePoints = 50000
 
 // HistogramQuantiles recovers p50/p95/p99 for one explicit-bucket histogram
 // metric over the filter's window. Points are aggregated per attribute series
 // first — a cumulative series is the last point minus the first, a delta series
 // is the sum — and only then merged, so a busy series cannot be double counted.
 //
-// ponytail: exponential histograms and summaries are skipped, not approximated.
-// They store an average only (see flattenMetric); adding scale decoding when a
-// service actually exports one beats guessing bounds now.
+// ponytail: summaries are skipped, not approximated. They store an average only (see flattenMetric).
 func (r *OtelMetricRepository) HistogramQuantiles(f *models.OtelMetricFilter) (*models.OtelHistogramQuantiles, error) {
-	where, args := metricQueryScope(f)
-	where, args = metricSeriesScope(where, args, f.Series)
-	where += " AND metric_type = 'histogram' AND bucket_bounds != ''"
-
-	rows, err := Reader.Query(`
-		SELECT unit, attributes, stream_key, bucket_bounds, bucket_counts, temporality, exemplars, start_time_unix_nano
-		FROM otel_metrics
-		WHERE `+where+`
-		ORDER BY created_at ASC, id ASC LIMIT 50001
-	`, args...)
+	all, err := listSeries(f)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 
 	// Keyed by bounds signature then attribute series: different bucket layouts
 	// cannot be summed elementwise, so they are accumulated apart.
@@ -290,64 +438,60 @@ func (r *OtelMetricRepository) HistogramQuantiles(f *models.OtelMetricFilter) (*
 
 	var exemplars []models.MetricExemplar
 	pointCount := 0
-	for rows.Next() {
-		pointCount++
-		if pointCount > 50000 {
-			return &models.OtelHistogramQuantiles{MetricName: f.MetricName, Truncated: true}, nil
+	for _, s := range all {
+		var bounds []float64
+		if s.MetricType != "histogram" || len(s.BucketBounds) == 0 || json.Unmarshal(s.BucketBounds, &bounds) != nil {
+			continue
 		}
-		var rowUnit, attributes, streamKey, boundsJSON, countsJSON, exemplarJSON string
-		var temporality int
-		var startTime uint64
-		if err := rows.Scan(&rowUnit, &attributes, &streamKey, &boundsJSON, &countsJSON, &temporality, &exemplarJSON, &startTime); err != nil {
+		points, err := readPoints(s.id, f, quantilePoints+1-pointCount, true)
+		if err != nil {
 			return nil, err
 		}
-		if exemplarJSON != "" {
-			var pointExemplars []models.MetricExemplar
-			if json.Unmarshal([]byte(exemplarJSON), &pointExemplars) == nil {
-				exemplars = append(exemplars, pointExemplars...)
-			}
+		if pointCount += len(points); pointCount > quantilePoints {
+			return &models.OtelHistogramQuantiles{MetricName: f.MetricName, Truncated: true}, nil
 		}
-		var bounds []float64
-		var counts []uint64
-		if json.Unmarshal([]byte(boundsJSON), &bounds) != nil || json.Unmarshal([]byte(countsJSON), &counts) != nil {
-			continue
-		}
-		if len(counts) != len(bounds)+1 {
-			continue
-		}
-		if unit == "" {
-			unit = rowUnit
-		}
-
-		series, ok := layouts[boundsJSON]
+		slices.Reverse(points) // oldest first
+		series, ok := layouts[string(s.BucketBounds)]
 		if !ok {
 			series = map[string]*seriesAccumulator{}
-			layouts[boundsJSON] = series
+			layouts[string(s.BucketBounds)] = series
 		}
-		signature := attributes + "\x00" + streamKey
-		if temporality == 2 {
-			signature += "\x00" + strconv.FormatUint(startTime, 10)
-		}
-		accumulator, ok := series[signature]
-		if !ok {
-			// Temporality 2 is cumulative; delta and unspecified both sum, which
-			// is the safe read when an exporter omits the field.
-			accumulator = &seriesAccumulator{bounds: bounds, delta: make([]uint64, len(counts)), isDelta: temporality != 2}
-			series[signature] = accumulator
-		}
-		if accumulator.isDelta {
-			for i, count := range counts {
-				accumulator.delta[i] += count
+		for _, p := range points {
+			if p.exemplars != "" {
+				var pointExemplars []models.MetricExemplar
+				if json.Unmarshal([]byte(p.exemplars), &pointExemplars) == nil {
+					exemplars = append(exemplars, pointExemplars...)
+				}
 			}
-			continue
+			counts := unpackCounts(p.counts)
+			if len(counts) != len(bounds)+1 {
+				continue
+			}
+			if unit == "" {
+				unit = s.Unit
+			}
+			signature := string(s.Attributes) + "\x00" + s.StreamKey
+			if s.Temporality == 2 {
+				signature += "\x00" + strconv.FormatInt(p.start, 10)
+			}
+			accumulator, ok := series[signature]
+			if !ok {
+				// Temporality 2 is cumulative; delta and unspecified both sum, which
+				// is the safe read when an exporter omits the field.
+				accumulator = &seriesAccumulator{bounds: bounds, delta: make([]uint64, len(counts)), isDelta: s.Temporality != 2}
+				series[signature] = accumulator
+			}
+			if accumulator.isDelta {
+				for i, count := range counts {
+					accumulator.delta[i] += count
+				}
+				continue
+			}
+			if accumulator.first == nil {
+				accumulator.first = counts
+			}
+			accumulator.last = counts
 		}
-		if accumulator.first == nil {
-			accumulator.first = counts
-		}
-		accumulator.last = counts
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
 	}
 
 	// Pick the layout holding the most observations rather than merging

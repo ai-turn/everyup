@@ -36,7 +36,7 @@ func receiptTime(milliseconds int64) *time.Time {
 // independently from the chart's 12 panels / 6 series / 5,000 points limits.
 // It describes current raw-value thresholds, not historical alert incidents.
 func (r *OtelMetricRepository) MetricHealth(f *models.OtelMetricFilter, rules []models.AlertRule, now time.Time) (*models.OtelMetricHealth, error) {
-	names, err := r.ListNames(f)
+	names, fresh, err := newestMetrics(f, now)
 	if err != nil {
 		return nil, err
 	}
@@ -44,45 +44,25 @@ func (r *OtelMetricRepository) MetricHealth(f *models.OtelMetricFilter, rules []
 		names = []models.OtelMetricName{}
 	}
 	result := &models.OtelMetricHealth{Metrics: names, CheckedAt: now, FreshnessSeconds: 300}
+	started, err := newMetricSeries(Reader, metricApp{f.ServiceID, f.AgentID, f.ServiceName}, now)
+	if err != nil {
+		return nil, err
+	}
+	if started >= metricSeriesPerDay {
+		result.SeriesLimit = metricSeriesPerDay
+	}
 	variants := map[string]int{}
-	byIdentity := map[string]int{}
+	byIdentity := map[metricKey]int{}
 	for i, metric := range names {
 		variants[metric.MetricName]++
-		byIdentity[metric.MetricName+"\x00"+metric.MetricType+"\x00"+metric.Unit] = i
+		byIdentity[metricKey{metric.MetricName, metric.MetricType, metric.Unit}] = i
 	}
 	for i := range result.Metrics {
 		result.Metrics[i].Conflicting = variants[result.Metrics[i].MetricName] > 1
 	}
-	if len(names) == 0 {
-		return result, nil
-	}
-	where, args := otelMetricScope(f)
-	// Naming the metrics lets the index go straight to the fresh points of each.
-	where += " AND metric_name IN (?" + strings.Repeat(", ?", len(variants)-1) + ")"
-	for name := range variants {
-		args = append(args, name)
-	}
-	args = append(args, now.Add(-5*time.Minute), now)
-	rows, err := Reader.Query(`SELECT metric_name, metric_type, unit, value FROM (
-		SELECT metric_name, metric_type, unit, value,
-		ROW_NUMBER() OVER (PARTITION BY metric_name, metric_type, unit, stream_key, `+metricAttributesSQL+` ORDER BY created_at DESC, id DESC) AS rank
-		FROM otel_metrics WHERE `+where+` AND created_at >= ? AND created_at <= ?
-	) WHERE rank = 1`, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var name, kind, unit string
-		var value float64
-		if err := rows.Scan(&name, &kind, &unit, &value); err != nil {
-			return nil, err
-		}
-		index, exists := byIdentity[name+"\x00"+kind+"\x00"+unit]
-		if !exists {
-			continue
-		}
-		metric := &result.Metrics[index]
+	for _, series := range fresh {
+		value := series.value
+		metric := &result.Metrics[byIdentity[series.metricKey]]
 		metric.FreshSeries++
 		// Existing rules identify names only. Never apply one numeric threshold
 		// to two different units/types and pretend the result is trustworthy.
@@ -90,7 +70,7 @@ func (r *OtelMetricRepository) MetricHealth(f *models.OtelMetricFilter, rules []
 			continue
 		}
 		for _, rule := range rules {
-			if rule.MetricName != name {
+			if rule.MetricName != series.name {
 				continue
 			}
 			breached := false
@@ -109,5 +89,5 @@ func (r *OtelMetricRepository) MetricHealth(f *models.OtelMetricFilter, rules []
 			metric.Breached = metric.Breached || breached
 		}
 	}
-	return result, rows.Err()
+	return result, nil
 }

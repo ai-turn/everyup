@@ -23,6 +23,11 @@ const (
 // ctx is checked before every step: a run that is cut short keeps what it committed, and the next
 // run finds the rest.
 func deletePaced(ctx context.Context, step func(tx *sql.Tx) (deleted int64, done bool, err error)) (int64, error) {
+	return pace(ctx, retentionRest, step)
+}
+
+// pace is deletePaced with another rest, in times of the work.
+func pace(ctx context.Context, rest time.Duration, step func(tx *sql.Tx) (changed int64, done bool, err error)) (int64, error) {
 	var total int64
 	for {
 		if err := ctx.Err(); err != nil {
@@ -45,7 +50,7 @@ func deletePaced(ctx context.Context, step func(tx *sql.Tx) (deleted int64, done
 		}
 		select {
 		case <-ctx.Done():
-		case <-time.After(retentionRest * time.Since(start)):
+		case <-time.After(rest * time.Since(start)):
 		}
 	}
 }

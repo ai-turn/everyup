@@ -88,7 +88,14 @@ func TestMetricExplorerQueryBothConnectionPaths(t *testing.T) {
 		if !response.Success || len(data.Points) != 1 || data.Points[0].Value != want || len(data.Series) != 1 {
 			t.Fatalf("scope leaked or query failed: %+v %+v", response.Error, data)
 		}
-		for _, query := range []string{"", "name=jobs&attributes=null", "name=jobs&attributes=[]", "name=jobs&attributes=" + url.QueryEscape(`{"queue":[]}`), "name=jobs&series=null", "name=jobs&series=" + url.QueryEscape(`["null"]`), "name=jobs&from=invalid", "name=jobs&type=unknown", "name=jobs&from=" + now.Add(-25*time.Hour).Format(time.RFC3339) + "&to=" + now.Format(time.RFC3339)} {
+		_, response = ts.doRequest(t, "GET", path+"?name=jobs&samples=100&attributes="+url.QueryEscape(`{"queue":"fast"}`), nil, auth...)
+		if err := json.Unmarshal(response.Data, &data); err != nil {
+			t.Fatal(err)
+		}
+		if len(data.Points) != 0 || len(data.Streams) != 1 || len(data.Samples) != 1 || data.Samples[0].Value != want {
+			t.Fatalf("thinned query = %+v", data)
+		}
+		for _, query := range []string{"", "name=jobs&attributes=null", "name=jobs&attributes=[]", "name=jobs&attributes=" + url.QueryEscape(`{"queue":[]}`), "name=jobs&series=null", "name=jobs&series=" + url.QueryEscape(`["null"]`), "name=jobs&from=invalid", "name=jobs&type=unknown", "name=jobs&from=" + now.Add(-15*24*time.Hour).Format(time.RFC3339) + "&to=" + now.Format(time.RFC3339), "name=jobs&samples=0", "name=jobs&samples=2001"} {
 			status, response := ts.doRequest(t, "GET", path+"?"+query, nil, auth...)
 			if status.StatusCode != 400 || response.Error == nil {
 				t.Fatalf("invalid query %q accepted: %d %+v", query, status.StatusCode, response)

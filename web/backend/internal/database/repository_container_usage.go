@@ -30,8 +30,9 @@ func migrateV95() error {
 
 // ServicesWithAppMetrics returns the containers whose app has sent a metric since the cutoff.
 func (r *OtelMetricRepository) ServicesWithAppMetrics(agentID string, since time.Time) ([]string, error) {
-	rows, err := Reader.Query(`SELECT DISTINCT service_name FROM otel_metrics INDEXED BY idx_otel_metrics_created
-		WHERE agent_id = ? AND created_at >= ? AND metric_name NOT IN (`+dockerCollectorMetricList+`)`, agentID, since.UTC())
+	rows, err := Reader.Query(`SELECT DISTINCT service_name FROM otel_metric_series
+		WHERE agent_id = ? AND agent_id != '' AND metric_name NOT IN (`+dockerCollectorMetricList+`)
+			AND EXISTS (SELECT 1 FROM otel_metric_points WHERE series_id = id AND at >= ?)`, agentID, since.UnixNano())
 	if err != nil {
 		return nil, err
 	}
@@ -71,11 +72,12 @@ func (r *OtelMetricRepository) ContainerUsage(agentID, name string, since time.T
 
 func usageSamples(agentID, name string, since time.Time, each func(service, metric string, sample UsageSample)) error {
 	// From agent_services: with the name known, the index leads straight to the samples of the window.
-	rows, err := Reader.Query(`SELECT s.name, m.metric_name, m.time_unix_nano / 1000000, m.value
-		FROM agent_services s CROSS JOIN otel_metrics m INDEXED BY idx_otel_metrics_agent_service
-			ON m.agent_id = s.agent_id AND m.service_name = s.name AND m.metric_name IN (?, ?) AND m.created_at >= ?
+	rows, err := Reader.Query(`SELECT s.name, m.metric_name, p.at / 1000000, p.value
+		FROM agent_services s
+		CROSS JOIN otel_metric_series m ON m.agent_id = s.agent_id AND m.agent_id != '' AND m.service_name = s.name AND m.metric_name IN (?, ?)
+		CROSS JOIN otel_metric_points p ON p.series_id = m.id AND p.at >= ?
 		WHERE s.agent_id = ? AND (? = '' OR s.name = ?)
-		ORDER BY s.name, m.metric_name, m.created_at`, containerCPU, containerMemory, since.UTC(), agentID, name, name)
+		ORDER BY s.name, m.metric_name, p.at`, containerCPU, containerMemory, since.UnixNano(), agentID, name, name)
 	if err != nil {
 		return err
 	}
@@ -92,9 +94,9 @@ func usageSamples(agentID, name string, since time.Time, each func(service, metr
 }
 
 const (
-	// usageLineStep holds two samples of the Docker Collector (one in 2 minutes), so a line has no holes of its own.
+	// usageLineStep holds two samples of a Docker Collector of before 2027-01 (one in 2 minutes), so a line has no holes of its own.
 	usageLineStep = 5 * time.Minute
-	// usageFresh is how long a sample is the value now. The Collector missed the last four.
+	// usageFresh is how long a sample is the value now.
 	usageFresh = 10 * time.Minute
 )
 
