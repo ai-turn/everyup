@@ -32,6 +32,9 @@ const TITLES: Record<string, string> = {
   'process.threads': '프로세스 스레드 수',
   'process.open_file_descriptor.count': '열린 파일 디스크립터',
   'process.runtime.jvm.memory.usage': 'JVM 메모리 사용량',
+  'container.cpu.usage': '컨테이너 CPU 사용량',
+  'container.memory.usage': '컨테이너 메모리 사용량',
+  'container.cpu.throttled': '컨테이너 CPU 제한 비율',
   'system.cpu.utilization': '시스템 CPU 사용률',
   'system.cpu.time': '시스템 CPU 시간',
   'system.memory.usage': '시스템 메모리 사용량',
@@ -85,7 +88,7 @@ export const metricKind = (metricType: string) => KINDS[metricType] ?? metricTyp
 export function metricGroup(metric: OtelMetricName) {
   if (/^(http|rpc)\./.test(metric.metricName)) return '요청과 응답';
   if (/^(messaging|queue|billing)\./.test(metric.metricName)) return '작업과 메시지';
-  if (/^(jvm|process|runtime|go|dotnet|system)\./.test(metric.metricName)) return '런타임과 리소스';
+  if (/^(jvm|process|runtime|go|dotnet|system|container)\./.test(metric.metricName)) return '런타임과 리소스';
   return '사용자 정의 메트릭';
 }
 

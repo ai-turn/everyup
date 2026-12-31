@@ -1050,6 +1050,12 @@ func (h *AgentHandler) GetServiceOtelMetricQuantiles(c *fiber.Ctx) error {
 // (worker→queue, db→connections, redis/postgres→memory, else cpu).
 var representativeMetricPatterns = []string{"queue", "connection", "memory", "cpu"}
 
+// containerUsageMetric reports whether the Docker Collector sends the metric for every container. It says
+// nothing about the container's app: not what it is about, nor that its own metrics arrive.
+func containerUsageMetric(name string) bool {
+	return name == "container.cpu.usage" || name == "container.memory.usage"
+}
+
 func pickRepresentativeMetric(metrics []models.OtelServiceMetric) (models.OtelServiceMetric, bool) {
 	for _, pat := range representativeMetricPatterns {
 		for _, m := range metrics {
@@ -1072,7 +1078,9 @@ func (h *AgentHandler) GetAgentServiceMetrics(c *fiber.Ctx) error {
 	}
 	byService := make(map[string][]models.OtelServiceMetric)
 	for _, m := range metrics {
-		byService[m.ServiceName] = append(byService[m.ServiceName], m)
+		if !containerUsageMetric(m.MetricName) {
+			byService[m.ServiceName] = append(byService[m.ServiceName], m)
+		}
 	}
 	out := make([]models.OtelServiceMetric, 0, len(byService))
 	for _, list := range byService {

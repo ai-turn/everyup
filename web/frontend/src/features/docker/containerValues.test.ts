@@ -25,6 +25,7 @@ describe('formatMetricValue', () => {
     expect(formatMetricValue(0.39, '1')).toBe('39%');
     expect(formatMetricValue(12.345, 'ms')).toBe(`12.3${nb}ms`);
     expect(formatMetricValue(7)).toBe('7');
+    expect(formatMetricValue(1.254, '{cpu}')).toBe('1.25코어');
   });
 });
 

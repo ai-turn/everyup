@@ -394,8 +394,8 @@ func (r *AgentRepository) UpsertServices(agentID string, observedAt time.Time, s
 				return err
 			}
 			if _, err := tx.Exec(`
-INSERT INTO agent_services(agent_id, key, name, check_type, endpoint, runtime, image, restart_count, started_at, healthy, seen, silenced, last_error, last_status, last_latency, updated_at, observed_at, restart_rises)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO agent_services(agent_id, key, name, check_type, endpoint, runtime, image, restart_count, cpu_limit, memory_limit, started_at, healthy, seen, silenced, last_error, last_status, last_latency, updated_at, observed_at, restart_rises)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(agent_id, key) DO UPDATE SET
 	name = excluded.name,
 	check_type = excluded.check_type,
@@ -403,6 +403,8 @@ ON CONFLICT(agent_id, key) DO UPDATE SET
 	runtime = excluded.runtime,
 	image = excluded.image,
 	restart_count = excluded.restart_count,
+	cpu_limit = excluded.cpu_limit,
+	memory_limit = excluded.memory_limit,
 	started_at = excluded.started_at,
 	healthy = excluded.healthy,
 	seen = excluded.seen,
@@ -414,7 +416,7 @@ ON CONFLICT(agent_id, key) DO UPDATE SET
 	observed_at = excluded.observed_at,
 	restart_rises = excluded.restart_rises,
 	down_since = CASE WHEN excluded.healthy = 1 THEN NULL ELSE agent_services.down_since END`,
-				agentID, service.Key, service.Name, service.CheckType, service.Endpoint, service.Runtime, service.Image, service.RestartCount, nullableTime(service.StartedAt), boolInt(service.Healthy), boolInt(service.Seen),
+				agentID, service.Key, service.Name, service.CheckType, service.Endpoint, service.Runtime, service.Image, service.RestartCount, service.CPULimit, service.MemoryLimit, nullableTime(service.StartedAt), boolInt(service.Healthy), boolInt(service.Seen),
 				boolInt(service.Silenced), service.LastError, service.LastStatus, service.LastLatency, service.UpdatedAt, observedAt, rises); err != nil {
 				return err
 			}
@@ -536,7 +538,7 @@ func (r *AgentRepository) DeleteService(agentID, key string) error {
 
 func (r *AgentRepository) GetServices(agentID string) ([]models.AgentService, error) {
 	rows, err := DB.Query(`
-SELECT agent_id, key, name, check_type, endpoint, runtime, image, restart_count, started_at, healthy, seen, silenced, last_error, last_status, last_latency, updated_at, observed_at
+SELECT agent_id, key, name, check_type, endpoint, runtime, image, restart_count, cpu_limit, memory_limit, started_at, healthy, seen, silenced, last_error, last_status, last_latency, updated_at, observed_at
 FROM agent_services WHERE agent_id = ? ORDER BY name`, agentID)
 	if err != nil {
 		return nil, err
@@ -548,7 +550,7 @@ FROM agent_services WHERE agent_id = ? ORDER BY name`, agentID)
 		var healthy, seen, silenced int
 		var startedAt sql.NullTime
 		if err := rows.Scan(&service.AgentID, &service.Key, &service.Name, &service.CheckType, &service.Endpoint, &service.Runtime,
-			&service.Image, &service.RestartCount, &startedAt,
+			&service.Image, &service.RestartCount, &service.CPULimit, &service.MemoryLimit, &startedAt,
 			&healthy, &seen, &silenced, &service.LastError, &service.LastStatus, &service.LastLatency, &service.UpdatedAt, &service.ObservedAt); err != nil {
 			return nil, err
 		}
@@ -573,10 +575,10 @@ func (r *AgentRepository) GetServiceByKey(agentID, key string) (*models.AgentSer
 	var healthy, seen, silenced int
 	var startedAt sql.NullTime
 	err := DB.QueryRow(`
-SELECT agent_id, key, name, check_type, endpoint, runtime, image, restart_count, started_at, healthy, seen, silenced, last_error, last_status, last_latency, updated_at, observed_at
+SELECT agent_id, key, name, check_type, endpoint, runtime, image, restart_count, cpu_limit, memory_limit, started_at, healthy, seen, silenced, last_error, last_status, last_latency, updated_at, observed_at
 FROM agent_services WHERE agent_id = ? AND key = ?`, agentID, key).Scan(
 		&service.AgentID, &service.Key, &service.Name, &service.CheckType, &service.Endpoint, &service.Runtime,
-		&service.Image, &service.RestartCount, &startedAt,
+		&service.Image, &service.RestartCount, &service.CPULimit, &service.MemoryLimit, &startedAt,
 		&healthy, &seen, &silenced, &service.LastError, &service.LastStatus, &service.LastLatency, &service.UpdatedAt, &service.ObservedAt)
 	if err == sql.ErrNoRows {
 		return nil, nil
@@ -776,7 +778,7 @@ func (r *AgentRepository) GetAllServicesFlat() ([]models.AgentServiceFlat, error
 	}
 	now := time.Now()
 	rows, err := DB.Query(`
-SELECT s.agent_id, s.key, s.name, s.check_type, s.endpoint, s.runtime, s.image, s.restart_count, s.started_at, s.healthy, s.seen, s.silenced,
+SELECT s.agent_id, s.key, s.name, s.check_type, s.endpoint, s.runtime, s.image, s.restart_count, s.cpu_limit, s.memory_limit, s.started_at, s.healthy, s.seen, s.silenced,
        s.last_error, s.last_status, s.last_latency, s.updated_at, s.observed_at, a.name
 FROM agent_services s
 JOIN agents a ON a.id = s.agent_id
@@ -793,7 +795,7 @@ ORDER BY a.name, s.name`)
 		var startedAt sql.NullTime
 		if err := rows.Scan(
 			&f.AgentID, &f.Key, &f.Name, &f.CheckType, &f.Endpoint, &f.Runtime,
-			&f.Image, &f.RestartCount, &startedAt,
+			&f.Image, &f.RestartCount, &f.CPULimit, &f.MemoryLimit, &startedAt,
 			&healthy, &seen, &silenced,
 			&f.LastError, &f.LastStatus, &f.LastLatency,
 			&f.UpdatedAt, &f.ObservedAt, &f.AgentName,

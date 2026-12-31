@@ -2,9 +2,11 @@ package discovery
 
 import (
 	"io"
+	"maps"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
@@ -117,27 +119,76 @@ func TestContainerMetaMapAddsUpReplicas(t *testing.T) {
 	}
 }
 
-func TestCPUThrottlingMapSkipsUnlimitedAndStopped(t *testing.T) {
+// The replies are the fields Docker sends with cgroup v2, and with v1 (total_* also counts the cgroups inside).
+func TestContainerStatsMap(t *testing.T) {
 	client := NewDockerClient("tcp://unused", 0)
 	client.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
-		body := `[{"Id":"lim","Names":["/p-api-1"],"State":"running","Labels":{"com.docker.compose.service":"api"}},` +
-			`{"Id":"free","Names":["/db"],"State":"running"},{"Id":"down","Names":["/old"],"State":"exited"}]`
+		status, body := http.StatusOK, `[{"Id":"v2","Names":["/p-api-1"],"State":"running","Labels":{"com.docker.compose.service":"api"}},`+
+			`{"Id":"v1","Names":["/db"],"State":"running"},{"Id":"stopping","Names":["/job"],"State":"running"},{"Id":"fails","Names":["/web"],"State":"running"},`+
+			`{"Id":"down","Names":["/old"],"State":"exited"}]`
 		switch req.URL.Path {
-		case "/containers/lim/stats":
-			body = `{"cpu_stats":{"throttling_data":{"periods":120,"throttled_periods":30}}}`
-		case "/containers/free/stats":
-			body = `{"cpu_stats":{"throttling_data":{"periods":0,"throttled_periods":0}}}`
+		case "/containers/v2/stats":
+			body = `{"read":"2027-01-01T00:00:00.5Z","precpu_stats":{"cpu_usage":{"total_usage":0}},
+				"cpu_stats":{"cpu_usage":{"total_usage":7000},"throttling_data":{"periods":120,"throttled_periods":30}},
+				"memory_stats":{"usage":1000,"limit":5000,"stats":{"anon":300,"file":700,"inactive_file":600,"active_file":100}}}`
+		case "/containers/v1/stats":
+			body = `{"read":"2027-01-01T00:00:00.5Z","cpu_stats":{"cpu_usage":{"total_usage":9},"throttling_data":{"periods":0}},
+				"memory_stats":{"usage":1000,"max_usage":1200,"stats":{"cache":0,"inactive_file":10,"total_cache":500,"total_inactive_file":400}}}`
+		case "/containers/stopping/stats":
+			body = `{"read":"0001-01-01T00:00:00Z","cpu_stats":{},"memory_stats":{}}`
+		case "/containers/fails/stats":
+			status = http.StatusInternalServerError
 		case "/containers/down/stats":
 			t.Errorf("stats requested for a stopped container")
 		}
+		return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
+	})
+	got, err := client.ContainerStatsMap(t.Context())
+	at := time.Date(2027, 1, 1, 0, 0, 0, 5e8, time.UTC)
+	want := map[string]ContainerStats{
+		"v2":       {ServiceName: "api", ReadAt: at, CPU: 7000, Memory: 400, Periods: 120, ThrottledPeriods: 30},
+		"v1":       {ServiceName: "db", ReadAt: at, CPU: 9, Memory: 600},
+		"stopping": {ServiceName: "job"},
+		"fails":    {ServiceName: "web"},
+	}
+	if err != nil || !maps.Equal(got, want) {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+}
+
+func TestContainerMetaMapAddsUpLimits(t *testing.T) {
+	inspects := map[string]string{
+		"a":    `{"NanoCpus":500000000,"Memory":100}`,
+		"b":    `{"CpuQuota":150000,"CpuPeriod":0,"Memory":200}`,
+		"left": `{"NanoCpus":500000000,"Memory":100}`, // docker compose run
+		"half": `{"NanoCpus":1000000000,"Memory":0}`,
+		"down": `{"CpuQuota":50000,"CpuPeriod":200000,"Memory":300}`,
+		"free": `{"CpuQuota":-1}`,
+	}
+	client := NewDockerClient("tcp://unused", 0)
+	client.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		row := func(id, service, state string) string {
+			return `{"Id":"` + id + `","State":"` + state + `","Labels":{"com.docker.compose.project":"p","com.docker.compose.service":"` + service + `"}}`
+		}
+		body := "[" + strings.Join([]string{row("a", "api", "running"), row("left", "api", "exited"), row("b", "api", "running"),
+			row("half", "mixed", "running"), row("free", "mixed", "running"), row("down", "old", "exited")}, ",") + "]"
+		if id := strings.TrimSuffix(strings.TrimPrefix(req.URL.Path, "/containers/"), "/json"); inspects[id] != "" {
+			body = `{"State":{"StartedAt":"2026-12-25T02:00:00Z"},"HostConfig":` + inspects[id] + `}`
+		}
 		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
 	})
-	got, err := client.CPUThrottlingMap(t.Context())
+	metas, err := client.ContainerMetaMap(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 1 || got["lim"] != (CPUThrottling{ServiceName: "api", Periods: 120, ThrottledPeriods: 30}) {
-		t.Fatalf("got %+v", got)
+	for key, want := range map[string]ContainerMeta{
+		"p:api":   {CPULimit: 2, MemoryLimit: 300},
+		"p:mixed": {}, // one replica may take the whole server
+		"p:old":   {CPULimit: 0.25, MemoryLimit: 300},
+	} {
+		if got := metas[key]; got.CPULimit != want.CPULimit || got.MemoryLimit != want.MemoryLimit {
+			t.Errorf("%s = %v cores, %d bytes, want %v, %d", key, got.CPULimit, got.MemoryLimit, want.CPULimit, want.MemoryLimit)
+		}
 	}
 }
 

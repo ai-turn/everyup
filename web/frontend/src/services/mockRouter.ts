@@ -505,7 +505,7 @@ const mockAgentServicesFlat: AgentServiceFlat[] = [
   {
     agentId: 'agent_demo_01', agentName: 'prod-server',
     key: 'shop:api', name: 'shop/api', checkType: 'http', runtime: 'node',
-    image: 'ghcr.io/shop/api:2.4.1', restartCount: 0,
+    image: 'ghcr.io/shop/api:2.4.1', restartCount: 0, cpuLimit: 2, memoryLimit: 1024 ** 3,
     startedAt: new Date(Date.now() - 4 * 86400_000 - 3 * 3600_000).toISOString(),
     endpoint: 'http://api:8080/health', healthy: true, seen: true, silenced: false,
     lastStatus: 200, lastLatency: '42ms',
@@ -525,7 +525,7 @@ const mockAgentServicesFlat: AgentServiceFlat[] = [
   {
     agentId: 'agent_demo_01', agentName: 'prod-server',
     key: 'shop:payment-worker', name: 'shop/payment-worker', checkType: 'http', runtime: 'java',
-    image: 'ghcr.io/shop/payment-worker:1.8.3', restartCount: 4,
+    image: 'ghcr.io/shop/payment-worker:1.8.3', restartCount: 4, cpuLimit: 3, memoryLimit: 5 * 1024 ** 3,
     startedAt: new Date(Date.now() - 12 * 60_000).toISOString(),
     endpoint: 'http://payment-worker:8090/health', healthy: false, seen: true, silenced: false,
     lastStatus: 503, lastLatency: '5001ms', lastError: 'payment gateway timeout',
@@ -2416,11 +2416,11 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
   if (/^\/agents\/[^/]+\/incidents/.test(endpoint)) return mockAgentIncidents
     .filter(row => row.agentId === endpoint.split('/')[2] && (scenario !== 'normal' || !row.active))
     .map(row => ({ ...row, startedAt: fixtureTime(row.startedAt), endedAt: row.endedAt ? fixtureTime(row.endedAt) : undefined })) as T;
-  // /agents/:agentId/service-metrics — representative metric per service
+  // /agents/:agentId/service-metrics — representative metric per service. 모든 컨테이너의 CPU·메모리는 대표가 아니다(백엔드 containerUsageMetric).
   if (/^\/agents\/[^/]+\/service-metrics/.test(endpoint)) return scenarioServices(scenario).filter(service => service.agentId === endpoint.split('/')[2])
     .flatMap(service => {
       const data = serviceTelemetry.get(`${service.agentId}/${service.key}`);
-      return (data?.metricNames ?? []).map(metric => ({ serviceName: service.name, metricName: metric.metricName, metricType: metric.metricType, unit: metric.unit, value: data?.metricPoints[metric.metricName].slice(-1)[0]?.value ?? 0 }));
+      return (data?.metricNames ?? []).filter(metric => !/^container\.(cpu|memory)\.usage$/.test(metric.metricName)).map(metric => ({ serviceName: service.name, metricName: metric.metricName, metricType: metric.metricType, unit: metric.unit, value: data?.metricPoints[metric.metricName].slice(-1)[0]?.value ?? 0 }));
     }) as T;
   // /agents
   if (endpoint.startsWith('/agents')) return scenarioAgents(scenario) as T;

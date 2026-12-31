@@ -357,7 +357,9 @@ func (h *OTLPIngestHandler) IngestMetrics(c *fiber.Ctx) error {
 	}
 	receivedServices := make(map[string]bool)
 	for _, row := range rows {
-		receivedServices[row.ServiceName] = true
+		if principal.AgentID == "" || !containerUsageMetric(row.MetricName) {
+			receivedServices[row.ServiceName] = true
+		}
 	}
 	for name := range receivedServices {
 		recordReceipt(principal, name, "metrics")

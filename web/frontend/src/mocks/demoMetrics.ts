@@ -92,6 +92,18 @@ const specs: Record<string, MetricSpec[]> = {
     { name: 'redis.commands.processed', type: 'sum', unit: '{command}', base: 0, rate: 5200 },
   ],
 };
+
+// prod-server의 컨테이너 셋: Docker Collector가 모든 컨테이너에서 모으는 CPU(코어)와 메모리. 합은 서버의 사용량(8코어·16GB의 `mockHostMetrics`)보다 작다.
+const cores = (base: number, extra: Partial<MetricSpec> = {}): MetricSpec => ({ name: 'container.cpu.usage', type: 'gauge', unit: '{cpu}', base, swing: 0.2, ...extra });
+const usage: Record<string, MetricSpec[]> = {
+  'shop:api': [cores(0.55), memory('container.memory.usage', 610)],
+  postgres: [cores(0.7), memory('container.memory.usage', 3180)],
+  // 지금 장애: 응답 없는 payment gateway를 다시 부르며 CPU와 메모리를 한도 가까이 쓴다.
+  'shop:payment-worker': [
+    cores(0.8, { episodes: [{ from: 40, to: 0, peak: 2.7 }] }),
+    memory('container.memory.usage', 2350, { episodes: [{ from: 40, to: 0, peak: 4720 * MiB }] }),
+  ],
+};
 specs['jobs:catalog-worker'] = specs.observed_mock_catalog.map(({ episodes: _episodes, stale: _stale, ...spec }) => spec);
 
 // 따로 정하지 않은 서비스: HTTP 경로가 있으면 응답 시간·메모리, 없으면 처리 시간·대기열. 기준이 없다.
@@ -117,7 +129,7 @@ export function createMetricTelemetry(
   /** HTTP 경로 템플릿(`/v1/orders`)과 평소 지연(ms) */
   routes: string[], latency: number, withIncident: boolean,
 ): { metricNames: OtelMetricName[]; metricPoints: Record<string, OtelMetricPoint[]> } {
-  const list = specs[serviceId] ?? defaultSpecs(serviceName, routes, latency);
+  const list = [...(specs[serviceId] ?? defaultSpecs(serviceName, routes, latency)), ...(usage[serviceId] ?? [])];
   const now = Date.now();
   let id = baseId * 1000;
   const metricNames: OtelMetricName[] = [];
@@ -138,8 +150,8 @@ export function createMetricTelemetry(
         else {
           const usual = spec.base * (1 + (spec.swing ?? 0) * wave);
           value = episodes.reduce((v, e) => v + (e.peak - usual) * episodeShape(m, e), usual) * (1 - s * 0.25);
-          // 초와 비율(utilization)만 소수다. 개수·바이트는 정수.
-          value = spec.unit === 's' ? value : spec.name.endsWith('.utilization') ? Math.min(1, Math.max(0, value)) : Math.max(0, Math.round(value));
+          // 초, 코어 수, 비율(utilization)만 소수다. 개수·바이트는 정수.
+          value = spec.unit === 's' || spec.unit === '{cpu}' ? value : spec.name.endsWith('.utilization') ? Math.min(1, Math.max(0, value)) : Math.max(0, Math.round(value));
         }
         points.push({
           id: id++, metricName: spec.name, metricType: spec.type, unit: spec.unit,
