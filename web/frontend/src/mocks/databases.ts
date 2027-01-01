@@ -8,6 +8,8 @@ import { daily, DAY, hash, HOUR, noise, queryWindow, sampleTimes, spike, summari
 
 const MINUTE = 60_000, MB = 1024 ** 2, GB = 1024 ** 3;
 const loadedAt = Date.now();
+/** 데모 설정의 API 요청 보존 기간(14일). */
+const KEPT = 14 * DAY;
 /** 인덱스 없는 새 쿼리가 나타난 때. */
 const SLOW_AT = Math.floor((loadedAt - 27 * MINUTE) / MINUTE) * MINUTE;
 const BLOCK_AT = loadedAt - 186_000;
@@ -231,6 +233,9 @@ export function databasesMock(endpoint: string, story: boolean, empty: boolean, 
   const window = queryWindow(query, Date.now(), '1h');
   if (!part) return statusOf(db, story);
   if (part === 'trends') return trendsOf(db, story, window);
+  // 쿼리와 막힌 쿼리는 보존 기간까지만 남는다(그보다 오래된 그래프는 시간 단위 기록이다).
+  window[0] = Math.max(window[0], Date.now() - KEPT);
+  if (window[1] <= window[0]) return part === 'blocks' ? [] : { stepSeconds: 1800, queries: [], total: 0, query: null };
   if (part === 'blocks') return story && db.kind === 'postgresql' ? blocksOf(window) : [];
   if (!item) return queriesOf(db, story, window, query.get('sort'), Number(query.get('limit') ?? 50));
   const list = queriesOf(db, story, window, null, 1, Number(item));

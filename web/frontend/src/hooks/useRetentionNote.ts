@@ -11,6 +11,8 @@ const KEPT = {
   metrics: { text: '메트릭은', value: (r: Retention) => r.otelMetricsDays },
   infra: { text: '서버 자원 기록은', value: (r: Retention) => r.systemMetrics },
   checks: { text: '체크 기록은', value: (r: Retention) => r.metrics },
+  // 쿼리와 막힌 쿼리. 구역 제목 옆에서 읽힌다. API 요청과 같은 설정을 따른다(checker/recorder.go).
+  databases: { text: '이 기록은', value: (r: Retention) => r.apiRequestsDays },
 } as const;
 
 const DAY = 86_400_000;

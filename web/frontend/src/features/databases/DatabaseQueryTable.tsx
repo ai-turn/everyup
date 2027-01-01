@@ -1,10 +1,11 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { CopyButton, ExpandToggle, ICON_ACTION_SM, LoadErrorBanner, ResourceTable, ResourceTableSkeleton, Section, Stat, type GlobalTimeRange, type ResourceColumn } from '../../components/common';
 import { StatusShape } from '../../components/common/StatusShape';
 import { isPast, rangeName, windowOf } from '../../components/common/timeRange';
 import { Sparkline } from '../../components/charts/Sparkline';
 import { api, type DatabaseKind, type DatabaseQuery, type DatabaseQuerySort, type DatabaseStatus } from '../../services/api';
 import { copyOrWarn } from '../../hooks/useClipboardCopy';
+import { useRetentionNote } from '../../hooks/useRetentionNote';
 import { staleClass, useHeldQuery } from '../../hooks/useHeldQuery';
 import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
 import { formatTableTime, hasDatedTimes, unitGap } from '../../utils/incidentFormat';
@@ -36,6 +37,9 @@ export function DatabaseQueryTable({ db, range, refreshKey }: { db: DatabaseStat
   const load = useCallback(async (): Promise<Held> => {
     const window = windowOf(range);
     const list = await api.getDatabaseQueries(db.id, range, sort, limit);
+    // 쿼리의 추이는 기록이 있는 때부터 그린다. 보존 기간보다 긴 기간에서 앞이 0이면 그때 처음 실행된 것처럼 보인다.
+    const first = Math.min(...[...(list.queries ?? []), ...(list.other ? [list.other] : [])].flatMap(({ trend }) => trend[0] ? Date.parse(trend[0].at) : []));
+    if (Number.isFinite(first)) window[0] = Math.max(window[0], first);
     return { range, window, step: list.stepSeconds * 1000, total: list.total, queries: list.queries ?? [], other: list.other };
   }, [db.id, range, sort, limit]);
   const { data, stale, error, retry, retrying } = useHeldQuery(load, db.id, `${range} ${sort} ${limit}`, refreshKey);
@@ -46,6 +50,8 @@ export function DatabaseQueryTable({ db, range, refreshKey }: { db: DatabaseStat
   const missing = openId !== undefined && data !== null && !stale && !data.queries.some(({ id }) => id === openId) ? openId : undefined;
   const loadOne = useCallback(async () => missing === undefined ? null : (await api.getDatabaseQuery(db.id, missing, range)).query, [db.id, missing, range]);
   const one = useHeldQuery(loadOne, `${db.id} ${missing ?? ''}`, range, refreshKey).data;
+
+  const retention = useRetentionNote('databases', useMemo(() => windowOf(range), [range]));
 
   if (!data) return (
     <Section title={title}>{error ? <LoadErrorBanner inline title={`${noun} 목록을 불러오지 못했습니다`} message={error} onRetry={retry} retrying={retrying} /> : <ResourceTableSkeleton label={`${noun} 목록`} rows={FIRST} />}</Section>
@@ -78,7 +84,7 @@ export function DatabaseQueryTable({ db, range, refreshKey }: { db: DatabaseStat
   ];
 
   return (
-    <Section title={title} meta={data.total > 0 ? `${rangeName(data.range)} · ${data.total.toLocaleString()}개${data.total > data.queries.length ? ` 중 ${data.queries.length}개` : ''}` : undefined}
+    <Section title={title} meta={[data.total > 0 && `${rangeName(data.range)} · ${data.total.toLocaleString()}개${data.total > data.queries.length ? ` 중 ${data.queries.length}개` : ''}`, retention?.text].filter(Boolean).join(' · ') || undefined}
       actions={data.total > FIRST && <button type="button" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)} className="inline-flex min-h-11 cursor-pointer items-center type-caption text-text-muted link-underline sm:min-h-0">
         {expanded ? `${FIRST}개만 보기` : expandLabel(Math.min(MOST, data.total), data.total)}
       </button>}>

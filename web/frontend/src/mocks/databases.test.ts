@@ -52,3 +52,12 @@ test('a DB added in the demo waits for its value, can be renamed and is gone aft
   call(`/databases/${id}`, 'DELETE');
   expect(call<DatabaseStatus[]>('/databases').some((db) => db.id === id)).toBe(false);
 });
+
+test('queries and blocks end at the retention period, however long the range is', () => {
+  const { queries } = get<DatabaseQueries>(`${PG}/queries?range=365d&limit=8`);
+  expect(Date.now() - Date.parse(queries[0].trend[0].at)).toBeLessThan(15 * 86_400_000);
+  // 초당 실행은 기록이 있는 동안으로 나눈다.
+  expect(queries[0].callsPerSecond).toBeGreaterThan(50);
+  const old = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+  expect(get<DatabaseQueries>(`${PG}/queries?from=${old(40)}&to=${old(30)}`).total).toBe(0);
+});

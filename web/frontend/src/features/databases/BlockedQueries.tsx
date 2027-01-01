@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { CopyButton, ListMore, ResourceTable, Section, Tooltip } from '../../components/common';
 import { StatusShape } from '../../components/common/StatusShape';
 import type { DatabaseBlock, DatabaseKind, DatabaseSession } from '../../services/api';
+import { useRetentionNote } from '../../hooks/useRetentionNote';
 import { copyOrWarn } from '../../hooks/useClipboardCopy';
 import { formatTableTime, hasDatedTimes } from '../../utils/incidentFormat';
 import { blockedNow, killCommand, type BlockedGroup } from './databaseBlocks';
@@ -66,14 +67,15 @@ export function BlockedQueriesCard({ kind, blocks }: { kind: DatabaseKind; block
 }
 
 /** 기간 안에 있었고 지금은 풀린 것의 짧은 기록. 그래프의 띠와 같은 것이다. */
-export function BlockedHistory({ blocks, past }: { blocks: DatabaseBlock[]; past: boolean }) {
+export function BlockedHistory({ blocks, past, window }: { blocks: DatabaseBlock[]; past: boolean; window: [number, number] }) {
+  const retention = useRetentionNote('databases', window);
   const [expanded, setExpanded] = useState(false);
   const ended = blocks.filter((block) => past || !block.active);
   if (ended.length === 0) return null;
   const dated = hasDatedTimes(ended.map((block) => block.startedAt));
   const rest = ended.length - WAITING_SHOWN;
   return (
-    <Section title="막힌 쿼리 기록" meta={`${ended.length}건`}>
+    <Section title="막힌 쿼리 기록" meta={[`${ended.length}건`, retention?.text].filter(Boolean).join(' · ')}>
       <ResourceTable ariaLabel="막힌 쿼리 기록" rows={expanded ? ended : ended.slice(0, WAITING_SHOWN)} rowKey={(block) => block.id} columns={[
         { key: 'at', label: '시작', className: 'w-24 @2xl:w-40', render: (block) => <span className="type-caption tabular-nums text-text">{formatTableTime(block.startedAt, dated)}</span> },
         { key: 'blocker', label: '막은 쿼리', render: ({ blocker, table }) => <div className="min-w-0 space-y-intra">
