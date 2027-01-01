@@ -8,8 +8,8 @@ export function DotBreaks({ text }: { text: string }) {
   const parts = text.split(/\s·\s/);
   return parts.length < 2 ? text : (
     <span className="block overflow-x-clip">
-      <span className="-ml-[0.8em] flex flex-wrap">
-        {parts.map((part, i) => <span key={i} className="relative min-w-0 pl-[0.8em]">{i > 0 && <span className="absolute left-0 w-[0.8em] text-center">{DOT}</span>}{part}</span>)}
+      <span className="-ml-2.5 flex flex-wrap">
+        {parts.map((part, i) => <span key={i} className="relative min-w-0 pl-2.5">{i > 0 && <span className="absolute left-0 w-2.5 text-center">{DOT}</span>}{part}</span>)}
       </span>
     </span>
   );
