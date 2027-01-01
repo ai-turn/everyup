@@ -16,7 +16,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DataDog/datadog-agent/pkg/obfuscate"
 	"github.com/go-sql-driver/mysql"
 	"github.com/lib/pq"
 	mssql "github.com/microsoft/go-mssqldb"
@@ -276,9 +275,6 @@ func (s *session) round(ctx context.Context, known facts, out output, report fun
 		record := records.AppendEmpty()
 		record.SetTimestamp(at)
 		for column, text := range row {
-			if known.kind == sqlserverKind && strings.HasSuffix(column, "_query") {
-				text = withoutValues(text)
-			}
 			record.Attributes().PutStr(column, text)
 		}
 	}
@@ -318,18 +314,6 @@ func (s *session) rows(ctx context.Context, query string) ([]map[string]string, 
 		out = append(out, row)
 	}
 	return out, rows.Err()
-}
-
-// withoutValues is what the SQL Server receiver does with the queries it sends.
-func withoutValues(query string) string {
-	if query == "" {
-		return ""
-	}
-	masked, err := obfuscate.NewObfuscator(obfuscate.Config{SQL: obfuscate.SQLConfig{DBMS: obfuscate.DBMSSQLServer, ObfuscationMode: obfuscate.ObfuscateAndNormalize}}).ObfuscateSQLString(query)
-	if err != nil {
-		return ""
-	}
-	return masked.Query
 }
 
 var permissionText = regexp.MustCompile(`(?i)denied|privilege|permission|NOPERM`)

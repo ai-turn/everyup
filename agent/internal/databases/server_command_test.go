@@ -22,18 +22,19 @@ func TestSameAsServerCommand(t *testing.T) {
 	for _, c := range []struct {
 		kind, version string
 		stats         bool
-	}{{mysqlKind, "8.4.0", true}, {mysqlKind, "5.7.44", true}, {mariadbKind, "11.4.2", true}, {postgresqlKind, "17.2", true}, {postgresqlKind, "17.2", false}, {redisKind, "8.0.0", true}} {
+	}{{mysqlKind, "8.4.0", true}, {mysqlKind, "5.7.44", true}, {mariadbKind, "11.4.2", true}, {postgresqlKind, "17.2", true}, {postgresqlKind, "17.2", false}, {redisKind, "8.0.0", true}, {sqlserverKind, "16.0.4215.2", true}} {
 		// Everything of the file but its last lines, which run it.
 		script := `eval "$(sed '/^main "\$@"/,$d' "$1")"
 db=id db_kind=$2 db_version=$3 db_stats=$4 db_user=everyup db_password=secret db_host=10.0.0.5 db_port=$5 db_endpoint=10.0.0.5:$5
 db_transport=tcp db_tls=off db_account=hand db_replication=receiver base_url=http://web EVERYUP_API_KEY=key others=
-db_receiver=$db_kind; if [ "$db_kind" = mariadb ]; then db_receiver=mysql; fi
+db_azure=false db_receiver=$db_kind db_metrics=$db_kind
+case "$db_kind" in mariadb) db_receiver=mysql db_metrics=mysql ;; sqlserver) db_receiver=sql_server ;; esac
 write_db debug`
 		stats := "false"
 		if c.stats {
 			stats = "true"
 		}
-		port := map[string]string{mysqlKind: "3306", mariadbKind: "3306", postgresqlKind: "5432", redisKind: "6379"}[c.kind]
+		port := map[string]string{mysqlKind: "3306", mariadbKind: "3306", postgresqlKind: "5432", redisKind: "6379", sqlserverKind: "1433"}[c.kind]
 		out, err := exec.Command(sh, "-c", script, "sh", serverCommand, c.kind, c.version, stats, port).CombinedOutput()
 		if err != nil {
 			t.Fatalf("%s: %v\n%s", c.kind, err, out)
@@ -45,7 +46,15 @@ write_db debug`
 		var asked []string
 		for name, settings := range config.Receivers {
 			if !strings.HasPrefix(name, "sql_query/") {
-				if want, got := asJSON(settings), asJSON(receiverSettings(c.kind, "10.0.0.5", ports[c.kind], "everyup", "secret", c.stats)); got != want {
+				mine := receiverSettings(c.kind, "10.0.0.5", ports[c.kind], "everyup", "secret", c.stats)
+				if c.kind == sqlserverKind {
+					// The command names the encryption, which only a data source can. Here the driver finds out by itself.
+					for _, connection := range []string{"datasource", "server", "port", "username", "password"} {
+						delete(settings, connection)
+						delete(mine, connection)
+					}
+				}
+				if want, got := asJSON(settings), asJSON(mine); got != want {
 					t.Errorf("%s receiver:\n%s\nserver command:\n%s", c.kind, got, want)
 				}
 				continue

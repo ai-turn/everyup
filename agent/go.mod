@@ -6,7 +6,6 @@ go 1.26.0
 godebug default=go1.25
 
 require (
-	github.com/DataDog/datadog-agent/pkg/obfuscate v0.86.0
 	github.com/go-sql-driver/mysql v1.11.0
 	github.com/knqyf263/go-rpmdb v0.1.1
 	github.com/lib/pq v1.12.3
@@ -36,6 +35,7 @@ require (
 	github.com/Azure/azure-sdk-for-go/sdk/azidentity v1.14.1 // indirect
 	github.com/Azure/azure-sdk-for-go/sdk/internal v1.12.0 // indirect
 	github.com/AzureAD/microsoft-authentication-library-for-go v1.8.0 // indirect
+	github.com/DataDog/datadog-agent/pkg/obfuscate v0.86.0 // indirect
 	github.com/DataDog/datadog-go/v5 v5.9.1 // indirect
 	github.com/DataDog/go-sqllexer v0.2.7 // indirect
 	github.com/Microsoft/go-winio v0.6.4 // indirect

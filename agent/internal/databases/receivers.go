@@ -79,8 +79,9 @@ func receiverSettings(kind, host string, port int, user, password string, stats 
 		choose("redis.", "cmd.usec cmd.calls maxmemory",
 			"clients.max_input_buffer clients.max_output_buffer commands connections.received connections.rejected cpu.time db.avg_ttl db.expires latest_fork memory.fragmentation_ratio memory.lua memory.peak memory.rss net.input net.output rdb.changes_since_last_save replication.backlog_first_byte_offset replication.offset")
 	case sqlserverKind:
-		choose("sqlserver.", "availability_group.database_replica.secondary_lag database.file.size database.io deadlock.rate memory.usage processes.blocked transaction.longest_running_time",
+		choose("sqlserver.", "availability_group.database_replica.secondary_lag batch.request.rate deadlock.rate memory.usage processes.blocked transaction.longest_running_time",
 			"batch.sql_compilation.rate batch.sql_recompilation.rate lock.wait.rate lock.wait_time.avg page.checkpoint.flush.rate page.lazy_write.rate page.life_expectancy page.operation.rate page.split.rate transaction.rate transaction.write.rate transaction_log.flush.data.rate transaction_log.flush.rate transaction_log.flush.wait.rate transaction_log.growth.count transaction_log.shrink.count transaction_log.usage")
+		all["resource_attributes"] = map[string]any{"db.system.version": enabled(true)}
 		all["events"] = top
 		all["top_query_collection"] = map[string]any{"collection_interval": "60s", "top_query_count": 50}
 	}
