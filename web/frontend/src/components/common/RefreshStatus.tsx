@@ -72,7 +72,7 @@ export function RefreshStatus({ updatedAt, past = false, failed: failedProp, aut
       <p className="flex items-center gap-1.5 type-caption tabular-nums text-text-faint">
         <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${dot}`} />
         {failed && <span aria-hidden="true" className="text-text-muted">{short ? '실패' : '갱신 실패'}</span>}
-        {past && !failed ? <span className="text-text-muted">{short ? '지난 시간' : '지난 시간 보는 중'}</span> : updatedAt ? (
+        {past && !failed ? <span className="text-text-muted">지난 시간</span> : updatedAt ? (
           <Tooltip content={`마지막 갱신 ${formatFullDateTime(updatedAt)}`} focusable>
             <span>
               <span aria-hidden="true">{failed && '· '}{short ? '' : '마지막 갱신 '}{formatAgo(updatedAt, now)}</span>

@@ -70,13 +70,15 @@ function DatabaseView({ db, items, row, range, refreshKey, action, onSelect, onD
 }) {
   const uptime = db.now?.uptimeSeconds;
   const kind = kindText(db);
+  // 지난 시간을 볼 때는 지금의 사실을 뺀다. 날짜가 든 기간 이름이 길어 1440px에서 줄이 나뉘고 아래가 밀렸다.
+  const facts = isPast(range) ? [] : [kind !== db.name && kind, uptime !== undefined && `실행 시간 ${formatDuration(uptime >= 86_400 ? Math.floor(uptime / 86_400) * 86_400 : uptime)}`].filter(Boolean);
   const bar = (
     <ScopeBar action={action} meta={<>
       <StatusLight tone={databaseState(db).state} label={stateLabel(db)} />
-      <span className="type-caption tabular-nums text-text-muted">{kind !== db.name && kind}{uptime !== undefined && ` · 실행 시간 ${formatDuration(uptime >= 86_400 ? Math.floor(uptime / 86_400) * 86_400 : uptime)}`}</span>
+      <span className="type-caption tabular-nums text-text-muted">{facts.join(' · ')}</span>
     </>}>
       {items.length > 1 ? (
-        <Select aria-label="DB" value={db.id} onChange={(event) => onSelect(event.target.value)} wrapperClassName="w-full sm:w-56" className="font-medium">
+        <Select aria-label="DB" value={db.id} onChange={(event) => onSelect(event.target.value)} wrapperClassName="w-full sm:w-48" className="font-medium">
           {items.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
         </Select>
       ) : <span className="min-w-0 wrap-anywhere font-medium text-text">{db.name}</span>}
@@ -135,7 +137,7 @@ function DatabaseBody({ db, bar, range, refreshKey }: { db: DatabaseStatus; bar:
     </div>
     {!empty && !db.missing.some(({ value, reason }) => value === 'queries' && reason !== 'notReceived') && <DatabaseQueryTable db={db} range={range} refreshKey={refreshKey} />}
     {data && !empty && <div className={`space-y-section ${faded}`}>
-      <BlockedHistory blocks={blocks} past={past} />
+      <BlockedHistory blocks={blocks} past={past} window={data.window} />
       <DatabaseStateCards db={db} history={data} />
     </div>}
   </>;
