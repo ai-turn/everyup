@@ -133,8 +133,8 @@ or **삭제** (Delete).
 
 ### Response times and outages
 
-The monitor page’s **체크 응답 시간** (Check response time) chart defaults to the last **6 hours**. Use the
-controls in the card to select **1 hour**, **6 hours**, or **24 hours** for averages in 2-, 5-, or 20-minute buckets.
+The monitor page’s **체크 응답 시간** (Check response time) chart defaults to the last **6 hours**, averaged
+every 5 minutes. [Choose another time](./monitoring-setup#time-range) in the card, and the interval follows its length.
 The summary shows failed checks out of the total, plus the mean and p95 for successful responses.
 
 Hover over the chart, or focus it and use the left and right arrow keys, to inspect a bucket's

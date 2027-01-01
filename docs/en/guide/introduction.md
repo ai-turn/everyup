@@ -14,8 +14,8 @@ set of tools, collects logs, traces, and metrics from your apps and sends them t
 | **Standard OpenTelemetry Collector** | Sends server CPU, memory, disk, network, and server logs to Web | Each server you monitor |
 | **Docker Collector** (optional) | Collects container state, logs, and host metrics without changing your apps | Each Docker host you monitor |
 
-![The EveryUp overview. Three tiles show 2 ongoing outages, the lowest 90-day uptime at 99.94% (Storefront), and 196 error logs in 24 hours. The chart below draws response times for Checkout API, which is not responding, alongside other monitors and shades the 6-minute outage in red.](/images/home/slide-overview-light-1152.webp){.only-light width=1152 height=720}
-![The EveryUp overview. Three tiles show 2 ongoing outages, the lowest 90-day uptime at 99.94% (Storefront), and 196 error logs in 24 hours. The chart below draws response times for Checkout API, which is not responding, alongside other monitors and shades the 6-minute outage in red.](/images/home/slide-overview-dark-1152.webp){.only-dark width=1152 height=720}
+![The EveryUp overview. Three tiles show 2 ongoing outages, the lowest 90-day uptime at 99.94% (Storefront), and 341 error logs in 24 hours. The chart below draws response times for Checkout API, which is not responding, alongside other monitors and shades the 6-minute outage in red.](/images/home/slide-overview-light-1152.webp){.only-light width=1152 height=720}
+![The EveryUp overview. Three tiles show 2 ongoing outages, the lowest 90-day uptime at 99.94% (Storefront), and 341 error logs in 24 hours. The chart below draws response times for Checkout API, which is not responding, alongside other monitors and shades the 6-minute outage in red.](/images/home/slide-overview-dark-1152.webp){.only-dark width=1152 height=720}
 
 The dashboard interface is Korean only, as in the screenshot above.
 

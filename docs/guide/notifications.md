@@ -252,7 +252,7 @@ EveryUp에서 보기: https://monitor.example.com/incidents/b-7
 | 로그 | 알린 레벨만 거른 그 앱의 로그 |
 | API 상태 코드, 메트릭 | 그 앱의 API 요청이나 메트릭 |
 
-로그, API 상태 코드, 메트릭 알림은 24시간 안에 열면 알린 때가 들어가는 기간으로 열립니다.
+로그, API 상태 코드, 메트릭 알림은 알린 때가 들어가는 [시간](./monitoring-setup#time-range)으로 열립니다.
 
 ## 채널 관리
 
@@ -394,7 +394,7 @@ Docker Collector나 OpenTelemetry Collector의 마지막 데이터를 받은 뒤
 
 카드 아래쪽의 **장애 전후 비교**는 같은 서버의 API 오류율, 오류 로그, CPU, 메모리가 체크가 실패하기 전과 후에 어떻게
 달라졌는지 보여 줍니다. 연결한 데이터만 나오고, 앱이 여럿이면 가장 나빠진 앱을 보여 줍니다. 이름을 누르면 그 데이터의
-화면이 같은 기간으로 열립니다. 24시간이 지난 장애는 값만 보입니다.
+화면이 같은 기간으로 열립니다.
 
 장애가 끝난 뒤에는 모니터 화면의 **장애 이력**에서 그 장애를 누르면 같은 비교와 기록이 열립니다.
 
@@ -403,8 +403,8 @@ Docker Collector나 OpenTelemetry Collector의 마지막 데이터를 받은 뒤
 - 처음 실패하고 2분이 지나면 값이 나오고, 한 시간이 넘은 장애는 처음 한 시간을 비교합니다. 2분 안에 끝난 장애는 비교하지 않습니다.
 - 함께 달라진 값을 나란히 보여 줄 뿐 장애의 원인이라는 뜻은 아닙니다.
 
-![장애 중인 Checkout API 업타임 모니터. 제목 오른쪽에 확인 처리 버튼이 있고, 그 아래 카드에 장애 지속 6분과 시작 시각, 원인, Ops Telegram·#incidents Slack으로 보낸 알림, 담당자 없음이 나란히 보입니다. 카드 아래쪽에는 장애 전후의 API 오류율, 오류 로그, CPU, 메모리가 보입니다.](/images/guide/incident-ack-light.webp){.only-light width=969 height=379}
-![장애 중인 Checkout API 업타임 모니터. 제목 오른쪽에 확인 처리 버튼이 있고, 그 아래 카드에 장애 지속 6분과 시작 시각, 원인, Ops Telegram·#incidents Slack으로 보낸 알림, 담당자 없음이 나란히 보입니다. 카드 아래쪽에는 장애 전후의 API 오류율, 오류 로그, CPU, 메모리가 보입니다.](/images/guide/incident-ack-dark.webp){.only-dark width=969 height=379}
+![장애 중인 Checkout API 업타임 모니터. 제목 오른쪽에 확인 처리 버튼이 있고, 그 아래 카드에 장애 지속 6분과 시작 시각, 원인, Ops Telegram·#incidents Slack으로 보낸 알림, 담당자 없음이 나란히 보입니다. 카드 아래쪽에는 장애 전후의 API 오류율, 오류 로그, CPU, 메모리가 보입니다.](/images/guide/incident-ack-light.webp){.only-light width=969 height=347}
+![장애 중인 Checkout API 업타임 모니터. 제목 오른쪽에 확인 처리 버튼이 있고, 그 아래 카드에 장애 지속 6분과 시작 시각, 원인, Ops Telegram·#incidents Slack으로 보낸 알림, 담당자 없음이 나란히 보입니다. 카드 아래쪽에는 장애 전후의 API 오류율, 오류 로그, CPU, 메모리가 보입니다.](/images/guide/incident-ack-dark.webp){.only-dark width=969 height=347}
 
 - **읽기 전용 계정도 확인 처리할 수 있습니다**([사용자와 역할](./users-roles)).
   API 토큰으로 확인 처리하면 담당자는 `토큰 <이름>`으로 남습니다.

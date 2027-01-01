@@ -13,8 +13,8 @@ EveryUp은 서비스 상태, 로그, API 요청, 서버 자원을 한곳에서 �
 | **표준 OpenTelemetry Collector** | 서버 CPU·메모리·디스크·네트워크와 서버 로그를 Web으로 전송 | 모니터링할 각 서버 |
 | **Docker Collector** (선택) | 앱을 고치지 않고 Docker 컨테이너의 상태와 로그, 호스트 메트릭을 수집 | 모니터링할 각 Docker 호스트 |
 
-![EveryUp 개요 화면. 위쪽 타일 세 개에 진행 중 장애 2건, 90일 최저 업타임 99.94%(Storefront), 24시간 오류 로그 196건이 보입니다. 그 아래 차트는 응답이 없는 Checkout API의 응답 시간을 다른 모니터와 함께 그리고, 6분째 이어진 장애 구간을 붉게 표시합니다.](/images/home/slide-overview-light-1152.webp){.only-light width=1152 height=720}
-![EveryUp 개요 화면. 위쪽 타일 세 개에 진행 중 장애 2건, 90일 최저 업타임 99.94%(Storefront), 24시간 오류 로그 196건이 보입니다. 그 아래 차트는 응답이 없는 Checkout API의 응답 시간을 다른 모니터와 함께 그리고, 6분째 이어진 장애 구간을 붉게 표시합니다.](/images/home/slide-overview-dark-1152.webp){.only-dark width=1152 height=720}
+![EveryUp 개요 화면. 위쪽 타일 세 개에 진행 중 장애 2건, 90일 최저 업타임 99.94%(Storefront), 24시간 오류 로그 341건이 보입니다. 그 아래 차트는 응답이 없는 Checkout API의 응답 시간을 다른 모니터와 함께 그리고, 6분째 이어진 장애 구간을 붉게 표시합니다.](/images/home/slide-overview-light-1152.webp){.only-light width=1152 height=720}
+![EveryUp 개요 화면. 위쪽 타일 세 개에 진행 중 장애 2건, 90일 최저 업타임 99.94%(Storefront), 24시간 오류 로그 341건이 보입니다. 그 아래 차트는 응답이 없는 Checkout API의 응답 시간을 다른 모니터와 함께 그리고, 6분째 이어진 장애 구간을 붉게 표시합니다.](/images/home/slide-overview-dark-1152.webp){.only-dark width=1152 height=720}
 
 ## 핵심 기능 {#features}
 

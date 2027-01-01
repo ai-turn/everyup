@@ -511,6 +511,25 @@ Restart-Service otelcol-contrib
 Reissuing the API key on the app page shows the same steps as connecting, with the new key. Enter the logs you were collecting and run the new
 install command. Logs written between the reissue and the new command wait on the server and are sent then.
 
+## Choose the time range {#time-range}
+
+Pick the time to look at in the top right of any screen with charts. The default is the last 6 hours.
+
+- **Recent**: click **1시간** (1 hour), **6시간** (6 hours), **24시간** (24 hours), or **7일** (7 days), or open the calendar button for a list
+  from **최근 15분** (Last 15 minutes) to **어제** (Yesterday). Server resource screens go up to **최근 1년** (Last year).
+- **A past time**: open the calendar button, enter **시작** (Start) and **끝** (End), and click **적용** (Apply).
+- **Step back and forward**: the arrows on either side move by the length you are viewing.
+- **Zoom in on a chart**: drag across the part you want with a mouse. Every chart and list on the screen changes to that time. The shortest
+  range is 5 minutes, and Esc cancels a drag.
+
+While you view a past time, automatic refresh and live logs are off, and cards show the average and maximum of that time instead of current
+values. **되돌리기** (Undo) returns to the time you viewed before, and turning automatic refresh on returns to now.
+
+The URL keeps the time you chose. Send the address of a screen showing a past time, and whoever opens it sees the same moment.
+
+For ranges longer than 7 days, server resources show the average and the maximum of each hour or day as one point.
+If the start of a range has no records, the empty part says how many days that data is kept. Change the number of days under [retention](../reference/web#retention).
+
 ## Explore metrics
 
 A server's **메트릭** (Metrics) tab charts every metric its apps and containers send, grouped by target. Metrics over
@@ -525,7 +544,7 @@ Click the expand button at the top right of a chart to open that metric on its o
 - **시리즈 선택** (Series selection): search attribute combinations and select up to six series. The list shows the first 200 matches; narrow the attribute filters to find others. **기본값으로 되돌리기** (Reset to default) selects the first six series matching the current filters.
 - **원값** (Raw value) and **초당 증가량** (Increase per second): available in the individual view of a sum, which opens with the increase per second. The increase is calculated only for monotonic sums. Delta values are divided by their collection interval in seconds; cumulative values use the difference between consecutive points of the same stream divided by elapsed seconds.
 
-The period, target, individual view, filters, series selection and value mode are stored in the URL.
+The target, individual view, filters, series selection and value mode are stored in the URL with the [time you chose](#time-range).
 Periods are relative to the time the page opens.
 
 ### Histogram distributions
