@@ -53,6 +53,8 @@ func toneOf(n Notification) tone {
 // notificationTarget is what the alert is about, for titles and payloads.
 func notificationTarget(n Notification) (kind, id, name string) {
 	switch {
+	case n.Metric == string(models.AlertMetricDBAttention):
+		return "database", n.ServiceID, n.ServiceName
 	case n.HostID != "" || n.HostName != "":
 		return "host", n.HostID, n.HostName
 	case n.ServiceID != "" || n.ServiceName != "":
@@ -192,7 +194,7 @@ func operatorWord(op models.AlertOperator) string {
 func criterion(rule models.AlertRule) string {
 	label, unit := "", ""
 	switch rule.Metric {
-	case models.AlertMetricNoReport, models.AlertMetricContainerDown, models.AlertMetricLogLevel:
+	case models.AlertMetricNoReport, models.AlertMetricContainerDown, models.AlertMetricLogLevel, models.AlertMetricDBAttention:
 		return ""
 	case models.AlertMetricCPU, models.AlertMetricMemory, models.AlertMetricDisk, models.AlertMetricErrorRate:
 		unit = "%"
@@ -276,6 +278,33 @@ func noReportSentence(minutes int, source string, recovered bool) string {
 		return fmt.Sprintf("데이터 수신이 재개됐습니다(%s)", source)
 	}
 	return fmt.Sprintf("%d분째 데이터가 수신되지 않습니다(%s)", minutes, source)
+}
+
+// dbSentence is why a database needs attention, in the words of its screen (web/frontend databaseValues.ts
+// attentionText). It names the user of the blocking session, and never a query.
+func dbSentence(reasons []models.DBAttention) string {
+	parts := make([]string, len(reasons))
+	for i, a := range reasons {
+		lasts := lasted(time.Duration(a.Value * float64(time.Second)))
+		switch a.Reason {
+		case models.DBBlockedQueries:
+			parts[i] = fmt.Sprintf("막힌 쿼리 %d개, %s째", a.Count, lasts)
+			if a.Blocker != "" {
+				parts[i] += fmt.Sprintf("(막고 있는 사용자: %s)", a.Blocker)
+			}
+		case models.DBTooManyConnections:
+			parts[i] = fmt.Sprintf("접속 수 %.0f개(한도 %.0f개)", a.Value, a.Limit)
+		case models.DBReplicationLag:
+			parts[i] = "복제 지연 " + lasts
+		case models.DBReplicationStopped:
+			parts[i] = "복제가 중단됨"
+		case models.DBUnreachable:
+			parts[i] = "DB에 연결할 수 없음"
+		default:
+			parts[i] = a.Reason
+		}
+	}
+	return strings.Join(parts, " · ")
 }
 
 func requestSentence(metric models.AlertMetric, value float64, window time.Duration, recovered bool) string {

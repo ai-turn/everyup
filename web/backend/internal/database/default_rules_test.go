@@ -13,14 +13,14 @@ func TestDefaultRulesStayDeleted(t *testing.T) {
 		t.Fatal(err)
 	}
 	count := func() (all, usage int) {
-		if err := DB.QueryRow(`SELECT COUNT(*), COALESCE(SUM(metric IN ('cpu', 'memory', 'disk', 'disk_forecast') AND is_enabled = 0), 0)
+		if err := DB.QueryRow(`SELECT COUNT(*), COALESCE(SUM(metric IN ('cpu', 'memory', 'disk', 'disk_forecast', 'db_attention') AND is_enabled = 0), 0)
 			FROM alert_rules WHERE id LIKE 'preset-%'`).Scan(&all, &usage); err != nil {
 			t.Fatal(err)
 		}
 		return all, usage
 	}
-	if _, usage := count(); usage != 4 {
-		t.Fatalf("%d usage rules turned off on a new install, want 4", usage)
+	if _, usage := count(); usage != 5 {
+		t.Fatalf("%d usage rules turned off on a new install, want 5", usage)
 	}
 	if _, err := DB.Exec(`DELETE FROM alert_rules WHERE id LIKE 'preset-%'`); err != nil {
 		t.Fatal(err)

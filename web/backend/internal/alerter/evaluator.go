@@ -154,7 +154,7 @@ func (e *RuleEvaluator) closeOrphans(now time.Time) {
 // judgesUsage tells this evaluator's rules (CPU, memory, disk and its forecast) from those of the others, which share
 // the state table.
 func judgesUsage(rule models.AlertRule) bool {
-	return rule.Type == models.AlertRuleTypeResource && rule.Metric != models.AlertMetricNoReport
+	return rule.Type == models.AlertRuleTypeResource && rule.Metric != models.AlertMetricNoReport && rule.Metric != models.AlertMetricDBAttention
 }
 
 // Evaluate checks all enabled rules for a host against the given metric snapshot.

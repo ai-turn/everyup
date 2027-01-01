@@ -44,6 +44,8 @@ type DBAttention struct {
 	Limit  float64    `json:"limit,omitempty"`
 	Count  int        `json:"count,omitempty"`
 	Since  *time.Time `json:"since,omitempty"`
+	// Blocker is the user of the session that blocks the longest wait, for the alert.
+	Blocker string `json:"-"`
 }
 
 // Why a value is missing.

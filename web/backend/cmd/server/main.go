@@ -194,6 +194,9 @@ func main() {
 	// So do "server stopped reporting" rules: silence has no event to judge
 	go alerter.NewReportEvaluator(alertMgr).Run(evalCtx)
 
+	// And database rules: what is wrong with one is judged when it is read
+	go alerter.NewDBEvaluator(alertMgr).Run(evalCtx)
+
 	// Count the busy apps' finished traffic ahead of the screens
 	go database.KeepTrafficSlots(evalCtx)
 

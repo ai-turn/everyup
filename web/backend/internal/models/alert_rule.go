@@ -58,9 +58,12 @@ const (
 	AlertMetricLatencyP95   AlertMetric = "latency_p95"     // API request p95 in ms over the last Duration minutes
 	AlertMetricLatencyP99   AlertMetric = "latency_p99"     // API request p99 in ms over the last Duration minutes
 	AlertMetricCertDaysLeft AlertMetric = "cert_days_left"  // whole days until an HTTPS monitor's certificate expires
-	// The two outage metrics are yes or no, so their rules ignore Operator and Threshold.
+	// The outage metrics are yes or no, so their rules ignore Operator and Threshold.
 	AlertMetricNoReport      AlertMetric = "no_report"      // resource rule: a server's Collector sent nothing for Duration minutes
 	AlertMetricContainerDown AlertMetric = "container_down" // service rule: a container that was up is down; never judges monitors
+	// AlertMetricDBAttention is as much a yes or no: a database has had a DBStatus.Attention for Duration minutes.
+	// AgentID is the server whose databases a resource rule of it watches, ServiceID the one database.
+	AlertMetricDBAttention AlertMetric = "db_attention"
 )
 
 // IsUptime reports whether the metric is judged per uptime check (service_id = monitor).
@@ -81,6 +84,8 @@ func OutageRuleError(t AlertRuleType, metric AlertMetric, duration int) string {
 		return "no_report rules need a duration of at least 2 minutes"
 	case metric == AlertMetricContainerDown && t != AlertRuleTypeService:
 		return "container_down requires the service rule type"
+	case metric == AlertMetricDBAttention && t != AlertRuleTypeResource:
+		return "db_attention requires the resource rule type"
 	}
 	return ""
 }
@@ -153,7 +158,7 @@ type AlertRule struct {
 	IsSystem   bool          `json:"isSystem"` // system rules cannot be deleted
 	Cooldown   int           `json:"cooldown"` // seconds between re-alerts
 	Message    string        `json:"message"`  // optional custom alert message
-	// Repeat alerts (service rules only): resend an unacknowledged alert every RepeatInterval
+	// Repeat alerts (service and database rules only): resend an unacknowledged alert every RepeatInterval
 	// seconds (0 = off), at most RepeatMax times (0 = until recovery).
 	RepeatInterval int       `json:"repeatInterval"`
 	RepeatMax      int       `json:"repeatMax"`
@@ -266,11 +271,11 @@ type AlertRuleUpdateRequest struct {
 const DefaultRepeatMax = 6
 
 // RepeatError explains why repeat settings are out of range for the rule type, or returns "".
-// Only service rules repeat: resource and request rules already re-alert every cooldown, and log
-// and metric rules dedup per series with no recovery to stop at.
-func RepeatError(t AlertRuleType, interval, maxCount int) string {
-	if interval != 0 && t != AlertRuleTypeService {
-		return "repeat alerts are only available for uptime rules"
+// Only service and database rules repeat: the other resource and request rules already re-alert every cooldown,
+// and log and metric rules dedup per series with no recovery to stop at.
+func RepeatError(t AlertRuleType, metric AlertMetric, interval, maxCount int) string {
+	if interval != 0 && t != AlertRuleTypeService && metric != AlertMetricDBAttention {
+		return "repeat alerts are only available for uptime and database rules"
 	}
 	if interval != 0 && (interval < 60 || interval > MaxAlertCooldown) {
 		return "repeatInterval must be 0 or between 60 and 86400 seconds"

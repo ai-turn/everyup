@@ -156,24 +156,27 @@ func (e *ServiceRuleEvaluator) repeatDue(now time.Time) {
 		n := f.n
 		e.mu.Unlock()
 
-		note := repeatNote(f.repeats, rule.RepeatMax)
-		line := fmt.Sprintf("반복 알림 %d회째", f.repeats)
-		if rule.RepeatMax > 0 {
-			line = fmt.Sprintf("반복 알림 %d/%d", f.repeats, rule.RepeatMax)
-		}
-		if rule.RepeatMax > 0 && f.repeats >= rule.RepeatMax {
-			note += ", 최대 횟수 도달" // the last one: the next minute stops on max
-		}
-		if n.AckID != "" {
-			line += ", 아직 확인한 사람 없음"
-		}
-		n.Message += "\n" + line
-		n.Note = note
-		n.Repeat = true
-		n.Time = now
-		log.Printf("[ServiceEvaluator] repeat %s for %s (rule %s)", note, n.ServiceName, rule.Name)
+		n.asRepeat(f.repeats, rule.RepeatMax, now)
+		log.Printf("[ServiceEvaluator] repeat %s for %s (rule %s)", n.Note, n.ServiceName, rule.Name)
 		e.dispatch(n, rule.ChannelIDs)
 	}
+}
+
+// asRepeat turns an alert into its count-th repeat.
+func (n *Notification) asRepeat(count, max int, now time.Time) {
+	note := repeatNote(count, max)
+	line := fmt.Sprintf("반복 알림 %d회째", count)
+	if max > 0 {
+		line = fmt.Sprintf("반복 알림 %d/%d", count, max)
+	}
+	if max > 0 && count >= max {
+		note += ", 최대 횟수 도달" // the last one
+	}
+	if n.AckID != "" {
+		line += ", 아직 확인한 사람 없음"
+	}
+	n.Message += "\n" + line
+	n.Note, n.Repeat, n.Time = note, true, now
 }
 
 // RepeatStateFor reports the repeats of the rules alerting on serviceID that repeat, or nil.

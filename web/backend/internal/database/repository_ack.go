@@ -197,7 +197,7 @@ func SetAckNotify(db interface {
 }
 
 // ServerOf is the server a target belongs to: an uptime monitor (services), an app (observed_services),
-// an infrastructure resource (hosts) or a Docker Collector (agents), or one
+// a database (db_instances), an infrastructure resource (hosts) or a Docker Collector (agents), or one
 // disk of the last two (DiskTarget). Empty when it has none.
 func (r *IncidentRepository) ServerOf(targetID string) (id, name string) {
 	targetID, _, _ = SplitDiskTarget(targetID)
@@ -205,6 +205,7 @@ func (r *IncidentRepository) ServerOf(targetID string) (id, name string) {
 		(SELECT server_id FROM services WHERE id = ?1),
 		(SELECT server_id FROM observed_services WHERE id = ?1),
 		(SELECT server_id FROM hosts WHERE id = ?1),
+		(SELECT server_id FROM db_instances WHERE id = ?1),
 		(SELECT server_id FROM agents WHERE id = ?1))`, targetID).Scan(&id, &name)
 	return id, name
 }
@@ -213,6 +214,7 @@ func (r *IncidentRepository) ServerOf(targetID string) (id, name string) {
 type RuleBreach struct {
 	Acked
 	RuleName  string
+	Metric    models.AlertMetric
 	Severity  string
 	ServerKey string // what ServerOf looks up: the host (resource rule) or the rule's app or Docker Collector (request rule)
 }
@@ -221,7 +223,7 @@ type RuleBreach struct {
 func (r *IncidentRepository) GetRecentBreaches(from, to time.Time, limit int) ([]RuleBreach, error) {
 	const day = 24 * time.Hour // the times are stored in either zone, so the text only narrows the rows down
 	rows, err := DB.Query(`SELECT b.id, b.target_id, b.target_name, b.rule_id, b.message, b.started_at, b.resolved_at,
-		b.acknowledged_at, b.acknowledged_by, b.acknowledged_by_user_id, b.ack_source, r.name, r.severity,
+		b.acknowledged_at, b.acknowledged_by, b.acknowledged_by_user_id, b.ack_source, r.name, r.metric, r.severity,
 		CASE WHEN r.type = 'request' THEN COALESCE(NULLIF(r.service_id, ''), r.agent_id, '') ELSE b.target_id END
 		FROM alert_breaches b JOIN alert_rules r ON r.id = b.rule_id
 		WHERE b.started_at <= ? AND (b.resolved_at IS NULL OR b.resolved_at >= ?)
@@ -237,7 +239,7 @@ func (r *IncidentRepository) GetRecentBreaches(from, to time.Time, limit int) ([
 		var by, source sql.NullString
 		var userID sql.NullInt64
 		if err := rows.Scan(&b.ID, &b.TargetID, &b.TargetName, &b.RuleID, &b.Message, &b.StartedAt, &resolved,
-			&ackAt, &by, &userID, &source, &b.RuleName, &b.Severity, &b.ServerKey); err != nil {
+			&ackAt, &by, &userID, &source, &b.RuleName, &b.Metric, &b.Severity, &b.ServerKey); err != nil {
 			return nil, err
 		}
 		b.Breach = true

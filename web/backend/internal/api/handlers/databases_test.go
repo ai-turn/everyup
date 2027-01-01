@@ -3,6 +3,7 @@ package handlers_test
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"os"
 	"slices"
@@ -10,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aiturn/everyup/internal/alerter"
 	"github.com/aiturn/everyup/internal/database"
 	"github.com/aiturn/everyup/internal/dbstatus"
 	"github.com/aiturn/everyup/internal/inventory"
@@ -238,6 +240,79 @@ func extraMetric(at time.Time, name string, value float64, resource ...string) *
 		r.Resource.Attributes = append(r.Resource.Attributes, &commonpb.KeyValue{Key: resource[i], Value: stringValue(resource[i+1])})
 	}
 	return &collectormetrics.ExportMetricsServiceRequest{ResourceMetrics: []*metricspb.ResourceMetrics{r}}
+}
+
+// A rule about databases, from the form to the screen of the outage, until its database is gone.
+func TestDatabaseAlertRule(t *testing.T) {
+	ts := setupTestServer(t)
+	auth := authHeader(ts.setupAdmin(t, "admin", "testpass123"))
+	host := create[models.InfrastructureResourceSetup](t, ts, auth, "/infrastructure-resources", map[string]any{"name": "shop-1"})
+	db := create[models.DBInstance](t, ts, auth, "/databases", map[string]any{"serverId": host.ServerID, "kind": "mysql"})
+	rule := func(more map[string]any) map[string]any {
+		body := map[string]any{"name": "r", "type": "resource", "metric": "db_attention", "duration": 1, "severity": "warning"}
+		maps.Copy(body, more)
+		return body
+	}
+	for name, body := range map[string]map[string]any{
+		"another type":     rule(map[string]any{"type": "service"}),
+		"unknown database": rule(map[string]any{"serviceId": "none"}),
+		"repeats of cpu":   rule(map[string]any{"metric": "cpu", "repeatInterval": 600}),
+	} {
+		if resp, _ := ts.doRequest(t, "POST", "/api/v1/alert-rules", body, auth...); resp.StatusCode != 400 {
+			t.Errorf("%s: %d", name, resp.StatusCode)
+		}
+	}
+	one := create[models.AlertRule](t, ts, auth, "/alert-rules", rule(map[string]any{"serviceId": db.ID, "repeatInterval": 600}))
+	server := create[models.AlertRule](t, ts, auth, "/alert-rules", rule(map[string]any{"agentId": host.ServerID}))
+
+	metrics, logs := recordedDatabase(t, "mysql", time.Now().Add(-10*time.Second))
+	path := "/api/v1/otlp/databases/" + db.ID + "/v1/"
+	postOTLPStatus(t, ts, path+"metrics", host.ApiKey, metrics)
+	postOTLPStatus(t, ts, path+"logs", host.ApiKey, logs)
+	if _, err := database.DB.Exec(`UPDATE db_blocks SET seconds = 186, detail = json_set(detail, '$.blocker.user', 'batch')`); err != nil {
+		t.Fatal(err)
+	}
+	status, err := database.NewDBInstanceRepository().Status(db.ID)
+	if err != nil || len(status.Attention) == 0 || status.Attention[0].Reason != models.DBBlockedQueries || status.Attention[0].Blocker != "batch" {
+		t.Fatalf("status %+v, %v", status, err)
+	}
+	evaluator := alerter.NewDBEvaluator(alerter.NewManager())
+	evaluator.EvaluateAll(time.Now().Add(-time.Minute))
+	evaluator.EvaluateAll(time.Now())
+	var opened string
+	if err := database.DB.QueryRow(`SELECT 'b-' || id FROM alert_breaches WHERE rule_id = ?`, one.ID).Scan(&opened); err != nil {
+		t.Fatal(err)
+	}
+	in := get[struct{ TargetID, TargetName, TargetPath, ServerName, Message, Metric string }](t, ts, auth, "/incidents/"+opened)
+	if in.TargetID != db.ID || in.TargetName != db.Name || in.ServerName != "shop-1" || in.TargetPath != "/servers/"+host.ServerID+"/databases?db="+db.ID ||
+		in.Metric != "db_attention" || !strings.HasPrefix(in.Message, "막힌 쿼리 ") || !strings.Contains(in.Message, "batch") {
+		t.Errorf("outage %+v", in)
+	}
+	if line := get[[]models.TimelineIncident](t, ts, auth, "/incidents/timeline"); len(line) != 2 || line[0].TargetName != "shop-1 / "+db.Name {
+		t.Errorf("timeline %+v", line)
+	}
+
+	// Disconnecting the server's infrastructure is not about its databases. The rules follow the server.
+	target := create[models.Server](t, ts, auth, "/servers", map[string]any{"name": "merged"})
+	if resp, body := ts.doRequest(t, "POST", "/api/v1/servers/"+host.ServerID+"/merge", map[string]any{"targetServerId": target.ID}, auth...); resp.StatusCode != 200 {
+		t.Fatalf("merge: %+v", body.Error)
+	}
+	if moved, err := database.NewAlertRuleRepository().GetByID(server.ID); err != nil || *moved.AgentID != target.ID {
+		t.Errorf("rule after the merge %+v, %v", moved, err)
+	}
+	if err := database.NewInfrastructureResourceRepository().Delete(host.ID); err != nil {
+		t.Fatal(err)
+	}
+	left := func() (n int) {
+		database.DB.QueryRow(`SELECT COUNT(*) FROM alert_rules WHERE id IN (?, ?)`, one.ID, server.ID).Scan(&n)
+		return n
+	}
+	if left() != 2 {
+		t.Errorf("%d rules left without the infrastructure", left())
+	}
+	if resp, body := ts.doRequest(t, "DELETE", "/api/v1/servers/"+target.ID, nil, auth...); resp.StatusCode >= 300 || left() != 0 {
+		t.Errorf("server deleted: %d %+v, %d rules left", resp.StatusCode, body, left())
+	}
 }
 
 func TestDatabaseManagement(t *testing.T) {

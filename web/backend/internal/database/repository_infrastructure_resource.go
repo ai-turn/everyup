@@ -154,12 +154,13 @@ func (r *InfrastructureResourceRepository) Delete(id string) error {
 		if err := tx.QueryRow(`SELECT 1 FROM hosts WHERE id = ? AND collector_type = ?`, id, models.InfrastructureAdapterOTelCollector).Scan(&exists); err != nil {
 			return err
 		}
+		// A database rule's agent_id is its server.
 		if _, err := tx.Exec(`DELETE FROM alert_rule_channels
-			WHERE rule_id IN (SELECT id FROM alert_rules WHERE type = 'resource' AND agent_id = ?)`, id); err != nil {
+			WHERE rule_id IN (SELECT id FROM alert_rules WHERE type = 'resource' AND metric != 'db_attention' AND agent_id = ?)`, id); err != nil {
 			return err
 		}
 		for _, statement := range []string{
-			`DELETE FROM alert_rules WHERE type = 'resource' AND agent_id = ?`,
+			`DELETE FROM alert_rules WHERE type = 'resource' AND metric != 'db_attention' AND agent_id = ?`,
 			`DELETE FROM system_metrics WHERE host_id = ?`,
 			`DELETE FROM disk_usage WHERE host_id = ?`,
 			`DELETE FROM hosts WHERE id = ?`,

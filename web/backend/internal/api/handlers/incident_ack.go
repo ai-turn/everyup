@@ -67,6 +67,9 @@ func (h *IncidentHandler) view(a *database.Acked) incidentView {
 			v.Severity = string(rule.Severity)
 			switch rule.Type {
 			case models.AlertRuleTypeResource:
+				if rule.Metric == models.AlertMetricDBAttention {
+					break // below, with its server
+				}
 				if host, mount, disk := database.SplitDiskTarget(a.TargetID); disk {
 					v.TargetID, v.Disk = host, &mount
 				}
@@ -78,6 +81,9 @@ func (h *IncidentHandler) view(a *database.Acked) incidentView {
 		}
 	}
 	v.ServerID, v.ServerName = h.repo.ServerOf(serverKey)
+	if v.Metric == string(models.AlertMetricDBAttention) && v.ServerID != "" {
+		v.TargetPath = alerter.DatabasePath(v.ServerID, a.TargetID)
+	}
 	if v.TargetPath == alerter.HistoryPath && serverKey != a.TargetID && v.ServerID != "" {
 		v.TargetPath = alerter.ServerRequestsPath(v.ServerID) // a request rule on a whole Docker Collector
 	}

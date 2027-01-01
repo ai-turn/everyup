@@ -113,7 +113,9 @@ func (h *IncidentHandler) GetTimeline(c *fiber.Ctx) error {
 		}
 		name := b.TargetName
 		if _, server := h.repo.ServerOf(b.ServerKey); server != "" {
-			name = server
+			if name = server; b.Metric == models.AlertMetricDBAttention {
+				name += " / " + b.TargetName // the server may have several
+			}
 		}
 		out = append(out, models.TimelineIncident{
 			Source:      models.IncidentSourceRule,
