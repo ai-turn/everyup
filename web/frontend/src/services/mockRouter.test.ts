@@ -59,6 +59,7 @@ test('every API client call the UI can make has a demo mock route', async () => 
     getUptimeBucketsBatch: () => api.getUptimeBucketsBatch(['demo-id'], '1h'),
     getAgentServiceResponseHistory: () => api.getAgentServiceResponseHistory('demo-id', 'demo-id', '6h'),
     getAgentServiceUsage: () => api.getAgentServiceUsage('demo-id', 'demo-id', '6h'),
+    getDatabaseQuery: () => api.getDatabaseQuery('demo-id', 1, '6h'),
     createInstrumentationRun: () => createInstrumentationRun('agent-1', 'demo', [], false),
     // request를 바로 부르는 화면(useSetupStatus, useConnectionAddress, LoginPage)
     instrumentationRun: () => request('/agents/agent-1/instrumentation-runs/latest'),

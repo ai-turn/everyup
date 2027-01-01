@@ -18,7 +18,7 @@ Every direct target (uptime monitor, app, `otel-collector` infrastructure resour
 | ID | Name | Targets | attention, partial-failure | normal |
 |---|---|---|---|---|
 | `server_mock_edge_host_01` | edge-host-01 | infra `infra_mock_edge_01`; monitors `uptime_mock_store`, `uptime_mock_checkout`; apps `observed_mock_checkout` (logs, traces), `observed_mock_orders` (logs, traces, metrics) | 장애 (Checkout API 응답 없음), also orders-api API 오류율 41.1% and 메모리 72.8% | 정상 (CPU 47.6%, 메모리 58.4%) |
-| `server_mock_db_primary_01` | db-primary-01 | infra `infra_mock_db_01`; app `observed_mock_catalog` (metrics); merged Docker Collector `agent_demo_05` (logs and metrics, containers `db/pgbouncer`, `db/backup-runner`) | 확인 필요 (메모리 84.6%) | 정상 (메모리 61.2%) |
+| `server_mock_db_primary_01` | db-primary-01 | infra `infra_mock_db_01`; app `observed_mock_catalog` (metrics); merged Docker Collector `agent_demo_05` (logs and metrics, containers `db/pgbouncer`, `db/backup-runner`); databases `db_mock_orders`, `db_mock_sessions` | 확인 필요 (메모리 84.6%) | 정상 (메모리 61.2%) |
 | `server_mock_payments_api` | payments-api | monitor `uptime_mock_payments`; app `observed_mock_payments` (traces, logs) | 정상 | 정상 |
 | `server_mock_inventory_api` | inventory-api | app `observed_mock_inventory` (logs, traces, metrics) | 정상 | 정상 |
 | `server_mock_public_status` | Public status | monitor `uptime_mock_status` | 정상 | 정상 |
@@ -45,6 +45,10 @@ Uptime figures are never fixed values: 24h comes from the day's checks, the 90-d
 ## Values over time
 
 Every value is a function of the target and the absolute time (`demoSignal.ts`), so the same moment reads the same in every range and after zooming: busy days and quiet nights, small jitter and an occasional spike. A host's CPU and network follow the requests of its apps, memory moves slowly, and the disk grows a little every day. The last sample equals the current value of the lists. Host and container charts answer up to a year; app metrics and traces 7 days, requests 14 days (the week-over-week line) and logs 3 days, like the retention settings. What belongs to an ongoing or past incident is placed relative to now, and so are the requests of the last 30 minutes, so the verdict of the last 10 minutes does not depend on when the demo is opened. While Storefront and Payment endpoint did not respond (128 to 120 minutes ago, incidents 1002 and up), checkout-api and payments-api failed and slowed down too.
+
+## Databases
+
+`mocks/databases.ts` has `orders-db` (PostgreSQL) and `session-cache` (Redis) on `db-primary-01`. Every query has its own rate and time, and the queries per second, the response time and the disk reads are sums over them, so the charts and the query list tell the same story: 27 minutes before the demo is opened a query without an index (`customer_email`) appears, the response time goes from 2 ms to 19 ms and the disk reads rise with it. An uncommitted `UPDATE products` has blocked two queries for 3 minutes, and another blocked three for 3 minutes about 2.5 hours ago. `normal` has neither the query nor the blocks, and `empty` has no databases.
 
 ## Metrics (server metrics tab, 전체 보기)
 

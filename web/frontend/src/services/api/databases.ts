@@ -1,0 +1,70 @@
+import { rangeParams, type GlobalTimeRange } from '../../components/common/timeRange';
+import { request } from './base';
+
+export type DatabaseKind = 'mysql' | 'mariadb' | 'postgresql' | 'sqlserver' | 'redis' | 'oracle' | 'mongodb' | 'elasticsearch';
+
+/** 한 시각의 값. 없는 필드는 그 DB가 주지 않거나 아직 받지 못한 값이다(0과 다르다). */
+export interface DatabaseValues {
+  at: string;
+  queriesPerSecond?: number; responseMs?: number;
+  connections?: number; activeConnections?: number; maxConnections?: number; waitingClients?: number;
+  cacheHitPercent?: number; diskReadBytesPerSecond?: number; sizeBytes?: number;
+  memoryBytes?: number; memoryLimitBytes?: number;
+  keys?: number; expiredKeysPerSecond?: number;
+  /** 추이의 점에만 있다. 앞 점 뒤로 생긴 수라 기간의 합은 모두 더한 값이다. */
+  evictedKeys?: number; deadlocks?: number;
+  replicas?: number; replicationLagSeconds?: number;
+  uptimeSeconds?: number; blockedSessions?: number; longestTransactionSeconds?: number;
+}
+export type DatabaseAttentionReason = 'connections' | 'blocked' | 'replicationLag' | 'replicationStopped' | 'unreachable' | 'collectorSilent';
+export interface DatabaseAttention { reason: DatabaseAttentionReason; value?: number; limit?: number; count?: number; since?: string }
+export type DatabaseMissingReason = 'notProvided' | 'noReplication' | 'performanceSchemaOff' | 'pgStatStatementsOff' | 'notReceived';
+
+/** 서버에 등록한 DB 하나와 지금 상태. */
+export interface DatabaseStatus {
+  id: string; serverId: string; kind: DatabaseKind; name: string; address?: string; container?: string;
+  createdAt: string; updatedAt: string;
+  status: 'waiting' | 'collecting' | 'stopped';
+  lastSeenAt?: string; version?: string;
+  /** 수집 중일 때만 있다. */
+  now?: DatabaseValues;
+  sizeGrowth?: { bytes: number; since: string };
+  attention: DatabaseAttention[];
+  missing: { value: string; reason: DatabaseMissingReason }[];
+}
+
+/** 추이의 점. 시간 단위로 묶은 오래된 기록은 평균이고 `max`에 최댓값이 있다. */
+export type DatabasePoint = DatabaseValues & { max?: Partial<DatabaseValues> };
+export interface DatabaseTrends { stepSeconds: number; points: DatabasePoint[] }
+
+export interface DatabaseQuery {
+  id: number; database?: string; text: string;
+  calls: number; callsPerSecond: number; totalMs: number; avgMs: number; sharePercent: number;
+  rowsExaminedPerCall?: number; rowsReturnedPerCall?: number; bytesReadPerCall?: number;
+  /** 수집을 시작한 뒤에 새로 나타난 쿼리에만 있다. */
+  firstSeenAt?: string;
+  trend: { at: string; calls: number; callsPerSecond: number; totalMs: number; avgMs: number }[];
+}
+export type DatabaseQuerySort = 'time' | 'avg' | 'calls';
+export interface DatabaseQueries { stepSeconds: number; total: number; queries: DatabaseQuery[]; other?: DatabaseQuery }
+
+export interface DatabaseSession { id: string; user?: string; client?: string; app?: string; database?: string; query?: string; idle?: boolean; seconds: number }
+/** 다른 쿼리를 막은 세션 하나. 사슬이면 막은 세션마다 하나다. */
+export interface DatabaseBlock {
+  id: number; startedAt: string; lastAt: string; active: boolean;
+  blocker: DatabaseSession; waiters: DatabaseSession[]; waiterCount: number; seconds: number; table?: string; lockMode?: string;
+}
+
+/** 기간의 조건. 지난주처럼 시각을 직접 정할 때는 `[시작, 끝]`이다. */
+const periodQuery = (range: GlobalTimeRange | readonly [number, number], extra: Record<string, string> = {}) =>
+  new URLSearchParams({ ...(typeof range === 'string' ? rangeParams(range) : { from: new Date(range[0]).toISOString(), to: new Date(range[1]).toISOString() }), ...extra });
+
+export const databasesApi = {
+  getDatabases: () => request<DatabaseStatus[]>('/databases'),
+  getDatabaseTrends: (id: string, range: GlobalTimeRange | readonly [number, number]) => request<DatabaseTrends>(`/databases/${id}/trends?${periodQuery(range)}`),
+  getDatabaseQueries: (id: string, range: GlobalTimeRange, sort: DatabaseQuerySort, limit: number) =>
+    request<DatabaseQueries>(`/databases/${id}/queries?${periodQuery(range, { sort, limit: String(limit) })}`),
+  getDatabaseQuery: (id: string, queryId: number, range: GlobalTimeRange) =>
+    request<{ stepSeconds: number; query: DatabaseQuery | null }>(`/databases/${id}/queries/${queryId}?${periodQuery(range)}`),
+  getDatabaseBlocks: (id: string, range: GlobalTimeRange) => request<DatabaseBlock[]>(`/databases/${id}/blocks?${periodQuery(range)}`),
+};

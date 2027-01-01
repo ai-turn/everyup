@@ -18,6 +18,7 @@ import { mockChannels } from '../mocks/alerts/channels.mock';
 import { getDemoScenario, type MockScenario } from '../mocks/demoScenario';
 import { mockActiveMaintenance, mockMaintenanceRoute } from '../mocks/maintenance';
 import { mockVersionsRoute } from '../mocks/versions';
+import { databasesMock } from '../mocks/databases';
 import { additionalAgents, additionalDockerServices, additionalObservedServices, additionalInfrastructure, additionalMonitors } from '../mocks/demoTargets';
 import { createServiceTelemetry, telemetryTraces, telemetryQuantiles, type DemoTelemetry } from '../mocks/serviceTelemetry';
 
@@ -1955,6 +1956,7 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
   if (endpoint.startsWith('/maintenance-windows') || /^\/services\/[^/]+\/maintenance(?:\?|$)/.test(endpoint)) {
     return mockMaintenanceRoute(endpoint, method, body, [...scenarioServers(scenario), ...scenarioDockerServers(scenario)], scenarioMonitors(scenario)) as T;
   }
+  if (/^\/databases(?:[/?]|$)/.test(endpoint)) return databasesMock(endpoint, scenario !== 'normal', scenario === 'empty') as T;
   if (/^\/versions(?:[/?]|$)/.test(endpoint)) {
     return mockVersionsRoute(endpoint, method, body, { servers: [...scenarioServers(scenario), ...scenarioDockerServers(scenario)].sort((a, b) => a.name.localeCompare(b.name)),
       containers: scenarioServices(scenario), apps: scenarioObservedServices(scenario), empty: scenario === 'empty' }) as T;
