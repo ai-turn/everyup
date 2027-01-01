@@ -12,7 +12,7 @@ const values = (patch: Partial<RuleFormValues> = {}): RuleFormValues => ({ ...in
 const channel = (id: string, isEnabled = true): NotificationChannel =>
     ({ id, name: `ch-${id}`, type: 'slack', config: '{}', isEnabled, createdAt: '' });
 
-const noNames: TargetNames = { agentServices: [], agents: [], directServices: [], infrastructureResources: [], uptimeMonitors: [], servers: [], complete: true };
+const noNames: TargetNames = { agentServices: [], agents: [], directServices: [], infrastructureResources: [], uptimeMonitors: [], databases: [], servers: [], complete: true };
 
 const payloadOf = (input: RuleFormValues, message = '') => toRulePayload(input as ValidRuleValues, message);
 
@@ -235,6 +235,24 @@ describe('outage metrics', () => {
         const names = { ...noNames, uptimeMonitors: [{ id: 'm1', name: 'm', type: 'http' }] } as typeof noNames;
         expect(canKeepTarget(values({ serviceId: 'm1' }), 'endpoint', 'container_down', names)).toBe(false);
         expect(canKeepTarget(values({ agentId: 'a1', serviceKey: 'web' }), 'endpoint', 'container_down', names)).toBe(true);
+    });
+});
+
+describe('database rule', () => {
+    const names = { ...noNames, servers: [{ id: 's1', name: 'shop-01' }], databases: [{ id: 'd1', name: 'orders-db', serverId: 's1' }] } as unknown as typeof noNames;
+    const rule = (patch: Partial<RuleFormValues> = {}) => values({ name: 'r', ruleCategory: 'resource', metric: 'db_attention', ...recommendedValues('db_attention'), ...patch } as Partial<RuleFormValues>);
+
+    it('watches every database, those of a server, or one', () => {
+        expect(previewSentence(rule(), formTargetLabel(rule(), names), [channel('a')])).toBe('모든 DB에서 확인 필요 상태가 2분 지속되면 켜진 채널 전체로 경고 알림을 보냅니다.');
+        expect(formTargetLabel(rule({ agentId: 's1' }), names)).toBe('shop-01의 모든 DB');
+        expect(formTargetLabel(rule({ serviceId: 'd1' }), names)).toBe('shop-01 / orders-db');
+        expect(toRulePayload(ruleSchema.parse(rule({ serviceId: 'd1', repeatOn: true })), '')).toMatchObject({ type: 'resource', serviceId: 'd1', agentId: null, duration: 2, repeatInterval: 600 });
+    });
+
+    it('does not take over the target of another infrastructure rule', () => {
+        expect(canKeepTarget(rule({ serviceId: 'd1' }), 'resource', 'cpu', names)).toBe(false);
+        expect(canKeepTarget(values({ ruleCategory: 'resource', metric: 'cpu', agentId: 'h1' }), 'resource', 'db_attention', names)).toBe(false);
+        expect(canKeepTarget(rule({ agentId: 's1' }), 'resource', 'db_attention', names)).toBe(true);
     });
 });
 

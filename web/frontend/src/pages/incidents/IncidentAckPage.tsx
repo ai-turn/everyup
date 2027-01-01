@@ -185,6 +185,7 @@ function EndedOutageBody({ incident, children }: { incident: IncidentView; child
 function targetLabel({ kind, targetPath }: IncidentView): string {
   if (kind === 'outage') return '모니터 보기';
   if (targetPath.startsWith('/infrastructure/')) return '인프라 보기';
+  if (targetPath.includes('/databases?')) return 'DB 보기';
   return targetPath.startsWith('/servers/') ? 'API 요청 보기' : '앱 보기'; // Docker Collector 전체가 대상이면 서버의 API 요청 탭이다
 }
 

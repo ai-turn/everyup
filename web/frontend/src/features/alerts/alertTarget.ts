@@ -1,6 +1,6 @@
 import type { AlertMetric, AlertRule } from '../../services/api';
 import type { AlertRuleFormInitial } from './components/AlertRuleForm';
-import { appPath, monitorPath, serverPath, type AppTab } from '../servers/serverPaths';
+import { appPath, databasePath, monitorPath, serverPath, type AppTab } from '../servers/serverPaths';
 import { containerPath } from '../docker/dockerPaths';
 import { ruleCategory, type TargetNames } from './ruleDisplay';
 
@@ -50,6 +50,11 @@ export function alertTargetPath(rule: AlertRule, names: TargetNames): string | n
   const tab = RULE_TAB[category];
   // Docker 서버는 Docker Collector와 ID가 같지만, 직접 연결 서버에 합친 Collector는 그 서버를 따른다(ADR 0012).
   const agentServer = (agentId: string) => names.agents.find((agent) => agent.id === agentId)?.serverId || agentId;
+  if (rule.metric === 'db_attention') {
+    const db = names.databases.find((row) => row.id === rule.serviceId);
+    if (db) return databasePath(db.serverId, db.id);
+    return !rule.serviceId && names.servers.some((row) => row.id === rule.agentId) ? serverPath(rule.agentId!, 'databases') : null;
+  }
   if (category === 'resource') {
     if (!rule.agentId) return null;
     const resource = names.infrastructureResources.find((row) => row.id === rule.agentId);
@@ -89,6 +94,7 @@ export function alertRuleNewPath(target: AlertTarget, initial: { category: 'metr
 
 /** 이 대상 하나를 겨눈 규칙인가. 전체 대상 규칙은 들어가지 않는다(차트 기준선, 대상과 함께 지워질 규칙의 수). */
 export function matchesAlertTarget(rule: AlertRule, target: AlertTarget): boolean {
+  if (rule.metric === 'db_attention') return false; // agentId가 서버의 ID다
   if (target.kind === 'direct' || target.kind === 'monitor') return rule.serviceId === target.serviceId;
   if (target.kind === 'infrastructure') return rule.agentId === target.resourceId && !rule.serviceKey;
   return rule.agentId === target.agentId && rule.serviceKey === target.serviceKey;
@@ -104,7 +110,7 @@ export function ruleAppliesTo(rule: AlertRule, target: AlertTarget): boolean {
   const category = ruleCategory(rule);
   if (target.kind === 'agent' && rule.agentId === target.agentId && !rule.serviceKey) return category === 'request' || category === 'log' || category === 'metric';
   if (rule.serviceId || rule.agentId) return false;
-  if (target.kind === 'infrastructure') return category === 'resource';
+  if (target.kind === 'infrastructure') return category === 'resource' && rule.metric !== 'db_attention';
   // API 요청 규칙은 대상이 있어야 평가한다.
   if (category === 'log' || category === 'metric') return target.kind !== 'monitor';
   if (category !== 'endpoint') return false;

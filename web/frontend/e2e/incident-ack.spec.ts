@@ -126,13 +126,13 @@ test('the alert link page shows how it went wrong: the record and the trend', as
 test('a firing rule and its delivery link to the target and the incident', async ({ page }) => {
   await page.goto('./alerts?tab=rules');
   const rules = page.getByRole('table', { name: '알림 규칙 표' });
-  // 발동 중인 규칙이 맨 위이고 최근에 발동한 것부터다: 업타임 장애 → 컨테이너 장애 → 오류율 → 메모리 → 디스크.
-  for (const [index, name] of ['Checkout API 장애', '컨테이너 장애', 'Order API error rate', '메모리 80% 초과', '디스크가 곧 가득 참'].entries()) {
+  // 발동 중인 규칙이 맨 위이고 최근에 발동한 것부터다: DB → 업타임 장애 → 컨테이너 장애 → 오류율 → 메모리 → 디스크.
+  for (const [index, name] of ['DB 확인 필요', 'Checkout API 장애', '컨테이너 장애', 'Order API error rate', '메모리 80% 초과', '디스크가 곧 가득 참'].entries()) {
     await expect(rules.getByRole('row').nth(index + 1)).toContainText(name);
     await expect(rules.getByRole('row').nth(index + 1)).toContainText('발동 중');
   }
-  await expect(rules.getByRole('row').nth(6)).not.toContainText('발동 중');
-  await expect(rules.getByRole('row').nth(4).getByRole('link', { name: /db-primary-01/ })).toHaveAttribute('href', /\/servers\/[^/]+\/infrastructure$/);
+  await expect(rules.getByRole('row').nth(7)).not.toContainText('발동 중');
+  await expect(rules.getByRole('row').nth(5).getByRole('link', { name: /db-primary-01/ })).toHaveAttribute('href', /\/servers\/[^/]+\/infrastructure$/);
 
   await page.getByRole('tab', { name: /^발송 이력/ }).click();
   // 채널 여럿에 보낸 알림도 한 줄이다.
@@ -142,6 +142,13 @@ test('a firing rule and its delivery link to the target and the incident', async
   await incident.focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/incidents\/b-1$/);
+
+  // DB 규칙의 장애는 그 DB가 선택된 DB 탭으로 이어진다.
+  await page.goto('./incidents/b-4');
+  await expect(page.getByText(/^막힌 쿼리 2개, \d+분째\(막고 있는 사용자: admin\)$/)).toBeVisible();
+  await page.getByRole('link', { name: 'DB 보기' }).click();
+  await expect(page).toHaveURL(/\/databases\?db=db_mock_orders/);
+  await expect(page.getByRole('heading', { name: '막힌 쿼리 2개' })).toBeVisible();
 });
 
 test('an unknown incident link says so', async ({ page }) => {

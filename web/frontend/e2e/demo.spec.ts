@@ -102,7 +102,9 @@ test.describe('live demo', () => {
     // 끝난 장애는 시작 시각(오늘이 아니면 날짜)과 길이를 쓴다. 장애 메시지는 행에 쓰지 않고 대상 페이지가 말한다(DESIGN.md §4.8).
     await expect(timeline.getByRole('link').filter({ hasText: /(\d{2}:\d{2}|\d+일), / }).first()).toBeVisible();
 
-    // The server builds targetPath; following it must land on the real target.
+    // The server builds targetPath; following it must land on the real target. The firing rules fill the list, so look when all is well.
+    await page.getByRole('combobox', { name: '데모 시나리오' }).click();
+    await page.getByRole('option', { name: '정상 운영' }).click();
     await timeline.getByRole('link', { name: /notification-worker/ }).click();
     await expect(page.getByRole('navigation', { name: '현재 위치' })).toContainText('notification-worker');
   });

@@ -226,6 +226,7 @@
         "cert_days_left",
         "container_down",
         "cpu",
+        "db_attention",
         "disk",
         "disk_forecast",
         "error_rate",
