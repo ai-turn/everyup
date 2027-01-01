@@ -2,7 +2,7 @@ import { readRange, writeRange } from '../../components/common/timeRange';
 import type { ServerCapability } from './serverPaths';
 
 // 컨테이너 탭은 Docker Collector가 있는 서버에만 있다(ADR 0012).
-export type ServerTab = 'overview' | 'containers' | ServerCapability;
+export type ServerTab = 'overview' | 'containers' | 'databases' | ServerCapability;
 export type TabSearches = Partial<Record<ServerTab, string>>;
 
 /** 앱 하나를 고르는 탭. 고른 앱을 함께 쓴다. 메트릭은 고르지 않으면 전체라 자기 선택을 따로 갖는다. */

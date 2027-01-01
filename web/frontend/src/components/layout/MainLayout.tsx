@@ -16,7 +16,7 @@ import { useFailureCount } from '../../hooks/useFailureCount';
 import { useLocationCrumbs } from './useLocationCrumbs';
 
 // 주소에 있는 서버 상세의 탭 이름(DESIGN.md §3.4 브라우저 탭 제목). 개요 탭은 서버 이름만이다.
-const SERVER_TABS = new Map<string, string>([...SERVER_CAPABILITIES.map(({ key, label }) => [key, label] as const), ['containers', '컨테이너']]);
+const SERVER_TABS = new Map<string, string>([...SERVER_CAPABILITIES.map(({ key, label }) => [key, label] as const), ['containers', '컨테이너'], ['databases', 'DB']]);
 function serverTab(pathname: string): string | undefined {
   return SERVER_TABS.get(matchPath('/servers/:serverId/:tab', pathname)?.params.tab ?? '');
 }

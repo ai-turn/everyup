@@ -19,7 +19,7 @@ test('the add panel pushes the list aside, keeps it usable and closes back to th
   await expect(panel(page).getByRole('textbox', { name: '이름' })).toBeFocused();
 
   // 열린 동안에도 목록을 거를 수 있다. 필터는 주소에 남고 패널은 그대로다.
-  await page.getByRole('textbox', { name: '서버, 앱, 모니터 검색' }).fill('edge');
+  await page.getByRole('textbox', { name: '서버, 앱, DB, 모니터 검색' }).fill('edge');
   await expect(page).toHaveURL(/\/servers\/new\?q=edge$/);
   await expect(serverRow(page, 'edge-host-01')).toBeVisible();
   await expect(serverRow(page, 'prod-server')).toHaveCount(0);
@@ -75,7 +75,7 @@ test('typing in a second field or in the list keeps focus where it is', async ({
   await expect(name).toHaveValue('');
 
   // 비모달이라 옆 목록의 검색도 그대로 쓴다.
-  const search = page.getByRole('textbox', { name: '서버, 앱, 모니터 검색' });
+  const search = page.getByRole('textbox', { name: '서버, 앱, DB, 모니터 검색' });
   await search.click();
   await search.pressSequentially('edge');
   await expect(search).toHaveValue('edge');

@@ -14,6 +14,7 @@ import { ATTENTION_ERROR_RATE } from '../../api-requests/requestInsights';
 import { CONNECT_APP, connectAction, DOCKER_INSTALL } from '../../connections/connectCopy';
 import { byContainerState, containerCounts } from '../../docker/containerValues';
 import { containerStatusColumns } from '../../docker/containerColumns';
+import { DatabasesSection } from '../../databases/DatabasesSection';
 import { DockerUptimeStatus } from '../../uptime/components/DockerUptimeStatus';
 import { containerPath } from '../../docker/dockerPaths';
 import { WARNING_PCT } from '../../infrastructure/usage';
@@ -277,7 +278,7 @@ export function ServerOverviewTab({ row, onConnectApp, onInstallDocker, onRetry,
   const hasDockerHistory = Boolean(docker && !dockerInstalling && row.containers !== null);
   const dockerHistory = useAgentCheckHistory(hasDockerHistory ? docker?.id : undefined, refreshToken);
 
-  if (connected.length === 0 && row.containers === null) {
+  if (connected.length === 0 && row.containers === null && row.databases === null) {
     return (
       // 시작점은 설치가 필요 없는 업타임 모니터, 앱 연결, 한 번에 모으는 Docker Collector 셋이다. 나머지 기능은 바로 위 탭이 같은 일을 한다
       // (버튼 여섯 개가 휴대폰에서 세 줄로 흩어졌다, DESIGN.md §4.7 대상이 없는 서버).
@@ -340,8 +341,9 @@ export function ServerOverviewTab({ row, onConnectApp, onInstallDocker, onRetry,
   const containers = row.containers !== null && (!dockerInstalling || row.targets.apps.length > 0) ? [{ key: 'containers', node: <ContainersSection row={row} onRetry={onRetry} /> }] : [];
   const logs = hasLogs ? [{ key: 'logs', node: <RecentErrorLogs row={row} refreshToken={refreshToken} /> }] : [];
   // 장애 우선 배치(DESIGN.md §4.7): 제목 없는 '지금 상태'(배너 → 업타임 카드 → 지표 카드, 사이 16px, 뒤 40px)가 맨 위이고, 그 뒤는 상태와
-  // 상관없이 컨테이너 → 로그의 한 열이다. 장애일 때 컨테이너를 카드 앞에 두었더니 제목 없는 수치가 컨테이너 표의 마지막 줄처럼 읽혔다(2026-12-20).
-  const rest = [...containers, ...logs];
+  // 상관없이 컨테이너 → DB → 로그의 한 열이다. 장애일 때 컨테이너를 카드 앞에 두었더니 제목 없는 수치가 컨테이너 표의 마지막 줄처럼 읽혔다(2026-12-20).
+  const databases = row.databases !== null ? [{ key: 'databases', node: <DatabasesSection row={row} /> }] : [];
+  const rest = [...containers, ...databases, ...logs];
   // 보여 줄 것이 없으면(설치 전) 빈 구역이 간격만 한 번 더 만들지 않게 뺀다.
   const blocks = banner.length + kpi.length + rest.length === 0 ? [] : [{ key: 'body', node: (
     <NowBlock now={[...banner, ...kpi]}>

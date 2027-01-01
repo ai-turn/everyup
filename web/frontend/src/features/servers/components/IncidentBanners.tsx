@@ -5,7 +5,7 @@ import { StatusShape } from '../../../components/common/StatusShape';
 import type { TargetIssue } from '../serverStatus';
 import { ChevronRight } from 'lucide-react';
 
-const ISSUE_LINK: Record<TargetIssue['kind'], string> = { monitor: '모니터 보기', container: '컨테이너 보기', app: '앱 보기', infrastructure: '인프라 보기', docker: 'Docker Collector 보기' };
+const ISSUE_LINK: Record<TargetIssue['kind'], string> = { monitor: '모니터 보기', container: '컨테이너 보기', app: '앱 보기', infrastructure: '인프라 보기', database: 'DB 보기', docker: 'Docker Collector 보기' };
 
 /**
  * 장애 배너: 지금 장애인 대상마다 한 줄. 카드 면 + 앞의 장애 모양 + `crit-text` 글자다(DESIGN.md §3.1, 2026-12-22. 붉은 바탕·테두리 상자는 쓰지 않는다). 누르면 그 대상으로 간다. 이름은 말줄임하지 않고 줄을 바꾼다.

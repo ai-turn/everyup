@@ -24,11 +24,13 @@ let serversSearch = '';
 export function rememberServersSearch(search: string) { serversSearch = search; }
 export function serversListPath(): string { return `${SERVERS_PATH}${serversSearch}`; }
 
-/** 서버 화면(개요 또는 기능 탭). 대상(앱, 모니터)은 자기 페이지가 있다: `appPath`, `monitorPath`. */
-/** 서버 화면(개요, 기능 탭, Docker Collector가 있으면 컨테이너 탭). */
-export function serverPath(serverId: string, capability?: ServerCapability | 'containers'): string {
+/** 서버 화면(개요, 기능 탭, DB 탭, Docker Collector가 있으면 컨테이너 탭). 앱과 모니터는 자기 페이지가 있다: `appPath`, `monitorPath`. */
+export function serverPath(serverId: string, capability?: ServerCapability | 'containers' | 'databases'): string {
   return `${SERVERS_PATH}/${encodeURIComponent(serverId)}${capability ? `/${capability}` : ''}`;
 }
+
+/** DB 탭에서 고른 DB 하나. */
+export const databasePath = (serverId: string, databaseId: string) => `${serverPath(serverId, 'databases')}?db=${encodeURIComponent(databaseId)}`;
 
 /** 그 서버만 거른 버전 목록. */
 export const versionsPath = (serverId: string) => `/versions?server=${encodeURIComponent(serverId)}`;

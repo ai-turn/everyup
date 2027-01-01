@@ -3,8 +3,8 @@ import { countTargets, targetCountLabels, type ServerRow } from '../serverStatus
 /** 합치기와 삭제의 확인 창이 옮겨지거나 지워질 대상을 종류별 합계로 보여 준다. 0개인 종류는 뺀다. */
 export function TargetCountList({ rows }: { rows: ServerRow[] }) {
   const total = rows.map((row) => countTargets(row.targets)).reduce((sum, counts) => ({
-    monitors: sum.monitors + counts.monitors, apps: sum.apps + counts.apps, infrastructure: sum.infrastructure + counts.infrastructure,
-  }), { monitors: 0, apps: 0, infrastructure: 0 });
+    monitors: sum.monitors + counts.monitors, apps: sum.apps + counts.apps, infrastructure: sum.infrastructure + counts.infrastructure, databases: sum.databases + counts.databases,
+  }), { monitors: 0, apps: 0, infrastructure: 0, databases: 0 });
   const labels = targetCountLabels(total);
   const unknown = rows.some((row) => row.unknownCapabilities.length > 0);
   const stale = rows.some((row) => row.staleCapabilities.length > 0);
