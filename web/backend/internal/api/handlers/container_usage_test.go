@@ -36,7 +36,7 @@ func TestContainerUsageIsNotTheAppsMetric(t *testing.T) {
 		response, _ := ts.doRequest(t, "POST", "/api/v1/agents/"+agent.ID+"/services", map[string]any{
 			"observedAt": time.Now(), "services": []any{service},
 		}, authHeader(key)...)
-		if response.StatusCode != 204 {
+		if response.StatusCode >= 300 {
 			t.Fatalf("sync: %d", response.StatusCode)
 		}
 		_, listed := ts.doRequest(t, "GET", "/api/v1/agents/services/all", nil, auth...)

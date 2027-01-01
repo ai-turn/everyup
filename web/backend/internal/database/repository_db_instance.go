@@ -57,12 +57,13 @@ type dbInstance struct {
 	lastAt       time.Time // zero: nothing arrived yet
 	queriesAt    time.Time
 	collectorRun string
+	problem      string
 }
 
 func dbInstances(db interface {
 	Query(string, ...any) (*sql.Rows, error)
 }, where string, args ...any) ([]dbInstance, error) {
-	rows, err := db.Query(`SELECT num, id, server_id, kind, name, address, container, created_at, updated_at, version, sender, last_at, queries_at, collector_run
+	rows, err := db.Query(`SELECT num, id, server_id, kind, name, address, container, created_at, updated_at, version, sender, last_at, queries_at, collector_run, problem
 		FROM db_instances `+where, args...)
 	if err != nil {
 		return nil, err
@@ -73,7 +74,7 @@ func dbInstances(db interface {
 		var d dbInstance
 		var last, queries int64
 		if err := rows.Scan(&d.Num, &d.ID, &d.ServerID, &d.Kind, &d.Name, &d.Address, &d.Container, &d.CreatedAt, &d.UpdatedAt,
-			&d.version, &d.sender, &last, &queries, &d.collectorRun); err != nil {
+			&d.version, &d.sender, &last, &queries, &d.collectorRun, &d.problem); err != nil {
 			return nil, err
 		}
 		if last > 0 {
@@ -221,6 +222,29 @@ type DBReport struct {
 	Run     string // of the collector, see dbstatus.RunAttribute
 	Points  []dbstatus.Point
 	Events  []dbstatus.Event
+}
+
+// SyncCollector keeps what a Docker Collector says about the databases it reads, and returns the ids of those
+// that its server still has, so that it forgets the others.
+func (r *DBInstanceRepository) SyncCollector(agentID string, problems map[string]string) ([]string, error) {
+	server, err := r.SenderServer(agentID, "")
+	if err != nil || server == "" {
+		return nil, err
+	}
+	list, err := dbInstances(DB, `WHERE server_id = ?`, server)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, len(list))
+	for i, d := range list {
+		ids[i] = d.ID
+		if problem, known := problems[d.ID]; known && problem != d.problem {
+			if _, err := DB.Exec(`UPDATE db_instances SET problem = ? WHERE num = ?`, problem, d.Num); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return ids, nil
 }
 
 var ErrDBMissing = errors.New("database not found")
@@ -741,6 +765,9 @@ func (r *DBInstanceRepository) statuses(where string, args ...any) ([]models.DBS
 func dbStatus(d *dbInstance, now time.Time) (models.DBStatus, error) {
 	s := models.DBStatus{DBInstance: d.DBInstance, Status: models.DBWaiting, Version: d.version, Attention: []models.DBAttention{}, Missing: []models.DBMissing{}}
 	if d.lastAt.IsZero() {
+		if d.problem != "" { // it was connected, but never read since
+			s.Attention = append(s.Attention, models.DBAttention{Reason: models.DBUnreachable, Problem: d.problem})
+		}
 		return s, nil
 	}
 	s.LastSeenAt = &d.lastAt
@@ -751,11 +778,11 @@ func dbStatus(d *dbInstance, now time.Time) (models.DBStatus, error) {
 			Scan(&seen); err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return s, err
 		}
-		reason := models.DBCollectorSilent
+		attention := models.DBAttention{Reason: models.DBCollectorSilent, Since: s.LastSeenAt}
 		if seen.Valid && now.Sub(seen.Time) <= dbSilentAfter {
-			reason = models.DBUnreachable
+			attention.Reason, attention.Problem = models.DBUnreachable, d.problem
 		}
-		s.Attention = append(s.Attention, models.DBAttention{Reason: reason, Since: s.LastSeenAt})
+		s.Attention = append(s.Attention, attention)
 		return s, nil
 	}
 	s.Status = models.DBCollecting

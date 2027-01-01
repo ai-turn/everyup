@@ -1,10 +1,13 @@
 package handlers_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"maps"
 	"math"
+	"net/http/httptest"
 	"os"
 	"slices"
 	"strings"
@@ -449,5 +452,73 @@ func TestDatabasesFoundOnAServer(t *testing.T) {
 	create[models.DBInstance](t, ts, auth, "/databases", map[string]any{"serverId": host.ServerID, "kind": "redis", "address": "cache.internal:6379"})
 	if found := get[[]models.FoundDB](t, ts, auth, "/databases/found?serverId="+host.ServerID); fmt.Sprint(found) != "[{redis Redis 8.1 }]" {
 		t.Fatalf("found after connecting %v", found)
+	}
+}
+
+// The Docker Collector says with each sync why it cannot read a database, and hears which ones are left.
+func TestDatabaseInContainer(t *testing.T) {
+	ts := setupTestServer(t)
+	auth := authHeader(ts.setupAdmin(t, "admin", "testpass123"))
+	_, created := ts.doRequest(t, "POST", "/api/v1/agents", map[string]any{"name": "shop"}, auth...)
+	agentID := decodeData[struct{ ID string }](t, created.Data).ID
+	_, rotated := ts.doRequest(t, "POST", "/api/v1/agents/"+agentID+"/rotate-key", nil, auth...)
+	key := decodeData[struct{ ApiKey string }](t, rotated.Data).ApiKey
+	var serverID string
+	if err := database.DB.QueryRow(`SELECT server_id FROM agents WHERE id = ?`, agentID).Scan(&serverID); err != nil {
+		t.Fatal(err)
+	}
+	db := create[models.DBInstance](t, ts, auth, "/databases", map[string]any{"serverId": serverID, "kind": "mysql", "container": "shop:db"})
+	other := create[models.Server](t, ts, auth, "/servers", map[string]any{"name": "other"})
+	foreign := create[models.DBInstance](t, ts, auth, "/databases", map[string]any{"serverId": other.ID, "kind": "mysql"})
+
+	sync := func(databases ...map[string]any) string {
+		t.Helper()
+		data, _ := json.Marshal(map[string]any{"observedAt": time.Now(), "databases": databases})
+		request := httptest.NewRequest("POST", "/api/v1/agents/"+agentID+"/services", bytes.NewReader(data))
+		request.Header.Set("Content-Type", "application/json")
+		request.Header.Set("Authorization", "Bearer "+key)
+		response, err := ts.App.Test(request, -1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		body, _ := io.ReadAll(response.Body)
+		return string(body)
+	}
+	problem := func(id string) string {
+		t.Helper()
+		status := get[models.DBStatus](t, ts, auth, "/databases/"+id)
+		if len(status.Attention) == 0 {
+			return ""
+		}
+		return status.Attention[0].Reason + " " + status.Attention[0].Problem
+	}
+	if got := sync(map[string]any{"id": db.ID, "problem": "password"}, map[string]any{"id": foreign.ID, "problem": "password"}); got != `{"databases":["`+db.ID+`"]}` {
+		t.Fatalf("answer: %s", got)
+	}
+	if got := problem(db.ID) + problem(foreign.ID); got != "unreachable password" {
+		t.Errorf("before the first values: %q", got)
+	}
+	sync(map[string]any{"id": db.ID, "problem": "Access denied for 'x'"})
+	if got := problem(db.ID); got != "unreachable other" {
+		t.Errorf("an unknown problem: %q", got)
+	}
+	sync(map[string]any{"id": db.ID, "problem": ""})
+	if got := problem(db.ID); got != "" {
+		t.Errorf("after it works again: %q", got)
+	}
+
+	sync(map[string]any{"id": db.ID, "problem": "stopped"})
+	postOTLPStatus(t, ts, "/api/v1/otlp/databases/"+db.ID+"/v1/metrics", key, extraMetric(time.Now(), "db.connections.max", 16))
+	if _, err := database.DB.Exec(`UPDATE db_instances SET last_at = ?`, time.Now().Add(-10*time.Minute).Unix()); err != nil {
+		t.Fatal(err)
+	}
+	if got := problem(db.ID); got != "unreachable stopped" {
+		t.Errorf("silent: %q", got)
+	}
+
+	ts.doRequest(t, "DELETE", "/api/v1/databases/"+db.ID, nil, auth...)
+	if got := sync(); got != `{"databases":[]}` {
+		t.Errorf("after it was deleted: %s", got)
 	}
 }
