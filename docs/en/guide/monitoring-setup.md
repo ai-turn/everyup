@@ -513,7 +513,7 @@ install command. Logs written between the reissue and the new command wait on th
 
 ## Choose the time range {#time-range}
 
-Pick the time to look at in the top right of any screen with charts. The default is the last 6 hours.
+Pick the time to look at in the top right of any screen with charts. The default is the last 6 hours, or the last 24 hours on a server's **로그** (Logs) tab.
 
 - **Recent**: click **1시간** (1 hour), **6시간** (6 hours), **24시간** (24 hours), or **7일** (7 days), or open the calendar button for a list
   from **최근 15분** (Last 15 minutes) to **어제** (Yesterday). Server resource screens go up to **최근 1년** (Last year).
@@ -524,6 +524,13 @@ Pick the time to look at in the top right of any screen with charts. The default
 
 While you view a past time, automatic refresh and live logs are off, and cards show the average and maximum of that time instead of current
 values. **되돌리기** (Undo) returns to the time you viewed before, and turning automatic refresh on returns to now.
+
+The time you chose stays when you switch tabs or open a container. To find what caused a CPU spike:
+
+1. On the server's **인프라** (Infrastructure) tab, drag across the spike in the CPU chart to zoom in.
+2. Click **컨테이너별로 보기** (View by container). Containers with the highest average in that time come first. Status and response time
+   are current values.
+3. Open a container and read the logs of the same time on its **로그** (Logs) tab.
 
 The URL keeps the time you chose. Send the address of a screen showing a past time, and whoever opens it sees the same moment.
 
