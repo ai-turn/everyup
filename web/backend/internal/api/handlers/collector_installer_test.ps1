@@ -12,12 +12,14 @@ function Test-Installer([string] $Name, [scriptblock] $Arrange, [scriptblock] $A
     $own = "--config=`"$(Join-Path $installDir 'everyup.yaml')`""
     $ownLogs = "--config=`"$(Join-Path $installDir 'everyup-logs-app-1.yaml')`""
     $example = Join-Path $installDir 'config.yaml'
-    $state = @{ Service = $null; Packages = @(); Calls = @(); Admin = $true; Reject = $false; Crash = $false; History = Join-Path $installDir 'history.txt' }
+    $state = @{ Service = $null; Packages = @(); Environment = @(); Calls = @(); Admin = $true; Reject = $false; Crash = $false; History = Join-Path $installDir 'history.txt' }
 
     function Test-Administrator { $state.Admin }
     function Get-Architecture { 'x64' }
     function Get-CollectorPackage { $state.Packages }
     function Get-CollectorService { if ($state.Service) { [pscustomobject] $state.Service } }
+    function Get-StoredEnvironment { $state.Environment }
+    function Set-StoredEnvironment($Target, $Lines) { $state.Environment = @($Lines) }
     function Edit-CollectorService($CommandLine, $StartMode) { $state.Service.PathName = $CommandLine; $state.Service.StartMode = $StartMode -replace 'matic' }
     function Install-CollectorPackage {
         $state.Calls += 'install'
@@ -184,18 +186,24 @@ Test-Installer 'SQL Server on this server' { . Use-Database } {
     $text.Contains('# account: windows login') -and $text.Contains('# instance: MSSQLSERVER') -and $text.Contains('Bearer key_1') -and $text.Contains('level: none') -eq $false
     $state.Sql -contains 'CREATE LOGIN [NT AUTHORITY\SYSTEM] FROM WINDOWS' -and $state.Sql -contains 'GRANT VIEW SERVER PERFORMANCE STATE TO [NT AUTHORITY\SYSTEM]'
     $state.Service.PathName.Contains("--config=`"$dbFile`"") -and $state.Service.PathName.Contains($own)
+    "$($state.Environment)" -eq 'GOGC=50'
     $state.Login = 1
     Connect-Database
-    [IO.File]::ReadAllText($dbFile) -eq $text
+    [IO.File]::ReadAllText($dbFile) -eq $text -and "$($state.Environment)" -eq 'GOGC=50'
     $state.Sql = @()
     Disconnect-Database
     "$($state.Sql)" -eq 'DROP LOGIN [NT AUTHORITY\SYSTEM];'
-    -not (Test-Path $dbFile) -and $state.Service.PathName.EndsWith($own)
+    -not (Test-Path $dbFile) -and $state.Service.PathName.EndsWith($own) -and -not $state.Environment
+} -Logs $sql
+Test-Installer 'a GOGC of the server itself stays' { . Use-Database; $state.Environment = 'A=b', 'GOGC=80' } {
+    "$($state.Environment)" -eq 'A=b GOGC=80'
+    Disconnect-Database
+    "$($state.Environment)" -eq 'A=b GOGC=80'
 } -Logs $sql
 Test-Installer 'a login that was there is not ours' { . Use-Database; $state.Login = 1 } { [IO.File]::ReadAllText($dbFile).Contains('# account: none'); -not ($state.Sql -match '^(CREATE|GRANT)') } -Logs $sql
 Test-Installer 'the login goes when the Collector refuses' { . Use-Database; $before = $state.Service.PathName; $state.Reject = $true } {
     $state.Sql[-1] -eq 'DROP LOGIN [NT AUTHORITY\SYSTEM];'
-    -not (Test-Path $dbFile) -and $state.Service.PathName -eq $before -and $state.Output -match 'line 3: bad'
+    -not (Test-Path $dbFile) -and $state.Service.PathName -eq $before -and $state.Output -match 'line 3: bad' -and -not $state.Environment
 } -Logs $sql
 Test-Installer 'SQL Server without TCP' { . Use-Database; $state.Port = 0; $state.Instances[0].Name = 'SQLEXPRESS'; $state.Instances[0].Service = 'MSSQL$SQLEXPRESS' } {
     -not $state.Calls -and -not $state.Sql

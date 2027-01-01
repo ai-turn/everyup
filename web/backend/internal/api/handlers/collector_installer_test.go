@@ -354,8 +354,12 @@ receivers:
 Y
 command db db-1 sqlserver 10.0.0.9; has "datasource: 'sqlserver://everyup_db1:pw1@10.0.0.9:1433?protocol=tcp&" "$yaml"; has 'trustservercertificate=false' "$yaml"
 has 'sqlserver.availability_group.database_replica.secondary_lag: {enabled: true}' "$yaml"; has 'driver: sqlserver' "$yaml"; has 'db.connections.max' "$yaml"
+conf=$work/etc/otelcol-contrib.conf
+command db db-1 sqlserver 10.0.0.9; equal "$(grep -c '^GOGC=50$' "$conf")" 1
+export INVALID=1; refuse remove-db db-1; unset INVALID; has GOGC=50 "$conf"
 refuse db db-2 sqlserver 10.0.0.9; has 'connected to EveryUp already, as db-1' "$work/out"
 command remove-db db-1; has 'DROP LOGIN [everyup_db1]' "$work/out"
+if grep -q GOGC "$conf"; then echo "GOGC stayed"; exit 1; fi
 
 case="Redis without a password, on another server that does not encrypt"
 PLAIN=1 command db db-1 redis cache.internal
