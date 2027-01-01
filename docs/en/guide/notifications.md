@@ -167,7 +167,7 @@ While `version` is `1`, field names and meanings do not change. Fields may be ad
 | `status` | `firing`, `resolved` (recovery), or `acknowledged` (the [acknowledgement notice](#acknowledge)) |
 | `alertType` | `endpoint` (uptime), `resource` (infrastructure), `log`, `api_request`, `otel_metric`, `system`, `test` |
 | `severity` | `critical`, `warning`, `info` (recoveries are `info`) |
-| `target` | What the alert is about. `type` is `service`, `host`, or `system`. |
+| `target` | What the alert is about. `type` is `service`, `host`, `database`, or `system`. |
 | `metric`, `value`, `threshold` | Metric name, current value, and threshold for metric rules |
 | `logLevel`, `metadata` | Level and extra details for log and API request alerts |
 | `startedAt` | Recoveries only: when the problem began. `time` minus this is how long it lasted. |
@@ -250,10 +250,11 @@ EveryUp에서 보기: https://monitor.example.com/incidents/b-7
 | Uptime rules | The monitor |
 | Recovery of an uptime **체크 실패** (Check failure) rule | The outage that ended, with the [before and after comparison](#acknowledge), the response time, and the alerts sent |
 | Container outage | The container |
+| DB needs attention | The [DB tab](./databases) with that database selected |
 | Log | The app's logs, filtered to the level that alerted |
 | API status code, metric | The app's API requests or metrics |
 
-Log, API status code, and metric alerts open on a [time range](./monitoring-setup#time-range) that includes the moment of the alert.
+Log, API status code, metric, and DB-needs-attention alerts open on a [time range](./monitoring-setup#time-range) that includes the moment of the alert.
 
 ## Managing channels
 
@@ -290,9 +291,9 @@ To be alerted on other conditions, open the **알림 규칙** (Alert rules) tab 
 | **API 요청** (API requests) | 오류율 (error rate), 응답 시간 p95, 응답 시간 p99 (p95/p99 response time) | An app's error rate crosses a threshold. |
 | **로그** (Logs) | 로그 레벨 (log level), API 상태 코드 (API status code) | An `error` log arrives. |
 | **메트릭** (Metrics) | The name of an OpenTelemetry metric your app sends | `jvm.memory.used` crosses a threshold. |
-| **인프라** (Infrastructure) | CPU, 메모리 (memory), 디스크 (disk), 디스크 남은 시간 (time until the disk is full), 수신 끊김 (no data) | Disk usage goes above 90%, a disk will be full within a day, or a server stops sending data. |
+| **인프라** (Infrastructure) | CPU, 메모리 (memory), 디스크 (disk), 디스크 남은 시간 (time until the disk is full), 수신 끊김 (no data), DB 확인 필요 (DB needs attention) | Disk usage goes above 90%, a disk will be full within a day, a server stops sending data, or queries are blocked in a database. |
 
-Four infrastructure rules (**CPU 사용률 높음** (High CPU usage), **메모리 사용률 높음** (High memory usage), **디스크 공간 부족** (Low disk space), **디스크가 곧 가득 참** (Disk full soon)) and the uptime rule
+Five infrastructure rules (**CPU 사용률 높음** (High CPU usage), **메모리 사용률 높음** (High memory usage), **디스크 공간 부족** (Low disk space), **디스크가 곧 가득 참** (Disk full soon), **DB 확인 필요** (DB needs attention)) and the uptime rule
 **인증서 만료 14일 이내** (Certificate expires within 14 days) exist from the start but are turned off.
 Turn them on with their toggles in the rule list if you want them. For the certificate rule, see
 [Certificate expiry alerts](./uptime-monitors#cert-expiry).
@@ -378,6 +379,24 @@ The title names the server, the disk, and the time left; the body gives the usag
 - Each disk alerts once. The recovery follows when files are deleted, the disk is enlarged, or it stops growing. A nearly full disk
   (95% or more) does not count as recovered just because it stopped growing.
 
+### DB needs attention {#db-attention}
+
+Alerts when a [connected database](./databases) has needed attention for the set time. The criteria are the ones
+[the screen uses](./databases#attention). The time is 2 minutes by default; set 1-60 minutes. The **대상** (Target) is every
+database, every database on one server, or one database.
+
+> [경고] db-primary-01 / orders-db
+>
+> 막힌 쿼리 2개, 3분째(막고 있는 사용자: batch) · 접속 수 96개(한도 100개)
+
+(Warning, db-primary-01 / orders-db: 2 blocked queries for 3 minutes, blocked by user batch; 96 connections of a limit of 100.)
+
+- Each database alerts once. Several reasons share one alert, and a change of reason does not send another. The recovery follows
+  when none is left.
+- The text of the queries is not in the alert. The link opens the DB tab at that time, where you can read them.
+- **수집기가 응답하지 않음** (Collector not responding) is left to the [No data from server](#no-report) rule. Meanwhile, a
+  database that already alerted does not count as recovered.
+
 ### Firing state in the rule list
 
 Uptime, infrastructure, and API request rules show **발동 중** (Firing) from their first alert until the recovery, with the
@@ -448,7 +467,7 @@ Repeats stop either way.
 
 ## Repeat alerts {#repeat}
 
-An uptime rule alerts once when an outage starts and stays quiet until it recovers. To keep alerting until someone
+An uptime rule and the **DB 확인 필요** (DB needs attention) rule alert once when an outage starts and stay quiet until it recovers. To keep alerting until someone
 acknowledges, open the folded **반복 알림** (Repeat alerts) section in step 3 **알림** of the rule and turn on
 **확인 처리할 때까지 다시 보내기** (Resend until acknowledged). It is off by default.
 
@@ -480,10 +499,10 @@ Repeats stop when any of these happens:
 | `점검 시작으로 반복 알림 중지` | Stopped because a maintenance window that silences alerts started; added to the last send's note |
 | `확인 알림` | Acknowledgement notice when the rule does not repeat or its repeats had already stopped |
 
-Only uptime rules repeat: CPU, memory, disk, and API request rules already re-alert every cooldown, the no-report
+Other rules do not repeat: CPU, memory, disk, and API request rules already re-alert every cooldown, the no-report
 and disk-full-soon rules alert once, and log and metric rules send the same content at most once per window.
 
 **Restarting or upgrading EveryUp** does not interrupt an ongoing outage. An outage that was already sent is not sent
-again, its cooldown and acknowledgement carry over, and if it recovered in the meantime the recovery is sent. Only an
-uptime rule with repeats starts its count over, so an outage that goes on is sent afresh once the consecutive count is
+again, its cooldown and acknowledgement carry over, and if it recovered in the meantime the recovery is sent. Only
+the repeat count starts over. An uptime rule with repeats sends an outage that goes on afresh once the consecutive count is
 met. An acknowledged outage is not.

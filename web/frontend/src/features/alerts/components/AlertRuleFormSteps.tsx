@@ -12,9 +12,9 @@ import { getChannelName } from '../utils/channelMeta';
 import { SEVERITY_LABELS, severityTone } from '../utils/severityLabel';
 import { SeverityBadge } from './SeverityBadge';
 import { api, type NotificationChannel } from '../../../services/api';
-import { LOG_LEVEL_NAMES, containerLabel, directTargetLabel, type TargetNames } from '../ruleDisplay';
+import { LOG_LEVEL_NAMES, containerLabel, databaseTargetLabel, directTargetLabel, type TargetNames } from '../ruleDisplay';
 import {
-    CATEGORY_METRIC_CHOICES, METRIC_LABELS, allTargetsLabel, deliveredChannels, directSignalFor, formTargetLabel,
+    CATEGORY_METRIC_CHOICES, METRIC_LABELS, allTargetsLabel, canRepeat, deliveredChannels, directSignalFor, formTargetLabel,
     isOutageMetric, isServiceCategory, messageVariables, numberField, repeatIntervalSec, thresholdUnit, type RuleCategory, type RuleFormValues, type RuleMetric,
 } from '../alertRuleModel';
 
@@ -146,6 +146,35 @@ function ResourceTargetSelect({ form, values, revalidate, names, ...aria }: Step
     );
 }
 
+/** DB 규칙의 대상: 모든 DB, 서버 하나의 모든 DB(agentId에 서버 ID), DB 하나(serviceId). */
+function DatabaseTargetSelect({ form, values, revalidate, names, ...aria }: StepProps & { names: TargetNames } & FieldAria) {
+    const serverIds = [...new Set(names.databases.map(db => db.serverId))];
+    const option = (target: { agentId?: string; serviceId?: string }) => ({ value: target.serviceId ? `db:::${target.serviceId}` : `server:::${target.agentId}`, label: databaseTargetLabel(target, names) ?? '' });
+    const servers = serverIds.map(agentId => option({ agentId })).filter(({ label }) => label).sort(byLabel);
+    const databases = names.databases.map(db => option({ serviceId: db.id })).sort(byLabel);
+    const value = values.targetUnset ? UNSET : values.serviceId || values.agentId ? option(values).value : '';
+    return (
+        <Select
+            {...aria}
+            value={value}
+            onChange={e => {
+                const [scope, id = ''] = e.target.value.split(':::');
+                form.setValue('targetUnset', false);
+                form.setValue('agentId', scope === 'server' ? id : '');
+                form.setValue('serviceId', scope === 'db' ? id : '');
+                form.setValue('serviceKey', '', revalidate);
+            }}
+        >
+            {values.targetUnset && <option value={UNSET}>대상 선택</option>}
+            <option value="">{allTargetsLabel('resource', values.metric)}</option>
+            {currentOption(value, [...servers, ...databases], values, names)}
+            {([['서버', servers], ['DB', databases]] as const).filter(([, items]) => items.length > 0).map(([label, items]) => (
+                <optgroup key={label} label={label}>{items.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</optgroup>
+            ))}
+        </Select>
+    );
+}
+
 // Metric-name suggestions for the datalist: the selected service's exported
 // OTLP metrics. Free text still allowed when no service is selected.
 function useMetricNameOptions(agentId: string, serviceKey: string, serviceId: string): string[] {
@@ -228,15 +257,16 @@ export function TargetStep(props: StepProps & { names: TargetNames; onCategoryCh
             </Field>
 
             {/* 나란히 두는지는 폼이 놓인 폭(@container)으로 정한다. 320px 패널에서 대상 선택이 132px로 잘렸다(alerts#4).
-                지표 버튼은 넓은 폼에서 제 폭(auto)을 받고 대상 선택이 나머지를 쓴다: 반씩 나누면 1440 패널에서 `인증서 남은 기간`만 둘째 줄로 꺾였다. */}
-            <div className={`grid grid-cols-1 @md:grid-cols-2 gap-4 ${isMetric ? '' : '@lg:grid-cols-[minmax(0,1fr)_auto]'}`}>
+                지표 버튼은 넓은 폼에서 제 폭(auto)을 받고 대상 선택이 나머지를 쓴다: 반씩 나누면 1440 패널에서 `인증서 남은 기간`만 둘째 줄로 꺾였다.
+                지표가 여섯인 인프라는 위아래로 둔다: 나란히 두면 `모든 DB`가 `모든 …`으로 잘렸다. */}
+            <div className={`grid grid-cols-1 gap-4 ${category === 'resource' ? '' : isMetric ? '@md:grid-cols-2' : '@md:grid-cols-2 @lg:grid-cols-[minmax(0,1fr)_auto]'}`}>
                 <Field
                     htmlFor="rule-target"
                     label="대상"
                     required={targetRequired}
                     error={errors.serviceKey?.message}
                 >
-                    {isServiceCategory(category) ? <ServiceTargetSelect {...props} id="rule-target" /> : <ResourceTargetSelect {...props} id="rule-target" />}
+                    {values.metric === 'db_attention' ? <DatabaseTargetSelect {...props} id="rule-target" /> : isServiceCategory(category) ? <ServiceTargetSelect {...props} id="rule-target" /> : <ResourceTargetSelect {...props} id="rule-target" />}
                 </Field>
 
                 {isMetric ? (
@@ -341,6 +371,8 @@ export function ConditionStep(props: StepProps & { onApplyRecommended: () => voi
                 <p className="type-body text-text-muted">
                     {values.metric === 'http_status'
                         ? '상태 코드, 키워드, 시간 초과처럼 실패한 이유는 구분하지 않습니다. 알림은 한 번만 보내고, 체크가 다시 성공하면 복구 알림을 보냅니다.'
+                        : values.metric === 'db_attention'
+                        ? '접속 수가 한도의 80% 이상이거나, 쿼리가 30초 넘게 막히거나, 복제가 60초 이상 늦거나 중단되거나, DB에 연결할 수 없으면 확인 필요입니다. 이유가 여러 개여도 DB마다 한 번만 알리고, 모두 없어지면 복구 알림을 보냅니다.'
                         : values.metric === 'no_report'
                         ? '알림은 한 번만 보내고, 수신이 재개되면 복구 알림을 보냅니다. 데이터를 한 번도 보내지 않은 서버는 제외합니다.'
                         : '알림은 한 번만 보내고, 정상으로 돌아오면 복구 알림을 보냅니다. 처음부터 멈춰 있던 컨테이너와 정상 종료한 컨테이너(종료 코드 0)는 제외합니다.'}
@@ -482,16 +514,16 @@ export function NotifyStep({ form, values, channels, customMessage, onCustomMess
 }
 
 /**
- * 업타임 규칙의 반복 알림(목업 "확인 처리·반복 알림"). 기본은 끔이라 접어 두고, 요약 줄이 지금 설정을 말한다.
- * 자원·API 요청 규칙은 쿨다운마다 다시 알리므로 칸이 없고, 확인하면 그 재발송이 멈춘다는 한 줄만 둔다.
+ * 업타임·DB 규칙의 반복 알림(목업 "확인 처리·반복 알림"). 기본은 끔이라 접어 두고, 요약 줄이 지금 설정을 말한다.
+ * 다른 자원 규칙과 API 요청 규칙은 쿨다운마다 다시 알리므로 칸이 없고, 확인하면 그 재발송이 멈춘다는 한 줄만 둔다.
  */
 function RepeatSection({ form, values }: Omit<StepProps, 'revalidate'>) {
     const { errors } = form.formState;
     if (values.metric === 'no_report' || values.metric === 'disk_forecast') return null;
-    if (values.ruleCategory === 'resource' || values.ruleCategory === 'request') {
+    if (!canRepeat(values) && (values.ruleCategory === 'resource' || values.ruleCategory === 'request')) {
         return <p className="type-caption text-text-muted">장애를 확인 처리하면 복구될 때까지 알림을 다시 보내지 않습니다.</p>;
     }
-    if (values.ruleCategory !== 'endpoint') return null;
+    if (!canRepeat(values)) return null;
     const hasError = Boolean(values.repeatOn && (errors.repeatEvery || errors.repeatMax));
     // 끄면 숨은 칸의 잘못된 값이 저장을 막지 않게 기본값으로 되돌린다.
     const setRepeatOn = (on: boolean) => {

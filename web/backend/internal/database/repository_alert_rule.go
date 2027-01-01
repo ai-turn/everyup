@@ -213,7 +213,7 @@ func (r *AlertRuleRepository) GetEnabledByAgentID(agentID string) ([]models.Aler
 	rows, err := DB.Query(`
 		SELECT `+alertRuleSelectColumns+`
 		FROM alert_rules
-		WHERE is_enabled = 1 AND type = 'resource' AND metric != 'no_report'
+		WHERE is_enabled = 1 AND type = 'resource' AND metric NOT IN ('no_report', 'db_attention')
 		  AND (agent_id = ? OR agent_id IS NULL OR agent_id = '')
 		ORDER BY severity DESC
 	`, agentID)
@@ -268,7 +268,7 @@ func (r *AlertRuleRepository) GetEnabledByHostID(hostID string) ([]models.AlertR
 	rows, err := DB.Query(`
 		SELECT `+alertRuleSelectColumns+`
 		FROM alert_rules
-		WHERE is_enabled = 1 AND type = 'resource' AND metric != 'no_report'
+		WHERE is_enabled = 1 AND type = 'resource' AND metric NOT IN ('no_report', 'db_attention')
 		  AND (agent_id = ? OR agent_id IS NULL OR agent_id = '')
 		ORDER BY severity DESC
 	`, hostID)
@@ -379,14 +379,14 @@ func (r *AlertRuleRepository) GetEnabledRequestRules() ([]models.AlertRule, erro
 	return loadChannelIDsAll(rules), nil
 }
 
-// GetEnabledNoReportRules returns every enabled "server stopped reporting" rule for the periodic
-// ReportEvaluator.
-func (r *AlertRuleRepository) GetEnabledNoReportRules() ([]models.AlertRule, error) {
+// GetEnabledByMetric returns every enabled resource rule on a metric that an evaluator of its own judges
+// (no_report, db_attention).
+func (r *AlertRuleRepository) GetEnabledByMetric(metric models.AlertMetric) ([]models.AlertRule, error) {
 	rows, err := DB.Query(`
 		SELECT ` + alertRuleSelectColumns + `
 		FROM alert_rules
-		WHERE is_enabled = 1 AND type = 'resource' AND metric = 'no_report'
-	`)
+		WHERE is_enabled = 1 AND type = 'resource' AND metric = ?
+	`, metric)
 	if err != nil {
 		return nil, err
 	}

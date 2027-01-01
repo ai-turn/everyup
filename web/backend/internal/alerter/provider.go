@@ -129,6 +129,13 @@ func targetLink(n Notification) string {
 	}
 	path := HistoryPath
 	switch {
+	case n.Metric == string(models.AlertMetricDBAttention) && n.ServerID != "":
+		// Its tab shows the block, its session and the queries of that time, which the outage's screen does not.
+		at := n.StartedAt
+		if at.IsZero() {
+			at = n.Time
+		}
+		path = atTime(DatabasePath(n.ServerID, n.ServiceID), at, url.Values{})
 	case strings.HasPrefix(n.AckID, "b-") || n.AckID != "" && n.Recovered:
 		// The outage's own screen says since when, why and what was sent. A monitor that is still down
 		// shows the same on its page.
@@ -168,6 +175,11 @@ func atTime(path string, at time.Time, query url.Values) string {
 // ServerRequestsPath is the API requests of a whole server, for a rule on all of its containers.
 func ServerRequestsPath(serverID string) string {
 	return "/servers/" + url.PathEscape(serverID) + "/api"
+}
+
+// DatabasePath is the tab of a server with the database chosen.
+func DatabasePath(serverID, id string) string {
+	return "/servers/" + url.PathEscape(serverID) + "/databases?db=" + url.QueryEscape(id)
 }
 
 // HistoryPath is where an alert without a known target leads.

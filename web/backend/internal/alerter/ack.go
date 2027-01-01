@@ -112,6 +112,9 @@ func (e *ServiceRuleEvaluator) Acknowledged(a *database.Acked, actor string) {
 			hostID, _, _ := database.SplitDiskTarget(a.TargetID)
 			base = Notification{RuleID: rule.ID, AlertType: alertType, HostID: hostID, HostName: a.TargetName}
 		}
+		if rule.Metric == models.AlertMetricDBAttention {
+			base = Notification{RuleID: rule.ID, AlertType: alertType, Metric: string(rule.Metric), ServiceID: a.TargetID, ServiceName: a.TargetName, StartedAt: a.StartedAt}
+		}
 		base.AckID = AckLinkID(a)
 		e.dispatch(ackNotice(base, actor, NoteAcknowledged, now), rule.ChannelIDs)
 		return

@@ -116,6 +116,8 @@ Any of these sets the database and its server to **확인 필요** (Needs attent
 | DB에 연결할 수 없음 (Cannot connect to DB) | Other values from the server arrive, but not this database's. Check that the database is running and that its account and address have not changed |
 | 수집기가 응답하지 않음 (Collector not responding) | The Collector on the server sends nothing. Check that the server and the Collector are running |
 
+To be alerted, turn on the **DB 확인 필요** (DB needs attention) rule under **알림 › 알림 규칙** (Alerts › Alert rules). It is off by default. [Details](./notifications#db-attention)
+
 ## Disconnect {#disconnect}
 
 1. Expand **연결 정보** (Connection details) at the bottom of the **DB** tab and select **연결 해제** (Disconnect).

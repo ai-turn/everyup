@@ -2,12 +2,12 @@
 import { z } from 'zod';
 import type { AlertRule, NotificationChannel, TelemetrySignal } from '../../services/api';
 import { SEVERITY_LABELS } from './utils/severityLabel';
-import { LOG_LEVEL_NAMES, containerLabel, directTargetLabel, type TargetNames } from './ruleDisplay';
+import { LOG_LEVEL_NAMES, containerLabel, databaseTargetLabel, directTargetLabel, type TargetNames } from './ruleDisplay';
 
 export const ruleSchema = z.object({
     name: z.string().trim().min(1, '규칙 이름을 입력하세요'),
     ruleCategory: z.enum(['resource', 'endpoint', 'request', 'log', 'metric']),
-    metric: z.enum(['cpu', 'memory', 'disk', 'disk_forecast', 'http_status', 'response_time', 'cert_days_left', 'log_level', 'api_status_code', 'otel_metric', 'error_rate', 'latency_p95', 'latency_p99', 'no_report', 'container_down']),
+    metric: z.enum(['cpu', 'memory', 'disk', 'disk_forecast', 'http_status', 'response_time', 'cert_days_left', 'log_level', 'api_status_code', 'otel_metric', 'error_rate', 'latency_p95', 'latency_p99', 'no_report', 'container_down', 'db_attention']),
     metricName: z.string().optional(),
     agentId: z.string().optional(),
     serviceKey: z.string().optional(),
@@ -22,7 +22,7 @@ export const ruleSchema = z.object({
     // 0은 '쿨다운 없음'이 아니다: 서버는 새 규칙의 0 이하를 기본값 300초로 바꾸고(models.ToAlertRule), 평가기는 0이면 매 평가마다 다시 보낸다.
     cooldown: z.number({ error: '1~86400 사이로 입력하세요' }).min(1, '1~86400 사이로 입력하세요').max(86400, '1~86400 사이로 입력하세요'),
     channelIds: z.array(z.string()),
-    // 반복 알림(업타임 규칙만): 확인될 때까지 repeatEvery분/시간마다, 최대 repeatMax회(0이면 복구될 때까지).
+    // 반복 알림(업타임·DB 규칙만): 확인될 때까지 repeatEvery분/시간마다, 최대 repeatMax회(0이면 복구될 때까지).
     repeatOn: z.boolean(),
     repeatEvery: z.number({ error: '1 이상으로 입력하세요' }).int('정수로 입력하세요').min(1, '1 이상으로 입력하세요'),
     repeatUnit: z.enum(['min', 'hour']),
@@ -33,7 +33,7 @@ export const ruleSchema = z.object({
     // A window over every service at once would let one noisy service hide another.
     .refine(data => !targetMissing(data), { path: ['serviceKey'], message: '대상을 선택하세요', when: () => true })
     // 서버와 같은 범위: 1분~24시간(models.RepeatError).
-    .refine(data => !data.repeatOn || data.ruleCategory !== 'endpoint' || repeatIntervalSec(data) <= 86400, { path: ['repeatEvery'], message: '24시간 이하로 입력하세요', when: () => true })
+    .refine(data => !data.repeatOn || !canRepeat(data) || repeatIntervalSec(data) <= 86400, { path: ['repeatEvery'], message: '24시간 이하로 입력하세요', when: () => true })
     // 업타임의 연속 체크 횟수는 1~20이다(서버 범위). 다른 규칙의 1~60과 같은 메시지를 쓰면 21을 넣고도 이유를 알 수 없었다(alerts#29).
     .refine(data => data.ruleCategory !== 'endpoint' || !(data.duration > 20), { path: ['duration'], message: '1~20 사이로 입력하세요', when: () => true })
     // 화면이 서버를 `확인 필요`로 보는 시간(2분)보다 짧게 두지 않는다(models.MinNoReportMinutes).
@@ -42,7 +42,10 @@ export const ruleSchema = z.object({
     .refine(data => data.metric !== 'disk_forecast' || !(data.threshold < 1 || data.threshold > 168), { path: ['threshold'], message: '1~168 사이로 입력하세요', when: () => true });
 
 /** 끊겼는지, 멈췄는지, 실패했는지만 보는 지표. 견줄 값이 없어 연산자·임계값·쿨다운 칸이 없고 저장하는 값도 서버가 쓰지 않는다(`>= 1`, 체크 실패는 `>= 400`). */
-export const isOutageMetric = (metric: string): boolean => metric === 'no_report' || metric === 'container_down' || metric === 'http_status';
+export const isOutageMetric = (metric: string): boolean => metric === 'no_report' || metric === 'container_down' || metric === 'http_status' || metric === 'db_attention';
+
+/** 확인될 때까지 다시 보낼 수 있는 규칙(models.RepeatError). 다른 자원·API 요청 규칙은 쿨다운마다 다시 알린다. */
+export const canRepeat = ({ ruleCategory, metric }: { ruleCategory: string; metric: string }): boolean => ruleCategory === 'endpoint' || metric === 'db_attention';
 
 /** 대상을 아직 골라야 하는가. 비워진 상태(targetUnset)는 대상이나 `전체`를 고르면 풀린다. */
 export function targetMissing(data: { ruleCategory: string; targetUnset: boolean; serviceKey?: string; serviceId?: string }): boolean {
@@ -81,13 +84,13 @@ export const CATEGORY_METRIC_CHOICES: Record<Exclude<RuleCategory, 'metric'>, re
     log: ['log_level', 'api_status_code'],
     request: ['error_rate', 'latency_p95', 'latency_p99'],
     endpoint: ['http_status', 'response_time', 'cert_days_left', 'container_down'],
-    resource: ['cpu', 'memory', 'disk', 'disk_forecast', 'no_report'],
+    resource: ['cpu', 'memory', 'disk', 'disk_forecast', 'no_report', 'db_attention'],
 };
 
 export const METRIC_LABELS: Record<RuleMetric, string> = {
     cpu: 'CPU', memory: '메모리', disk: '디스크', disk_forecast: '디스크 남은 시간', http_status: '체크 실패', response_time: '응답 시간', cert_days_left: '인증서 남은 기간', log_level: '로그 레벨',
     api_status_code: 'API 상태 코드', otel_metric: '메트릭', error_rate: '오류율', latency_p95: '응답 시간 p95', latency_p99: '응답 시간 p99',
-    no_report: '수신 끊김', container_down: '컨테이너 장애',
+    no_report: '수신 끊김', container_down: '컨테이너 장애', db_attention: 'DB 확인 필요',
 };
 
 /** 대상을 고르지 않았을 때 규칙이 보는 범위. 대상이 필수인 API 요청은 없다. */
@@ -95,9 +98,9 @@ const ALL_TARGETS_LABEL: Record<Exclude<RuleCategory, 'request'>, string> = {
     log: '로그를 보내는 모든 대상', metric: '모든 대상', endpoint: '모든 업타임 대상', resource: '모든 서버',
 };
 export const allTargetsLabel = (category: Exclude<RuleCategory, 'request'>, metric: RuleMetric): string =>
-    metric === 'no_report' ? '모든 서버' : metric === 'container_down' ? '모든 컨테이너' : ALL_TARGETS_LABEL[category];
+    metric === 'db_attention' ? '모든 DB' : metric === 'container_down' ? '모든 컨테이너' : ALL_TARGETS_LABEL[category];
 
-/** 서비스 대상(업타임·API 요청·로그·메트릭)인가. 인프라는 리소스를 agentId에 담는다. */
+/** 서비스 대상(업타임·API 요청·로그·메트릭)인가. 인프라는 리소스를 agentId에 담는다(DB 규칙은 서버를 agentId에, DB 하나를 serviceId에). */
 export const isServiceCategory = (category: RuleCategory) => category !== 'resource';
 
 // 직접 연결 서비스는 그 신호를 받는 경우에만 대상 목록에 나온다.
@@ -113,6 +116,7 @@ export function canKeepTarget(values: RuleFormValues, category: RuleCategory, me
     const certOnly = metric === 'cert_days_left';
     const containerOnly = metric === 'container_down';
     const signal = directSignalFor(category, metric);
+    if ((metric === 'db_attention') !== (values.metric === 'db_attention')) return false;
     // 선택지가 그대로면 이름 목록을 보지 않는다. 목록을 받지 못했어도 고른 대상을 지우지 않는다.
     if (category === values.ruleCategory && (metric === values.metric || (!certOnly && !containerOnly && signal === directSignalFor(values.ruleCategory, values.metric)))) return true;
     if (category === 'resource' || values.ruleCategory === 'resource') return false;
@@ -134,6 +138,7 @@ export function recommendedValues(metric: RuleMetric): { operator: RuleFormValue
     if (metric === 'no_report') return { operator: 'gte', threshold: 1, duration: 5 };
     if (metric === 'disk_forecast') return { operator: 'lte', threshold: 24, duration: 1 };
     if (metric === 'container_down') return { operator: 'gte', threshold: 1, duration: 3 };
+    if (metric === 'db_attention') return { operator: 'gte', threshold: 1, duration: 2 };
     if (metric === 'log_level') return { operator: 'gte', threshold: 3 };
     if (metric === 'api_status_code') return { operator: 'gte', threshold: 500 };
     // 메트릭은 공통 기본값이 없다. 임계값을 비워 두고 사용자가 정하게 한다(빈 칸은 검증에 걸린다).
@@ -206,7 +211,7 @@ export function toRulePayload(data: ValidRuleValues, customMessage: string) {
         metricName: isMetric ? (data.metricName || '') : '',
         agentId: data.agentId || null,
         serviceKey: scoped ? (data.serviceKey || null) : null,
-        serviceId: scoped ? (data.serviceId || null) : null,
+        serviceId: scoped || data.metric === 'db_attention' ? (data.serviceId || null) : null,
         operator: data.operator,
         threshold: data.threshold,
         duration: data.duration,
@@ -216,8 +221,7 @@ export function toRulePayload(data: ValidRuleValues, customMessage: string) {
         cooldown: scoped && !isRequest ? 0 : data.cooldown,
         message: customMessage.trim() || '',
         channelIds: data.channelIds,
-        // 반복은 업타임 규칙만 둔다(서버도 다른 종류는 거절한다). 자원·API 요청 규칙은 쿨다운마다 다시 알린다.
-        repeatInterval: isEndpoint ? repeatIntervalSec(data) : 0,
+        repeatInterval: canRepeat(data) ? repeatIntervalSec(data) : 0,
         repeatMax: data.repeatMax,
     };
 }
@@ -229,6 +233,7 @@ export function messageVariables(category: RuleCategory, metric: RuleMetric): st
     if (category === 'log') return ['{service_name}', '{level}', '{message}'];
     if (metric === 'container_down') return ['{service_name}'];
     if (metric === 'no_report') return ['{host_name}', '{duration}'];
+    if (metric === 'db_attention') return ['{db_name}', '{host_name}', '{reason}', '{duration}'];
     if (metric === 'disk_forecast') return ['{host_name}', '{disk}', '{value}', '{threshold}'];
     if (metric === 'http_status') return ['{service_name}', '{value}'];
     if (category === 'endpoint') return ['{service_name}', '{value}', '{threshold}', '{metric}'];
@@ -264,6 +269,7 @@ export function previewSentence(values: RuleFormValues, targetLabel: string, cha
     const operatorWord = OPERATOR_WORDS[operator];
     const conditionText = `${metricLabel} ${thresholdText}${operatorWord ? ` ${operatorWord}` : ''}`;
     const evaluationText = metric === 'no_report' ? `${duration ?? 'N'}분 동안 데이터 수신이 없으면`
+        : metric === 'db_attention' ? `확인 필요 상태가 ${duration ?? 'N'}분 지속되면`
         : metric === 'disk_forecast' ? `디스크가 가득 찰 때까지 ${thresholdText} ${operatorWord}로 남으면`
         : metric === 'container_down' ? duration === 1 ? '장애가 확인되면' : `장애가 ${duration ?? 'N'}회 연속 확인되면`
         : metric === 'http_status' ? `체크가 ${duration === 1 ? '' : `${duration ?? 'N'}회 연속 `}실패하면`
@@ -283,6 +289,7 @@ export function previewSentence(values: RuleFormValues, targetLabel: string, cha
 export function formTargetLabel(values: RuleFormValues, names: TargetNames): string {
     const { ruleCategory: category, agentId, serviceKey, serviceId } = values;
     if (targetMissing(values)) return '대상 선택 필요';
+    if (values.metric === 'db_attention' && (agentId || serviceId)) return databaseTargetLabel(values, names) ?? (serviceId || agentId || '');
     if (category === 'resource') {
         if (!agentId) return allTargetsLabel(category, values.metric);
         const resource = names.infrastructureResources.find(row => row.id === agentId);

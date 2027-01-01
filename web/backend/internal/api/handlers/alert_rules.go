@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"cmp"
 	"errors"
 
 	"github.com/aiturn/everyup/internal/database"
@@ -55,6 +56,12 @@ func (h *AlertRuleHandler) validateDirectTarget(serviceID *string, metric models
 		}
 		return nil
 	}
+	if metric == models.AlertMetricDBAttention {
+		if db, err := database.NewDBInstanceRepository().GetByID(*serviceID); err != nil || db == nil {
+			return cmp.Or(err, database.ErrDBMissing)
+		}
+		return nil
+	}
 	signal := alertMetricSignal(metric)
 	if signal == "" {
 		return directtelemetry.ErrSignalDenied
@@ -86,6 +93,9 @@ var errUptimeMonitorNotFound = errors.New("uptime monitor not found")
 func directAlertTargetError(c *fiber.Ctx, err error) error {
 	if errors.Is(err, errUptimeMonitorNotFound) {
 		return agentBadRequest(c, ErrCodeValidation, "uptime monitor not found")
+	}
+	if errors.Is(err, database.ErrDBMissing) {
+		return agentBadRequest(c, ErrCodeValidation, "database not found")
 	}
 	if errors.Is(err, directtelemetry.ErrNotFound) {
 		return agentBadRequest(c, ErrCodeObservedServiceNotFound, "observed service not found")
@@ -235,7 +245,7 @@ func (h *AlertRuleHandler) Create(c *fiber.Ctx) error {
 	if msg := models.DiskForecastError(rule.Type, rule.Metric, rule.Operator, rule.Threshold); msg != "" {
 		return agentBadRequest(c, ErrCodeValidation, msg)
 	}
-	if msg := models.RepeatError(rule.Type, rule.RepeatInterval, rule.RepeatMax); msg != "" {
+	if msg := models.RepeatError(rule.Type, rule.Metric, rule.RepeatInterval, rule.RepeatMax); msg != "" {
 		return agentBadRequest(c, ErrCodeValidation, msg)
 	}
 
@@ -350,7 +360,7 @@ func (h *AlertRuleHandler) Update(c *fiber.Ctx) error {
 	if req.RepeatMax != nil {
 		repeatMax = *req.RepeatMax
 	}
-	if msg := models.RepeatError(existing.Type, interval, repeatMax); msg != "" {
+	if msg := models.RepeatError(existing.Type, metric, interval, repeatMax); msg != "" {
 		return agentBadRequest(c, ErrCodeValidation, msg)
 	}
 

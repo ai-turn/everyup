@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import type { AlertTarget } from './alertTarget';
 import { DOT } from '../../utils/wordBreaks';
 import type { StatusTone } from '../../components/common';
-import { api, type AlertRule, type AgentServiceFlat, type ConnectedAgent, type InfrastructureResource, type ObservedService, type Server, type UptimeMonitor } from '../../services/api';
+import { api, type AlertRule, type AgentServiceFlat, type ConnectedAgent, type DatabaseStatus, type InfrastructureResource, type ObservedService, type Server, type UptimeMonitor } from '../../services/api';
 import { formatDuration, withUnit } from '../../utils/incidentFormat';
 
 /** 규칙 대상의 이름을 찾는 목록들. 업타임 규칙의 serviceId는 업타임 모니터일 수 있다. */
@@ -15,13 +15,14 @@ export interface TargetNames {
   directServices: ObservedService[];
   infrastructureResources: InfrastructureResource[];
   uptimeMonitors: UptimeMonitor[];
+  databases: DatabaseStatus[];
   /** 대상의 이름 앞에 붙일 서버 이름. Docker 서버도 들어 있다(ADR 0012). */
   servers: Server[];
   /** 모든 목록을 받았는가. 하나라도 실패하면 이름이 없어도 지워졌다고 단정하지 않는다. */
   complete: boolean;
 }
 
-const EMPTY_NAMES: TargetNames = { agentServices: [], agents: [], directServices: [], infrastructureResources: [], uptimeMonitors: [], servers: [], complete: false };
+const EMPTY_NAMES: TargetNames = { agentServices: [], agents: [], directServices: [], infrastructureResources: [], uptimeMonitors: [], databases: [], servers: [], complete: false };
 
 /** 대상 이름 목록을 규칙 조회와 따로 받는다. 이름 하나가 실패해도 규칙 목록은 그대로 보인다(A-05). */
 export function useTargetNames(): TargetNames {
@@ -34,8 +35,9 @@ export function useTargetNames(): TargetNames {
       api.getObservedServices(),
       api.getInfrastructureResources(),
       api.getUptimeMonitors(),
+      api.getDatabases(),
       api.getServers({ includeDocker: true }),
-    ]).then(([agentServices, agents, directServices, infrastructureResources, uptimeMonitors, servers]) => {
+    ]).then(([agentServices, agents, directServices, infrastructureResources, uptimeMonitors, databases, servers]) => {
       if (!active) return;
       const rows = <T,>(result: PromiseSettledResult<T[] | null | undefined>): T[] => result.status === 'fulfilled' ? result.value ?? [] : [];
       setNames({
@@ -44,9 +46,10 @@ export function useTargetNames(): TargetNames {
         directServices: rows(directServices),
         infrastructureResources: rows(infrastructureResources),
         uptimeMonitors: rows(uptimeMonitors),
+        databases: rows(databases),
         servers: rows(servers),
         // 서버 이름은 대상이 있는지와 관계없다. 서버 목록만 실패하면 이름 앞의 서버가 빠질 뿐이다.
-        complete: [agentServices, agents, directServices, infrastructureResources, uptimeMonitors].every(result => result.status === 'fulfilled'),
+        complete: [agentServices, agents, directServices, infrastructureResources, uptimeMonitors, databases].every(result => result.status === 'fulfilled'),
       });
     });
     return () => { active = false; };
@@ -84,6 +87,12 @@ function infrastructureName(id: string, names: TargetNames): string | undefined 
   return resource && directTargetLabel(resource, names.servers);
 }
 
+/** DB 규칙의 대상: DB 하나(`서버 이름 / DB 이름`)나 서버 하나의 모든 DB. */
+export function databaseTargetLabel({ agentId, serviceId }: { agentId?: string | null; serviceId?: string | null }, names: TargetNames): string | undefined {
+  const db = names.databases.find(row => row.id === serviceId), server = names.servers.find(row => row.id === agentId);
+  return serviceId ? db && directTargetLabel(db, names.servers) : server && `${server.name}의 모든 DB`;
+}
+
 /** 규칙 대상의 표시. 이름을 찾지 못하면 `missingId`에 내부 ID를 둔다 — 화면은 설명 뒤에 흐린 글자로 붙인다. */
 export interface TargetParts {
   label: string;
@@ -113,6 +122,10 @@ export function targetParts(rule: AlertRule, names: TargetNames): TargetParts {
   const { agentServices, agents } = names;
   // 시스템 규칙(EveryUp 시작 알림)은 인프라가 아니라 EveryUp 자신을 본다.
   if (rule.isSystem) return { label: 'EveryUp' };
+  if (rule.metric === 'db_attention') {
+    const id = rule.serviceId || rule.agentId;
+    return id ? found(databaseTargetLabel(rule, names)) ?? missingTarget(id, names) : { label: '모든 DB' };
+  }
   if (rule.type === 'service' || rule.type === 'log' || rule.type === 'request') {
     if (rule.serviceId) return found(directName(rule.serviceId, names)) ?? missingTarget(rule.serviceId, names);
     if (rule.agentId && rule.serviceKey) {
@@ -124,7 +137,7 @@ export function targetParts(rule: AlertRule, names: TargetNames): TargetParts {
     return { label: rule.type === 'log' ? '로그를 보내는 모든 대상' : rule.metric === 'otel_metric' ? '모든 대상' : rule.metric === 'container_down' ? '모든 컨테이너' : '모든 업타임 대상' };
   }
   if (rule.agentId) return found(infrastructureName(rule.agentId, names) ?? agents.find(a => a.id === rule.agentId)?.name) ?? missingTarget(rule.agentId, names);
-  return { label: rule.metric === 'no_report' ? '모든 서버' : '모든 서버' };
+  return { label: '모든 서버' };
 }
 
 /** 대상을 정하지 않은 규칙이 보낸 알림의 실제 대상 하나로 좁힌 규칙. 규칙에 대상이 있거나 응답에 ID가 없으면 undefined다. */
@@ -200,6 +213,7 @@ const METRIC_LABELS: Record<string, string> = {
   latency_p99: '응답 시간 p99',
   no_report: '수신 끊김',
   container_down: '컨테이너 장애',
+  db_attention: 'DB 확인 필요',
 };
 
 // 연산자별 서술어. 없는 연산자는 기호 표기로 폴백한다.
@@ -273,7 +287,7 @@ function conditionExpr(rule: AlertRule): string {
   }
   const metric = metricLabel(rule.metric);
   // 끊겼는지, 멈췄는지, 실패했는지만 보는 지표라 견주는 값이 없다.
-  if (rule.metric === 'no_report' || rule.metric === 'container_down' || rule.metric === 'http_status') return metric;
+  if (rule.metric === 'no_report' || rule.metric === 'container_down' || rule.metric === 'http_status' || rule.metric === 'db_attention') return metric;
   const value = thresholdValue(rule);
   const word = OPERATOR_WORDS[rule.operator];
   if (rule.operator === 'eq') return `${metric} ${value}`;
@@ -303,6 +317,9 @@ export function evaluationSummary(rule: AlertRule): string {
   }
   if (rule.metric === 'no_report') {
     return `${ruleMinutes(rule)} 동안 수신이 없으면 한 번 발송`;
+  }
+  if (rule.metric === 'db_attention') {
+    return `${ruleMinutes(rule)} 동안 지속되면 DB마다 한 번 발송`;
   }
   if (rule.metric === 'disk_forecast') {
     return `최근 6시간의 추이를 10분마다 평가${DOT}디스크마다 한 번 발송`;

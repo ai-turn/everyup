@@ -124,7 +124,8 @@ describe('alertTargetPath', () => {
     directServices: [{ id: 'app-1', name: 'orders', serverId: 'srv-2' }],
     infrastructureResources: [{ id: 'res-1', name: 'db', serverId: 'srv-3' }],
     uptimeMonitors: [{ id: 'mon-1', name: 'Checkout', serverId: 'srv-4' }],
-    servers: [], complete: true,
+    databases: [{ id: 'db-1', name: 'orders-db', serverId: 'srv-5' }],
+    servers: [{ id: 'srv-5', name: 'shop-01' }], complete: true,
   } as unknown as TargetNames;
 
   it('opens the chart each rule watches', () => {
@@ -133,6 +134,15 @@ describe('alertTargetPath', () => {
     expect(alertTargetPath(rule({ type: 'request', metric: 'error_rate', serviceId: 'app-1' }), names)).toBe('/servers/srv-2/apps/app-1?tab=requests');
     expect(alertTargetPath(rule({ type: 'service', metric: 'otel_metric', serviceId: 'app-1' }), names)).toBe('/servers/srv-2/apps/app-1?tab=metrics');
     expect(alertTargetPath(rule({ type: 'log', metric: 'log_level', agentId: 'a1', serviceKey: 'shop:api' }), names)).toBe('/servers/srv-1/containers/shop%3Aapi?tab=logs');
+  });
+
+  it('opens the DB tab for a database rule, which no infrastructure target lists', () => {
+    const db = rule({ metric: 'db_attention' });
+    expect(alertTargetPath({ ...db, serviceId: 'db-1' }, names)).toBe('/servers/srv-5/databases?db=db-1');
+    expect(alertTargetPath({ ...db, agentId: 'srv-5' }, names)).toBe('/servers/srv-5/databases');
+    expect(alertTargetPath(db, names)).toBeNull();
+    expect(ruleAppliesTo({ ...db, agentId: 'srv-5' }, { kind: 'infrastructure', resourceId: 'srv-5' })).toBe(false);
+    expect(ruleAppliesTo(db, { kind: 'infrastructure', resourceId: 'srv-5' })).toBe(false);
   });
 
   it('has no link for every target, a system rule, or a deleted one', () => {

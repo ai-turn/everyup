@@ -15,7 +15,7 @@ const agent = (id: string, serverId?: string) => ({ id, name: `agent-${id}`, ser
 const container = (agentId: string, key: string) => ({ agentId, key, name: key, agentName: `agent-${agentId}` }) as AgentServiceFlat;
 
 const names = (patch: Partial<TargetNames> = {}): TargetNames => ({
-  agentServices: [], agents: [], directServices: [], infrastructureResources: [], uptimeMonitors: [], servers: [], complete: true, ...patch,
+  agentServices: [], agents: [], directServices: [], infrastructureResources: [], uptimeMonitors: [], databases: [], servers: [], complete: true, ...patch,
 });
 
 describe('target labels', () => {
@@ -59,10 +59,14 @@ describe('target labels', () => {
     expect(ruleOfAlert(rule({}), { hostId: 'h' })).toMatchObject({ agentId: 'h' });
     expect(ruleOfAlert(rule({ agentId: 'h' }), { hostId: 'h' })).toBeUndefined();
     expect(ruleOfAlert(all, {})).toBeUndefined();
+    const databases = names({ databases: [{ id: 'd1', name: 'orders-db', serverId: 's1' }] as TargetNames['databases'], servers: [server('s1', 'prod')] });
+    expect(targetParts(ruleOfAlert(rule({ metric: 'db_attention' }), { serviceId: 'd1' })!, databases).label).toBe('prod / orders-db');
+    expect(targetParts(rule({ metric: 'db_attention' }), databases).label).toBe('모든 DB');
   });
 
   it('writes the condition of an outage rule without an operator or a threshold', () => {
     expect(compactTrigger(rule({ metric: 'no_report', operator: 'gte', threshold: 1 }))).toMatch(/^수신 끊김.*5분 지속$/);
+    expect(compactTrigger(rule({ metric: 'db_attention', duration: 2 }))).toMatch(/^DB 확인 필요.*2분 지속$/);
     expect(compactTrigger(rule({ type: 'service', metric: 'container_down', operator: 'gte', threshold: 1, duration: 3 }))).toMatch(/^컨테이너 장애.*3회 연속$/);
     expect(compactTrigger(rule({ type: 'service', metric: 'http_status', operator: 'gte', threshold: 400, duration: 3 }))).toBe('체크 실패\u00a0·\u00a03회 연속');
   });

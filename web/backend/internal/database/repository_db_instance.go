@@ -128,7 +128,7 @@ func (r *DBInstanceRepository) Update(d *models.DBInstance) error {
 	return err
 }
 
-// Delete removes the database with everything that was collected of it.
+// Delete removes the database with everything that was collected of it and the rules about it alone.
 func (r *DBInstanceRepository) Delete(ctx context.Context, id string) error {
 	d, err := r.one(id)
 	if err != nil || d == nil {
@@ -138,8 +138,14 @@ func (r *DBInstanceRepository) Delete(ctx context.Context, id string) error {
 	if _, err := r.deleteRows(ctx, 1, d.Num, time.Now().Add(24*time.Hour), time.Now().Add(24*time.Hour)); err != nil {
 		return err
 	}
-	_, err = DB.Exec(`DELETE FROM db_instances WHERE id = ?`, id)
-	return err
+	return Transaction(func(tx *sql.Tx) error {
+		// alert_rules.service_id has no foreign key.
+		if _, err := tx.Exec(`DELETE FROM alert_rules WHERE service_id = ? AND metric = ?`, id, models.AlertMetricDBAttention); err != nil {
+			return err
+		}
+		_, err := tx.Exec(`DELETE FROM db_instances WHERE id = ?`, id)
+		return err
+	})
 }
 
 // deleteRows deletes a database's statistics before the two times, and rests rest times as long as it works.
@@ -776,16 +782,16 @@ func dbStatus(d *dbInstance, now time.Time) (models.DBStatus, error) {
 	if err != nil {
 		return s, err
 	}
-	longest, waiting := 0.0, 0
+	longest, waiting, blocker := 0.0, 0, ""
 	var since time.Time
 	for _, b := range blocks {
 		waiting += b.WaiterCount
 		if b.Seconds > longest {
-			longest, since = b.Seconds, b.StartedAt
+			longest, since, blocker = b.Seconds, b.StartedAt, b.Blocker.User
 		}
 	}
 	if longest > dbBlockedTooLong.Seconds() {
-		s.Attention = append(s.Attention, models.DBAttention{Reason: models.DBBlockedQueries, Value: longest, Limit: dbBlockedTooLong.Seconds(), Count: waiting, Since: &since})
+		s.Attention = append(s.Attention, models.DBAttention{Reason: models.DBBlockedQueries, Value: longest, Limit: dbBlockedTooLong.Seconds(), Count: waiting, Since: &since, Blocker: blocker})
 	}
 	if used, most := s.Now.Connections, s.Now.MaxConnections; used != nil && most != nil && *most > 0 && *used*100 >= *most*dbTooManyPercent {
 		s.Attention = append(s.Attention, models.DBAttention{Reason: models.DBTooManyConnections, Value: *used, Limit: *most})

@@ -12,7 +12,7 @@ const loadedAt = Date.now();
 const KEPT = 14 * DAY;
 /** 인덱스 없는 새 쿼리가 나타난 때. */
 const SLOW_AT = Math.floor((loadedAt - 27 * MINUTE) / MINUTE) * MINUTE;
-const BLOCK_AT = loadedAt - 186_000;
+export const BLOCK_AT = loadedAt - 186_000;
 const PAST_BLOCK = [loadedAt - 161 * MINUTE, loadedAt - 158 * MINUTE] as const;
 const STARTED_AT = loadedAt - 32.3 * DAY;
 
@@ -81,9 +81,11 @@ const pgQueries = (story: boolean) => story
   ? [SLOW_QUERY, ...PG_QUERIES.map((query) => query.id === 102 ? { ...query, avg: (t: number) => query.avg(t) * (1 + waited(t)) } : query)]
   : PG_QUERIES;
 
+/** 막힌 쿼리가 있는 DB. 그 알림(mockRouter)이 같은 DB를 가리킨다. */
+export const ORDERS_DB = { id: 'db_mock_orders', name: 'orders-db', serverId: 'server_mock_db_primary_01' };
 const DATABASES: DemoDatabase[] = [
   {
-    id: 'db_mock_orders', kind: 'postgresql', name: 'orders-db', version: '16.11', queries: pgQueries, missing: [],
+    id: ORDERS_DB.id, kind: 'postgresql', name: ORDERS_DB.name, version: '16.11', queries: pgQueries, missing: [],
     rest: (t, story, { read }) => {
       const up = story ? ramp(t, SLOW_AT, 5 * MINUTE) : 0;
       // 새 쿼리가 읽는 표는 메모리에 다 들어가지 않는다: 읽은 양의 일부를 디스크에서 읽는다.
@@ -144,7 +146,7 @@ function statusOf(db: DemoDatabase, story: boolean): DatabaseStatus {
   delete values.evictedKeys;
   const weekAgo = now - 7 * DAY;
   return {
-    id: db.id, serverId: 'server_mock_db_primary_01', kind: db.kind, name: renamed.get(db.id) ?? db.name, version: db.version, status: 'collecting', lastSeenAt: iso(at), createdAt: iso(loadedAt - 40 * DAY), updatedAt: iso(loadedAt - 40 * DAY),
+    id: db.id, serverId: ORDERS_DB.serverId, kind: db.kind, name: renamed.get(db.id) ?? db.name, version: db.version, status: 'collecting', lastSeenAt: iso(at), createdAt: iso(loadedAt - 40 * DAY), updatedAt: iso(loadedAt - 40 * DAY),
     now: values, missing: db.missing,
     ...(values.sizeBytes !== undefined && { sizeGrowth: { bytes: values.sizeBytes - db.rest(weekAgo, story, { rate: 1, ms: 1, read: 1 }).sizeBytes!, since: iso(weekAgo) } }),
     attention: story && db.kind === 'postgresql' ? [{ reason: 'blocked', value: Math.round((now - BLOCK_AT) / 1000), limit: 30, count: 2, since: iso(BLOCK_AT) }] : [],

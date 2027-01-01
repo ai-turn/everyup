@@ -81,7 +81,7 @@ func (e *ReportEvaluator) Run(ctx context.Context) {
 // EvaluateAll judges every enabled no_report rule against every server at now.
 func (e *ReportEvaluator) EvaluateAll(now time.Time) {
 	now = now.Round(0) // wall clock: the monotonic one may stand still while the machine sleeps
-	rules, err := e.rules.GetEnabledNoReportRules()
+	rules, err := e.rules.GetEnabledByMetric(models.AlertMetricNoReport)
 	if err != nil {
 		log.Printf("[ReportEvaluator] Failed to load rules: %v", err)
 		return
@@ -126,7 +126,7 @@ func (e *ReportEvaluator) EvaluateAll(now time.Time) {
 		if !judged[key] {
 			delete(e.alerting, key)
 			recordSilentBreach(key.rule, key.target, "", "", false, now)
-			e.save(key, time.Time{})
+			saveAlerting(e.states, key, time.Time{})
 		}
 	}
 	for key := range e.held {
@@ -172,11 +172,11 @@ func (e *ReportEvaluator) evaluate(rule models.AlertRule, r database.Reporter, n
 		delete(e.held, key)
 		n.Severity, n.Recovered = string(models.AlertSeverityInfo), true
 		n.Message = noReportSentence(0, r.Source, true)
-		e.save(key, time.Time{})
+		saveAlerting(e.states, key, time.Time{})
 	case silence >= limit && (!alerting || held):
 		e.alerting[key] = now
 		delete(e.held, key)
-		e.save(key, now)
+		saveAlerting(e.states, key, now)
 	case silence >= limit:
 		// Already alerted. Up to v1.8.0 a restart closed the record: open it again without sending.
 		recordSilentBreach(rule.ID, r.ID, r.Server, n.Message, true, now)
@@ -195,15 +195,15 @@ func (e *ReportEvaluator) evaluate(rule models.AlertRule, r database.Reporter, n
 	}
 }
 
-// save stores whether the rule is alerting on the target; the rules list shows it as firing.
-func (e *ReportEvaluator) save(key reportKey, alertedAt time.Time) {
+// saveAlerting stores whether the rule is alerting on the target; the rules list shows it as firing.
+func saveAlerting(states *database.AlertRuleStateRepository, key reportKey, alertedAt time.Time) {
 	state := &models.AlertRuleState{RuleID: key.rule, HostID: key.target, IsAlerting: !alertedAt.IsZero()}
 	if state.IsAlerting {
 		state.LastAlertedAt = &alertedAt
 	}
 	// A deleted rule has no state row to update (foreign key), so an error for one is expected.
-	if err := e.states.SaveState(state); err != nil {
-		log.Printf("[ReportEvaluator] Failed to save state for %s/%s: %v", key.rule, key.target, err)
+	if err := states.SaveState(state); err != nil {
+		log.Printf("[Evaluator] Failed to save state for %s/%s: %v", key.rule, key.target, err)
 	}
 }
 

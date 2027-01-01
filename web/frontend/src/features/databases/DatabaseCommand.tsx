@@ -70,7 +70,7 @@ export function DatabaseDisconnectDialog({ db, serverName, onClose, onDeleted }:
           <AddressField address={address} />
           {address.valid && <SecretBox value={removeDatabaseCommand(address.baseUrl, db.id)} label="해제 명령" toastMessage="해제 명령을 복사했습니다" />}
         </div>
-        <p>그다음 연결 해제를 누르면 저장된 기록도 삭제됩니다. 되돌릴 수 없습니다.</p>
+        <p>그다음 연결 해제를 누르면 저장된 기록과 이 DB만 대상으로 하는 알림 규칙도 삭제됩니다. 되돌릴 수 없습니다.</p>
       </div>} />
   );
 }

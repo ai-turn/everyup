@@ -40,7 +40,7 @@ carousel:
     alt: 503으로 실패한 결제 요청의 트레이스 패널. 실패한 곳(POST payments.partner.io/charge)과 원인(payment gateway timeout)이 맨 위에 있고, 그 아래에 처리 과정이 시간축 막대로 이어집니다. 관련 로그와 마스킹된 요청·응답 바디도 함께 보입니다.
   - title: 알림
     image: alerts
-    alt: 알림 화면의 알림 규칙 탭. 심각도, 유형, 상태로 규칙을 필터링할 수 있습니다. 발동 중인 규칙 5개가 지속 시간과 함께 맨 위에 있고, 규칙마다 심각도, 대상, 조건이 보입니다.
+    alt: 알림 화면의 알림 규칙 탭. 심각도, 유형, 상태로 규칙을 필터링할 수 있습니다. 발동 중인 규칙 6개가 지속 시간과 함께 맨 위에 있고, 규칙마다 심각도, 대상, 조건이 보입니다.
 
 cards:
   - icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>'

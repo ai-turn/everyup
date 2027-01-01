@@ -285,6 +285,9 @@ func mergeServersTx(tx *sql.Tx, sourceID, targetID, infrastructure string) error
 			return err
 		}
 	}
+	if _, err := tx.Exec(`UPDATE alert_rules SET agent_id = ? WHERE agent_id = ? AND metric = ?`, targetID, sourceID, models.AlertMetricDBAttention); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(`UPDATE servers SET updated_at = ? WHERE id = ?`, time.Now(), targetID); err != nil {
 		return err
 	}
@@ -389,18 +392,25 @@ func (r *ServerRepository) HasDocker(id string) (bool, error) {
 
 // DeleteEmpty deletes a server that owns no targets. sql.ErrNoRows when missing.
 func (r *ServerRepository) DeleteEmpty(id string) error {
-	result, err := DB.Exec(`DELETE FROM servers WHERE id = ?`, id)
-	if err != nil {
-		return err
-	}
-	rows, err := result.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if rows == 0 {
-		return sql.ErrNoRows
-	}
-	return nil
+	return Transaction(func(tx *sql.Tx) error {
+		// Its databases go with it, but alert_rules has no foreign keys to them.
+		if _, err := tx.Exec(`DELETE FROM alert_rules WHERE metric = ? AND (agent_id = ? OR service_id IN (SELECT id FROM db_instances WHERE server_id = ?))`,
+			models.AlertMetricDBAttention, id, id); err != nil {
+			return err
+		}
+		result, err := tx.Exec(`DELETE FROM servers WHERE id = ?`, id)
+		if err != nil {
+			return err
+		}
+		rows, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if rows == 0 {
+			return sql.ErrNoRows
+		}
+		return nil
+	})
 }
 
 func checkTargetServerTx(tx *sql.Tx, kind ServerTargetKind, serverID string) error {
