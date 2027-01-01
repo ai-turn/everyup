@@ -1,8 +1,8 @@
 import type { ChartIncident } from '../../components/charts/incidentSpans';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
-import { ButtonLink, ContainerName, DetailMeta, EmptyState, ListSkeleton, ListViewToggle, LoadErrorBanner, NoValue, ResourceTable, ResourceTableSkeleton, Section, StatusLight, TimeRangePicker, Tooltip, parseTimeRange, type GlobalTimeRange } from '../../components/common';
+import { useTimeRange } from '../../hooks/useTimeRange';
+import { ButtonLink, ContainerName, DetailMeta, EmptyState, ListSkeleton, ListViewToggle, LoadErrorBanner, NoValue, ResourceTable, ResourceTableSkeleton, Section, StatusLight, TimeRangePicker, Tooltip, withRange, type GlobalTimeRange } from '../../components/common';
 import { staleClass, useHeldQuery } from '../../hooks/useHeldQuery';
 import { useInfraMetrics } from '../../hooks/useInfra';
 import { useListView } from '../../hooks/useListView';
@@ -30,9 +30,7 @@ import { Bell, ChartLine, Gauge, ScrollText } from 'lucide-react';
  */
 export function DockerHostInfra({ resource, status, refreshKey, incidents, containersPath }: { containersPath: string; resource: InfrastructureResource; status: PanelStatus; refreshKey: number; incidents?: ChartIncident[] }) {
   // 기간은 주소(range)에 둔다(일반 서버의 인프라 탭과 같다).
-  const [searchParams, setSearchParams] = useLiveSearchParams();
-  const range = parseTimeRange(searchParams.get('range')) ?? '6h';
-  const setRange = (value: GlobalTimeRange) => setSearchParams((current) => { const next = new URLSearchParams(current); next.set('range', value); return next; });
+  const { range } = useTimeRange();
   const { data, loading, error, retry } = useInfraMetrics(resource.id, range, refreshKey);
   const causeChart = causeSeries(resource, status);
   return (
@@ -45,7 +43,7 @@ export function DockerHostInfra({ resource, status, refreshKey, incidents, conta
           {!status.stale && resource.lastSeenAt && <span className="tabular-nums">마지막 수신 {formatDateTime(resource.lastSeenAt)}</span>}
         </span>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-lead max-sm:w-full">
-          <div className="max-sm:mr-auto"><TimeRangePicker value={range} onChange={setRange} /></div>
+          <div className="min-w-0 max-sm:mr-auto"><TimeRangePicker long /></div>
           <ButtonLink collapseLabel variant="secondary" to={alertRulesPath({ kind: 'infrastructure', resourceId: resource.id })}><Bell />알림 규칙</ButtonLink>
         </div>
       </>} />
@@ -141,7 +139,7 @@ function ContainerRequestTable({ agentId, serverId, containers, refreshKey, rang
     if (!held && failure) return failure;
     if (!rows) return <ResourceTableSkeleton label="컨테이너별 요청" />;
     return <div className="space-y-label">{failure}<div aria-busy={stale} className={staleClass(stale)}><ResourceTable rows={rows} rowKey={(row) => row.service.key} ariaLabel="컨테이너별 요청 표" columns={[
-      { key: 'name', label: '컨테이너', render: (row) => <Tooltip content={row.service.name} overflow><Link to={`${containerPath(serverId, row.service.key)}?tab=requests&range=${held.range}`} data-row-link className="block wrap-anywhere font-medium text-text"><ContainerName name={row.service.name} /></Link></Tooltip> },
+      { key: 'name', label: '컨테이너', render: (row) => <Tooltip content={row.service.name} overflow><Link to={withRange(`${containerPath(serverId, row.service.key)}?tab=requests`, held.range)} data-row-link className="block wrap-anywhere font-medium text-text"><ContainerName name={row.service.name} /></Link></Tooltip> },
       { key: 'count', label: '요청', className: 'w-20', align: 'right', render: (row) => <span className="text-text">{row.count.toLocaleString()}</span> },
       // 요청이 적으면 오류율 대신 건수다(`1건 중 1건 실패`, 상태 줄과 같은 기준).
       { key: 'errors', label: '오류율', className: 'w-36', align: 'right', render: (row) => {

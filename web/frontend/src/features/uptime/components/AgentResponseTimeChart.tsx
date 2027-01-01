@@ -14,11 +14,8 @@ interface AgentResponseTimeChartProps {
   incidents: TimelineIncident[];
 }
 
-const RANGE_MS: Record<GlobalTimeRange, number> = { '1h': 3_600_000, '6h': 21_600_000, '24h': 86_400_000 };
-const BUCKET_MS: Record<GlobalTimeRange, number> = { '1h': 120_000, '6h': 300_000, '24h': 1_200_000 };
-
 export function AgentResponseTimeChart({ agentId, serviceKey, refreshKey, range, incidents }: AgentResponseTimeChartProps) {
-  const load = useCallback(() => api.getAgentServiceResponseHistory(agentId, serviceKey, range), [agentId, serviceKey, range]);
+  const load = useCallback((next: GlobalTimeRange) => api.getAgentServiceResponseHistory(agentId, serviceKey, next), [agentId, serviceKey]);
   const thresholds = useAlertThresholds({ kind: 'agent', agentId, serviceKey }, 'response_time');
-  return <BucketedResponseTimeChart load={load} windowMs={RANGE_MS[range]} bucketMs={BUCKET_MS[range]} caption={`${BUCKET_MS[range] / 60_000}분 평균`} thresholds={thresholds} incidents={incidents} refreshKey={refreshKey} />;
+  return <BucketedResponseTimeChart key={`${agentId}/${serviceKey}`} load={load} range={range} thresholds={thresholds} incidents={incidents} refreshKey={refreshKey} />;
 }

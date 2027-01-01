@@ -2,9 +2,11 @@ import { useState, useCallback, useEffect, useRef } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
 import { ButtonLink, EmptyState, LoadErrorBanner } from '../../components/common';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
+import { useRangeRefresh } from '../../hooks/useTimeRange';
 import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
 import { api, type AgentServiceFlat, type ConnectedAgent, type InfrastructureResource } from '../../services/api';
 import { ContainerDetailView } from '../../features/docker/ContainerDetailView';
+import { containerUsesRange } from '../../features/docker/dockerPaths';
 import type { DetailTab } from '../../features/docker/ContainerTabs';
 import { listBack } from '../../features/targets/listBack';
 import { ALL_LOGS_PATH, serverPath } from '../../features/servers/serverPaths';
@@ -58,13 +60,13 @@ function ContainerDetail({ serverId, serviceKey }: { serverId: string; serviceKe
   const [loadError, setLoadError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
-  const [autoRefresh, setAutoRefresh] = useState(true);
   const pending = useRef<Promise<void> | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const selectedTab = searchParams.get('tab');
   const tab: DetailTab = selectedTab === 'logs' || selectedTab === 'requests' || selectedTab === 'traces' || selectedTab === 'metrics' || selectedTab === 'infra'
     ? selectedTab
     : 'uptime';
+  const { past, autoRefresh, setAutoRefresh } = useRangeRefresh(containerUsesRange(tab, found?.service));
 
   const fetchService = useCallback(() => {
     if (pending.current) return pending.current;
@@ -135,6 +137,7 @@ function ContainerDetail({ serverId, serviceKey }: { serverId: string; serviceKe
       refreshing={refreshing}
       updatedAt={updatedAt}
       refreshFailed={Boolean(loadError)}
+      past={past}
       autoRefresh={autoRefresh}
       onAutoRefreshChange={setAutoRefresh}
       tab={tab}

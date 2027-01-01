@@ -22,10 +22,10 @@ function named({ server, targets }: ServerRow, changes: IncidentSourceChange[]):
 }
 
 /** 라벨(그 데이터의 화면) → 앞뒤 값 → 무엇의 값인지. 불러오는 동안에도 세 줄이라 아래 카드가 움직이지 않는다. */
-function Cell({ label, to, note, children }: { label: string; to?: string; note?: string; children: ReactNode }) {
+function Cell({ label, to, note, children }: { label: string; to: string; note?: string; children: ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col items-start gap-intra">
-      <dt className="type-card-title text-text-muted">{to ? <Link to={to} className="text-text link-underline">{label}</Link> : label}</dt>
+      <dt className="type-card-title text-text-muted"><Link to={to} className="text-text link-underline">{label}</Link></dt>
       <dd className="flex min-h-5 items-center type-label tabular-nums text-text">{children}</dd>
       <dd className="max-w-full type-caption-stack text-text-faint">{note ? <Tooltip content={note} overflow><span className="block truncate">{note}</span></Tooltip> : '\u00a0'}</dd>
     </div>
@@ -65,9 +65,9 @@ export function IncidentCompareRow({ row, incidentId, startedAt, ended = false, 
   if (!connected) return null;
 
   const result = data === 'failed' ? undefined : data;
-  // 링크는 견준 두 구간이 모두 들어가는 가장 짧은 기간으로 연다. 가장 긴 기간(24시간)에도 들어가지 않으면 그때를 보일 화면이 없어 링크가 아니다.
+  // 링크는 견준 두 구간이 모두 들어가는 기간으로 연다.
   const from = result?.normalUntil ? new Date(Date.parse(result.normalUntil) - result.seconds * 1000).toISOString() : startedAt;
-  const link = (path: string) => at - Date.parse(from) < 86_400_000 ? withRange(path, incidentRange(from, at)) : undefined;
+  const link = (path: string) => withRange(path, incidentRange(from, at));
   const serverId = row.server.id;
 
   const value = (part: string, ready: (result: IncidentCompare) => ReactNode): ReactNode => {
@@ -80,7 +80,7 @@ export function IncidentCompareRow({ row, incidentId, startedAt, ended = false, 
   const traffic = (part: 'requests' | 'logs', label: string, compared: Compared<Source> | null | undefined, serverTab: string) => {
     const to = link(compared?.source?.path(part) ?? serverTab);
     return (
-      <Cell key={part} label={compared?.label ?? label} to={to && part === 'logs' ? `${to}&level=error` : to} note={compared ? compared.source?.name ?? '서버 전체' : undefined}>
+      <Cell key={part} label={compared?.label ?? label} to={part === 'logs' ? `${to}&level=error` : to} note={compared ? compared.source?.name ?? '서버 전체' : undefined}>
         {value(part, () => compared ? <Values {...compared} /> : <NoValue reason={compared === null ? '받은 요청이 없습니다' : '보관 기간이 지나 삭제되었습니다'} />)}
       </Cell>
     );

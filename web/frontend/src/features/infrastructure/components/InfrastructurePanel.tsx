@@ -1,8 +1,8 @@
 import type { ChartIncident } from '../../../components/charts/incidentSpans';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { useLiveSearchParams } from '../../../hooks/useLiveSearchParams';
-import { ButtonLink, ConfirmDialog, EmptyState, OverflowMenu, TimeRangePicker, parseTimeRange, type GlobalTimeRange, type OverflowMenuItem } from '../../../components/common';
+import { useTimeRange } from '../../../hooks/useTimeRange';
+import { ButtonLink, ConfirmDialog, EmptyState, OverflowMenu, TimeRangePicker, type OverflowMenuItem } from '../../../components/common';
 import { useHeldToken } from '../../../hooks/useHeldToken';
 import { useInfraMetrics } from '../../../hooks/useInfra';
 import { api, type InfrastructureResource, type InfrastructureResourceSetup } from '../../../services/api';
@@ -49,9 +49,7 @@ export function InfrastructurePanel({ resource, status, serverName, onDeleted, m
   refreshToken?: number;
 }) {
   // 기간은 주소(range)에 둔다(설계 6.7).
-  const [searchParams, setSearchParams] = useLiveSearchParams();
-  const range = parseTimeRange(searchParams.get('range')) ?? '6h';
-  const setRange = (value: GlobalTimeRange) => setSearchParams((current) => { const next = new URLSearchParams(current); next.set('range', value); return next; });
+  const { range } = useTimeRange();
   const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null);
   const [processing, setProcessing] = useState(false);
   const [rotatedSetup, setRotatedSetup] = useState<InfrastructureResourceSetup | null>(null);
@@ -122,7 +120,7 @@ export function InfrastructurePanel({ resource, status, serverName, onDeleted, m
       { label: '인프라 삭제', icon: Trash2, danger: true, disabled: processing, onSelect: () => setConfirmAction('delete') }]} />
   </>;
   // 휴대폰에서는 기간이 줄 왼쪽, 알림 규칙과 더보기가 오른쪽이다(다른 상세의 기간 줄과 같다).
-  const rangePicker = <div className="max-sm:mr-auto"><TimeRangePicker value={range} onChange={setRange} /></div>;
+  const rangePicker = <div className="min-w-0 max-sm:mr-auto"><TimeRangePicker long /></div>;
   // 수신 끊김·연결 중지가 원인이면 옮겨 갈 차트가 없다. 사용률이 기준을 넘은 때만이다(상태 줄과 같은 판정).
   const causeChart = causeSeries(resource, status);
   const isAdmin = useIsAdmin();

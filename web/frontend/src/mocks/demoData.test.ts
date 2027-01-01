@@ -126,7 +126,8 @@ test('the calls of a demo trace run one after another inside the request and las
     }
     expect(end).toBeLessThanOrEqual(root.endUnixNano);
     expect(calls.reduce((sum, call) => sum + call.durationMs, 0)).toBeLessThanOrEqual(root.durationMs);
-    if (root.statusCode === 'ERROR') expect(logs.filter(log => log.level === 'error'), root.name).toHaveLength(1);
+    // 로그는 3일, 트레이스는 7일 동안 남아 있다.
+    if (root.statusCode === 'ERROR' && Date.parse(root.createdAt) > Date.now() - 2.9 * 86_400_000) expect(logs.filter(log => log.level === 'error'), root.name).toHaveLength(1);
   }
 });
 

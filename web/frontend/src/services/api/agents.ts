@@ -1,5 +1,5 @@
 import { metricQueryString, requestGroupQuery, unpackMetricQuery, type MetricQuery, type PackedMetricQueryResult, type RequestGroupParams } from './telemetry';
-import type { LogEntry, ApiRequest, LogHistogramBucket } from './services';
+import type { LogEntry, ApiRequest, LogHistogram } from './services';
 import type { DirectApiRequestQuery } from './observedServices';
 import type {
   ApiEndpointStats,
@@ -14,6 +14,8 @@ import type {
   OtelMetricPoint,
 } from './telemetry';
 import { request } from './base';
+import { rangeQuery, type GlobalTimeRange } from '../../components/common/timeRange';
+import type { UsageSummary } from './hosts';
 import type { MergeInfrastructure } from './servers';
 
 function traceQuery(params?: TraceListQuery): URLSearchParams {
@@ -172,10 +174,13 @@ export interface ContainerUsageList extends HostCapacity {
 
 /** 컨테이너 하나의 CPU(코어 수)와 메모리(바이트) 표본. 시각은 epoch ms다. */
 export interface ContainerServiceUsage extends HostCapacity {
+  /** 긴 기간에서는 `[시각, 평균, 최대]`다. */
+  cpu: [t: number, value: number, max?: number][];
+  memory: [t: number, value: number, max?: number][];
   /** 서버가 표본을 줄인 구간의 길이(초). */
   stepSeconds?: number;
-  cpu: [number, number][];
-  memory: [number, number][];
+  /** 기간 전체의 평균과 최대. */
+  summary?: { cpu?: UsageSummary | null; memory?: UsageSummary | null };
 }
 
 // One time-bucketed data point for the response-time chart.
@@ -195,6 +200,8 @@ export interface ServiceHistoryPoint {
 export interface ResponseHistory {
   points: ServiceHistoryPoint[];
   p95Ms?: number;
+  /** 버킷 하나의 길이(초). */
+  stepSeconds?: number;
 }
 
 // Per-day uptime for the 90-day calendar.
@@ -274,8 +281,9 @@ export const agentsApi = {
   // Home project cards: per-agent KPI rollup in one call (no N+1).
   getAgentServices: (agentId: string) => request<AgentServiceSnapshot[]>(`/agents/${agentId}/services`),
   // Container rollouts since `from` (chart markers). Omit key for every service.
-  getAgentDeploys: (agentId: string, params: { from: string; key?: string; restarts?: boolean }) => {
+  getAgentDeploys: (agentId: string, params: { from: string; to?: string; key?: string; restarts?: boolean }) => {
     const p = new URLSearchParams({ from: params.from });
+    if (params.to) p.set('to', params.to);
     if (params.key) p.set('key', params.key);
     if (params.restarts) p.set('restarts', '1');
     return request<AgentEvent[]>(`/agents/${agentId}/deploys?${p}`);
@@ -284,8 +292,8 @@ export const agentsApi = {
   getAllAgentServicesFlat: () => request<AgentServiceFlat[]>('/agents/services/all'),
   getAgentServiceHistory: (agentId: string, key: string, range = '24h') =>
     request<ServiceHistoryPoint[]>(`/agents/${agentId}/services/${encodeURIComponent(key)}/history?range=${range}`),
-  getAgentServiceResponseHistory: (agentId: string, key: string, range = '24h') =>
-    request<ResponseHistory>(`/agents/${agentId}/services/${encodeURIComponent(key)}/response-history?range=${range}`),
+  getAgentServiceResponseHistory: (agentId: string, key: string, range: GlobalTimeRange) =>
+    request<ResponseHistory>(`/agents/${agentId}/services/${encodeURIComponent(key)}/response-history?${rangeQuery(range)}`),
   getAgentServiceUptime: (agentId: string, key: string, days = 90) =>
     request<ServiceUptimeDay[]>(`/agents/${agentId}/services/${encodeURIComponent(key)}/uptime?days=${days}`),
   getAgentServiceKeyEvents: (agentId: string, key: string, limit = 50) =>
@@ -309,7 +317,7 @@ export const agentsApi = {
   // Per-level log counts bucketed over time (logs-tab volume histogram).
   getAgentServiceLogHistogram: (
     agentId: string, key: string,
-    params?: { level?: string; search?: string; attrKey?: string; attrValue?: string; fingerprint?: string; from?: string; to?: string; bucketMins?: number },
+    params?: { level?: string; search?: string; attrKey?: string; attrValue?: string; fingerprint?: string; from?: string; to?: string },
   ) => {
     const p = new URLSearchParams();
     if (params?.level) p.set('level', params.level);
@@ -318,8 +326,7 @@ export const agentsApi = {
     if (params?.fingerprint) p.set('fingerprint', params.fingerprint);
     if (params?.from) p.set('from', params.from);
     if (params?.to) p.set('to', params.to);
-    if (params?.bucketMins) p.set('bucketMins', String(params.bucketMins));
-    return request<LogHistogramBucket[]>(`/agents/${agentId}/services/${encodeURIComponent(key)}/log-histogram?${p}`);
+    return request<LogHistogram>(`/agents/${agentId}/services/${encodeURIComponent(key)}/log-histogram?${p}`);
   },
   getAgentServiceRequests: (
     agentId: string, key: string,
@@ -398,8 +405,8 @@ export const agentsApi = {
   // CPU and memory of every container in one call: 6 hours in 5-minute steps, and the latest value.
   getContainerUsage: (agentId: string) =>
     request<ContainerUsageList>(`/agents/${agentId}/container-usage`),
-  getAgentServiceUsage: (agentId: string, key: string, range = '6h') =>
-    request<ContainerServiceUsage>(`/agents/${agentId}/services/${encodeURIComponent(key)}/usage?range=${range}`),
+  getAgentServiceUsage: (agentId: string, key: string, range: GlobalTimeRange) =>
+    request<ContainerServiceUsage>(`/agents/${agentId}/services/${encodeURIComponent(key)}/usage?${rangeQuery(range)}`),
   getAgentServiceMetricHealth: (agentId: string, key: string) =>
     request<OtelMetricHealth>(`/agents/${agentId}/services/${encodeURIComponent(key)}/otel-metrics/health`),
   getAgentServiceOtelMetricNames: (agentId: string, key: string) =>

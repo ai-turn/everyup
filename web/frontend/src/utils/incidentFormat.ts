@@ -81,12 +81,14 @@ export function formatDateTime(value: string | number | Date): string {
   return isToday(d) ? formatClock(d, true) : `${monthDay(d)} ${formatClock(d, true)}`;
 }
 
-/** 조회 구간은 오늘과 무관하게 시작 날짜를 쓰고, 날짜가 바뀌면 끝에도 붙인다. */
+/** 조회 구간은 오늘과 무관하게 시작 날짜를 쓰고, 날짜가 바뀌면 끝에도 붙인다. 해가 바뀌거나 1년 가까이 지났으면 연도까지 쓴다. */
 export function formatDateTimeRange(from: number, to: number, seconds = false): string {
   const start = new Date(from);
   const end = new Date(to);
-  const endDate = start.toDateString() === end.toDateString() ? '' : `${monthDay(end)} `;
-  return `${monthDay(start)} ${formatClock(start, seconds)} ~ ${endDate}${formatClock(end, seconds)}`;
+  const date = start.getFullYear() !== end.getFullYear() || Date.now() - from > 330 * 86_400_000
+    ? (d: Date) => d.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' }) : monthDay;
+  const endDate = start.toDateString() === end.toDateString() ? '' : `${date(end)} `;
+  return `${date(start)} ${formatClock(start, seconds)} ~ ${endDate}${formatClock(end, seconds)}`;
 }
 
 const LONG_DATE = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
@@ -119,3 +121,12 @@ export function formatMs(ms: number): string {
   if (ms < 1000) return withUnit(String(ms), 'ms');
   return withUnit((ms / 1000).toFixed(2), 's');
 }
+
+/** `<input type="datetime-local">` 값(브라우저 시간대)과 ISO 사이. */
+export function toLocalInput(iso?: string): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+export const fromLocalInput = (value: string) => value ? new Date(value).toISOString() : undefined;

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { Tooltip as Hint } from '../common/Tooltip';
-import { formatTimeTick } from './chartTheme';
+import { formatTimeIn } from './chartTheme';
 import { edgeAnchor, type ChartEvent } from './chartMarks';
 import { LABEL_H, placeLabels, type EndLabel, type LabelTone, type Box, type LineLabel, type Point, type SpanLabel } from './chartLabels';
 
@@ -46,7 +46,7 @@ export function ChartAnnotations({ inset, x, y, curves = [], areas, lines, spans
   const placed = width > 0 && height > 0 ? placeLabels({ width, height, x, y, curves, areas, lines, spans, ends, overflowTop: inset.top }) : null;
   return <div className="pointer-events-none absolute" style={{ ...inset, top: 0 }}>
     {event && <div aria-hidden="true" className={`absolute top-0 truncate whitespace-nowrap px-1 pt-1 type-caption tabular-nums ${event.className}`}
-      style={edgeAnchor((100 * (event.time - x[0])) / (x[1] - x[0]))}>{formatTimeTick(event.time)} {event.label}</div>}
+      style={edgeAnchor((100 * (event.time - x[0])) / (x[1] - x[0]))}>{formatTimeIn(event.time, x)} {event.label}</div>}
     <div ref={ref} data-chart-annotations className="absolute inset-x-0 bottom-0" style={{ top: inset.top }}>
       {placed && [...placed.spans, ...placed.lines].map((box) => <span key={box.label.id} {...chip(box, box.label)}>{box.label.text}</span>)}
       {/* 선 끝 이름표: 글자 앞에 그 선의 색·파선 견본(12px)을 둔다. 이름표가 다른 선 옆에 놓여도 선 모양으로 짝이 맞는다. */}

@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { memo, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 // recharts는 차트가 첫 화면인 상세 페이지의 라우트 lazy 청크(App.tsx)에만 들어간다. 목록·개요는 받지 않는다.
 // 여기서 한 번 더 쪼개면 페이지 청크 → recharts 청크로 내려받기가 직렬이 될 뿐이다.
 // react-doctor-disable-next-line prefer-dynamic-import
@@ -6,12 +6,13 @@ import { ResponsiveContainer, ComposedChart, Area, Line, XAxis, YAxis, Cartesian
 import { Button, FOLD_SUMMARY, FoldChevron, IconButton, StatusLight } from '../../components/common';
 import {
   CHART_HEIGHT, CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartCard, ChartKeyboardReadout, ChartEmpty, ChartSkeleton, ChartStats, ChartStatsLegend, ChartSummary,
-  areaGradient, areaProps, formatAxisValue, formatTimeLabel, formatTimeTick, medianStep, metricValueFormatter,
+  areaGradient, areaProps, formatAxisValue, formatTimeLabel, formatTimeIn, medianStep, metricValueFormatter,
   HeroGlow, seriesStyle, tierStyle, gridProps, lineProps, niceYAxis, gapNote, ruleLabels, thresholdLines, timeXAxisProps, useChartKeyboard, useChartTheme, yAxisProps,
-  ChartAnnotations, rangeAreas, ruleColor, windowGaps, SharedTimeCursor, TimeReadout, nearestRow, plotInset, pointerTime, useTimeCursor,
+  ChartAnnotations, rangeAreas, ruleColor, windowGaps, SharedTimeCursor, TimeReadout, nearestRow, plotInset, plotWindow, pointerTime, useTimeCursor,
   type ChartEvent, type ChartTheme,
 } from '../../components/charts';
 import type { AlertRule, OtelMetricName, OtelMetricPoint } from '../../services/api';
+import { isPast } from '../../components/common/timeRange';
 import { TracePanel } from '../traces/components/TracePanel';
 import { buildMetricSeries, MAX_METRIC_SERIES, metricSeriesLabel, pointIdentity } from './metricSeries';
 import { useMetricQuery, type MetricWindow } from './useMetricQuery';
@@ -124,20 +125,28 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
   const aggregate = single || !head ? undefined
     : additive ? (totalSeries > latest.length ? `시리즈 ${totalSeries}개 중 ${latest.length}개 합계` : '합계')
     : low ? '최소' : '최대';
-  const stale = head && to - head.t > STOPPED_MS;
+  // 지난 시간에는 지금 값과 판정 대신 그동안의 평균과 최대다. 합계로 읽는 여러 시리즈는 시각이 어긋나 최대를 더할 수 없다.
+  const past = isPast(displayedWindow.range);
+  const totals = past ? latest.map(({ item }) => {
+    const values = chartData.map(row => row[item.key]).filter(Number.isFinite);
+    return { avg: values.reduce((sum, value) => sum + value, 0) / values.length, max: Math.max(...values) };
+  }) : [];
+  const average = additive ? totals.reduce((sum, { avg }) => sum + avg, 0) : Math.max(...totals.map(({ avg }) => avg));
+  const stale = !past && head && to - head.t > STOPPED_MS;
   const kindCaption = stat ?? (mode === 'rate' ? '초당 증가량' : undefined);
   const valueLine = (
     <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-intra">
       <span className="whitespace-nowrap">
         {/* 기준을 넘은 카드의 수치는 상태와 같은 attn 글자다(§2.2 숫자 색은 상태가 있을 때만). */}
-        <span className={`type-kpi ${!head ? 'text-text-faint' : status.rank === 2 ? 'text-attn-text' : 'text-text'}`}>{head ? formatValue(head.value) : '-'}</span>
+        <span className={`type-kpi ${!head ? 'text-text-faint' : status.rank === 2 && !past ? 'text-attn-text' : 'text-text'}`}>{head ? formatValue(past ? average : head.value) : '-'}</span>
         {head && unit && <span className={`${unitGap(unit)} type-caption text-text-faint`}>{unit}</span>}
       </span>
-      {aggregate && <span>{aggregate}</span>}
+      {past ? head && <><span>평균</span>{(single || !additive) && <span className="whitespace-nowrap">최대 <span className="type-label tabular-nums text-text">{withUnit(formatValue(Math.max(...totals.map(({ max }) => max))), unit)}</span></span>}</>
+        : aggregate && <span>{aggregate}</span>}
       {expanded && kindCaption && <span>{kindCaption}</span>}
       {/* 끊긴 메트릭은 판정보다 수신 끊김이 먼저다(보드 머리·요약 줄과 같은 말). 기준 초과는 그대로 둔다. */}
-      {stale && status.rank < 2 ? <StatusLight tone="warn" label="수신 끊김" /> : (expanded || status.label !== '기준 미설정') && <StatusLight tone={status.tone} label={status.label} mark={status.mark} />}
-      {expanded && stale && head && <span className="whitespace-nowrap">마지막 수신 <time dateTime={meta.lastReceivedAt ?? new Date(head.t).toISOString()}>{formatTimeTick(meta.lastReceivedAt ? Date.parse(meta.lastReceivedAt) : head.t)}</time></span>}
+      {stale && status.rank < 2 ? <StatusLight tone="warn" label="수신 끊김" /> : !past && (expanded || status.label !== '기준 미설정') && <StatusLight tone={status.tone} label={status.label} mark={status.mark} />}
+      {expanded && stale && head && <span className="whitespace-nowrap">마지막 수신 <time dateTime={meta.lastReceivedAt ?? new Date(head.t).toISOString()}>{formatTimeIn(meta.lastReceivedAt ? Date.parse(meta.lastReceivedAt) : head.t, [from, to])}</time></span>}
     </span>
   );
 
@@ -161,7 +170,7 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
   const ends = single || expanded ? [] : [
     ...ranked.flatMap(({ item, value }) => {
       const plotted = plotSeries.find(series => series.key === item.key);
-      return plotted && !plotted.muted ? [{ key: plotted.key, text: `${plotted.label} ${formatValue(value)}`, swatch: { color: plotted.color, dash: plotted.dash } }] : [];
+      return plotted && !plotted.muted ? [{ key: plotted.key, text: past ? plotted.label : `${plotted.label} ${formatValue(value)}`, swatch: { color: plotted.color, dash: plotted.dash } }] : [];
     }),
     ...(rest > 0 && restKey ? [{ key: restKey, text: `외 ${rest}개`, swatch: { color: tierStyle('rest').color }, collapsedCount: rest }] : []),
   ];
@@ -184,7 +193,7 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
       // 휴대폰의 sm 버튼은 44px이라 제목 줄(40px)보다 높다. 2px씩 당겨 제목 → 현재 값 4px를 지킨다.
       right={<div className={`flex items-center max-sm:-my-0.5 ${expanded ? 'gap-3' : 'gap-1'}`}>
         {/* 상세 보기의 평균·최대는 현재 값 줄 오른쪽이다. 현재 값은 머리가 크게 보이니 다시 쓰지 않는다. */}
-        {expanded && single && hasData && <ChartSummary values={chartData.map(row => row[series[0].key])} unit={unit} currentLabel={null} valueFormatter={formatValue} />}
+        {expanded && single && hasData && !past && <ChartSummary values={chartData.map(row => row[series[0].key])} unit={unit} valueFormatter={formatValue} />}
         {!expanded && onExpand && <IconButton icon={Maximize2} label={`${title} 상세 보기`} tone="quiet" size="sm" onClick={onExpand} />}
         {expanded && onPin && <Button variant={pinned ? 'secondary' : 'ghost'} size="sm" aria-label={`${title} ${pinned ? '고정 해제' : '고정'}`} aria-pressed={pinned} aria-disabled={pinDisabled || undefined} title={pinDisabled ? `메트릭은 ${MAX_PINS}개까지 고정할 수 있습니다` : undefined} onClick={onPin}><Pin /></Button>}
         {!expanded && pinned && <span className="inline-flex items-center text-text-muted"><Pin aria-hidden="true" className="size-4" /><span className="sr-only">고정됨</span></span>}
@@ -264,7 +273,7 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
         <div className="space-y-label">
           {/* 보드가 SharedTimeCursor로 감싸면 모든 차트가 한 커서를 나눠 갖고, 혼자 놓이면 자기 커서를 쓴다. */}
           <SharedTimeCursor inherit>
-            <NearScreen always={expanded}><MetricPlot title={title} rows={chartData} series={plotSeries} hero={expanded && single} mode={mode} unit={unit} theme={theme}
+            <NearScreen always={expanded}><SteadyPlot title={title} rows={chartData} series={plotSeries} hero={expanded && single} mode={mode} unit={unit} theme={theme}
               window={[from, to]} maxValue={maxValue} formatValue={formatValue} thresholds={thresholds} breach={breach} ends={ends} /></NearScreen>
           </SharedTimeCursor>
           {expanded && !single && (
@@ -322,6 +331,13 @@ function NearScreen({ always, children }: { always: boolean; children: ReactNode
   return near ? children : <div ref={ref} style={{ height: CHART_HEIGHT }} />;
 }
 
+type PlotProps = Parameters<typeof MetricPlot>[0];
+/** 기간을 누르면 새 값이 오기 전에 카드가 한 번 다시 그려진다. 그릴 값이 같으면 플롯은 건너뛴다(차트 8개에 0.2초). `formatValue`는 rows와 thresholds로 정해진다. */
+const SteadyPlot = memo(MetricPlot, (a, b) => {
+  const values = ({ title, hero, mode, unit, window, maxValue, series, thresholds, breach, ends }: PlotProps) => JSON.stringify([title, hero, mode, unit, window, maxValue, series, thresholds, breach, ends]);
+  return a.rows === b.rows && a.theme === b.theme && values(a) === values(b);
+});
+
 /**
  * 플롯 하나 — 커서 범위(SharedTimeCursor) 안에서 그려야 해서 따로 둔다. Recharts 툴팁·syncId는 쓰지 않는다:
  * 포인터와 방향키가 고른 시각을 보드 전체에 나누고, 각 차트의 TimeReadout이 그 시각의 선과 값을 그린다.
@@ -367,7 +383,7 @@ function MetricPlot({ title, rows, series, hero, mode, unit, theme, window: [fro
       role="group"
       aria-label={`${title} 추이. 좌우 방향키로 시점별 값을 읽습니다.`}
       className="relative rounded-lg"
-      data-plot
+      {...plotWindow([from, to])}
       onKeyDown={kbd.onKeyDown}
       onBlur={kbd.onBlur}
       onPointerMove={event => {

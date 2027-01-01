@@ -36,8 +36,6 @@ import { ViewerLock } from '../../../components/common/ViewerLock';
 import { IncidentCard, MonitorIncidentCard } from '../../incidents/IncidentCard';
 import { objectParticle } from '../../incidents/ackText';
 
-type ResponseRange = GlobalTimeRange;
-
 const failureEvent = (failure: UptimeMonitorMetric): ResponseFailure => ({ at: Date.parse(failure.checkedAt), message: checkFailureText(failure) });
 
 const HISTORY_ROWS = 10;
@@ -207,7 +205,7 @@ function ActiveToggleButton({ active, disabled, loading, onClick }: { active: bo
 }
 
 /** 업타임 모니터 하나의 페이지 본문(DESIGN.md §4.7 대상 상세). 머리말은 다른 대상과 같은 TargetHeader다. */
-export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefresh, range, onRangeChange, notice, onDeleted, menuItems = [], onChanged, refreshToken = 0, autoRefresh = true, compare }: {
+export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefresh, range, notice, onDeleted, menuItems = [], onChanged, refreshToken = 0, autoRefresh = true, compare }: {
   monitorId: string;
   /** 위 단계(서버). 모니터 이름이 이 뒤에 붙는다. */
   crumbs: { label: string; to: string }[];
@@ -215,8 +213,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
   back?: { label: string; to: string };
   /** 머리말의 갱신 상태(서버 데이터와 이 모니터의 데이터를 함께 다시 불러온다) */
   refresh: Parameters<typeof TargetHeader>[0]['refresh'];
-  range?: ResponseRange;
-  onRangeChange: (range: ResponseRange) => void;
+  range?: GlobalTimeRange;
   /** 머리말 바로 아래의 안내(서버 데이터를 불러오지 못했을 때의 배너) */
   notice?: ReactNode;
   /** 삭제가 끝난 뒤 */
@@ -442,8 +439,8 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
             </div>
           </div>,
           !push && <MonitorResponseTimeChart key="response" monitorId={monitor.id} incidents={incidents ?? []}
-            failures={(failures ?? []).map(failureEvent)} range={range ?? (outage ? incidentRange(outage.startedAt, openedAt) : '6h')}
-            onRangeChange={onRangeChange} refreshKey={refreshKey + token} />,
+            failures={(failures ?? []).map(failureEvent)} range={range ?? (outage ? incidentRange(outage.startedAt, openedAt, null) : '6h')}
+            refreshKey={refreshKey + token} />,
         ]}>
           <div className="space-y-section">
             {!pushFirst && pushSection}

@@ -10,3 +10,18 @@
 export const SELECTED_CELL =
   'bg-raised bg-linear-to-b from-raised-top to-raised text-text shadow-[inset_0_0_0_1px_var(--selected-line,var(--control-border)),inset_0_1px_0_0_var(--highlight),var(--raised-drop)] ' +
   'forced-colors:forced-color-adjust-none forced-colors:bg-none forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:**:text-[HighlightText] forced-colors:shadow-none forced-colors:outline-[CanvasText]';
+
+/** SegmentedControl 한 칸의 크기. 터치 화면은 44px이다. */
+export const SEGMENT_SIZES = {
+  sm: 'h-11 px-3 type-label sm:h-7 sm:type-label-sm',
+  md: 'h-11 px-3 type-label sm:h-9',
+} as const;
+const SEGMENT_ICON = {
+  sm: 'h-11 w-11 sm:h-7 sm:w-7',
+  md: 'h-11 w-11 sm:h-9 sm:w-9',
+} as const;
+
+/** SegmentedControl 한 칸의 모양. 트랙 끝에 붙는 칸(기간의 달력)도 같은 모양이다. */
+export const segmentClass = (size: keyof typeof SEGMENT_SIZES, active: boolean, icon = false) =>
+  `inline-flex min-w-0 max-w-full items-center justify-center gap-1.5 tabular-nums ${icon ? SEGMENT_ICON[size] : SEGMENT_SIZES[size]} rounded-control sm:rounded-lg transition-[color,background-color,box-shadow] aria-disabled:cursor-not-allowed aria-disabled:text-text-faint ${
+    active ? `cursor-default ${SELECTED_CELL}` : 'text-text-muted not-aria-disabled:hover:text-text not-aria-disabled:active:bg-surface-active'}`;

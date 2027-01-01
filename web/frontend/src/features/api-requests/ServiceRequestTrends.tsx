@@ -1,5 +1,5 @@
 import { incidentBands, incidentSpans, type ChartIncident } from '../../components/charts/incidentSpans';
-import { useCallback, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useId, useMemo, useRef, type KeyboardEvent, type ReactNode } from 'react';
 // recharts는 차트가 첫 화면인 상세 페이지의 라우트 lazy 청크(App.tsx)에만 들어간다. 목록·개요는 받지 않는다.
 // 여기서 한 번 더 쪼개면 페이지 청크 → recharts 청크로 내려받기가 직렬이 될 뿐이다.
 // react-doctor-disable-next-line prefer-dynamic-import
@@ -8,19 +8,20 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, ReferenceArea, ReferenceLine,
 } from 'recharts';
 import {
-  CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartAnnotations, ChartCard, ChartSpanRow, ChartKeyboardReadout, ChartSkeleton, ChartStats, ChartTooltip, LEVEL_MARK, LevelBlock, DEPLOY_COLOR, areaGradient, areaProps,
+  CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartAnnotations, ChartCard, ChartSpanRow, ChartKeyboardReadout, ChartEmpty, ChartSkeleton, ChartStats, ChartTooltip, LEVEL_MARK, LevelBlock, DEPLOY_COLOR, areaGradient, areaProps,
   fillBuckets, formatAxisValue, formatTimeLabel, gridProps, levelBarShape, levelPatternId, levelPatterns, lineDot, lineProps, niceTicks, niceYAxis, timeXAxisProps,
   cardTooltipProps, CardTooltip, useHoverOwner, useChartKeyboard, useChartTheme, yAxisProps, type LevelMark, type TooltipPayloadItem,
-  plotInset, type Point, type SpanLabel, HeroGlow, tierLabel, tierLine, tierStyle, SELECTED_AREA,
+  plotInset, plotWindow, type Point, type SpanLabel, HeroGlow, tierLabel, tierLine, tierStyle, SELECTED_AREA,
 } from '../../components/charts';
 import { api, type AgentEvent, type ApiRequestStatBucket } from '../../services/api';
-import { TimeRangePicker } from '../../components/common/TimeRangePicker';
 import { ContainerName, LoadErrorBanner, type GlobalTimeRange } from '../../components/common';
+import { isPast, rangeName } from '../../components/common/timeRange';
+import { useRetentionNote } from '../../hooks/useRetentionNote';
 import { staleClass, useHeldQuery } from '../../hooks/useHeldQuery';
-import { formatClock, formatDateTimeRange, withUnit } from '../../utils/incidentFormat';
+import { formatDateTimeRange, formatDuration, formatTableTime, hasDatedTimes, withUnit } from '../../utils/incidentFormat';
 import { deployEvent } from '../docker/containerValues';
 import { useRequestWindow, type RequestWindow } from './useRequestQuery';
-import { RANGE_BUCKETS, RANGE_LABEL, errorRateFigure, errorRateText, fewRequestsText } from './requestInsights';
+import { requestStep, errorRateFigure, errorRateText, fewRequestsText } from './requestInsights';
 import { agentSummary, directSummary, type SummaryFetch } from './recentRequestStatus';
 import { RecentRequestStrip } from './RecentRequests';
 import { X } from 'lucide-react';
@@ -65,8 +66,9 @@ const LINE_INSET = plotInset(LINE_MARGIN, Y_WIDTH);
 
 interface SharedProps {
   refreshKey?: number;
-  /** Controlled range from the page-header picker; when set, own buttons hide. */
-  range?: GlobalTimeRange;
+  range: GlobalTimeRange;
+  /** 기간 고르기를 이 카드의 머리에 두는 화면(장애)에서 넘긴다. 합계는 제목 아래로 내려간다. */
+  controls?: ReactNode;
   window?: RequestWindow;
   /** 요청이 하나도 없을 때 그린다. 없으면 아무것도 그리지 않는다(아래 요청 목록이 빈 상태를 맡는 화면). */
   empty?: ReactNode;
@@ -113,15 +115,14 @@ const NO_BUCKETS: ApiRequestStatBucket[] = [];
 function ServiceRequestTrends({
   source,
   refreshKey,
-  range: controlledRange,
+  range,
+  controls,
   window: controlledWindow,
   empty = null,
   incidents = [],
   selectedAt,
   onSelectBucket,
 }: SharedProps & { source: RequestTrendSource }) {
-  const [localRange, setLocalRange] = useState<GlobalTimeRange>('6h');
-  const range = controlledRange ?? localRange;
   const fallbackWindow = useRequestWindow(range, refreshKey);
   const window = controlledWindow ?? fallbackWindow;
   const patterns = useId().replace(/[^\w-]/g, '');
@@ -136,19 +137,19 @@ function ServiceRequestTrends({
 
   const load = useCallback(async () => {
     const { from, to } = window;
-    const bucketMins = RANGE_BUCKETS[range];
     const stats = (params: { from: string; to: string }) => sourceKind === 'direct'
-      ? api.getObservedServiceRequestStats(observedServiceId, { ...params, bucketMins })
+      ? api.getObservedServiceRequestStats(observedServiceId, params)
       : serviceKey
-        ? api.getAgentServiceRequestStats(agentId, serviceKey, { ...params, bucketMins })
-        : api.getAgentRequestStats(agentId, { ...params, bucketMins });
+        ? api.getAgentServiceRequestStats(agentId, serviceKey, params)
+        : api.getAgentRequestStats(agentId, params);
     const lastWeek = (time: string) => new Date(Date.parse(time) - WEEK_MS).toISOString();
     // 지난주와 배포는 없어도 차트를 그린다. 함께 기다려야 기간을 바꿀 때 막대·지난주·배포가 한꺼번에 바뀐다.
     const [current, previous, deploys] = await Promise.all([
       stats({ from, to }),
-      stats({ from: lastWeek(from), to: lastWeek(to) }).then(result => result.buckets, () => NO_BUCKETS),
+      // 7일이 넘으면 지난주가 이번 기간과 겹친다.
+      Date.parse(to) - Date.parse(from) > WEEK_MS ? NO_BUCKETS : stats({ from: lastWeek(from), to: lastWeek(to) }).then(result => result.buckets, () => NO_BUCKETS),
       // Deploy markers: "did this start before or after the rollout?" Agent sources only.
-      sourceKind === 'agent' ? api.getAgentDeploys(agentId, { from, key: serviceKey }).then(d => d ?? [], (): AgentEvent[] => []) : [],
+      sourceKind === 'agent' ? api.getAgentDeploys(agentId, { from, to, key: serviceKey }).then(d => d ?? [], (): AgentEvent[] => []) : [],
     ]);
     return { buckets: current.buckets, prevBuckets: previous, deploys, window, range };
   }, [agentId, serviceKey, observedServiceId, sourceKind, window, range]);
@@ -159,8 +160,7 @@ function ServiceRequestTrends({
   const { buckets, prevBuckets } = held ?? { buckets: NO_BUCKETS, prevBuckets: NO_BUCKETS };
   const shownWindow = held?.window ?? window;
   const timeWindow = useMemo<[number, number]>(() => [Date.parse(shownWindow.from), Date.parse(shownWindow.to)], [shownWindow]);
-  const bucketMins = RANGE_BUCKETS[held?.range ?? range];
-  const bucketMs = bucketMins * 60_000;
+  const bucketMs = requestStep(shownWindow);
 
   const theme = useChartTheme();
 
@@ -192,6 +192,7 @@ function ServiceRequestTrends({
       };
     });
   }, [buckets, prevBuckets, timeWindow, bucketMs]);
+  const retention = useRetentionNote('requests', timeWindow, buckets.length ? Date.parse(buckets[0].time) : undefined);
   const kbd = useChartKeyboard(data.length);
   const kbdPoint = kbd.index === null ? undefined : data[kbd.index];
 
@@ -207,19 +208,18 @@ function ServiceRequestTrends({
     if (Number.isFinite(t) && t > 0) pick(t);
   });
 
-  const nowLine = <RecentRequestStrip fetchSummary={fetchSummary} refreshKey={refreshKey} />;
+  const nowLine = <RecentRequestStrip fetchSummary={fetchSummary} refreshKey={refreshKey} range={range} window={window} />;
   const title = '요청 추이';
-  const picker = !controlledRange && <TimeRangePicker value={range} onChange={setLocalRange} />;
   const failure = error !== null && <LoadErrorBanner inline title={held ? '최신 요청 추이를 불러오지 못했습니다' : '요청 추이를 불러오지 못했습니다'} message={held ? '이전에 불러온 정보입니다.' : error}
     retryLabel="요청 추이 다시 불러오기" onRetry={retry} retrying={retrying} />;
   // 이전 기간에 요청이 없었으면 남길 그림이 없다. 새 기간도 비었다고 말하지 않게 자리만 둔다.
   if (!held || (stale && buckets.length === 0)) {
-    return <div className="page-stack">{nowLine}<ChartCard as="h2" title={title} right={failure && picker}>{failure || <ChartSkeleton height={PANES_HEIGHT} />}</ChartCard></div>;
+    return <div className="page-stack">{nowLine}<ChartCard as="h2" title={title} right={controls}>{failure || <ChartSkeleton height={PANES_HEIGHT} />}</ChartCard></div>;
   }
   if (buckets.length === 0) {
-    // 자기 기간 선택을 가진 차트(Docker 전체 추이)는 비어도 선택을 남긴다. 선택이 차트와 함께 사라져 6시간이 비면 넓혀 볼 길이 없었다.
-    return <div className="page-stack">{nowLine}{failure}{empty && picker
-      ? <div className="space-y-label"><div className="flex justify-end">{picker}</div>{empty}</div>
+    // 자기 기간 선택을 가진 차트(장애 화면)는 비어도 선택을 남긴다. 선택이 차트와 함께 사라져 6시간이 비면 넓혀 볼 길이 없었다.
+    return <div className="page-stack">{nowLine}{failure}{controls
+      ? <ChartCard as="h2" title={title} right={controls}><ChartEmpty text={retention?.text} /></ChartCard>
       : empty}</div>;
   }
   const { deploys } = held;
@@ -239,7 +239,8 @@ function ServiceRequestTrends({
   const maxCount = Math.max(0, ...data.map((d) => d.count), ...prevCounts);
   const maxLatency = Math.max(0, ...data.flatMap((d) => (d.p95 === null ? [] : [d.p95])), ...prevP95s);
   // 기간 합계는 차트 머리의 통계다. 위 띠의 "최근 10분"과 기준이 다르다는 것을 수치 앞의 기간 이름이 말한다(띠는 24px, 이 줄은 13px).
-  const stats = <ChartStats period={`최근 ${RANGE_LABEL[held.range]}`} items={[
+  // 지난 시간을 보면 위 띠가 같은 합계를 말하므로 쓰지 않는다.
+  const stats = !isPast(held.range) && <ChartStats period={rangeName(held.range)} items={[
     { label: '요청', value: totalCount.toLocaleString(), unit: '건' },
     fewRequests ? { label: '오류', value: totalErrors.toLocaleString(), unit: '건' } : { label: '오류율', ...errorRateFigure(totalErrors, totalCount) },
     ...(anyLatency ? [{ label: 'p95 최대', value: maxP95.toLocaleString(), unit: 'ms' }] : []),
@@ -265,9 +266,18 @@ function ServiceRequestTrends({
   const maxErrorRate = errorAxis[errorAxis.length - 1];
   const prevP95 = data.map((d): Point => [d.t, d.prevP95]);
   const outages = incidentSpans(incidents, timeWindow, -bucketMs / 2);
+  // 선과 이름표는 구간마다 하나다. 하루 100번 배포하는 서버에서 하나씩 그리면 차트가 바뀌는 데 0.6초가 걸렸다.
+  const byBucket = new Map<number, AgentEvent[]>();
+  for (const event of deploys) {
+    const t = Math.floor(Date.parse(event.time) / bucketMs) * bucketMs;
+    byBucket.set(t, [...(byBucket.get(t) ?? []), event]);
+  }
+  const deployBuckets = [...byBucket];
   const spans: SpanLabel[] = [
     ...outages,
-    ...deploys.map((d) => ({ id: `deploy-${d.id}`, x1: Date.parse(d.time) - bucketMs / 2, text: deployEvent(d).label, tone: 'muted' as const })),
+    ...(deployBuckets.length > DEPLOY_LABELS
+      ? [{ id: 'deploys', x1: timeWindow[0], x2: timeWindow[1], text: deployCount(deploys), tone: 'muted' as const, band: true }]
+      : deployBuckets.map(([t, events]) => ({ id: `deploy-${t}`, x1: t, text: events.length > 1 ? deployCount(events) : deployEvent(events[0]).label, tone: 'muted' as const }))),
   ];
   // 두 단은 syncId로 커서를 나눠 갖는다: 상자는 마우스가 올라간 단에만 하나, 다른 단은 세로 기준선만 그린다.
   const tooltip = (pane: 'count' | 'errors' | 'latency') => (
@@ -297,16 +307,16 @@ function ServiceRequestTrends({
       <ReferenceArea x1={selectedAt - bucketMs / 2} x2={selectedAt + bucketMs / 2} ifOverflow="hidden" {...SELECTED_AREA} />
     )}
     {kbdPoint && <ReferenceLine x={kbdPoint.t} stroke={theme.tickColor} strokeDasharray="3 3" />}
-    {deploys.map((d) => (
-      <ReferenceLine key={d.id} x={Date.parse(d.time) - bucketMs / 2} stroke={DEPLOY_COLOR} strokeWidth={1.5} ifOverflow="hidden" />
+    {deployBuckets.map(([t]) => (
+      <ReferenceLine key={t} x={t} stroke={DEPLOY_COLOR} strokeWidth={1.5} ifOverflow="hidden" />
     ))}
   </>;
 
   return (
     <div className="page-stack">
       {nowLine}
-      <ChartCard as="h2" title={title} compactHeader={Boolean(controlledRange)} unit={`건 / ${bucketMins}분`} right={picker || selection || stats}
-        description={controlledRange ? undefined : stats}>
+      <ChartCard as="h2" title={title} compactHeader={!controls} unit={`건 / ${formatDuration(bucketMs / 1000)}`} right={controls || selection || stats}
+        description={controls ? stats : undefined}>
         <div className="space-y-label">
           {failure}
           <div ref={plotRef} tabIndex={0} role="group" aria-busy={stale} aria-label={`요청 추이. 좌우 방향키로 시점별 값을 읽습니다.${pick ? ' Enter로 그 구간만 표시합니다.' : ''}`}
@@ -318,7 +328,7 @@ function ServiceRequestTrends({
               </span>)}
             </div>
             {spans.length > 0 && <ChartSpanRow left={Y_WIDTH + BAR_MARGIN.left} right={BAR_MARGIN.right} x={timeWindow} spans={spans} />}
-            <div className="relative h-28 sm:h-[120px]" data-plot {...hover.bind('count')}>
+            <div className="relative h-28 sm:h-[120px]" {...plotWindow(timeWindow)} {...hover.bind('count')}>
             <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
               <ComposedChart data={data} margin={BAR_MARGIN} syncId={syncId} accessibilityLayer={false} onClick={onChartClick}>
                 {levelPatterns(patterns, STATUS_MARK)}
@@ -336,11 +346,11 @@ function ServiceRequestTrends({
               </ComposedChart>
             </ResponsiveContainer>
             <ChartAnnotations inset={BAR_INSET} x={timeWindow} y={countAxis.domain} curves={prevCounts.length > 0 ? [prevCount] : []}
-              areas={[data.map((d) => [d.t, d.count])]} ends={prevCounts.length > 0 ? [{ id: 'prev', text: '지난주', points: prevCount, ...tierLabel('past') }] : []} />
+              areas={[data.map((d) => [d.t, d.count])]} spans={retention ? [retention] : []} ends={prevCounts.length > 0 ? [{ id: 'prev', text: '지난주', points: prevCount, ...tierLabel('past') }] : []} />
             </div>
             <div className="relative mt-heading" {...hover.bind('errors')}>
               <p className={PANE_TITLE_CLASS} style={{ marginLeft: Y_WIDTH + LINE_MARGIN.left }}>오류율(%)</p>
-              <div className="relative" data-plot>
+              <div className="relative" {...plotWindow(timeWindow)}>
                 <ResponsiveContainer width="100%" height={anyLatency ? ERROR_HEIGHT : LINE_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
                   <ComposedChart data={data} margin={anyLatency ? BAR_MARGIN : LINE_MARGIN} syncId={syncId} accessibilityLayer={false} onClick={onChartClick}>
                     <CartesianGrid {...gridProps(theme)} />
@@ -357,7 +367,7 @@ function ServiceRequestTrends({
             {anyLatency && (
               <div className="relative mt-heading" {...hover.bind('latency')}>
               <p className={PANE_TITLE_CLASS} style={{ marginLeft: Y_WIDTH + LINE_MARGIN.left }}>응답 시간(ms)</p>
-              <div className="relative" data-plot>
+              <div className="relative" {...plotWindow(timeWindow)}>
               <ResponsiveContainer width="100%" height={LINE_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
                 <ComposedChart data={data} margin={LINE_MARGIN} syncId={syncId} accessibilityLayer={false} onClick={onChartClick}>
                   <CartesianGrid {...gridProps(theme)} />
@@ -405,11 +415,20 @@ function deployFooter(row: ChartPoint | undefined, deploys: AgentEvent[], bucket
     return t >= row.t && t < row.t + bucketMs;
   });
   if (hits.length === 0) return null;
-  return hits.map((d) => {
-    const at = formatClock(d.time);
+  const shown = hits.slice(0, 3);
+  const dated = hasDatedTimes(shown.map((d) => d.time));
+  return <>{shown.map((d) => {
+    const at = formatTableTime(d.time, dated);
     const { label, detail } = deployEvent(d);
     return <span key={d.id} className="block">{at} {withService && d.serviceName && <><ContainerName name={d.serviceName} wrap /> · </>}{label} {detail}</span>;
-  });
+  })}{hits.length > shown.length && <span className="block">그 밖 {hits.length - shown.length}개</span>}</>;
+}
+
+/** 이름표를 하나씩 다는 가장 많은 구간 수. 넘으면 `배포 84회 · 재시작 16회` 하나다. */
+const DEPLOY_LABELS = 6;
+function deployCount(events: AgentEvent[]) {
+  const labels = events.map((event) => deployEvent(event).label);
+  return (['배포', '재시작'] as const).flatMap((label) => { const n = labels.filter((l) => l === label).length; return n ? [`${label} ${n}회`] : []; }).join(' · ');
 }
 
 /** 키보드로 고른 구간의 값. 가운뎃점 대신 쉼표로 잇는다(ADR 0009). */

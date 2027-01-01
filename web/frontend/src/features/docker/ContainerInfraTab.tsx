@@ -1,11 +1,10 @@
 import { useCallback } from 'react';
-import type { GlobalTimeRange } from '../../components/common';
+import { windowOf, type GlobalTimeRange } from '../../components/common/timeRange';
 import type { ChartIncident } from '../../components/charts/incidentSpans';
 import { InfraTrends } from '../infrastructure/components/InfraTrends';
 import { useHeldQuery } from '../../hooks/useHeldQuery';
 import { useInfraMetrics } from '../../hooks/useInfra';
 import { api, type AgentEvent, type AgentServiceFlat } from '../../services/api';
-import { rangeMs } from '../../utils/systemTransform';
 import { UPDATE_COLLECTOR, usageCharts } from './containerUsage';
 import { deployEvent } from './containerValues';
 
@@ -23,11 +22,11 @@ export function ContainerInfraTab({ service, serverName, refreshKey, range, inci
   const { agentId, key } = service;
   const host = useInfraMetrics(agentId, range, refreshKey);
   const load = useCallback(async () => {
-    const from = new Date(Date.now() - rangeMs(range)).toISOString();
+    const [from, to] = windowOf(range).map((time) => new Date(time).toISOString());
     const [usage, restarts] = await Promise.all([
       api.getAgentServiceUsage(agentId, key, range),
       // 재시작 표시는 부가 정보다. 실패해도 차트는 그린다.
-      api.getAgentDeploys(agentId, { from, key, restarts: true }).then((rows) => rows ?? [], (): AgentEvent[] => []),
+      api.getAgentDeploys(agentId, { from, to, key, restarts: true }).then((rows) => rows ?? [], (): AgentEvent[] => []),
     ]);
     return { usage, restarts, range, at: Date.now() };
   }, [agentId, key, range]);

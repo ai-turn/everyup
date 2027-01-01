@@ -21,6 +21,7 @@ import { listBack } from '../../features/targets/listBack';
 import { AttachSignalDialog } from '../../features/telemetry/components/AttachSignalDialog';
 import { useDirectServicePanel } from '../../features/telemetry/useDirectServicePanel';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
+import { useRangeRefresh } from '../../hooks/useTimeRange';
 import { useHeldToken } from '../../hooks/useHeldToken';
 import { useSpinAction } from '../../hooks/useSpinAction';
 import { api, type ObservedService } from '../../services/api';
@@ -51,7 +52,7 @@ export function ServerAppPage() {
     .some((key) => row.unknownCapabilities.includes(key) || row.staleCapabilities.includes(key)));
 
   // 자동 갱신과 새로고침은 서버 상세와 같다: 서버 데이터를 다시 불러오고, 열린 탭도 새로고침 신호로 다시 불러온다.
-  const [autoRefresh, setAutoRefresh] = useState(true);
+  const { past, autoRefresh, setAutoRefresh } = useRangeRefresh();
   useAutoRefresh(poll, 30_000, autoRefresh);
   const [refreshToken, setRefreshToken] = useState(0);
   const changeAutoRefresh = (enabled: boolean) => {
@@ -61,7 +62,7 @@ export function ServerAppPage() {
   const { spinning, trigger: handleRefresh } = useSpinAction(() => { void joinRefresh(); setRefreshToken((token) => token + 1); });
   // 데이터 유형을 연결 해제한 뒤에는 앱 화면을 새로 그린다(확인 창과 열린 탭의 상태를 남기지 않는다).
   const [generation, setGeneration] = useState(0);
-  const refresh = { updatedAt, failed: Boolean(error) || failed.length > 0, onRefresh: handleRefresh, refreshing: spinning || busy, autoRefresh, onAutoRefreshChange: changeAutoRefresh };
+  const refresh = { updatedAt, past, failed: Boolean(error) || failed.length > 0, onRefresh: handleRefresh, refreshing: spinning || busy, autoRefresh, onAutoRefreshChange: changeAutoRefresh };
 
   if (!row || !app) return <TargetMissing row={row} loading={!loaded && !error} error={error} unverified={unverified} onRetry={() => void reload()} copy={MISSING} />;
 
@@ -88,7 +89,7 @@ function AppDetail({ row, app, stale, refresh, refreshToken, onChanged, forgetTa
   const navigate = useNavigate();
   const location = useLocation();
   const serverId = row.server.id;
-  const { tab, current, range, setRange, openTab, traceId } = useAppTabState(app);
+  const { tab, current, range, openTab, traceId } = useAppTabState(app);
   const wide = useBreakpoint('sm');
   const logsRangeInFilters = wide && current.key === 'logs';
   const connected = app.signals.includes(current.signal);
@@ -138,12 +139,12 @@ function AppDetail({ row, app, stale, refresh, refreshToken, onChanged, forgetTa
     <div className="page-stack">
       <AppHeader row={row} app={app} summary={{ headerStatus, missing }} connection={connection} removalItem={removalItem} back={back}
         // 연결 전 탭에는 볼 데이터가 없어 기간 선택을 두지 않는다. 휴대폰에서 기간·갱신 줄이 빠져 연결 버튼이 첫 화면에 들어온다.
-        range={connected && !logsRangeInFilters ? range : undefined} onRangeChange={setRange} refresh={refresh} requestsShown={connected && tab === 'requests'} onStartSetup={setup.startSetup} onStartMove={() => startMove(app.id)} />
+        range={connected && !logsRangeInFilters ? range : undefined} refresh={refresh} requestsShown={connected && tab === 'requests'} onStartSetup={setup.startSetup} onStartMove={() => startMove(app.id)} />
       {banner}
       <div className="page-stack">
         <div className="min-w-0"><Tabs items={tabs} active={tab} onChange={openTab} ariaLabel="앱 데이터" idPrefix={ID_PREFIX} /></div>
         <div ref={panelRef} tabIndex={-1} role="tabpanel" id={tabPanelId(ID_PREFIX, tab)} aria-labelledby={tabId(ID_PREFIX, tab)}>
-          <LogRangeControl.Provider value={logsRangeInFilters ? setRange : null}>
+          <LogRangeControl.Provider value={logsRangeInFilters}>
             <AppTabBody tab={current} connected={connected} onConnect={() => setup.openSetup(current)}
               app={app} range={range} token={token} traceId={traceId} onRotateKey={connection.onRotateKey} onChanged={onChanged} monitors={row.targets.monitors} />
           </LogRangeControl.Provider>

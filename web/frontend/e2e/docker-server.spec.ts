@@ -85,7 +85,7 @@ test.describe('docker server', () => {
   test('the infrastructure tab opens the containers sorted by usage and the order survives a visit', async ({ page }) => {
     await page.goto('./servers/agent_demo_01/infrastructure');
     await page.getByRole('link', { name: '메모리 컨테이너별로 보기', exact: true }).click();
-    await expect(page).toHaveURL(/\/containers\?sort=memory$/);
+    await expect(page).toHaveURL(/\/containers\?sort=memory&range=6h$/);
     const table = page.getByRole('table', { name: '컨테이너 표' });
     const memory = table.getByRole('columnheader', { name: /^메모리/ });
     await expect(memory).toHaveAttribute('aria-sort', 'descending');
@@ -97,7 +97,7 @@ test.describe('docker server', () => {
     expect(await table.getByRole('rowheader').or(table.getByRole('link')).allInnerTexts()).toEqual(names);
     // 다시 누르면 볼 것이 먼저인 기본 순서로 돌아간다.
     await memory.getByRole('button').click();
-    await expect(page).toHaveURL(/\/containers$/);
+    await expect(page).toHaveURL(/\/containers\?range=6h$/);
   });
 
   test('a container of another server is not found', async ({ page }) => {

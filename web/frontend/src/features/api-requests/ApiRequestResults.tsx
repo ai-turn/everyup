@@ -58,14 +58,13 @@ function ApiRequestRow({ request: req, onSelect }: { request: ApiRequest; onSele
   </tr>;
 }
 
-export function ApiRequestResults({ result, page, filtered, emptyState, period, toolbar, headingRef, fillScreen, onClear, onPageChange, onSelect }: {
+export function ApiRequestResults({ result, page, filtered, emptyState, toolbar, headingRef, fillScreen, onClear, onPageChange, onSelect }: {
   result: ReturnType<typeof useHeldQuery<{ rows: ApiRequest[]; total: number; page: number; pageSize: number }>>;
   /** 고른 쪽. 받은 목록의 쪽(`result.data.page`)은 응답이 온 뒤에 바뀐다. */
   page: number; filtered: boolean;
   /** 트레이스를 한 번도 받지 않은 앱의 안내. 한산한 앱의 "이 기간에 없음"과 구분한다. */
   emptyState?: ReactNode;
   /** 빈 상태가 말하는 기간(`최근 6시간`). */
-  period: string;
   /** 이 목록을 거르는 검색·필터 — 제목 아래, 표 위에 놓인다. */
   toolbar?: ReactNode;
   /** 오류 유형·Endpoint의 `모두 보기`가 내려오는 제목. */
@@ -88,7 +87,7 @@ export function ApiRequestResults({ result, page, filtered, emptyState, period, 
     content = failure;
   } else if (requests.length === 0) {
     content = !filtered && emptyState ? emptyState : <EmptyState icon={Globe}
-          title={filtered ? '조건에 맞는 요청이 없습니다' : `${period} 동안 받은 API 요청이 없습니다`}
+          title={filtered ? '조건에 맞는 요청이 없습니다' : '이 기간에 받은 API 요청이 없습니다'}
           description={filtered ? '필터를 해제하거나 기간을 바꾸세요.' : '기간을 바꾸거나 트레이스 탭에서 다른 span을 받았는지 확인하세요.'}
           action={filtered ? { label: '필터 해제', onClick: onClear } : undefined}
         />;

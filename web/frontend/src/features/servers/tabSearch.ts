@@ -1,4 +1,4 @@
-import { parseTimeRange } from '../../components/common/timeRange';
+import { readRange, writeRange } from '../../components/common/timeRange';
 import type { ServerCapability } from './serverPaths';
 
 // 컨테이너 탭은 Docker Collector가 있는 서버에만 있다(ADR 0012).
@@ -18,7 +18,5 @@ export function tabSearch(to: ServerTab, from: ServerTab, current: string, visit
   if (APP_TABS.includes(to) && APP_TABS.includes(from) && now.get('app') !== next.get('app')) {
     next = new URLSearchParams(now.has('app') ? { app: now.get('app')! } : {});
   }
-  const range = parseTimeRange(now.get('range'));
-  if (range) next.set('range', range); else next.delete('range');
-  return next.toString();
+  return writeRange(next, readRange(now)).toString();
 }

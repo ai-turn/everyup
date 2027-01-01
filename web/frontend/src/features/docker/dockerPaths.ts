@@ -1,3 +1,6 @@
+/** 컨테이너 상세가 기간을 쓰는가. 응답 시간 차트가 없는 개요에는 기간을 쓰는 것이 없다. */
+export const containerUsesRange = (tab: string, service?: { checkType: string }) => tab !== 'uptime' || service?.checkType !== 'docker';
+
 /** 컨테이너 탭의 정렬(`?sort=`). 많이 쓰는 것부터다. */
 export type ContainerSort = 'cpu' | 'memory';
 

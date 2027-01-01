@@ -7,7 +7,7 @@ import { withUnit } from '../../utils/incidentFormat';
 import { tableRowLinkHandlers } from '../../utils/tableRowLink';
 import type { TraceTarget } from '../traces/components/TracePanel';
 import { GroupRequests } from './GroupRequests';
-import { ATTENTION_ERROR_RATE, errorRateText, expandLabel, fillSlots, type RequestGroup } from './requestInsights';
+import { ATTENTION_ERROR_RATE, errorRateText, expandLabel, fillSlots, requestStep, type RequestGroup } from './requestInsights';
 import { useOpenRows } from './useOpenRows';
 import type { RequestWindow } from './useRequestQuery';
 import { Skeleton } from '../../components/skeleton';
@@ -23,8 +23,8 @@ const p95 = (row: ApiEndpointStat) => row.timed > 0 ? withUnit(row.p95.toLocaleS
  * 요청·오류율·p95는 `window`(차트에서 고른 구간이 있으면 그 구간)의 값이다. 언제 어떤 오류가 났는지는 위 오류 유형이 말한다.
  * 행을 누르면 그 자리에서 그 method + template의 최근 요청이 펼쳐진다(GroupRequests).
  */
-export function ApiEndpointTable({ source, window, series, bucketMins, refreshKey, onOpenTrace, onShowAll }: {
-  source: TraceTarget; window: RequestWindow; series: RequestWindow; bucketMins: number; refreshKey: number;
+export function ApiEndpointTable({ source, window, series, refreshKey, onOpenTrace, onShowAll }: {
+  source: TraceTarget; window: RequestWindow; series: RequestWindow; refreshKey: number;
   onOpenTrace: (traceId: string) => void;
   /** 펼친 요청 아래의 `모두 보기`. */
   onShowAll: (group: RequestGroup) => void;
@@ -36,13 +36,13 @@ export function ApiEndpointTable({ source, window, series, bucketMins, refreshKe
   const scope = window.from !== series.from || window.to !== series.to ? window.from : '';
 
   const load = useCallback(async () => {
-    const params = { ...window, bucketMins, ...(scope ? { series } : {}) };
+    const params = { ...window, ...(scope ? { series } : {}) };
     const data = await (observedServiceId
       ? api.getObservedServiceRequestEndpoints(observedServiceId, params)
       : api.getAgentServiceRequestEndpoints(agentId, serviceKey, params));
-    return { data, window, series, bucketMins, scope };
-  }, [agentId, serviceKey, observedServiceId, window, series, scope, bucketMins]);
-  const { data: held, stale, error, retry, retrying } = useHeldQuery(load, JSON.stringify([agentId, serviceKey, observedServiceId]), `${bucketMins} ${scope}`, refreshKey);
+    return { data, window, series, scope };
+  }, [agentId, serviceKey, observedServiceId, window, series, scope]);
+  const { data: held, stale, error, retry, retrying } = useHeldQuery(load, JSON.stringify([agentId, serviceKey, observedServiceId]), `${requestStep(series)} ${scope}`, refreshKey);
 
   const rows = held?.data.endpoints ?? [];
   const rowsView = useOpenRows(rows, endpointKey, LIMIT, 'endpoints');
@@ -89,7 +89,7 @@ export function ApiEndpointTable({ source, window, series, bucketMins, refreshKe
             {/* 오류율은 확인 필요 기준(최근 판정과 같은 20%) 이상일 때만 빨강이다. 오류가 있기만 하면 칠하던 때는 4.8%와 22.6%가 같은 빨강이라 급한 행을 고르지 못했다. */}
             <td className={`${numberCell} ${rate(row) >= ATTENTION_ERROR_RATE ? 'text-crit-text' : 'text-text'}`}>{firstLine(errorRateText(row.errorCount, row.count))}</td>
             <td className={`hidden ${numberCell} text-text @xl:table-cell`}>{firstLine(latency)}</td>
-            <td className="hidden px-4 py-1.5 @3xl:table-cell">{firstLine(row.timed > 0 ? <Sparkline values={fillSlots(row.series, held.series, held.bucketMins, point => point.p95 > 0 ? point.p95 : null, null)} /> : <NoValue reason="측정하지 않음" />)}</td>
+            <td className="hidden px-4 py-1.5 @3xl:table-cell">{firstLine(row.timed > 0 ? <Sparkline values={fillSlots(row.series, held.series, point => point.p95 > 0 ? point.p95 : null, null)} /> : <NoValue reason="측정하지 않음" />)}</td>
             <td className="py-1.5 pr-1 text-right sm:pr-4">
               <ExpandToggle data-row-link expanded={open} label={`${endpointKey(row)} 최근 요청`} onClick={() => rowsView.toggle(row)} />
             </td>

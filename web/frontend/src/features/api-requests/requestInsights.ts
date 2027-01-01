@@ -1,12 +1,11 @@
-import type { GlobalTimeRange } from '../../components/common';
+import { stepOf } from '../../components/common/timeRange';
 import type { UptimeMonitor } from '../../services/api';
 import { ongoingOutage } from '../uptime/uptimeState';
 import { monitorPath } from '../servers/serverPaths';
 import type { RequestWindow } from './useRequestQuery';
 
-/** 기간마다 구간 폭(분). 차트·오류 유형·Endpoint 추이가 같은 구간을 쓴다(30~60개 구간). */
-export const RANGE_BUCKETS: Record<GlobalTimeRange, number> = { '1h': 2, '6h': 10, '24h': 30 };
-export const RANGE_LABEL: Record<GlobalTimeRange, string> = { '1h': '1시간', '6h': '6시간', '24h': '24시간' };
+/** 창의 구간 폭(ms). 차트·오류 유형·Endpoint 추이가 같은 구간을 쓴다. 서버도 같은 규칙이라 보내지 않는다(stepOf). */
+export const requestStep = ({ from, to }: RequestWindow) => stepOf([Date.parse(from), Date.parse(to)]);
 
 /** 상태 줄이 보는 창. 기간과 무관하게 최근 10분이다. */
 export const RECENT_MINUTES = 10;
@@ -82,21 +81,20 @@ export function judgeRecent(recent: RecentStats, baseline: Pick<Baseline, 'error
 }
 
 /** 차트에서 고른 구간의 창. 아래 오류 유형·Endpoint·요청 목록이 이 창으로 좁아진다. */
-export function bucketWindow(at: number, bucketMins: number): RequestWindow {
-  return { from: new Date(at).toISOString(), to: new Date(at + bucketMins * 60_000 - 1).toISOString() };
+export function bucketWindow(at: number, step: number): RequestWindow {
+  return { from: new Date(at).toISOString(), to: new Date(at + step - 1).toISOString() };
 }
 
 /**
  * 구간별 값을 창의 슬롯에 맞춘 배열로. 서버는 값이 있는 구간만 주므로 빈 구간은 `missing`이다:
  * 건수는 0(요청이 없던 구간), 응답 시간은 null(선을 끊는다, DESIGN.md §4.2 데이터를 정직하게 그리는 규칙).
  */
-export function fillSlots<T extends { time: string }, V>(points: T[] | undefined, window: RequestWindow, bucketMins: number, pick: (point: T) => V, missing: V): V[] {
-  const step = bucketMins * 60_000;
+export function fillSlots<T extends { time: string }, V>(points: T[] | undefined, window: RequestWindow, pick: (point: T) => V, missing: V, step = requestStep(window)): V[] {
   const from = Math.floor(Date.parse(window.from) / step) * step;
   const to = Date.parse(window.to);
   const bySlot = new Map((points ?? []).map((point) => [Math.floor(Date.parse(point.time) / step) * step, pick(point)]));
   const out: V[] = [];
-  for (let t = from; t <= to; t += step) out.push(bySlot.has(t) ? bySlot.get(t) as V : missing);
+  for (let t = from; t < to; t += step) out.push(bySlot.has(t) ? bySlot.get(t) as V : missing);
   return out;
 }
 

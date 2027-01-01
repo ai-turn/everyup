@@ -13,7 +13,7 @@ const META_ITEM = 'min-w-0 type-caption text-text-muted max-md:basis-full md:bor
 // 원인 글자의 누르는 높이: 줄 상자(16px)는 그대로 두고 의사 요소로 터치 44px, 그 밖 24px을 만든다. 줄 높이를 키우면 상태 줄 간격이 들쭉날쭉했다.
 const CAUSE = "relative min-w-0 type-caption before:absolute before:inset-x-0 before:-inset-y-3.5 before:content-[''] sm:before:-inset-y-1 md:truncate";
 
-export function ServerHeader({ row, onRefresh, refreshing, onSettings, updatedAt, refreshFailed, autoRefresh, onAutoRefreshChange, docker }: {
+export function ServerHeader({ row, onRefresh, refreshing, onSettings, updatedAt, refreshFailed, past, autoRefresh, onAutoRefreshChange, docker }: {
   row: ServerRow;
   onRefresh: () => void;
   /** 서버 데이터를 다시 불러오는 중이다. 새로고침이 회전하고 눌리지 않는다. */
@@ -23,13 +23,15 @@ export function ServerHeader({ row, onRefresh, refreshing, onSettings, updatedAt
   updatedAt: Date | null;
   /** 가장 최근 갱신에서 일부라도 불러오지 못했다(`갱신 실패`). */
   refreshFailed?: boolean;
+  /** 지난 시간을 보고 있다(useRangeRefresh). */
+  past: boolean;
   autoRefresh: boolean;
   onAutoRefreshChange: (enabled: boolean) => void;
   /** Docker Collector가 있는 서버의 조작(ADR 0012): 설치 전의 설치 명령과 `Docker Collector 관리` 메뉴(다시 설치, API Key, 상세 수집, 비활성화). */
   docker?: { primary: ReactNode; menuItems: OverflowMenuItem[] };
 }) {
   const { pathname } = useLocation();
-  const refreshStatus = <RefreshStatus updatedAt={updatedAt} failed={refreshFailed} onRefresh={onRefresh} refreshing={refreshing} autoRefresh={autoRefresh} onAutoRefreshChange={onAutoRefreshChange} />;
+  const refreshStatus = <RefreshStatus updatedAt={updatedAt} past={past} failed={refreshFailed} onRefresh={onRefresh} refreshing={refreshing} autoRefresh={autoRefresh} onAutoRefreshChange={onAutoRefreshChange} />;
   // 원인이 연결 줄과 같은 말이면(`Docker Collector 설치 대기`, `연결한 대상 없음`) 한 번만 쓴다.
   // 장애의 원인은 개요·컨테이너 탭의 장애 배너 한 곳에만 쓴다(DESIGN.md §4.7 장애 우선 배치). 머리말에도 쓰면 배너 바로 위에서
   // 같은 문장을 두 번 읽었다. 배너가 없는 확인 필요·대기의 까닭(`메모리 72.8%(기준 70%)`, `인프라 확인 불가`)은 여기 남는다.

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { matchPath, Outlet, useLocation, useNavigationType } from 'react-router-dom';
 import { SERVER_CAPABILITIES } from '../../features/servers/serverPaths';
+import { TimeZoom } from '../charts/TimeZoom';
 import { Header } from './Header';
 import { AppHeader } from './AppHeader';
 import { CommandPalette } from './CommandPalette';
@@ -170,6 +171,7 @@ export function MainLayout() {
       </a>
 
       <DemoBanner />
+      <TimeZoom />
 
       {/* ⌘K / Ctrl+K server·target·page jumper */}
       <CommandPalette />

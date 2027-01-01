@@ -39,7 +39,7 @@ interface RefreshProps {
  * 제목 → 상태 줄, 제목 줄 오른쪽에 주 조작과 더보기, 머리말 오른쪽 칸에 기간 선택.
  * 좁은 화면의 갱신 상태는 기간 선택과 같은 44px 한 줄(없으면 복귀 링크와 같은 줄)이다.
  */
-export function TargetHeader({ title, crumbs, back: backLink, status, connection, fields, fieldsLabel, actions, range, onRangeChange, refresh }: {
+export function TargetHeader({ title, crumbs, back: backLink, status, connection, fields, fieldsLabel, actions, range, longRange, refresh }: {
   title: string;
   /** 위 단계들(마지막이 복귀 링크). 제목은 이 뒤에 붙는다. */
   crumbs: { label: string; to: string }[];
@@ -51,8 +51,10 @@ export function TargetHeader({ title, crumbs, back: backLink, status, connection
   fields?: DetailMetaField[];
   fieldsLabel?: string;
   actions?: ReactNode;
+  /** 이 화면이 보는 시간. 없으면 기간 고르기를 두지 않는다. */
   range?: GlobalTimeRange;
-  onRangeChange?: (range: GlobalTimeRange) => void;
+  /** 서버 자원의 탭이다. 기간을 1년까지 고른다. */
+  longRange?: boolean;
   refresh: RefreshProps;
 }) {
   useBreadcrumb([...crumbs, { label: title }]);
@@ -67,7 +69,7 @@ export function TargetHeader({ title, crumbs, back: backLink, status, connection
       {/* 넓은 화면의 상단 줄 오른쪽: 갱신 상태 → 기간 → 목록 복귀(G안). */}
       <HeaderSlot>
         {refreshStatus}
-        {range && onRangeChange && <TimeRangePicker size="sm" value={range} onChange={onRangeChange} />}
+        {range && <TimeRangePicker size="sm" value={range} long={longRange} />}
         {backLink && <Link to={backLink.to} className={`${linkClass} sm:min-h-6`}><ArrowLeft />{backLink.label}</Link>}
       </HeaderSlot>
       {/* 좁은 화면(lg 미만)의 첫 줄: 복귀 링크와, 그 오른쪽 끝에 연결 방식(아이콘 + 방식 + 조작)을 한 줄로 둔다. 연결 줄을 따로 두면
@@ -105,9 +107,9 @@ export function TargetHeader({ title, crumbs, back: backLink, status, connection
         actions={actions}
         // 좁은 화면은 기간과 갱신이 44px 한 줄이다(각각 한 줄이면 탭이 y≈490에서 시작했다, 2026-12-18 점검). 갱신은 짧은 꼴(`● 8초 전`, `자동`)이고,
         // 기간 칸의 좌우 여백을 줄여 390px에 함께 들어간다. 더 좁으면 갱신이 다음 줄로 내려간다.
-        aside={range && onRangeChange && !desktop && (
+        aside={range && !desktop && (
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="max-sm:[&_button]:px-2.5"><TimeRangePicker value={range} onChange={onRangeChange} /></div>
+            <TimeRangePicker value={range} long={longRange} />
             <RefreshStatus {...refresh} short />
           </div>
         )}

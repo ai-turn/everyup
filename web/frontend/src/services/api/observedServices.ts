@@ -1,6 +1,6 @@
 import { metricQueryString, requestGroupQuery, unpackMetricQuery, type MetricQuery, type PackedMetricQueryResult, type RequestGroupParams } from './telemetry';
 import { request } from './base';
-import type { ApiRequest, LogEntry, LogHistogramBucket, LogLevel } from './services';
+import type { ApiRequest, LogEntry, LogHistogram, LogLevel } from './services';
 import type { DirectSetupStatus } from './agents';
 import type {
   ApiEndpointStats,
@@ -145,12 +145,11 @@ export const observedServicesApi = {
 
   getObservedServiceLogHistogram: (
     id: string,
-    params?: Omit<DirectLogQuery, 'traceId' | 'limit' | 'offset'> & { bucketMins?: number },
+    params?: Omit<DirectLogQuery, 'traceId' | 'limit' | 'offset'>,
   ) => {
     const query = logQuery(params);
     query.delete('limit');
-    if (params?.bucketMins) query.set('bucketMins', String(params.bucketMins));
-    return request<LogHistogramBucket[]>(`/observed-services/${id}/log-histogram?${query}`);
+    return request<LogHistogram>(`/observed-services/${id}/log-histogram?${query}`);
   },
 
   getObservedServiceLogFilter: (id: string) =>

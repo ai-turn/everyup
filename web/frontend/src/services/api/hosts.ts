@@ -1,4 +1,5 @@
 import { request } from './base';
+import { rangeParams, type GlobalTimeRange } from '../../components/common/timeRange';
 
 // --- Types ---
 
@@ -27,17 +28,23 @@ export interface SystemMetricPoint {
   diskMount?: string;
   netErrors?: number;
   netDrops?: number;
+  /** 긴 기간에서만: 이 점이 대신하는 동안의 최대다. 위의 값은 평균이다. */
+  max?: { cpu: number; memUsage: number; diskUsage: number; netIn: number | null; netOut: number | null };
 }
+
+export interface UsageSummary { avg: number; max: number }
 
 export interface SystemMetricsHistory {
   range: string;
   /** 서버가 측정값을 줄인 구간의 길이(초). */
   stepSeconds?: number;
   points: SystemMetricPoint[];
+  /** 기간 전체의 평균과 최대. 값이 없으면 null이다. */
+  summary?: { [K in 'cpu' | 'memUsage' | 'diskUsage' | 'netIn' | 'netOut']?: UsageSummary | null };
   /** 곧 가득 찰 디스크만. 없으면 빈다. */
   diskForecasts?: DiskForecast[];
   /** `disk`로 물은 디스크 하나의 사용률. points에는 가장 많이 찬 디스크만 있다. */
-  disk?: { mount: string; points: { timestamp: string; usage: number }[] };
+  disk?: { mount: string; points: { timestamp: string; usage: number; max?: number }[] };
 }
 
 /** 최근에 늘어난 속도로 계산한 한 디스크의 앞날. mount는 디스크를 하나만 재는 서버에서 비어 있다. */
@@ -85,8 +92,8 @@ export const hostsApi = {
   getSystemInfo: (hostId: string) =>
     request<SystemInfo>(`/hosts/${hostId}/system/info`),
 
-  getSystemMetricsHistory: (hostId: string, range?: string, disk?: string) => {
-    const query = new URLSearchParams({ ...(range && { range }), ...(disk !== undefined && { disk }) }).toString();
+  getSystemMetricsHistory: (hostId: string, range?: GlobalTimeRange, disk?: string) => {
+    const query = new URLSearchParams({ ...(range && rangeParams(range)), ...(disk !== undefined && { disk }) }).toString();
     return request<SystemMetricsHistory>(`/hosts/${hostId}/system/metrics${query && `?${query}`}`);
   },
 

@@ -123,15 +123,6 @@ export function durationHelp(draft: Pick<MaintenanceInput, 'repeat' | 'startsAt'
   return parts.join('. ');
 }
 
-/** `<input type="datetime-local">` 값(브라우저 시간대)과 ISO 사이. */
-export function toLocalInput(iso?: string): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-export const fromLocalInput = (value: string) => value ? new Date(value).toISOString() : undefined;
-
 /** 그날(브라우저 날짜 `YYYY-MM-DD`)에 걸린 점검 회차. 자정을 넘는 회차는 두 날에 모두 걸린다. */
 export function runsOnDate(runs: MonitorMaintenance[], date: string): MonitorMaintenance[] {
   const start = new Date(`${date}T00:00:00`).getTime();

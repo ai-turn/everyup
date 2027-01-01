@@ -29,7 +29,7 @@ async function fetchPoints(source: MetricSource, meta: OtelMetricName, window: M
 /**
  * 보드의 데이터 — 대상마다 메트릭 health, 메트릭마다 격자 차트의 원본 표본. 판정(metricStatus)은 보드가 이 값으로 계산하고,
  * 차트와 상태 한 줄이 같은 판정을 읽는다. 이전에는 차트가 자기 표본으로 판정해 effect로 보드에 올렸다.
- * 새로고침 중에는 같은 기간의 이전 표본을 그대로 보인다(기간이 바뀌면 버린다).
+ * 새로고침 중이거나 기간을 바꾸는 동안에는 이전 표본을 그 표본의 창으로 그대로 보인다. 새 기간의 조회가 실패하면 버린다.
  */
 export function useMetricBoardData(targets: { id: string; source: MetricSource }[], window: MetricWindow, refreshKey = 0) {
   const [healths, setHealths] = useState<Record<string, HealthSnapshot>>({});
@@ -76,12 +76,12 @@ export function useMetricBoardData(targets: { id: string; source: MetricSource }
     const ticket = nextTicket(generation.current, `p:${key}`);
     const latest = () => generation.current[`p:${key}`] === ticket;
     delete arrived.current.rows[key];
-    setPoints(old => ({ ...old, [key]: { window: at, data: old[key]?.window.range === at.range ? old[key].data : null, error: null, pending: true } }));
+    setPoints(old => ({ ...old, [key]: { window: old[key]?.data && old[key].window.range !== at.range ? old[key].window : at, data: old[key]?.data ?? null, error: null, pending: true } }));
     try {
       const data = await fetchPoints(source, meta, at, signal);
       if (latest()) settle(key, () => ({ window: at, data, error: null, pending: false }));
     } catch (cause) {
-      if (!signal.aborted && latest()) settle(key, old => ({ ...old, error: getErrorMessage(cause), pending: false }));
+      if (!signal.aborted && latest()) settle(key, old => ({ window: at, data: old.window.range === at.range ? old.data : null, error: getErrorMessage(cause), pending: false }));
     }
   }, [settle]);
 
@@ -114,12 +114,11 @@ export function useMetricBoardData(targets: { id: string; source: MetricSource }
   const read = (target: { id: string; source: MetricSource }, meta: OtelMetricName): MetricRead => {
     const key = readKey(target.id, meta);
     const snap = points[key];
-    const shown = snap?.window.range === window.range ? snap : undefined;
     return {
-      data: shown?.data ?? null,
+      data: snap?.data ?? null,
       options: snap?.data ?? null,
-      displayedWindow: shown?.data ? shown.window : window,
-      error: shown?.error ?? null,
+      displayedWindow: snap?.data ? snap.window : window,
+      error: snap?.error ?? null,
       quantiles: null, quantilesError: null, quantilesLoading: false,
       pending: snap?.pending ?? true,
       retry: () => { void loadPoints(key, target.source, meta, window, new AbortController().signal); },

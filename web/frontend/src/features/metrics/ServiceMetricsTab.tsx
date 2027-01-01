@@ -8,6 +8,8 @@ import { metricDisplayUnit, metricValueFormatter } from '../../components/charts
 import { StatusShape } from '../../components/common/StatusShape';
 import { SCRIM_MODAL_DIALOG, backdropDismiss } from '../../hooks/useOverlay';
 import { useModalDialog } from '../../hooks/useModalDialog';
+import { useRetentionNote } from '../../hooks/useRetentionNote';
+import { isPast, rangeName } from '../../components/common/timeRange';
 import { alertRuleNewPath, thresholdRules, type AlertTarget } from '../alerts/alertTarget';
 import { api, type AlertRule, type OtelMetricName } from '../../services/api';
 import { formatClock, withUnit } from '../../utils/incidentFormat';
@@ -40,6 +42,8 @@ const matches = (item: OtelMetricName, search: string) => `${item.metricName} ${
 export function MetricsBoard({ targets, range, refreshKey }: CommonProps & { targets: MetricTarget[] }) {
   const query = useMetricQuery();
   const window = useMetricWindow(range, refreshKey);
+  const past = isPast(range);
+  const retention = useRetentionNote('metrics', [Date.parse(window.from), Date.parse(window.to)]);
   const [rules, setRules] = useState<AlertRule[] | null>();
   const [rulesFailed, setRulesFailed] = useState(false);
   const [rulesAttempt, setRulesAttempt] = useState(0);
@@ -61,7 +65,9 @@ export function MetricsBoard({ targets, range, refreshKey }: CommonProps & { tar
   }, [search]);
   // 판정은 여기서 한 번 계산한다. 상태 한 줄·정렬·차트가 같은 값을 읽는다(이전에는 차트가 판정해 effect로 올렸다).
   const boards = Object.fromEntries(targets.map(target => {
-    const state = data.health(target);
+    const current = data.health(target);
+    // 지난 시간을 보는 동안에는 지금의 판정을 쓰지 않는다. 그 시간의 표본에 기준을 넘은 값이 있는지만 말한다.
+    const state = past && current.health ? { ...current, health: { ...current.health, metrics: current.health.metrics.map(meta => ({ ...meta, breached: false })) } } : current;
     const metrics = state.health?.metrics ?? [];
     const alertTarget = alertTargetOf(target.source);
     const targetRules = thresholdRules(rules ?? [], alertTarget, new Set(['otel_metric']));
@@ -70,7 +76,8 @@ export function MetricsBoard({ targets, range, refreshKey }: CommonProps & { tar
     // 판정은 원본 표본으로 한다(선이 초당 증가량이어도 규칙은 원본 값). 못 읽었으면 `기준 확인 불가`다.
     const statuses = new Map(metrics.map(meta => {
       const read = reads.get(metricIdentity(meta))!;
-      return [metricIdentity(meta), metricStatus(meta, read.data && !read.error ? read.data.points : null, rulesOf(meta), rules !== null)];
+      const status = metricStatus(meta, read.data && !read.error ? read.data.points : null, rulesOf(meta), rules !== null);
+      return [metricIdentity(meta), past && status.hit ? { ...status, rank: 1 as const } : status];
     }));
     const visible = metrics.filter(item => matches(item, search));
     const report = targetReport(metrics, meta => statuses.get(metricIdentity(meta))!, meta => {
@@ -93,13 +100,15 @@ export function MetricsBoard({ targets, range, refreshKey }: CommonProps & { tar
   }));
   const live = Object.fromEntries(targets.map(t => [t.id, boards[t.id].report]));
   const summary = boardSummary(targets, live);
-  const headline = summaryHeadline({ count: summary.count, breached: summary.breached.length, unset: summary.unset, unknown: summary.unknown, rulesFailed: rules === null });
+  const headline = past && summary.count > summary.unset && rules !== null
+    ? { text: summary.recovered ? `이 기간에 기준 초과 ${summary.recovered}개` : '이 기간에 기준 초과 없음', tone: summary.recovered ? 'attn' as const : 'neutral' as const, rest: undefined }
+    : summaryHeadline({ count: summary.count, breached: summary.breached.length, unset: summary.unset, unknown: summary.unknown, rulesFailed: rules === null });
   const detail = query.metric === null ? undefined : query.metricTarget ? targets.find(t => t.id === query.metricTarget) : multi ? undefined : targets[0];
   const searching = search !== '';
   const noMatch = searching && targets.every(t => live[t.id].visible === 0);
   const unsetTarget = summary.count === summary.unset && targets.find(target => boards[target.id].state.health?.metrics.some(meta => !meta.conflicting));
   const unsetMetric = unsetTarget ? boards[unsetTarget.id].state.health?.metrics.find(meta => !meta.conflicting) : undefined;
-  return <SharedTimeCursor key={range}><div className="space-y-group" data-metrics-board>
+  return <SharedTimeCursor><div className="space-y-group" data-metrics-board>
     {/* 상태 한 줄의 자리. 첫 목록이 온 뒤에 줄이 생기면 차트가 밀려 내려간다. */}
     {summary.count === 0 && targets.some(target => boards[target.id].state.loading && !boards[target.id].state.health) && <Skeleton className="h-5 w-72 max-w-full" />}
     {summary.count > 0 && <p className="flex flex-wrap items-baseline gap-x-4 gap-y-intra type-body text-text-muted">
@@ -120,10 +129,11 @@ export function MetricsBoard({ targets, range, refreshKey }: CommonProps & { tar
         }}>{name}{value && <> <span className="tabular-nums">{value} <span className="text-text-muted">(기준 {threshold})</span></span></>}</a>
       ))}
       {unsetTarget && unsetMetric && <AdminOnly><Link className="link-underline" to={alertRuleNewPath(alertTargetOf(unsetTarget.source), { category: 'metric', metricName: unsetMetric.metricName })}>알림 규칙 추가</Link></AdminOnly>}
-      {summary.stopped > 0 && <span>수신 끊김 {summary.stopped}개</span>}
-      {summary.recovered > 0 && <span>최근 {Number.parseInt(range)}시간 동안 복구 {summary.recovered}개</span>}
+      {summary.stopped > 0 && !past && <span>수신 끊김 {summary.stopped}개</span>}
+      {summary.recovered > 0 && !past && <span>{range === 'today' ? '오늘' : `${rangeName(range)} 동안`} 복구 {summary.recovered}개</span>}
       {headline.rest && <span>{headline.rest}</span>}
       {summary.incomplete && rules !== null && <span>일부 메트릭 확인 중</span>}
+      {retention && <span>{retention.text}</span>}
       {rulesFailed && <span>{rules === null ? '알림 기준을 불러오지 못했습니다' : '최신 알림 기준을 불러오지 못했습니다'} <button type="button" className="cursor-pointer link-underline text-text" onClick={() => setRulesAttempt(count => count + 1)}>다시 시도</button></span>}
     </p>}
     {/* 메트릭이 적으면 검색창을 두지 않는다. 한눈에 보이는 개수다. */}
@@ -182,7 +192,7 @@ function ServiceMetricsPanel({ target, multi, detail, window, refreshKey, state,
   const { receivedAt, collection } = health ? metricHealthCollection(health, active) : { receivedAt: undefined, collection: undefined };
   const header = target.to ? <div className="flex flex-wrap items-center gap-x-3 gap-y-1 type-caption text-text-muted" aria-label={`${target.name || noun} 메트릭 수집 현황`}>
     <h2 className="type-section-title text-text wrap-anywhere"><Link className="link-underline" to={target.to}>{source.kind === 'agent' ? <ContainerName name={target.name} wrap /> : target.name}</Link></h2><span>{noun}</span>
-    {collection && collection.tone !== 'healthy' && <StatusLight {...collection} />}
+    {collection && collection.tone !== 'healthy' && !isPast(window.range) && <StatusLight {...collection} />}
     {receivedAt && <span>마지막 수신 <time dateTime={receivedAt}>{formatClock(receivedAt, true)}</time></span>}
     {loading && health && <span role="status">상태 갱신 중…</span>}
   </div> : null;
@@ -214,7 +224,7 @@ function ServiceMetricsPanel({ target, multi, detail, window, refreshKey, state,
       // 검색에 맞는 메트릭이 없으면 묶음을 숨긴다. 모든 대상이 비면 보드가 빈 상태를 한 번 보인다(대상마다 같은 안내가 겹쳤다).
       : visible.length === 0 ? null
         : <div className="metric-grid" data-sparse={visible.length <= 2 || undefined}>{ordering ? visible.map(meta => <div key={metricIdentity(meta)}><Skeleton className="h-89 w-full rounded-card" /></div>) : names.map(meta => <div key={metricIdentity(meta)} hidden={!shown.has(meta)} className="contents">{chart(meta)}</div>)}</div>}
-    {detail && <MetricDetail metrics={names} targetName={multi ? `${target.name} · ${noun}` : undefined} alertTarget={alertTarget} chart={chart} onOpen={openMetric} range={window.range} />}
+    {detail && <MetricDetail metrics={names} targetName={multi ? `${target.name} · ${noun}` : undefined} alertTarget={alertTarget} chart={chart} onOpen={openMetric} />}
   </section>;
 }
 
@@ -222,8 +232,8 @@ function ServiceMetricsPanel({ target, multi, detail, window, refreshKey, state,
  * 차트 하나의 상세 보기(시리즈별 통계·분포·탐색 조건). 보드 위 대화 상자라 뒤의 차트는 그대로다.
  * 주소의 metric·metricType·metricUnit(+metricTarget)으로 열려 링크로 바로 열리고, 뒤로 가기·Esc·닫기로 닫힌다.
  */
-function MetricDetail({ metrics, targetName, alertTarget, chart, onOpen, range }: {
-  metrics: OtelMetricName[]; targetName?: string; alertTarget: AlertTarget; range: GlobalTimeRange;
+function MetricDetail({ metrics, targetName, alertTarget, chart, onOpen }: {
+  metrics: OtelMetricName[]; targetName?: string; alertTarget: AlertTarget;
   chart: (meta: OtelMetricName, expanded?: boolean) => ReactNode; onOpen: (meta: OtelMetricName) => void;
 }) {
   const query = useMetricQuery();
@@ -253,8 +263,8 @@ function MetricDetail({ metrics, targetName, alertTarget, chart, onOpen, range }
           <p className="mt-intra type-caption text-text-muted wrap-anywhere">{targetName && `${targetName} · `}<span className="font-mono">{opened?.metricName ?? query.metric}</span></p>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2 max-sm:w-full">
-          {/* 보드와 같은 기간(주소의 range). 바꾸면 뒤의 보드도 같은 기간으로 바뀐다. */}
-          <TimeRangePicker size="sm" value={range} onChange={next => query.update({ range: next }, true)} />
+          {/* 보드와 같은 기간(주소). 바꾸면 뒤의 보드도 같은 기간으로 바뀐다. */}
+          <TimeRangePicker size="sm" />
           {/* 이 메트릭과 대상을 채운 규칙 폼을 연다. 임계값은 비워 두고 사용자가 정한다. */}
           {opened && <AdminOnly><ButtonLink variant="secondary" size="sm" collapseLabel to={alertRuleNewPath(alertTarget, { category: 'metric', metricName: opened.metricName })}><Bell />알림 규칙 추가</ButtonLink></AdminOnly>}
           <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={close} />

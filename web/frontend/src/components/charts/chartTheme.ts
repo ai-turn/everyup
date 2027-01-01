@@ -245,7 +245,8 @@ export function lineDot(color: string, values: (number | null | undefined)[], { 
  * 이어 붙어 사라지고, 눈금이 14:21처럼 첫 행 시각에 끌려간다. 행에 `t`(epoch ms)를
  * 두고 시간 스케일로 그린다. */
 const MINUTE = 60_000;
-const TICK_STEPS = [5, 10, 15, 30, 60, 120, 180, 360, 720, 1440].map((m) => m * MINUTE);
+const DAY = 1440 * MINUTE;
+const TICK_STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880, 7200, 10_080, 20_160, 43_200, 86_400].map((m) => m * MINUTE);
 
 /** 현지 시각의 정시·정분에 맞춘 눈금 — 8개 이하. */
 export function timeTicks(from: number, to: number): number[] {
@@ -262,6 +263,14 @@ export const formatTimeTick = (t: number) => new Date(t).toLocaleTimeString('ko-
 /** 툴팁 제목 — "9월 24일 (목) 18:31". 24시간 범위는 자정을 넘기므로 날짜가 있어야 한다. */
 export const formatTimeLabel = (t: number) =>
   new Date(t).toLocaleString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', ...TICK_FORMAT });
+/** 하루가 넘는 창의 시각에는 날짜가 있어야 한다: 축은 자정마다 `12/31`, 이름표와 커서는 `12월 31일 21:51`이다. */
+const longWindow = ([from, to]: readonly [number, number]) => to - from > DAY;
+export const formatAxisTime = (t: number, window: readonly [number, number]) => {
+  const date = new Date(t);
+  return longWindow(window) && date.getHours() === 0 && date.getMinutes() === 0 ? `${date.getMonth() + 1}/${date.getDate()}` : formatTimeTick(t);
+};
+export const formatTimeIn = (t: number, window: readonly [number, number]) => longWindow(window)
+  ? new Date(t).toLocaleString('ko-KR', { month: 'long', day: 'numeric', ...TICK_FORMAT }) : formatTimeTick(t);
 
 /** 시간축 XAxis — 데이터 행의 `t`를 쓴다. domain은 조회한 창([from, to])이다. */
 /** 눈금 글자의 가운데가 플롯 끝에서 이만큼(px) 안이면 글자 반쪽(`21:00` 약 34px)이 플롯 밖으로 나간다. */
@@ -289,7 +298,7 @@ export function timeXAxisProps(theme: ChartTheme, [from, to]: [number, number]) 
       x, y, dy: '0.71em', textAnchor: 'middle', ...style,
       // recharts 기본 눈금(Text)과 같은 이름이라 눈금을 찾는 검사와 스타일이 그대로 통한다.
       className: `recharts-cartesian-axis-tick-value ${style.className}`,
-    }, formatTimeTick(Number(payload.value))),
+    }, formatAxisTime(Number(payload.value), [from, to])),
     dataKey: 't',
     type: 'number',
     scale: 'time',
@@ -302,7 +311,7 @@ export function timeXAxisProps(theme: ChartTheme, [from, to]: [number, number]) 
     // 넓은 카드(1440px 2열, 간격 약 39px)는 그대로 6개다.
     interval: 'equidistantPreserveStart',
     minTickGap: 24,
-    tickFormatter: formatTimeTick,
+    tickFormatter: (t: number) => formatAxisTime(t, [from, to]),
   } as const;
 }
 
@@ -353,7 +362,7 @@ export function fillBuckets<T extends { t: number }>(rows: T[], [from, to]: [num
   // 서버 버킷은 폭의 배수에 정렬돼 있다 — 슬롯으로 내려 맞추면 정렬되지 않은 입력에도 어긋나지 않는다.
   const bySlot = new Map(rows.map((row) => [Math.floor(row.t / step) * step, row]));
   const out: T[] = [];
-  for (let t = Math.floor(from / step) * step; t <= to; t += step) {
+  for (let t = Math.floor(from / step) * step; t < to; t += step) {
     const row = bySlot.get(t);
     out.push(row ? { ...row, t } : empty(t));
   }

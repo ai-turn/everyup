@@ -115,7 +115,7 @@ test('containers use less than their server, and no more than their limits', () 
       const { points } = mockRouter<{ points: { cpu: number; memUsage: number }[] }>(`/hosts/${agentId}/system/metrics?range=24h`);
       const services = mockRouter<AgentServiceFlat[]>(`/agents/${agentId}/services`);
       const usage = services.map(row => mockRouter<ContainerServiceUsage>(`/agents/${agentId}/services/${encodeURIComponent(row.key)}/usage?range=24h`));
-      const highest = (samples: [number, number][]) => Math.max(...samples.map(([, value]) => value));
+      const highest = (samples: ContainerServiceUsage['cpu']) => Math.max(...samples.map(([, value]) => value));
       const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
       // 컨테이너마다 가장 높던 값을 더해도 서버의 가장 낮던 값보다 작다: 어느 시각에도 어긋나지 않는다.
       expect(sum(usage.map(row => highest(row.cpu))), `${scenario} ${agentId}`).toBeLessThan(Math.min(...points.map(point => point.cpu)) / 100 * usage[0].cores);

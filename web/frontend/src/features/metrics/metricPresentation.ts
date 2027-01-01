@@ -1,5 +1,5 @@
 import type { StatusTone } from '../../components/common';
-import type { GlobalTimeRange } from '../../components/common';
+import { readRange, withRange, writeRange, type GlobalTimeRange } from '../../components/common/timeRange';
 import type { AgentServiceFlat, ObservedService, OtelMetricHealth, OtelMetricName } from '../../services/api';
 import { appPath } from '../servers/serverPaths';
 import { containerPath } from '../docker/dockerPaths';
@@ -148,8 +148,7 @@ export function targetFromParams(params: URLSearchParams): string | null {
 /** 대상을 바꾼 주소. 앞 대상의 메트릭·검색 조건은 버리고 기간만 남긴다(null = 전체). */
 export function targetParams(current: URLSearchParams, key: string | null): URLSearchParams {
   const next = new URLSearchParams();
-  const range = current.get('range');
-  if (range) next.set('range', range);
+  writeRange(next, readRange(current));
   if (key) {
     const at = key.indexOf(':');
     next.set(key.slice(0, at), key.slice(at + 1));
@@ -279,11 +278,11 @@ export function serverMetricTargets({ serverId, apps, agentId, containers, sendi
   return [
     ...apps.map((app): MetricBoardTarget => ({
       id: targetKey('app', app.id), kind: 'app', name: app.name, active: app.isActive, source: { kind: 'direct', observedServiceId: app.id },
-      to: `${appPath(serverId, app.id, 'metrics')}&range=${range}`,
+      to: withRange(appPath(serverId, app.id, 'metrics'), range),
     })),
     ...(agentId ? containers.filter(row => !sending || sending.has(row.name) || targetKey('container', row.key) === keep).map((row): MetricBoardTarget => ({
       id: targetKey('container', row.key), kind: 'container', name: row.name, source: { kind: 'agent', agentId, serviceKey: row.key }, hideEmpty: true,
-      to: `${containerPath(serverId, row.key)}?tab=metrics&range=${range}`,
+      to: withRange(`${containerPath(serverId, row.key)}?tab=metrics`, range),
     })) : []),
   ];
 }

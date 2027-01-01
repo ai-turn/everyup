@@ -161,7 +161,7 @@ export function createServiceTelemetry(
     if (request) requests.push(request);
     addTrace(baseId + i, route, failed ? timeoutError : undefined, duration, createdAt, request);
   }
-  /** 실패한 요청. 트레이스를 보관하는 기간 안이면 트레이스와 오류 로그 한 건이 있다: 오류 유형 → 요청 → 트레이스 → 로그를 따라갈 수 있다. */
+  /** 실패한 요청. 트레이스를 보관하는 기간 안이면 트레이스와 오류 로그 한 건이 있다(로그는 더 짧게 보관한다): 오류 유형 → 요청 → 트레이스 → 로그를 따라갈 수 있다. */
   const fail = (id: number, requestId: string, route: string, pathId: number, statusCode: number, error: string, createdAt: string) => {
     const traced = Date.parse(createdAt) > now - TRACE_DAYS * DAY;
     const request: ApiRequest = {
@@ -171,7 +171,7 @@ export function createServiceTelemetry(
     requests.push(request);
     if (!traced) return;
     addTrace(id, route, error, request.durationMs, createdAt, request);
-    logs.push({
+    if (Date.parse(createdAt) > now - LOG_DAYS * DAY) logs.push({
       ...scope, id, level: 'error', message: `${serviceName}: ${error}`, source: 'otlp', traceId: request.traceId, spanId: request.spanId,
       metadata: { attributes: { 'service.name': serviceName, 'deployment.environment': 'demo', 'server.address': profile.dependency, 'http.route': request.pathTemplate } },
       createdAt: endedAt(createdAt, request.durationMs),
