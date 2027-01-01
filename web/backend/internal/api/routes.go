@@ -180,8 +180,8 @@ func SetupRoutes(app *fiber.App, scheduler *checker.Scheduler, collectorMgr *col
 	// Log endpoints
 	logHandler := handlers.NewLogHandler()
 	local.Get("/logs", handlers.CheckWindow, logHandler.GetAll)
-	local.Get("/logs/summary", logHandler.GetSummary)
-	local.Get("/logs/patterns", logHandler.GetPatterns)
+	local.Get("/logs/summary", handlers.CheckWindow, logHandler.GetSummary)
+	local.Get("/logs/patterns", handlers.CheckWindow, logHandler.GetPatterns)
 	local.Get("/services/:id/logs", handlers.CheckWindow, logHandler.GetByServiceID)
 
 	// Trace correlation
@@ -296,7 +296,7 @@ func SetupRoutes(app *fiber.App, scheduler *checker.Scheduler, collectorMgr *col
 	local.Get("/agents/:agentId/uptime", agentHandler.GetAgentUptime)
 	local.Get("/agents/:agentId/incidents", handlers.CheckWindow, agentHandler.GetAgentIncidents)
 	local.Get("/agents/:agentId/metric-containers", agentHandler.GetMetricContainers)
-	local.Get("/agents/:agentId/container-usage", agentHandler.GetContainerUsage)
+	local.Get("/agents/:agentId/container-usage", handlers.CheckWindow, agentHandler.GetContainerUsage)
 	local.Get("/agents/:agentId/services/:key/usage", handlers.CheckWindow, agentHandler.GetServiceUsage)
 	local.Get("/agents/:agentId/services/:key/history", handlers.CheckWindow, agentHandler.GetServiceHistory)
 	local.Get("/agents/:agentId/services/:key/response-history", handlers.CheckWindow, agentHandler.GetServiceResponseHistory)

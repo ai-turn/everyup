@@ -114,6 +114,20 @@ func TestLogSummaryAndPatterns(t *testing.T) {
 		t.Errorf("direct summary = %+v", billing)
 	}
 
+	// A window of its own counts only what is in it, up to its end.
+	window := "from=" + url.QueryEscape(now.Add(-2*time.Hour).UTC().Format(time.RFC3339)) + "&to=" + url.QueryEscape(now.Add(-35*time.Minute).UTC().Format(time.RFC3339))
+	all := summaries
+	getJSON(t, ts, "/api/v1/logs/summary?"+window, &summaries, auth...)
+	if got := find(func(s models.LogServiceSummary) bool { return s.ServiceName == svcName }); got.Error != 2 || got.Warn != 0 || got.Latest == nil || got.Latest.Message != "user 456 not found" {
+		t.Errorf("checkout in the window = %+v, want the two user errors", got)
+	}
+	summaries = all
+	var inWindow []models.LogPattern
+	getJSON(t, ts, "/api/v1/logs/patterns?agentId="+agent.ID+"&"+window, &inWindow, auth...)
+	if len(inWindow) != 1 || inWindow[0].Count != 2 {
+		t.Errorf("patterns in the window = %+v, want the user errors alone", inWindow)
+	}
+
 	quiet := find(func(s models.LogServiceSummary) bool { return s.AgentID == agent.ID && s.ServiceName == "quiet-worker" })
 	if quiet.Error != 0 || quiet.Warn != 0 || quiet.LastReceivedAt == nil || quiet.Buckets == nil {
 		t.Errorf("quiet summary = %+v, want zero counts, a receipt and an empty bucket list", quiet)

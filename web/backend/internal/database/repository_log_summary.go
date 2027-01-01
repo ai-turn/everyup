@@ -111,17 +111,20 @@ func newLogServiceKey(serviceID, agentID, serviceName string) logServiceKey {
 	return logServiceKey{serviceID: serviceID}
 }
 
-// Summary rolls up each log service's error/warn activity since `from` for the
+// Summary rolls up each log service's error/warn activity from `from` up to `to` (zero: until now) for the
 // logs page cards: exact counts, per-bucket counts for the sparkline, the
 // newest error (else warn), and when logs of any level last arrived. A non-empty
 // serverID keeps that server's log services: its apps (direct connections) and
 // the containers of its Docker Collector, so a Docker server's overview does not
 // read "no logs" while its containers are logging.
-func (r *LogRepository) Summary(from time.Time, bucketMins int, serverID string) ([]models.LogServiceSummary, error) {
-	bucketDur := time.Duration(bucketMins) * time.Minute
+func (r *LogRepository) Summary(from, to time.Time, bucketDur time.Duration, serverID string) ([]models.LogServiceSummary, error) {
 	from = from.UTC()
 	now := time.Now().UTC()
 	hourAgo := now.Add(-time.Hour)
+	last := to.UTC()
+	if to.IsZero() {
+		last = now
+	}
 
 	type newest struct {
 		id int64
@@ -165,7 +168,7 @@ func (r *LogRepository) Summary(from time.Time, bucketMins int, serverID string)
 		newest                          newest
 	}
 	first := from.Truncate(bucketDur)
-	found := make([][]problems, int(max(now.Sub(first), 0)/bucketDur)+1)
+	found := make([][]problems, int(max(last.Sub(first), 0)/bucketDur)+1)
 	if err := InParallel(len(found), func(i int) error {
 		start := first.Add(time.Duration(i) * bucketDur)
 		args := []interface{}{hourAgo, start, from}
@@ -173,6 +176,9 @@ func (r *LogRepository) Summary(from time.Time, bucketMins int, serverID string)
 		if i < len(found)-1 { // the last bucket also takes what a sender dated later than now
 			until = " AND created_at < ?"
 			args = append(args, start.Add(bucketDur))
+		} else if !to.IsZero() {
+			until = " AND created_at <= ?"
+			args = append(args, last)
 		}
 		// With a single MAX() SQLite takes the bare id from that row.
 		rows, err := Reader.Query(`
@@ -314,19 +320,22 @@ func (r *LogRepository) Summary(from time.Time, bucketMins int, serverID string)
 	return out, nil
 }
 
-// Patterns returns the most frequent error/warn groups since `from` for one
+// Patterns returns the most frequent error/warn groups from `from` up to `to` (zero: until now) for one
 // Docker environment, or for direct connections when agentID is empty, errors
 // before warnings. Scoping before the limit keeps one busy source from filling
 // every slot. A non-empty serverID narrows further to that server's apps, which
 // are direct connections, so agentID is then treated as empty. Stored
 // fingerprints already mask the variable parts.
-func (r *LogRepository) Patterns(from time.Time, agentID, serverID string, limit int) ([]models.LogPattern, error) {
-	serverWhere := ""
-	from = from.UTC()
-	args := []interface{}{from, agentID}
+func (r *LogRepository) Patterns(from, to time.Time, agentID, serverID string, limit int) ([]models.LogPattern, error) {
+	where := ""
+	args := []interface{}{from.UTC(), agentID}
 	if serverID != "" {
-		serverWhere = ` AND service_id IN (SELECT id FROM observed_services WHERE server_id = ?)`
-		args = []interface{}{from, "", serverID}
+		where = ` AND service_id IN (SELECT id FROM observed_services WHERE server_id = ?)`
+		args = []interface{}{from.UTC(), "", serverID}
+	}
+	if !to.IsZero() {
+		where += ` AND created_at <= ?`
+		args = append(args, to.UTC())
 	}
 	args = append(args, limit)
 	// With a single MAX() aggregate SQLite takes the bare columns from that row,
@@ -337,7 +346,7 @@ func (r *LogRepository) Patterns(from time.Time, agentID, serverID string, limit
 		SELECT fingerprint, level, COALESCE(service_id, ''), COALESCE(agent_id, ''), COALESCE(service_name, ''),
 			COUNT(*) AS n, MAX(created_at), created_at, id
 		FROM logs
-		WHERE level IN ('error', 'warn') AND created_at >= ? AND fingerprint != '' AND COALESCE(agent_id, '') = ?`+serverWhere+`
+		WHERE level IN ('error', 'warn') AND created_at >= ? AND fingerprint != '' AND COALESCE(agent_id, '') = ?`+where+`
 		GROUP BY fingerprint
 		ORDER BY level = 'error' DESC, n DESC
 		LIMIT ?`, args...)

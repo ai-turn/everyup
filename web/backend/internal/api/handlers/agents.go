@@ -1007,12 +1007,21 @@ func (h *AgentHandler) GetMetricContainers(c *fiber.Ctx) error {
 // containerUsageLine is the length of the lines in the container list.
 const containerUsageLine = 6 * time.Hour
 
-// GetContainerUsage returns the CPU and memory of every container: the value now and a line of the last
-// 6 hours, in one read so that a list does not ask per container.
-// GET /agents/:agentId/container-usage
+// GetContainerUsage returns the CPU and memory of every container, in one read so that a list does not ask
+// per container: the value now and a line of the last 6 hours, or with a window its average, highest and line.
+// GET /agents/:agentId/container-usage?from=&to=
 func (h *AgentHandler) GetContainerUsage(c *fiber.Ctx) error {
 	now := time.Now()
-	usage, err := h.otelMetricRepo.ContainerUsageLines(c.Params("agentId"), now.Add(-containerUsageLine), now)
+	read := func() ([]*database.ContainerUsageLine, error) {
+		return h.otelMetricRepo.ContainerUsageLines(c.Params("agentId"), now.Add(-containerUsageLine), now)
+	}
+	if window := windowOf(c, 0); !window.From.IsZero() {
+		_, hourly := window.hourly(otelMetricDays)
+		read = func() ([]*database.ContainerUsageLine, error) {
+			return h.otelMetricRepo.ContainerUsageWindow(c.Params("agentId"), window.From, window.end(), window.usageLineStep(hourly), hourly)
+		}
+	}
+	usage, err := read()
 	if err != nil {
 		return internalError(c, "DATABASE_ERROR", err)
 	}
@@ -1035,7 +1044,7 @@ func (h *AgentHandler) GetServiceUsage(c *fiber.Ctx) error {
 		})
 	}
 	read, step := h.otelMetricRepo.ContainerUsage, window.sampleStep()
-	if long, ok := window.hourly(func(r config.RetentionConfig) string { return strconv.Itoa(r.OtelMetricsDays) + "d" }); ok {
+	if long, ok := window.hourly(otelMetricDays); ok {
 		read, step = h.otelMetricRepo.ContainerLongUsage, long
 	}
 	usage, err := read(service.AgentID, service.Name, window.From, window.end(), step)
@@ -1044,6 +1053,8 @@ func (h *AgentHandler) GetServiceUsage(c *fiber.Ctx) error {
 	}
 	return h.withHostCapacity(c, service.AgentID, fiber.Map{"stepSeconds": stepSeconds(step), "cpu": usage.CPU, "memory": usage.Memory, "summary": usage.Summary})
 }
+
+func otelMetricDays(r config.RetentionConfig) string { return strconv.Itoa(r.OtelMetricsDays) + "d" }
 
 // withHostCapacity adds what the usage is a share of. Both are 0 from a Collector that does not send them.
 func (h *AgentHandler) withHostCapacity(c *fiber.Ctx, agentID string, data fiber.Map) error {

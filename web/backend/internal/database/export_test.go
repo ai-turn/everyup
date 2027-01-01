@@ -2,7 +2,10 @@
 // This file is compiled only during tests (package database, not database_test).
 package database
 
-import "time"
+import (
+	"context"
+	"time"
+)
 
 // MigrateV20ForTest re-runs migrateV20 on the already-open DB.
 // Used to verify the migration is idempotent (safe to run twice).
@@ -20,6 +23,11 @@ var (
 
 // MigrateV54ForTest re-runs the fingerprint backfill once its marker is cleared.
 var MigrateV54ForTest = migrateV54
+
+// CountUsageHoursForTest counts the hours of the containers.
+func CountUsageHoursForTest(from, to time.Time) error {
+	return countUsageHours(context.Background(), from, to, containerUsage)
+}
 
 // SetClockForTest moves the time the uptime days are read at.
 func SetClockForTest(now func() time.Time) { clock = now }
