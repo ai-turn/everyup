@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/aiturn/everyup/internal/dbstatus"
+	"github.com/aiturn/everyup/internal/inventory"
 	"github.com/aiturn/everyup/internal/models"
 )
 
@@ -60,10 +61,14 @@ type dbInstance struct {
 	problem      string
 }
 
+// serverOS reads it from the list of programs that the server's collector sends.
+const serverOS = `COALESCE((SELECT CASE WHEN i.name LIKE 'Windows%' THEN 'windows' ELSE 'linux' END FROM hosts h
+	JOIN inventory_items i ON i.source = 'infra:' || h.id AND i.kind = 'os' WHERE h.server_id = db_instances.server_id LIMIT 1), '')`
+
 func dbInstances(db interface {
 	Query(string, ...any) (*sql.Rows, error)
 }, where string, args ...any) ([]dbInstance, error) {
-	rows, err := db.Query(`SELECT num, id, server_id, kind, name, address, container, created_at, updated_at, version, sender, last_at, queries_at, collector_run, problem
+	rows, err := db.Query(`SELECT num, id, server_id, kind, name, address, container, created_at, updated_at, version, sender, last_at, queries_at, collector_run, problem, `+serverOS+`
 		FROM db_instances `+where, args...)
 	if err != nil {
 		return nil, err
@@ -74,7 +79,7 @@ func dbInstances(db interface {
 		var d dbInstance
 		var last, queries int64
 		if err := rows.Scan(&d.Num, &d.ID, &d.ServerID, &d.Kind, &d.Name, &d.Address, &d.Container, &d.CreatedAt, &d.UpdatedAt,
-			&d.version, &d.sender, &last, &queries, &d.collectorRun, &d.problem); err != nil {
+			&d.version, &d.sender, &last, &queries, &d.collectorRun, &d.problem, &d.OS); err != nil {
 			return nil, err
 		}
 		if last > 0 {
@@ -121,7 +126,10 @@ func (r *DBInstanceRepository) Create(d *models.DBInstance) error {
 	if err != nil && strings.Contains(err.Error(), "FOREIGN KEY") {
 		return ErrServerMissing
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	return DB.QueryRow(`SELECT `+serverOS+` FROM db_instances WHERE id = ?`, d.ID).Scan(&d.OS)
 }
 
 func (r *DBInstanceRepository) Update(d *models.DBInstance) error {
@@ -282,10 +290,20 @@ func (r *DBInstanceRepository) Store(id string, report *DBReport) error {
 			}
 		}
 		if stats := dbstatus.ReadQueries(d.Kind, report.Events); len(stats) > 0 {
-			// Without the run's id, a pause says that the collector may be new.
-			first := d.queriesAt.IsZero() || report.Run != d.collectorRun || report.Run == "" && now.Sub(d.queriesAt) > 5*time.Minute
+			first := false
+			if dbstatus.CumulativeFirst(d.Kind) {
+				// Without the run's id, as on Windows, a pause or the database's own counter says that the collector is new.
+				first = d.queriesAt.IsZero() || report.Run != d.collectorRun || report.Run == "" && now.Sub(d.queriesAt) > 5*time.Minute
+				if !first && report.Run == "" {
+					ran, err := queriesSince(tx, d.Num, d.queriesAt)
+					if err != nil {
+						return err
+					}
+					first = dbstatus.SinceTheStart(stats, ran)
+				}
+			}
 			d.queriesAt, d.collectorRun = now, report.Run
-			if !first || !dbstatus.CumulativeFirst(d.Kind) {
+			if !first {
 				if err := storeDBQueries(tx, d.Num, stats, now); err != nil {
 					return err
 				}
@@ -300,6 +318,12 @@ func (r *DBInstanceRepository) Store(id string, report *DBReport) error {
 			d.Kind, report.Version, report.Sender, max(d.lastAt.Unix(), 0), max(d.queriesAt.Unix(), 0), d.collectorRun, d.Num)
 		return err
 	})
+}
+
+// queriesSince is how far the database's counter of queries went on since then. nil: not known.
+func queriesSince(tx *sql.Tx, num int64, since time.Time) (ran *float64, err error) {
+	return ran, tx.QueryRow(`SELECT (SELECT queries FROM db_samples WHERE db = ? AND queries IS NOT NULL ORDER BY at DESC LIMIT 1) -
+		(SELECT queries FROM db_samples WHERE db = ? AND queries IS NOT NULL AND at <= ? ORDER BY at DESC LIMIT 1)`, num, num, since.UnixMilli()).Scan(&ran)
 }
 
 var dbSampleUpsert = func() string {
@@ -906,7 +930,7 @@ func (r *DBInstanceRepository) Found(serverID string) ([]models.FoundDB, error) 
 		}
 	}
 	for _, row := range versions.Rows {
-		kind := dbstatus.KindOfProduct(row.Name)
+		kind := dbstatus.KindOfProduct(inventory.Product(row.Name))
 		if kind == "" {
 			continue
 		}

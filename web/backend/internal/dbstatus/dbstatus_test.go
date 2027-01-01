@@ -156,6 +156,7 @@ func TestReadQueriesLeavesOutWhatIsNotTheApps(t *testing.T) {
 		top("postgres", "otelcol-contrib", "SELECT 4", 1),
 		top("rdsadmin", "rdsadmin", "SELECT 5", 1),
 		top("shop", "app", "SELECT * FROM pg_stat_activity", 1),
+		top("shop", "app", "select TYPE_NAME = v.TYPE_NAME from sys.spt_datatype_info_view v", 1), // the driver of SQL Server asks it
 		top("shop", "app", strings.Repeat("가", 5000), 1),
 	})
 	if len(got) != 2 || got[0].Calls != 5 || got[0].Ms != 2000 || len([]rune(got[1].Text)) != maxQueryText {
@@ -163,6 +164,25 @@ func TestReadQueriesLeavesOutWhatIsNotTheApps(t *testing.T) {
 	}
 	if strings.Contains(fmt.Sprint(got), "SECRET") {
 		t.Fatal("the plan was kept")
+	}
+}
+
+func TestSinceTheStart(t *testing.T) {
+	value := func(v float64) *float64 { return &v }
+	stats := []QueryStat{{Calls: 50_000}, {Calls: 10_000}}
+	for name, c := range map[string]struct {
+		ran  *float64
+		want bool
+	}{
+		"far more than ran":            {value(900), true},
+		"what ran, measured at once":   {value(60_500), false},
+		"half a minute apart":          {value(31_000), false},
+		"the counter began again":      {value(-5), false},
+		"the counter was not measured": {nil, true},
+	} {
+		if got := SinceTheStart(stats, c.ran); got != c.want {
+			t.Errorf("%s: %v", name, got)
+		}
 	}
 }
 

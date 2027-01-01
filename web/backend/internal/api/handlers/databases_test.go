@@ -439,19 +439,43 @@ func TestDatabaseStatisticsOfTheReceivers(t *testing.T) {
 func TestDatabasesFoundOnAServer(t *testing.T) {
 	ts := setupTestServer(t)
 	auth := authHeader(ts.setupAdmin(t, "admin", "testpass123"))
-	host := create[models.InfrastructureResourceSetup](t, ts, auth, "/infrastructure-resources", map[string]any{"name": "shop-1"})
-	if err := database.NewInventoryRepository().Replace("", host.ID, []inventory.Item{
-		{Kind: inventory.KindPackage, Name: "MySQL", Version: "8.4.6", Main: true}, {Kind: inventory.KindPackage, Name: "Valkey", Version: "8.1", Main: true},
-		{Kind: inventory.KindPackage, Name: "nginx", Version: "1.28", Main: true}}, "x"); err != nil {
-		t.Fatal(err)
+	// The server's own list, as its script sends it.
+	report := func(name, body string) string {
+		t.Helper()
+		host := create[models.InfrastructureResourceSetup](t, ts, auth, "/infrastructure-resources", map[string]any{"name": name})
+		items, digest, err := inventory.Parse([]byte(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := database.NewInventoryRepository().Replace("", host.ID, items, digest); err != nil {
+			t.Fatal(err)
+		}
+		return host.ServerID
 	}
-	if found := get[[]models.FoundDB](t, ts, auth, "/databases/found?serverId="+host.ServerID); fmt.Sprint(found) != "[{mysql MySQL 8.4.6 } {redis Redis 8.1 }]" {
-		t.Fatalf("found %v", found)
+	found := func(server string) string {
+		t.Helper()
+		return fmt.Sprint(get[[]models.FoundDB](t, ts, auth, "/databases/found?serverId="+server))
 	}
-	create[models.DBInstance](t, ts, auth, "/databases", map[string]any{"serverId": host.ServerID, "kind": "mysql", "address": "127.0.0.1:3306"})
-	create[models.DBInstance](t, ts, auth, "/databases", map[string]any{"serverId": host.ServerID, "kind": "redis", "address": "cache.internal:6379"})
-	if found := get[[]models.FoundDB](t, ts, auth, "/databases/found?serverId="+host.ServerID); fmt.Sprint(found) != "[{redis Redis 8.1 }]" {
-		t.Fatalf("found after connecting %v", found)
+	linux := report("shop-1", "os\tUbuntu\t24.04.3\npackage\tmysql-server-8.0\t8.0.44\npackage\tmysql-client-8.0\t8.0.44\npackage\tvalkey-server\t8.1\npackage\tnginx\t1.28\n")
+	if got := found(linux); got != "[{mysql MySQL 8.0.44 } {redis Redis 8.1 }]" {
+		t.Fatalf("found %v", got)
+	}
+	create[models.DBInstance](t, ts, auth, "/databases", map[string]any{"serverId": linux, "kind": "mysql", "address": "127.0.0.1:3306"})
+	create[models.DBInstance](t, ts, auth, "/databases", map[string]any{"serverId": linux, "kind": "redis", "address": "cache.internal:6379"})
+	if got := found(linux); got != "[{redis Redis 8.1 }]" {
+		t.Fatalf("found after connecting %v", got)
+	}
+
+	windows := report("shop-2", "os\tWindows Server 2025 Datacenter\t10.0.26100.7462\nprogram\tsqlserver\t16.0.1000.6\npackage\tMySQL Server 8.4\t8.4.13\npackage\tMariaDB 13.1 (x64)\t13.1.2.0\n"+
+		"package\tPostgreSQL 17\t17.12-4\npackage\tMicrosoft ODBC Driver 17 for SQL Server\t17.10.6.1\npackage\tMicrosoft SQL Server Management Studio - 20.2\t20.2.30.0\n")
+	if got := found(windows); got != "[{mariadb MariaDB 13.1.2.0 } {mysql MySQL 8.4.13 } {postgresql PostgreSQL 17.12-4 } {sqlserver SQL Server 16.0.1000.6 }]" {
+		t.Fatalf("found on Windows %v", got)
+	}
+	for server, system := range map[string]string{linux: "linux", windows: "windows"} {
+		d := create[models.DBInstance](t, ts, auth, "/databases", map[string]any{"serverId": server, "kind": "sqlserver"})
+		if read := get[models.DBStatus](t, ts, auth, "/databases/"+d.ID).OS; d.OS != system || read != system {
+			t.Errorf("the system of a %s server: %q, then %q", system, d.OS, read)
+		}
 	}
 }
 

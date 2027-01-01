@@ -81,6 +81,45 @@ func TestDBQueriesOverTimeAndBeyondTheLimits(t *testing.T) {
 	}
 }
 
+// A collector on Windows has no run id. Right after its start it sends the totals of years, which are no spike.
+func TestDBTotalsOfANewCollectorAreNotStored(t *testing.T) {
+	if err := Connect(t.TempDir() + "/test.db"); err != nil {
+		t.Fatal(err)
+	}
+	defer Close()
+	now := time.Now().Truncate(time.Second)
+	if _, err := DB.Exec(`INSERT INTO servers (id, name, created_at, updated_at) VALUES ('s', 's', ?, ?)`, now, now); err != nil {
+		t.Fatal(err)
+	}
+	r := NewDBInstanceRepository()
+	if err := r.Create(&models.DBInstance{ID: "d", ServerID: "s", Kind: dbstatus.PostgreSQL, Name: "d", CreatedAt: now, UpdatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	export := func(ago time.Duration, counter float64, calls int64) {
+		t.Helper()
+		at := now.Add(-ago)
+		if err := r.Store("d", &DBReport{Kind: dbstatus.PostgreSQL, Points: []dbstatus.Point{{Name: "db.queries", Value: counter, At: at}}}); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.Store("d", &DBReport{Kind: dbstatus.PostgreSQL, Events: []dbstatus.Event{{Name: "db.server.top_query", At: at, Attrs: map[string]any{
+			"db.query.text": "SELECT 1", "postgresql.queryid": "1", "postgresql.calls": calls, "postgresql.total_exec_time": 1.0}}}}); err != nil {
+			t.Fatal(err)
+		}
+		// As if it had arrived then.
+		if _, err := DB.Exec(`UPDATE db_instances SET queries_at = ?`, at.Unix()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	export(4*time.Minute, 9_000_000, 9_000_000) // the first ever
+	export(3*time.Minute, 9_005_000, 5_000)
+	export(2*time.Minute, 9_010_000, 9_010_000) // started again
+	export(time.Minute, 9_015_000, 5_000)
+	var calls int64
+	if err := DB.QueryRow(`SELECT SUM(calls) FROM db_query_stats`).Scan(&calls); err != nil || calls != 10_000 {
+		t.Fatalf("%d calls stored, want 10000 (%v)", calls, err)
+	}
+}
+
 // The four values that stay for 13 months are counted before the samples go, and go with the database.
 func TestDBHoursOutliveTheSamples(t *testing.T) {
 	if err := Connect(t.TempDir() + "/test.db"); err != nil {

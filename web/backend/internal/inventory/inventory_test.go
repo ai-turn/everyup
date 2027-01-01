@@ -51,6 +51,13 @@ func TestMainPrograms(t *testing.T) {
 			[]string{"Windows Server 2022 Standard 10.0.20348.4405", "Eclipse Temurin JDK with Hotspot 21.0.9+10 (x64) 21.0.9.10", "PostgreSQL 17 17.7-1",
 				"Python 3.13.11 (64-bit) 3.13.11150.0", ".NET Framework 4.8.04161", "IIS 10.0", "nginx 알 수 없음", "SQL Server 16.0.4215.2"},
 		},
+		"databases of a Windows server, without their tools and drivers": {
+			"package\tMySQL Server 8.0\t8.0.40\npackage\tMySQL Workbench 8.0 CE\t8.0.40\npackage\tMySQL Connector/ODBC 9.1\t9.1.0\npackage\tMySQL Installer - Community\t1.6.11.0\n" +
+				"package\tMariaDB 11.4 (x64)\t11.4.4.0\npackage\tMariaDB ODBC Driver 64-bit\t3.2.4\npackage\tPostgreSQL 16 \t16.6-1\npackage\tpsqlODBC_x64\t16.00.0005\npackage\tpgAdmin 4 version 8.14\t8.14\n" +
+				"package\tMicrosoft SQL Server 2022 (64-bit)\t\npackage\tMicrosoft SQL Server Management Studio - 20.2\t20.2.30.0\npackage\tMicrosoft ODBC Driver 17 for SQL Server\t17.10.6.1\n" +
+				"package\tMicrosoft OLE DB Driver for SQL Server\t18.7.4.0\npackage\tSQL Server 2022 Database Engine Services\t16.0.1000.6\nprogram\tsqlserver\t16.0.4215.2\n",
+			[]string{"MariaDB 11.4 (x64) 11.4.4.0", "MySQL Server 8.0 8.0.40", "PostgreSQL 16 16.6-1", "SQL Server 16.0.4215.2"},
+		},
 		"versions written in other ways": {
 			"in\ta\nprogram\tcaddy\tv2.8.4\nin\tb\nprogram\tjava\tjdk-21.0.5+11\nin\tc\nprogram\taspnet\t8.0.1\nprogram\tdotnet\t8.0.1\n",
 			[]string{"a Caddy 2.8.4", "b Java 21.0.5+11", "c .NET 8.0.1", "c .NET 8.0.1"},

@@ -24,6 +24,17 @@ const RunAttribute = "everyup.run"
 // statistics began instead of what happened since the last time.
 func CumulativeFirst(kind string) bool { return kind == PostgreSQL }
 
+// SinceTheStart reports whether the queries of one export are such totals: the database ran far fewer since the
+// export before. ran is nil when that is not known.
+func SinceTheStart(stats []QueryStat, ran *float64) bool {
+	var calls float64
+	for _, s := range stats {
+		calls += float64(s.Calls)
+	}
+	// What was sent and the counter are measured up to half a minute apart.
+	return ran == nil || *ran >= 0 && calls > 3**ran+1000
+}
+
 const (
 	maxQueryText = 4000 // characters
 	maxLabel     = 200  // of a name, an address, a user
@@ -75,7 +86,7 @@ var systemDatabases = []string{"rdsadmin", "azure_maintenance", "azure_sys", "cl
 	"performance_schema", "information_schema"}
 
 // statistics is in what a collector asks. Users' own monitoring tools ask the same, and are left out too.
-var statistics = regexp.MustCompile(`(?i)\b(information_schema|performance_schema|pg_stat_\w+|trx_mysql_thread_id)\b|\bsys\s*\.\s*dm_|\bg?v_?\$\w+|^\s*SHOW\s|^SELECT CAST \( @@`)
+var statistics = regexp.MustCompile(`(?i)\b(information_schema|performance_schema|pg_stat_\w+|trx_mysql_thread_id)\b|\bsys\s*\.\s*(dm|spt)_|\bg?v_?\$\w+|^\s*SHOW\s|^SELECT CAST \( @@|@(everyup_|PCounters\b)`)
 
 // ReadQueries takes the queries out of the events of one export, without those a collector runs itself.
 func ReadQueries(kind string, events []Event) []QueryStat {
