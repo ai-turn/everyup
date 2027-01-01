@@ -265,7 +265,7 @@ func (r *AgentRepository) UpdateAgentKey(id, keyHash, keyEnc string) error {
 
 // DeactivateAgent sets an agent's status to 'inactive', preventing further enrollments.
 // DeactivateAgent revokes the Docker environment and detaches its Docker Collector from the
-// server. The server goes too when nothing else (monitor, app, infrastructure) is on it.
+// server. The server goes too when nothing else (monitor, app, infrastructure, database) is on it.
 func (r *AgentRepository) DeactivateAgent(id string) error {
 	return Transaction(func(tx *sql.Tx) error {
 		var serverID sql.NullString
@@ -287,7 +287,8 @@ func (r *AgentRepository) DeactivateAgent(id string) error {
 		_, err := tx.Exec(`DELETE FROM servers WHERE id = ?
 			AND NOT EXISTS(SELECT 1 FROM services WHERE server_id = ?)
 			AND NOT EXISTS(SELECT 1 FROM observed_services WHERE server_id = ?)
-			AND NOT EXISTS(SELECT 1 FROM hosts WHERE server_id = ?)`, serverID.String, serverID.String, serverID.String, serverID.String)
+			AND NOT EXISTS(SELECT 1 FROM hosts WHERE server_id = ?)
+			AND NOT EXISTS(SELECT 1 FROM db_instances WHERE server_id = ?)`, serverID.String, serverID.String, serverID.String, serverID.String, serverID.String)
 		return err
 	})
 }

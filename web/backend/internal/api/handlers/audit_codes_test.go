@@ -48,6 +48,7 @@ var auditedTypes = map[string]any{
 	"otel.update":        models.InfrastructureResource{},
 	"maintenance.update": models.MaintenanceWindow{},
 	"version.update":     models.ManualVersion{},
+	"db.update":          models.DBInstance{},
 	"settings.update":    map[string]any(nil), // filled in the test: reading it needs a database
 }
 

@@ -48,6 +48,16 @@ _Avoid_: Liveness Check
 A Docker Collector check that is healthy while the container is running, without asking the workload to answer. It appears only in its Server's Containers tab and Container pages.
 _Avoid_: Uptime, Response Check
 
+**DB**:
+One database instance that is watched: a single address to connect to, of one kind (MySQL, MariaDB, PostgreSQL, Redis and so on). It belongs to a Server. That is the machine it runs on, or, for a cloud database, the one whose Collector reaches it and sends its values. EveryUp never connects to a DB and never receives its password. A DB is not an app: it has no logs, API requests or metrics of its own and is not counted as one.
+_Avoid_: 데이터베이스 for the instance
+
+**Database** (inside a DB):
+One of the named databases in a DB, such as `shop`. Shown as **데이터베이스**, next to a query to say where it ran.
+
+**Blocked Query**:
+A query that waits for a lock another session holds. Shown as **막힌 쿼리**; the session at the start of the chain is **막은 쪽**, the others **기다린 쪽**.
+
 **Installed Version**:
 A program's name and version together with the Server, Container, app or named place that uses it, listed on the **버전** screen. It is collected from what a Server sends or entered by hand (**직접 입력**). A Server or connection sends its whole list each time. The list says what is used, never whether it is vulnerable.
 _Avoid_: Asset, SBOM, 자산

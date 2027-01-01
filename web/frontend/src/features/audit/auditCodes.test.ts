@@ -18,7 +18,7 @@ const SAME_ON_SCREEN = new Set(['type:ntfy', ...['error', 'warn', 'info', 'debug
 /** 단위가 없는 숫자, 또는 규칙을 알아야 단위를 아는 숫자(formatRuleValue). */
 const PLAIN_NUMBER = new Set(['port', 'expectedStatus', 'threshold', 'duration']);
 /** 사람이 적은 글자나 화면도 그대로 쓰는 값(주소, 시각, 시간대, HTTP 메서드). */
-const FREE_TEXT = new Set(['name', 'description', 'message', 'metricName', 'metricUnit', 'url', 'method', 'keyword', 'cronExpression', 'startTime', 'endTime', 'timezone', 'username', 'mergedInto', 'q', 'tags', 'apiExcludePaths', 'version', 'place']);
+const FREE_TEXT = new Set(['name', 'description', 'message', 'metricName', 'metricUnit', 'url', 'method', 'keyword', 'cronExpression', 'startTime', 'endTime', 'timezone', 'username', 'mergedInto', 'q', 'tags', 'apiExcludePaths', 'version', 'place', 'address', 'container']);
 /** 코드인데 목록이 없는 값의 보기. */
 const SAMPLES: Record<string, unknown> = {
   period: '7d', kind: 'auth', actor: 'user:1', 'retention.metrics': '1y', 'retention.logs': '3d', 'retention.systemMetrics': '3d', weekdays: [0], expiresAt: '2026-12-02T02:00:00Z', inviteExpiresAt: '2026-12-02T02:00:00Z',
