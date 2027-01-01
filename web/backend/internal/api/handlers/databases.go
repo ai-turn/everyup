@@ -329,7 +329,11 @@ func (h *DatabaseHandler) IngestMetrics(c *fiber.Ctx) error {
 					if math.IsNaN(value) || math.IsInf(value, 0) { // neither SQLite nor JSON holds these
 						continue
 					}
-					report.Points = append(report.Points, dbstatus.Point{Name: metric.GetName(), Attrs: attrsToMap(p.GetAttributes()), Value: value, At: timeFromUnixNano(p.GetTimeUnixNano())})
+					attrs := attrsToMap(p.GetAttributes())
+					if version := firstString(attrs, dbstatus.PointVersion); version != "" && len(version) <= 200 {
+						report.Version = version
+					}
+					report.Points = append(report.Points, dbstatus.Point{Name: metric.GetName(), Attrs: attrs, Value: value, At: timeFromUnixNano(p.GetTimeUnixNano())})
 				}
 			}
 		}

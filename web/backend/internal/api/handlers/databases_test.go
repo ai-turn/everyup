@@ -151,11 +151,14 @@ func TestDatabaseFromTheCollectorToTheScreen(t *testing.T) {
 	grow(metrics, "mysql.query.execution.time", 0.6)
 	postOTLPStatus(t, ts, path+"metrics", host.ApiKey, metrics)
 	postOTLPStatus(t, ts, path+"metrics", host.ApiKey, extraMetric(now, "db.connections.max", 16))
-	postOTLPStatus(t, ts, path+"logs", host.ApiKey, logs) // sent twice
+	version := extraMetric(now, "db.query_stats", 1)
+	version.ResourceMetrics[0].ScopeMetrics[0].Metrics[0].GetGauge().DataPoints[0].Attributes = []*commonpb.KeyValue{{Key: dbstatus.PointVersion, Value: stringValue("8.4.14")}}
+	postOTLPStatus(t, ts, path+"logs", host.ApiKey, logs)       // sent twice
+	postOTLPStatus(t, ts, path+"metrics", host.ApiKey, version) // after an upgrade that the receiver did not notice
 
 	status := get[models.DBStatus](t, ts, auth, "/databases/"+db.ID)
 	attention, missing := reasons(status)
-	if status.Status != models.DBCollecting || status.Version != "8.4.13" || *status.Now.QueriesPerSecond != 10 || math.Round(*status.Now.ResponseMs*1000) != 2000 || *status.Now.MaxConnections != 16 {
+	if status.Status != models.DBCollecting || status.Version != "8.4.14" || *status.Now.QueriesPerSecond != 10 || math.Round(*status.Now.ResponseMs*1000) != 2000 || *status.Now.MaxConnections != 16 {
 		t.Fatalf("status: %+v now %+v", status, status.Now)
 	}
 	if fmt.Sprint(attention) != "[connections]" || fmt.Sprint(missing) != "[diskReadBytesPerSecond:notReceived sizeBytes:notReceived deadlocks:notReceived replicationLagSeconds:noReplication]" {
@@ -164,6 +167,10 @@ func TestDatabaseFromTheCollectorToTheScreen(t *testing.T) {
 
 	if got := get[trends](t, ts, auth, "/databases/"+db.ID+"/trends?range=1h"); got.StepSeconds != 60 || len(got.Points) == 0 || *got.Points[len(got.Points)-1].QueriesPerSecond != 10 {
 		t.Fatalf("trends: %+v", got)
+	}
+	// What is older than the samples comes from the hours, which are not counted yet.
+	if got := get[trends](t, ts, auth, "/databases/"+db.ID+"/trends?range=90d"); got.StepSeconds < 3600 || len(got.Points) != 0 {
+		t.Fatalf("long trends: %+v", got)
 	}
 	for sort, first := range map[string]string{"time": "UPDATE t_user SET phone = phone + ? WHERE id = ?", "avg": "UPDATE t_user SET note = ? WHERE id = ?", "calls": "SELECT id, NAME, email FROM t_user WHERE id = ?"} {
 		list := get[models.DBQueryList](t, ts, auth, "/databases/"+db.ID+"/queries?range=1h&sort="+sort)
