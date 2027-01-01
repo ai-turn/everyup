@@ -167,6 +167,41 @@ func TestReadQueriesLeavesOutWhatIsNotTheApps(t *testing.T) {
 	}
 }
 
+// An Oracle plan and a MongoDB comment have the values of a query in them. The collector drops them, and so does Web.
+func TestValuesInPlansAndCommentsAreNotKept(t *testing.T) {
+	const planted = "planted@example.com"
+	for kind, attrs := range map[string]map[string]any{
+		Oracle: {"db.query.text": "SELECT * FROM t_user WHERE email = ?", "oracledb.sql_id": "a1", "oracledb.executions": int64(1), "oracledb.elapsed_time": 1.0,
+			"oracledb.query_plan": planted, "oracledb.sid": "1", "oracledb.blocking.blocker.sid": "2"},
+		MongoDB: {"db.query.text": `{"find":"t_user","filter":{"email":"?"}}`, "mongodb.operation.duration": 1.0, "mongodb.operation.comment": planted, "mongodb.explain_plan.text": planted},
+	} {
+		events := []Event{{Name: "db.server.top_query", At: time.Unix(1000, 0), Attrs: attrs}, {Name: "db.server.query_sample", At: time.Unix(1000, 0), Attrs: attrs}}
+		queries, blocks := ReadQueries(kind, events), ReadBlocks(kind, events)
+		if kept := fmt.Sprintf("%+v %+v", queries, blocks); len(queries) != 1 || strings.Contains(kept, planted) {
+			t.Errorf("%s keeps %s", kind, kept)
+		}
+	}
+	own := []Event{{Name: "db.server.top_query", Attrs: map[string]any{"db.query.text": `{"dbStats":"?","$db":"shop"}`, "mongodb.operation.duration": 1.0}}}
+	if got := ReadQueries(MongoDB, own); len(got) != 0 {
+		t.Errorf("the collector's own work is in the list: %+v", got)
+	}
+}
+
+func TestNodesOfAClusterAreOneDatabase(t *testing.T) {
+	var points []Point
+	for round := range 2 {
+		for node := range 3 {
+			at, name := time.Unix(int64(1000+30*round), 0), map[string]any{"operation": "query"}
+			points = append(points, Point{"elasticsearch.node.operations.completed", name, float64(100*(round+1) + node), at},
+				Point{"elasticsearch.node.operations.time", name, 10, at})
+		}
+	}
+	samples, ops := Read(Elasticsearch, points)
+	if len(samples) != 2 || *samples[1].V[Queries] != 603 || len(ops) != 1 || ops[0].Calls != 603 || ops[0].Ms != 30 {
+		t.Errorf("samples %+v, operations %+v", samples, ops)
+	}
+}
+
 func TestSinceTheStart(t *testing.T) {
 	value := func(v float64) *float64 { return &v }
 	stats := []QueryStat{{Calls: 50_000}, {Calls: 10_000}}

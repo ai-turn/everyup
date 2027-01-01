@@ -192,7 +192,7 @@ func (m *Manager) reconcile(ctx context.Context) error {
 	for _, r := range ended {
 		select {
 		case <-r.done:
-		case <-time.After(500 * time.Millisecond):
+		case <-time.After(20 * time.Millisecond): // an empty MongoDB has ended after 100
 		}
 		r.cancel, r.place = nil, ""
 	}

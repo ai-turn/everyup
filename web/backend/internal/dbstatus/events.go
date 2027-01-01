@@ -76,7 +76,8 @@ var topQueries = map[string]topQuery{
 	MariaDB:    mysqlTop,
 	PostgreSQL: {"postgresql.queryid", "postgresql.calls", "postgresql.total_exec_time", "", "postgresql.rows", []string{"postgresql.shared_blks_hit", "postgresql.shared_blks_read"}},
 	SQLServer:  {"sqlserver.query_hash", "sqlserver.execution_count", "sqlserver.total_elapsed_time", "", "sqlserver.total_rows", []string{"sqlserver.total_logical_reads"}},
-	Oracle:     {"oracledb.sql_id", "oracledb.executions", "oracledb.elapsed_time", "", "oracledb.rows_processed", []string{"oracledb.buffer_gets"}},
+	// The same query with other values has another sql_id.
+	Oracle: {"", "oracledb.executions", "oracledb.elapsed_time", "", "oracledb.rows_processed", []string{"oracledb.buffer_gets"}},
 	// One record for each slow operation, without a count or a key.
 	MongoDB: {"", "", "mongodb.operation.duration", "mongodb.operation.docs_examined", "mongodb.operation.docs_returned", nil},
 }
@@ -86,7 +87,7 @@ var systemDatabases = []string{"rdsadmin", "azure_maintenance", "azure_sys", "cl
 	"performance_schema", "information_schema"}
 
 // statistics is in what a collector asks. Users' own monitoring tools ask the same, and are left out too.
-var statistics = regexp.MustCompile(`(?i)\b(information_schema|performance_schema|pg_stat_\w+|trx_mysql_thread_id)\b|\bsys\s*\.\s*(dm|spt)_|\bg?v_?\$\w+|^\s*SHOW\s|^SELECT CAST \( @@|@(everyup_|PCounters\b)`)
+var statistics = regexp.MustCompile(`(?i)\b(information_schema|performance_schema|pg_stat_\w+|trx_mysql_thread_id)\b|\bsys\s*\.\s*(dm|spt)_|\bg?v_?\$\w+|^\s*SHOW\s|^SELECT CAST \( @@|\bdba_(objects|procedures|tablespaces|data_files|tablespace_usage_metrics)\b|@(everyup_|PCounters\b)|^\{"(dbStats|collStats|serverStatus|listCollections|profile)"`)
 
 // ReadQueries takes the queries out of the events of one export, without those a collector runs itself.
 func ReadQueries(kind string, events []Event) []QueryStat {
