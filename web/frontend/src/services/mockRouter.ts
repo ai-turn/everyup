@@ -1956,7 +1956,7 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
   if (endpoint.startsWith('/maintenance-windows') || /^\/services\/[^/]+\/maintenance(?:\?|$)/.test(endpoint)) {
     return mockMaintenanceRoute(endpoint, method, body, [...scenarioServers(scenario), ...scenarioDockerServers(scenario)], scenarioMonitors(scenario)) as T;
   }
-  if (/^\/databases(?:[/?]|$)/.test(endpoint)) return databasesMock(endpoint, scenario !== 'normal', scenario === 'empty') as T;
+  if (/^\/databases(?:[/?]|$)/.test(endpoint)) return databasesMock(endpoint, scenario !== 'normal', scenario === 'empty', method, body) as T;
   if (/^\/versions(?:[/?]|$)/.test(endpoint)) {
     return mockVersionsRoute(endpoint, method, body, { servers: [...scenarioServers(scenario), ...scenarioDockerServers(scenario)].sort((a, b) => a.name.localeCompare(b.name)),
       containers: scenarioServices(scenario), apps: scenarioObservedServices(scenario), empty: scenario === 'empty' }) as T;

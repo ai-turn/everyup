@@ -32,3 +32,16 @@ test('sorts and opens a query, zooms a chart, and goes back', async ({ page }) =
   await expect(page.getByRole('heading', { name: '막힌 쿼리 2개' })).toBeVisible();
   await expect(queries.getByText(/customer_email에 인덱스가 있는지/)).toBeVisible();
 });
+
+test('adds the first DB of a server and keeps the dialog open on its command', async ({ page }) => {
+  await page.goto('./servers/server_mock_edge_host_01/databases');
+  await page.getByRole('button', { name: 'DB 추가' }).click();
+  const dialog = page.getByRole('dialog', { name: 'DB 추가' });
+  await expect(dialog.getByRole('radio', { name: /^Redis/ })).toBeChecked();
+  await dialog.getByRole('button', { name: '추가', exact: true }).click();
+  // 본문이 빈 상태에서 기다리는 화면으로 바뀌어도 창은 명령으로 이어진다.
+  await expect(dialog.getByText(/db 'db_mock_added_1' 'redis'/)).toBeVisible();
+  await expect(dialog.getByRole('button', { name: '연결 명령 복사' })).toBeFocused();
+  await dialog.getByRole('button', { name: '닫기' }).last().click();
+  await expect(page.getByRole('heading', { name: '첫 값을 기다리는 중입니다' })).toBeVisible();
+});

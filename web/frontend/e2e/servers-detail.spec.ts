@@ -19,7 +19,7 @@ test('failing server shows its name and state, and the cause once in the banner'
 test('tabs come in order and name the failing capability', async ({ page }) => {
   await page.goto(`./servers/${EDGE}`);
   const tabs = tablist(page).getByRole('tab');
-  await expect(tabs).toHaveText([/^개요/, /^업타임/, /^API 요청/, /^로그/, /^메트릭/, /^인프라/]);
+  await expect(tabs).toHaveText([/^개요/, /^업타임/, /^API 요청/, /^DB/, /^로그/, /^메트릭/, /^인프라/]);
   await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
   // 대상 수는 화면에 숫자로 두지 않고 접근 가능한 이름에만 담는다.
   await expect(tablist(page).getByRole('tab', { name: /업타임.*모니터 2개.*장애/ })).toBeVisible();
@@ -207,10 +207,10 @@ test('arrow keys move through tabs without piling up history', async ({ page }) 
   await expect(page).toHaveURL(new RegExp(`/servers/${EDGE}$`));
   const tabs = tablist(page).getByRole('tab');
   await tabs.first().click();
-  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
   await expect(page).toHaveURL(new RegExp(`/servers/${EDGE}/logs$`));
-  await expect(tabs.nth(3)).toBeFocused();
-  await expect(tabs.nth(3)).toHaveAttribute('aria-selected', 'true');
+  await expect(tabs.nth(4)).toBeFocused();
+  await expect(tabs.nth(4)).toHaveAttribute('aria-selected', 'true');
 
   await page.goBack();
   await expect(page).toHaveURL(new RegExp(`/servers/${EDGE}$`));

@@ -1,10 +1,19 @@
 import type { StatusTone } from '../../components/common/statusTone';
-import type { DatabaseAttention, DatabaseKind, DatabaseStatus } from '../../services/api';
+import type { DatabaseAttention, DatabaseKind, DatabaseStatus, FoundDatabase } from '../../services/api';
 import { formatDuration } from '../../utils/incidentFormat';
 
 export const KIND_NAME: Record<DatabaseKind, string> = {
   mysql: 'MySQL', mariadb: 'MariaDB', postgresql: 'PostgreSQL', sqlserver: 'SQL Server', redis: 'Redis', oracle: 'Oracle', mongodb: 'MongoDB', elasticsearch: 'Elasticsearch',
 };
+/** 연결 명령이 있는 종류. 더하면 `DB 추가`의 선택지와 찾은 DB에 나온다. */
+export const CONNECTABLE: readonly DatabaseKind[] = ['postgresql', 'mysql', 'mariadb', 'redis'];
+/** 이 서버에서 찾은 것 가운데 지금 연결할 수 있는 것. 컨테이너의 DB에는 아직 연결 명령이 없다. */
+export const connectable = (found: FoundDatabase[]) => found.filter(({ kind, container }) => !container && CONNECTABLE.includes(kind));
+/** 시작 버튼과 창의 이름. */
+export const ADD_DATABASE = 'DB 추가';
+/** 명령과 연결 문자열에 들어가므로 서버(handlers/databases.go)와 같은 글자를 막는다. */
+export const addressError = (address: string) => !address.trim() ? 'DB의 주소를 입력하세요.'
+  : address.includes('://') || /[\s'"\\@?/]/.test(address.trim()) ? '호스트 이름이나 IP 주소만 입력하세요. 포트는 뒤에 붙입니다(예: 10.0.0.5:5432).' : undefined;
 /** DB에 보내는 일의 이름. Redis는 명령, Elasticsearch는 작업이다. */
 export const workNoun = (kind: DatabaseKind) => kind === 'redis' ? '명령' : kind === 'elasticsearch' ? '작업' : '쿼리';
 /** `PostgreSQL 17.4`. 버전은 값을 받은 뒤에 안다. */

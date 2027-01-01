@@ -24,7 +24,7 @@ const WINDOWS: Item[] = [
 
 const HOSTS: Record<string, Item[]> = {
   agent_demo_01: UBUNTU, agent_demo_03: ALMA, agent_demo_04: UBUNTU,
-  server_mock_edge_host_01: [...UBUNTU, ['nginx', '1.24.0-2ubuntu7.5', true]], server_mock_db_primary_01: [...ALMA, ['postgresql-server', '16.11-1.el9_7', true, 'postgresql']],
+  server_mock_edge_host_01: [...UBUNTU, ['nginx', '1.24.0-2ubuntu7.5', true], ['redis-server', '5:7.0.15-1ubuntu0.24.04.2', true, 'redis']], server_mock_db_primary_01: [...ALMA, ['postgresql-server', '16.11-1.el9_7', true, 'postgresql']],
   server_mock_staging_host_01: UBUNTU, server_mock_batch_host_01: WINDOWS,
 };
 /** 이미지마다 같은 목록이다. 이미지의 이름으로 찾는다. */

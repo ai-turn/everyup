@@ -3,7 +3,7 @@ import { CopyButton, ExpandToggle, ICON_ACTION_SM, LoadErrorBanner, ResourceTabl
 import { StatusShape } from '../../components/common/StatusShape';
 import { isPast, rangeName, windowOf } from '../../components/common/timeRange';
 import { Sparkline } from '../../components/charts/Sparkline';
-import { api, type DatabaseQuery, type DatabaseQuerySort, type DatabaseStatus } from '../../services/api';
+import { api, type DatabaseKind, type DatabaseQuery, type DatabaseQuerySort, type DatabaseStatus } from '../../services/api';
 import { copyOrWarn } from '../../hooks/useClipboardCopy';
 import { staleClass, useHeldQuery } from '../../hooks/useHeldQuery';
 import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
@@ -15,6 +15,8 @@ import { SqlText } from './SqlText';
 
 const FIRST = 8, MOST = 200;
 const SORTS: Record<DatabaseQuerySort, string> = { time: '시간을 많이 쓴', avg: '평균 시간이 긴', calls: '자주 실행된' };
+/** 수집기가 쿼리를 몇 번 읽은 뒤에야 보내는 DB. 수집 중인데 목록이 비어 있으면 연결한 직후다. */
+const SLOW_START: DatabaseKind[] = ['mysql', 'mariadb'];
 const OTHER = 0;
 
 interface Held { range: GlobalTimeRange; window: [number, number]; step: number; total: number; queries: DatabaseQuery[]; other?: DatabaseQuery }
@@ -82,7 +84,7 @@ export function DatabaseQueryTable({ db, range, refreshKey }: { db: DatabaseStat
       </button>}>
       <div aria-busy={stale} className={`space-y-label ${staleClass(stale)}`}>
         {error && <LoadErrorBanner inline title={`최신 ${noun} 목록을 불러오지 못했습니다`} message="이전에 불러온 정보입니다." onRetry={retry} retrying={retrying} />}
-        {rows.length === 0 ? <p className="py-3 type-body text-text-muted">이 기간에 실행된 {noun} 없음</p>
+        {rows.length === 0 ? <p className="py-3 type-body text-text-muted">{SLOW_START.includes(db.kind) && !isPast(data.range) ? `${noun} 목록은 연결하고 2~3분 뒤부터 표시됩니다.` : `이 기간에 실행된 ${noun} 없음`}</p>
           : <ResourceTable ariaLabel={title} rows={rows} columns={columns} rowKey={(query) => query.id}
               renderDetails={(query) => openId === query.id && <QueryDetail query={query} held={data} kind={db.kind} showDatabase={databases} />} />}
       </div>

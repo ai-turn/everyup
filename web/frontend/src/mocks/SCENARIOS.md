@@ -48,7 +48,7 @@ Every value is a function of the target and the absolute time (`demoSignal.ts`),
 
 ## Databases
 
-`mocks/databases.ts` has `orders-db` (PostgreSQL) and `session-cache` (Redis) on `db-primary-01`. Every query has its own rate and time, and the queries per second, the response time and the disk reads are sums over them, so the charts and the query list tell the same story: 27 minutes before the demo is opened a query without an index (`customer_email`) appears, the response time goes from 2 ms to 19 ms and the disk reads rise with it. An uncommitted `UPDATE products` has blocked two queries for 3 minutes, and another blocked three for 3 minutes about 2.5 hours ago. `normal` has neither the query nor the blocks, and `empty` has no databases.
+`mocks/databases.ts` has `orders-db` (PostgreSQL) and `session-cache` (Redis) on `db-primary-01`. Every query has its own rate and time, and the queries per second, the response time and the disk reads are sums over them, so the charts and the query list tell the same story: 27 minutes before the demo is opened a query without an index (`customer_email`) appears, the response time goes from 2 ms to 19 ms and the disk reads rise with it. An uncommitted `UPDATE products` has blocked two queries for 3 minutes, and another blocked three for 3 minutes about 2.5 hours ago. `normal` has neither the query nor the blocks, and `empty` has no databases. `edge-host-01` has a Redis that was found but not added; a database added in the demo stays waiting for its first value, and adding, renaming and removing last until the page is reloaded.
 
 ## Metrics (server metrics tab, 전체 보기)
 

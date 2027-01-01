@@ -100,6 +100,15 @@ export function updateServiceCommand(baseUrl: string, app: { os: 'unix' | 'windo
 }
 
 /**
+ * 서버의 수집기에 DB를 더하거나 뺀다. 키는 서버에 있는 것을 쓰고, 계정과 비밀번호는 명령이 서버에서 만들어 명령에는 비밀값이 없다.
+ * 주소가 없으면 그 서버에 설치한 DB다. 화면과 서버가 공백과 따옴표가 든 주소를 받지 않는다.
+ */
+const collectorDatabase = (baseUrl: string, options: string) => `curl -fsSL '${quotable(baseUrl)}/api/v1/collector/install.sh' | sudo sh -s -- '${quotable(baseUrl)}' ${options}`;
+export const connectDatabaseCommand = (baseUrl: string, { id, kind, address }: { id: string; kind: string; address?: string }) =>
+  collectorDatabase(baseUrl, `db '${id}' '${kind}'${address ? ` ${shellQuote(address)}` : ''}`);
+export const removeDatabaseCommand = (baseUrl: string, id: string) => collectorDatabase(baseUrl, `remove-db '${id}'`);
+
+/**
  * Docker로 실행할 때의 설정 파일. 호스트의 /를 /hostfs로 읽어야 컨테이너가 아니라 호스트를 잰다.
  * file_stats는 네트워크 어댑터의 관계를 보낸다: 본딩이나 브리지의 트래픽을 백엔드가 한 번만 더한다(otlp_infrastructure.go).
  */

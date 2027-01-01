@@ -4,6 +4,7 @@ import { Tooltip } from '../../../components/common/Tooltip';
 import { CollectionStatusBadge, LoadErrorBanner, SecretBox, SegmentedControl } from '../../../components/common';
 import type { DirectSetupStatus, SignalReceipt } from '../../../services/api';
 import { useSetupStatus } from '../useSetupStatus';
+import { useWaitedLong } from '../useWaitedLong';
 import { useConnectionAddress } from '../useConnectionAddress';
 import { COLLECTOR_MISSING_KEY, REJECTION_COPY, UNIDENTIFIED_COPY } from '../rejectionCopy';
 import { DOCKER_CAPABILITY_NAME } from '../../connections/connectCopy';
@@ -58,20 +59,6 @@ function Problem({ title, at, children, action }: { title: ReactNode; at?: strin
       {action}
     </div>
   </div>;
-}
-
-/** 이 시간이 지나도 아무것도 오지 않으면 확인할 것을 보인다. */
-const SILENT_AFTER_MS = 2 * 60_000;
-
-/** 기다리기 시작한 때부터 SILENT_AFTER_MS가 지났는가. since가 없으면 이 화면을 연 때부터 센다. */
-function useWaitedLong(since?: string) {
-  const [startedAt] = useState(() => since ? Date.parse(since) : Date.now());
-  const [late, setLate] = useState(() => Date.now() - startedAt >= SILENT_AFTER_MS);
-  useEffect(() => {
-    const timer = setTimeout(() => setLate(true), Math.max(0, startedAt + SILENT_AFTER_MS - Date.now()));
-    return () => clearTimeout(timer);
-  }, [startedAt]);
-  return late;
 }
 
 /** 앱이 있는 서버에서 실행할 확인 명령에 넣을 값. 모르면 저장된 주소, 키 자리 표시, 이 안에서 고르는 운영체제다. */

@@ -59,11 +59,21 @@ export interface DatabaseBlock {
   blocker: DatabaseBlocker; waiters: DatabaseWaiter[]; waiterCount: number; seconds: number; table?: string; lockMode?: string;
 }
 
+/** 등록한 DB. 상태는 DatabaseStatus에 있다. */
+export type Database = Pick<DatabaseStatus, 'id' | 'serverId' | 'kind' | 'name' | 'address' | 'container' | 'createdAt' | 'updatedAt'>;
+/** 서버에서 찾았고 아직 등록하지 않은 DB. `container`가 있으면 컨테이너다. */
+export interface FoundDatabase { kind: DatabaseKind; name: string; version?: string; container?: string }
+
 /** 기간의 조건. 지난주처럼 시각을 직접 정할 때는 `[시작, 끝]`이다. */
 const periodQuery = (range: GlobalTimeRange | readonly [number, number], extra: Record<string, string> = {}) =>
   new URLSearchParams({ ...(typeof range === 'string' ? rangeParams(range) : { from: new Date(range[0]).toISOString(), to: new Date(range[1]).toISOString() }), ...extra });
 
 export const databasesApi = {
+  getFoundDatabases: (serverId: string) => request<FoundDatabase[]>(`/databases/found?${new URLSearchParams({ serverId })}`),
+  /** `address`가 없으면 그 서버에 설치한 DB다. */
+  createDatabase: (input: { serverId: string; kind: DatabaseKind; address?: string }) => request<Database>('/databases', { method: 'POST', body: JSON.stringify(input) }),
+  renameDatabase: (id: string, name: string) => request<Database>(`/databases/${id}`, { method: 'PUT', body: JSON.stringify({ name }) }),
+  deleteDatabase: (id: string) => request<void>(`/databases/${id}`, { method: 'DELETE' }),
   getDatabases: () => request<DatabaseStatus[]>('/databases'),
   getDatabaseTrends: (id: string, range: GlobalTimeRange | readonly [number, number]) => request<DatabaseTrends>(`/databases/${id}/trends?${periodQuery(range)}`),
   getDatabaseQueries: (id: string, range: GlobalTimeRange, sort: DatabaseQuerySort, limit: number) =>
