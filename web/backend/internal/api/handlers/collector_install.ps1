@@ -406,6 +406,17 @@ function Get-StartError([datetime] $Since) {
     Get-WinEvent -FilterHashtable $filter -MaxEvents 5 -ErrorAction SilentlyContinue | ForEach-Object { $_.Message }
 }
 
+# While a SQL Server is read, the Collector runs with GOGC=50. Every minute it reads the execution plans of the queries,
+# and with Go's default the room they need for a moment stays taken: about 15 MB. A GOGC of the server's own stays.
+# ponytail: exactly GOGC=50 counts as ours and goes with the last SQL Server.
+function Set-CollectorMemory {
+    $target = @{ Name = $service }
+    $before = @(Get-StoredEnvironment $target)
+    $lines = @($before -ne 'GOGC=50')
+    if (-not ($lines -match '^GOGC=') -and (Get-ChildItem -Path (Join-Path $installDir 'everyup-db-*.yaml') | Select-String '^  sql_server/' -Quiet)) { $lines += 'GOGC=50' }
+    if ("$lines" -ne "$before") { Set-StoredEnvironment $target $lines }
+}
+
 function Save-Collector {
     $files = @{}
     foreach ($file in Get-ChildItem -Path (Join-Path $installDir 'everyup*.yaml') -ErrorAction SilentlyContinue) {
@@ -418,6 +429,7 @@ function Restore-Collector($Previous) {
     Remove-Item -Path (Join-Path $installDir 'everyup*.yaml') -ErrorAction SilentlyContinue
     foreach ($path in $Previous.Files.Keys) { Write-ProtectedFile $path $Previous.Files[$path] }
     if (-not (Get-CollectorService)) { return }
+    Set-CollectorMemory
     if ($Previous.Service) {
         $mode = if ($Previous.Service.StartMode -eq 'Auto') { 'Automatic' } else { $Previous.Service.StartMode }
         Edit-CollectorService $Previous.Service.PathName $mode
@@ -454,6 +466,7 @@ function Start-NewConfig([string[]] $Others) {
     $problem = Get-ConfigError $exe $options
     if ($problem) { throw "The Collector$(if ($package) { " ($($package.Version))" }) rejected the configuration, so it was not applied. EveryUp uses version $version.`n$problem" }
 
+    Set-CollectorMemory
     Edit-CollectorService "`"$exe`" $options" 'Automatic'
     $since = Get-Date
     if (-not (Test-CollectorStart)) { throw "The Collector did not stay running, so the change was not applied.`n$(Get-StartError $since)" }

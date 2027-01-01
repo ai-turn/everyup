@@ -199,12 +199,18 @@ other_options() {
   printf '%s' "${others# }"
 }
 
+# While a SQL Server is read, the Collector also gets GOGC=50. Every minute it reads the execution plans of the queries,
+# and with Go's default the room they need for a moment stays taken: 15 to 19 MB. A GOGC of the server's own stays.
+# ponytail: exactly GOGC=50 counts as ours and goes with the last SQL Server.
 write_options() {
   new_file=true
   : >"$work/options"
   if [ -f "$options_file" ]; then
     new_file=false
-    grep -v '^[[:space:]]*OTELCOL_OPTIONS=' "$options_file" >"$work/options" || true
+    grep -v -e '^[[:space:]]*OTELCOL_OPTIONS=' -e '^GOGC=50$' "$options_file" >"$work/options" || true
+  fi
+  if grep -qs '^  sql_server/' "$conf_dir"/everyup-db-*.yaml && ! grep -q '^[[:space:]]*GOGC=' "$work/options"; then
+    echo GOGC=50 >>"$work/options"
   fi
   printf 'OTELCOL_OPTIONS="%s"\n' "$1" >>"$work/options"
   cat "$work/options" >"$options_file"
