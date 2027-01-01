@@ -1,4 +1,5 @@
-import type { DatabaseBlock, DatabaseKind, DatabasePoint, DatabaseQueries, DatabaseQuery, DatabaseStatus, DatabaseTrends, DatabaseValues } from '../services/api';
+import type { Database, DatabaseBlock, DatabaseKind, DatabasePoint, DatabaseQueries, DatabaseQuery, DatabaseStatus, DatabaseTrends, DatabaseValues, FoundDatabase } from '../services/api';
+import { KIND_NAME } from '../features/databases/databaseValues';
 import { stepOf } from '../components/common/timeRange';
 import { daily, DAY, hash, HOUR, noise, queryWindow, sampleTimes, spike, summarize, within } from './demoSignal';
 
@@ -80,7 +81,7 @@ const pgQueries = (story: boolean) => story
 
 const DATABASES: DemoDatabase[] = [
   {
-    id: 'db_mock_orders', kind: 'postgresql', name: 'orders-db', version: '17.4', queries: pgQueries, missing: [],
+    id: 'db_mock_orders', kind: 'postgresql', name: 'orders-db', version: '16.11', queries: pgQueries, missing: [],
     rest: (t, story, { read }) => {
       const up = story ? ramp(t, SLOW_AT, 5 * MINUTE) : 0;
       // 새 쿼리가 읽는 표는 메모리에 다 들어가지 않는다: 읽은 양의 일부를 디스크에서 읽는다.
@@ -113,6 +114,27 @@ const valuesAt = (db: DemoDatabase, queries: DemoQuery[], story: boolean, t: num
   return { at: iso(t), queriesPerSecond: sums.rate, responseMs: sums.ms / sums.rate, ...db.rest(t, story, sums) };
 };
 
+// 데모에서 바꾼 것은 이 창 안에서만 남는다. 추가한 DB에는 값을 보내는 서버가 없어 계속 첫 값을 기다린다.
+const added: DatabaseStatus[] = [], removed = new Set<string>(), renamed = new Map<string, string>();
+/** 서버에서 찾았고 아직 추가하지 않은 DB(mocks/versions.ts의 프로그램과 같다). */
+const FOUND: Record<string, FoundDatabase[]> = { server_mock_edge_host_01: [{ kind: 'redis', name: 'Redis', version: '7.0.15' }] };
+
+function write(id: string | undefined, method: string, body: unknown): Database | null {
+  const input = JSON.parse(typeof body === 'string' ? body : '{}') as Partial<Database>;
+  const now = iso(Date.now());
+  if (!id) {
+    const kind = input.kind ?? 'postgresql', serverId = input.serverId ?? '';
+    const same = added.filter((db) => db.serverId === serverId && db.kind === kind).length;
+    const db: DatabaseStatus = { id: `db_mock_added_${added.length + 1}`, serverId, kind, name: same ? `${KIND_NAME[kind]} ${same + 1}` : KIND_NAME[kind], ...(input.address && { address: input.address }),
+      status: 'waiting', createdAt: now, updatedAt: now, missing: [], attention: [] };
+    added.push(db);
+    return db;
+  }
+  if (method === 'DELETE') { removed.add(id); return null; }
+  renamed.set(id, input.name ?? '');
+  return { id, serverId: '', kind: 'postgresql', name: input.name ?? '', createdAt: now, updatedAt: now };
+}
+
 function statusOf(db: DemoDatabase, story: boolean): DatabaseStatus {
   const now = Date.now(), at = now - 12_000;
   const values: DatabaseValues = { ...valuesAt(db, db.queries(story), story, at), uptimeSeconds: Math.round((now - STARTED_AT) / 1000) };
@@ -120,7 +142,7 @@ function statusOf(db: DemoDatabase, story: boolean): DatabaseStatus {
   delete values.evictedKeys;
   const weekAgo = now - 7 * DAY;
   return {
-    id: db.id, serverId: 'server_mock_db_primary_01', kind: db.kind, name: db.name, version: db.version, status: 'collecting', lastSeenAt: iso(at), createdAt: iso(loadedAt - 40 * DAY), updatedAt: iso(loadedAt - 40 * DAY),
+    id: db.id, serverId: 'server_mock_db_primary_01', kind: db.kind, name: renamed.get(db.id) ?? db.name, version: db.version, status: 'collecting', lastSeenAt: iso(at), createdAt: iso(loadedAt - 40 * DAY), updatedAt: iso(loadedAt - 40 * DAY),
     now: values, missing: db.missing,
     ...(values.sizeBytes !== undefined && { sizeGrowth: { bytes: values.sizeBytes - db.rest(weekAgo, story, { rate: 1, ms: 1, read: 1 }).sizeBytes!, since: iso(weekAgo) } }),
     attention: story && db.kind === 'postgresql' ? [{ reason: 'blocked', value: Math.round((now - BLOCK_AT) / 1000), limit: 30, count: 2, since: iso(BLOCK_AT) }] : [],
@@ -192,12 +214,18 @@ function blocksOf([from, to]: [number, number]): DatabaseBlock[] {
 }
 
 /** `/databases`의 데모 응답. `story`가 아니면(정상 운영) 느린 쿼리도 막힌 쿼리도 없다. */
-export function databasesMock(endpoint: string, story: boolean, empty: boolean): unknown {
+export function databasesMock(endpoint: string, story: boolean, empty: boolean, method = 'GET', body?: unknown): unknown {
   const [path, search] = endpoint.split('?');
   const query = new URLSearchParams(search);
   const [, , id, part, item] = path.split('/');
-  const databases = empty ? [] : DATABASES;
-  if (!id) return databases.map((db) => statusOf(db, story)).filter((db) => !query.get('serverId') || db.serverId === query.get('serverId'));
+  if (method !== 'GET') return write(id, method, body);
+  const databases = empty ? [] : DATABASES.filter((row) => !removed.has(row.id));
+  const waiting = added.filter((row) => !removed.has(row.id)).map((row) => ({ ...row, name: renamed.get(row.id) ?? row.name }));
+  const serverId = query.get('serverId');
+  if (id === 'found') return (FOUND[serverId ?? ''] ?? []).filter(({ kind }) => !waiting.some((row) => row.serverId === serverId && row.kind === kind && !row.address));
+  if (!id) return [...databases.map((db) => statusOf(db, story)), ...waiting].filter((db) => !serverId || db.serverId === serverId);
+  const fresh = waiting.find((row) => row.id === id);
+  if (fresh) return fresh;
   const db = databases.find((row) => row.id === id);
   if (!db) throw new Error('DB를 찾을 수 없습니다');
   const window = queryWindow(query, Date.now(), '1h');

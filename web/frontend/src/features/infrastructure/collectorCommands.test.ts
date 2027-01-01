@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import script from '../../../../backend/internal/api/handlers/collector_install.sh?raw';
 import powershell from '../../../../backend/internal/api/handlers/collector_install.ps1?raw';
-import { COLLECTOR_VERSION, DOCKER_RUN_COMMAND, autoCollectCommand, connectServiceCommand, dockerCollectorConfig, linuxInstallCommand, updateServiceCommand, windowsInstallCommand } from './collectorCommands';
+import { COLLECTOR_VERSION, DOCKER_RUN_COMMAND, autoCollectCommand, connectDatabaseCommand, connectServiceCommand, dockerCollectorConfig, linuxInstallCommand, removeDatabaseCommand, updateServiceCommand, windowsInstallCommand } from './collectorCommands';
 
 describe('collector commands', () => {
   it('passes the key on standard input, never as an argument of sudo', () => {
@@ -42,6 +42,13 @@ describe('collector commands', () => {
     const command = autoCollectCommand('https://m.example.com/', 'k-1', { appId: 'app-1', appName: "it's 주문", target: 'orders', signals: ['traces', 'logs'] });
     expect(command).toMatch(/sh -s -- 'https:\/\/m\.example\.com' auto app-1 'orders' 'it'\\''s 주문' traces,logs$/);
     expect(command.slice(command.indexOf('sudo'))).not.toContain('k-1');
+  });
+
+  it('connects and removes a DB without any secret, and leaves out the address of a local one', () => {
+    const run = "curl -fsSL 'https://m.example.com/api/v1/collector/install.sh' | sudo sh -s -- 'https://m.example.com'";
+    expect(connectDatabaseCommand('https://m.example.com/', { id: 'db-1', kind: 'postgresql' })).toBe(`${run} db 'db-1' 'postgresql'`);
+    expect(connectDatabaseCommand('https://m.example.com', { id: 'db-1', kind: 'redis', address: '10.0.0.5:6379' })).toBe(`${run} db 'db-1' 'redis' '10.0.0.5:6379'`);
+    expect(removeDatabaseCommand('https://m.example.com', 'db-1')).toBe(`${run} remove-db 'db-1'`);
   });
 
   it('gives a PM2 app its settings on standard input, in ASCII and quoted for each shell', () => {

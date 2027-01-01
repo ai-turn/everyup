@@ -110,7 +110,7 @@ one day.
   Server CPU, memory, disk, and network usage, recorded every minute. Settings calls it **인프라 기록**
   (Infrastructure records) and offers 1, 3, and 7 days.
 - **`EVERYUP_RETENTION_APIREQUESTSDAYS`** · default `14`\
-  API requests (days). Settings offers 1, 3, 7, and 14 days.
+  API requests and [database](../guide/databases) records (days). Settings offers 1, 3, 7, and 14 days.
 - **`EVERYUP_RETENTION_SPANSDAYS`** · default `7`\
   Traces (days). Settings offers 1, 3, and 7 days.
 - **`EVERYUP_RETENTION_BODYCAPTUREDAYS`** · default `7`\
@@ -216,6 +216,7 @@ Default prefix: `/api/v1`.
 | Docker Collector sync (`/agents` compatibility API) | `POST /agents/enroll`<br>`POST /agents/:agentId/services`<br>`POST /agents/:agentId/events`<br>`POST /agents/:agentId/metrics`<br>`POST /inventory` |
 | Servers | `GET /servers` (`?include=docker` adds servers with a Docker Collector)<br>`POST /servers/:id/merge`<br>`GET /same-host-dismissals` |
 | Versions | `GET /versions` (`?q=`, `?serverId=`)<br>`POST /versions`<br>`PUT /versions/:id`<br>`DELETE /versions/:id` |
+| Databases | `GET /databases` (`?serverId=`)<br>`POST /databases`<br>`PUT /databases/:id`<br>`DELETE /databases/:id`<br>`GET /databases/:id/trends`<br>`GET /databases/:id/queries`<br>`GET /databases/:id/blocks` |
 | Container detail | `GET /agents/services/all`<br>`GET /agents/:agentId/services/:key/history`<br>`GET /agents/:agentId/services/:key/uptime`<br>`GET /agents/:agentId/services/:key/logs`<br>`GET /agents/:agentId/services/:key/requests` |
 
 Scripts and CI use the same API with an [API token](../guide/api-tokens) in an `Authorization: Bearer eu_…` header.

@@ -1,21 +1,26 @@
-import { useCallback, useState, type ReactNode } from 'react';
-import { Hourglass } from 'lucide-react';
-import { DetailMeta, EmptyState, LoadErrorBanner, Select, Stat, StatusLight, type GlobalTimeRange } from '../../components/common';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { Database, Hourglass, Plus } from 'lucide-react';
+import { Button, EmptyState, LoadErrorBanner, OverflowMenu, Select, Stat, StatusLight, type GlobalTimeRange } from '../../components/common';
 import { ChartSkeleton } from '../../components/charts';
 import { isPast, readRange, writeRange } from '../../components/common/timeRange';
-import type { DatabaseStatus } from '../../services/api';
+import { AdminOnly, useIsAdmin } from '../../contexts/AuthContext';
+import { api, type DatabaseStatus } from '../../services/api';
+import { useBreakpoint } from '../../hooks/useMediaQuery';
 import { staleClass, useHeldQuery } from '../../hooks/useHeldQuery';
 import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
 import { useTimeRange } from '../../hooks/useTimeRange';
-import { formatDateTime, formatDuration } from '../../utils/incidentFormat';
+import { formatDuration } from '../../utils/incidentFormat';
 import { ScopeBar } from '../servers/components/ServerAppTab';
 import type { ServerRow } from '../servers/serverStatus';
 import { BlockedHistory, BlockedQueriesCard } from './BlockedQueries';
+import { DatabaseAddDialog } from './DatabaseAddDialog';
+import { DatabaseDisconnectDialog } from './DatabaseCommand';
+import { DatabaseConnection } from './DatabaseConnection';
 import { DatabaseQueryTable } from './DatabaseQueryTable';
 import { DatabaseStateCards } from './DatabaseStateCards';
 import { DatabaseTrendCards } from './DatabaseTrendCards';
 import { loadHistory } from './databaseTrends';
-import { byDatabaseState, databaseState, kindText } from './databaseValues';
+import { ADD_DATABASE, byDatabaseState, connectable, databaseState, kindText } from './databaseValues';
 
 /** 머리말의 상태. 무엇이 문제인지는 바로 아래 카드와 그래프가 말하므로 여기서는 낱말만 쓴다. 연결이 끊긴 것만은 여기서 이유를 말한다. */
 function stateLabel(db: DatabaseStatus): string {
@@ -24,28 +29,54 @@ function stateLabel(db: DatabaseStatus): string {
 }
 
 /** 서버 상세의 `DB` 탭. 언제부터 느려졌고 어느 쿼리 때문인지를 한 화면에서 찾는다(DESIGN.md §4.7). 종류마다 같은 틀에 그 DB가 주는 값만 넣는다. */
-export function DatabasesTab({ row, refreshKey, onRetry }: { row: ServerRow; refreshKey: number; onRetry: () => void }) {
+export function DatabasesTab({ row, refreshKey, onRetry, onChanged, onDeleted }: {
+  row: ServerRow; refreshKey: number; onRetry: () => void; onChanged: () => Promise<void>; onDeleted: (id: string) => void;
+}) {
   const [params, setParams] = useLiveSearchParams();
   const { range } = useTimeRange();
+  const [dialog, setDialog] = useState<'add' | 'command' | 'disconnect' | null>(null);
   const items = [...row.targets.databases].sort(byDatabaseState);
   // 처음에는 확인이 필요한 DB를 연다. 보는 동안 상태가 바뀌어도 보던 DB가 바뀌지 않는다.
   const [firstId] = useState(() => items[0]?.id);
   const db = items.find(({ id }) => id === params.get('db')) ?? items.find(({ id }) => id === firstId) ?? items[0];
-  if (!db) return <LoadErrorBanner inline title="DB를 불러오지 못했습니다" onRetry={onRetry} />;
 
   // 정렬은 이어 가고 펼친 쿼리는 앞 DB의 것이라 버린다.
   const select = (id: string) => setParams((current) => {
     const sort = current.get('sort');
     return writeRange(new URLSearchParams({ db: id, ...(sort && { sort }) }), readRange(current));
   });
+  const wide = useBreakpoint('sm');
+  const action = <AdminOnly>{wide ? <Button variant="secondary" collapseLabel onClick={() => setDialog('add')}><Plus />{ADD_DATABASE}</Button>
+    : <OverflowMenu items={[{ label: ADD_DATABASE, icon: Plus, onSelect: () => setDialog('add') }]} />}</AdminOnly>;
+  const close = () => setDialog(null);
+  const dialogs = <>
+    {(dialog === 'add' || (dialog === 'command' && db)) && <DatabaseAddDialog key={dialog} row={row} existing={dialog === 'command' ? db : undefined} onClose={close}
+      onCreated={(created) => { select(created.id); void onChanged(); }} onOpen={() => { close(); void onChanged(); }} />}
+    {dialog === 'disconnect' && db && <DatabaseDisconnectDialog db={db} serverName={row.server.name} onClose={close}
+      onDeleted={() => { close(); setParams((current) => { current.delete('db'); current.delete('query'); return current; }, { replace: true }); onDeleted(db.id); }} />}
+  </>;
+
+  // 창은 본문과 나란히 늘 같은 자리에 둔다. 첫 DB를 추가하면 본문이 바뀌는데, 그때 창이 다시 마운트되면 명령 대신 고르는 단계로 돌아간다.
+  return <>
+    {db ? <DatabaseView db={db} items={items} row={row} range={range} refreshKey={refreshKey} action={action} onSelect={select} onDialog={setDialog} onChanged={onChanged} />
+      : row.databasesUnknown ? <LoadErrorBanner inline title="DB를 불러오지 못했습니다" onRetry={onRetry} /> : <NoDatabases serverId={row.server.id} onAdd={() => setDialog('add')} />}
+    {dialogs}
+  </>;
+}
+
+function DatabaseView({ db, items, row, range, refreshKey, action, onSelect, onDialog, onChanged }: {
+  db: DatabaseStatus; items: DatabaseStatus[]; row: ServerRow; range: GlobalTimeRange; refreshKey: number; action: ReactNode;
+  onSelect: (id: string) => void; onDialog: (dialog: 'command' | 'disconnect') => void; onChanged: () => Promise<void>;
+}) {
   const uptime = db.now?.uptimeSeconds;
+  const kind = kindText(db);
   const bar = (
-    <ScopeBar action={null} meta={<>
+    <ScopeBar action={action} meta={<>
       <StatusLight tone={databaseState(db).state} label={stateLabel(db)} />
-      <span className="type-caption tabular-nums text-text-muted">{kindText(db)}{uptime !== undefined && ` · 실행 시간 ${formatDuration(uptime >= 86_400 ? Math.floor(uptime / 86_400) * 86_400 : uptime)}`}</span>
+      <span className="type-caption tabular-nums text-text-muted">{kind !== db.name && kind}{uptime !== undefined && ` · 실행 시간 ${formatDuration(uptime >= 86_400 ? Math.floor(uptime / 86_400) * 86_400 : uptime)}`}</span>
     </>}>
       {items.length > 1 ? (
-        <Select aria-label="DB" value={db.id} onChange={(event) => select(event.target.value)} wrapperClassName="w-full sm:w-56" className="font-medium">
+        <Select aria-label="DB" value={db.id} onChange={(event) => onSelect(event.target.value)} wrapperClassName="w-full sm:w-56" className="font-medium">
           {items.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
         </Select>
       ) : <span className="min-w-0 wrap-anywhere font-medium text-text">{db.name}</span>}
@@ -54,14 +85,32 @@ export function DatabasesTab({ row, refreshKey, onRetry }: { row: ServerRow; ref
   return (
     <div className="space-y-section">
       {db.status === 'waiting'
-        ? <div className="space-y-heading">{bar}<EmptyState icon={Hourglass} title="첫 값을 기다리는 중입니다" description="연결 명령을 실행하면 1분 안에 값이 표시됩니다." headingLevel="h2" /></div>
+        ? <div className="space-y-heading">{bar}<EmptyState icon={Hourglass} title="첫 값을 기다리는 중입니다" description={`${row.server.name}에서 연결 명령을 실행하면 30초 안에 값이 표시됩니다.`} headingLevel="h2">
+          <AdminOnly><Button onClick={() => onDialog('command')}>연결 명령 보기</Button></AdminOnly>
+        </EmptyState></div>
         : <DatabaseBody key={db.id} db={db} bar={bar} range={range} refreshKey={refreshKey} />}
-      <DetailMeta collapsed collapseLabel="연결 정보" fields={[
-        { label: '주소', value: db.address || '이 서버' },
-        { label: '값을 보내는 서버', value: row.server.name },
-        { label: '마지막 수신', value: db.lastSeenAt ? formatDateTime(db.lastSeenAt) : '아직 없음' },
-      ]} />
+      <DatabaseConnection key={`${db.id} 연결`} db={db} serverName={row.server.name} names={items.filter(({ id }) => id !== db.id).map(({ name }) => name)}
+        onRenamed={onChanged} onShowCommand={() => onDialog('command')} onDisconnect={() => onDialog('disconnect')} />
     </div>
+  );
+}
+
+/** 연결한 DB가 없는 탭. 이 서버에서 찾은 DB가 있으면 무엇을 연결할 수 있는지 함께 말한다. */
+function NoDatabases({ serverId, onAdd }: { serverId: string; onAdd: () => void }) {
+  const admin = useIsAdmin();
+  const [found, setFound] = useState<string[]>([]);
+  useEffect(() => {
+    if (!admin) return;
+    let active = true;
+    // 찾지 못해도 추가할 수 있으므로 실패는 창에서 말한다.
+    api.getFoundDatabases(serverId).then((list) => { if (active) setFound(connectable(list ?? []).map(kindText)); }).catch(() => undefined);
+    return () => { active = false; };
+  }, [serverId, admin]);
+  return (
+    <EmptyState icon={Database} title="아직 추가한 DB가 없습니다" headingLevel="h2"
+      description={!admin ? '관리자가 추가하면 여기에 표시됩니다.' : `${found.length > 0 ? `이 서버에 ${found.join(', ')} DB가 있습니다. ` : ''}DB를 추가하면 응답 시간과 느린 쿼리, 막힌 쿼리를 볼 수 있습니다.`}>
+      {admin && <Button onClick={onAdd}><Plus />{ADD_DATABASE}</Button>}
+    </EmptyState>
   );
 }
 

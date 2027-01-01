@@ -40,3 +40,15 @@ test('a time older than the minute records has hourly averages with their peaks'
   expect(stepSeconds).toBeGreaterThanOrEqual(3600);
   expect(points.every((point) => point.max!.responseMs! >= point.responseMs! && point.diskReadBytesPerSecond === undefined)).toBe(true);
 });
+
+test('a DB added in the demo waits for its value, can be renamed and is gone after removal', () => {
+  const call = <T,>(path: string, method = 'GET', body?: object) => databasesMock(path, true, false, method, body && JSON.stringify(body)) as T;
+  const serverId = 'server_mock_edge_host_01', found = `/databases/found?serverId=${serverId}`;
+  expect(call<unknown[]>(found)).toHaveLength(1);
+  const { id } = call<DatabaseStatus>('/databases', 'POST', { serverId, kind: 'redis' });
+  expect(call<unknown[]>(found)).toHaveLength(0);
+  call(`/databases/${id}`, 'PUT', { name: 'cache' });
+  expect(call<DatabaseStatus>(`/databases/${id}`)).toMatchObject({ name: 'cache', status: 'waiting', serverId });
+  call(`/databases/${id}`, 'DELETE');
+  expect(call<DatabaseStatus[]>('/databases').some((db) => db.id === id)).toBe(false);
+});

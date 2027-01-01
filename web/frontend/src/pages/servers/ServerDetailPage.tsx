@@ -94,12 +94,11 @@ export function ServerDetailPage() {
   const guideSettled = !setupAgent ? undefined
     : setup.data || environmentState(setupAgent) === 'install' ? setupGuide(setupAgent, setup.data).settled
       : setup.error ? true : undefined;
-  // Docker Collector가 없는 서버의 컨테이너 주소와 DB가 없는 서버의 DB 주소는 개요로 보낸다.
+  // Docker Collector가 없는 서버의 컨테이너 주소는 개요로 보낸다.
   const noContainers = containersTab && Boolean(row) && row?.containers === null;
-  const noDatabases = databasesTab && Boolean(row) && row?.databases === null && !row.databasesUnknown;
   useEffect(() => {
-    if (noContainers || noDatabases) navigate(serverPath(serverId), { replace: true });
-  }, [noContainers, noDatabases, serverId, navigate]);
+    if (noContainers) navigate(serverPath(serverId), { replace: true });
+  }, [noContainers, serverId, navigate]);
   const dockerActions = useDockerActions(row?.targets.docker, {
     onChanged: () => void reload(),
     // 다른 대상이 없으면 서버도 사라진다. 남는 서버면 그 화면에 머문다.
@@ -190,9 +189,9 @@ export function ServerDetailPage() {
   // Docker Collector 설치 전에는 그것이 모을 탭(컨테이너, 로그 등)도 `설치 대기`다. 인프라·API 요청에만 `연결 전`이 붙고 나머지는 아무 표시가 없었다.
   const dockerInstalling = Boolean(row.targets.docker && environmentState(row.targets.docker) === 'install');
   const awaitsDocker = (key: ServerCapability) => dockerInstalling && key !== 'uptime' && dockerCollects(row.targets, key) && capabilityTargets(row.targets, key).length === 0;
-  const databaseTab: TabItem<ServerTab>[] = row.databases !== null
-    ? [{ key: 'databases', label: 'DB', srDetail: `, ${row.targets.databases.length}개`, ...tabIssue(row.databases) }]
-    : row.databasesUnknown ? [{ key: 'databases', label: 'DB', caption: '확인 불가' }] : [];
+  const databaseTab: TabItem<ServerTab> = row.databases !== null
+    ? { key: 'databases', label: 'DB', srDetail: `, ${row.targets.databases.length}개`, ...tabIssue(row.databases) }
+    : row.databasesUnknown ? { key: 'databases', label: 'DB', caption: '확인 불가' } : { key: 'databases', label: 'DB', muted: true, caption: '연결 전' };
   const tabs: TabItem<ServerTab>[] = [
     { key: 'overview', label: '개요' },
     ...(containersTone === null ? [] : dockerInstalling ? [{ key: 'containers' as const, label: '컨테이너', muted: true, caption: '설치 대기' }] : row.containersUnknown ? [{ key: 'containers' as const, label: '컨테이너', caption: '확인 불가' }] : [{
@@ -202,7 +201,7 @@ export function ServerDetailPage() {
     ...SERVER_CAPABILITIES.flatMap(({ key, label }): TabItem<ServerTab>[] => {
       const state = row.capabilities[key];
       // DB는 API 요청 바로 다음이다: 느린 요청의 이유를 먼저 찾는 곳이다.
-      const after = key === 'api' ? databaseTab : [];
+      const after = key === 'api' ? [databaseTab] : [];
       // 모르는 기능은 연결 전이 아니다: 흐리게 두지 않고 상태 점도 붙이지 않는다.
       if (capabilityUnverified(row, key)) return [{ key, label, caption: '확인 불가' }, ...after];
       if (state === null) return [{ key, label, muted: true, caption: '연결 전' }, ...after];
@@ -276,7 +275,7 @@ export function ServerDetailPage() {
           : active === 'containers' ? (row.targets.docker ? <DockerContainersPanel serverId={row.server.id} agentId={row.targets.docker.id} containers={row.targets.containers}
               issues={row.issues.filter((issue) => issue.kind === 'container' && issue.state === 'error')} failed={row.containersUnknown}
               installing={environmentState(row.targets.docker) === 'install'} onRetry={() => void reload()} refreshToken={refreshToken + pollCount} /> : <LoadErrorBanner inline title="컨테이너를 불러오지 못했습니다" onRetry={() => void reload()} retrying={loading} />)
-          : active === 'databases' ? <DatabasesTab row={row} refreshKey={refreshToken + pollCount} onRetry={() => void reload()} />
+          : active === 'databases' ? <DatabasesTab row={row} refreshKey={refreshToken + pollCount} onRetry={() => void reload()} onChanged={reload} onDeleted={(id) => { forgetTarget('databases', id); void reload(); }} />
           : active === 'uptime' ? <ServerUptimeTab {...tabProps(active)} />
             : active === 'infrastructure' ? <ServerInfrastructureTab {...tabProps(active)} onUseDockerHost={() => dockerActions.addCapability('infrastructure')} />
               // 로그·API 요청·메트릭 탭이 같은 컴포넌트라, 탭을 바꿀 때 이전 탭의 상태(대화 상자 등)가 남지 않게 새로 그린다.

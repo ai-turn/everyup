@@ -79,6 +79,7 @@ Docker host, **직접 연결** (Direct connection) for any other server. For the
 | [Uptime monitors](https://ai-turn.github.io/everyup/en/guide/uptime-monitors) | Web address, port, and ping checks, and heartbeats for scheduled jobs |
 | [Automatic eBPF Observer](https://ai-turn.github.io/everyup/en/guide/ebpf-observer) | API response times and traces without app changes, with host requirements |
 | [Header & body capture](https://ai-turn.github.io/everyup/en/guide/otel-instrumentation) | Request/response headers and bodies via OpenTelemetry |
+| [Databases](https://ai-turn.github.io/everyup/en/guide/databases) | Connect MySQL, MariaDB, PostgreSQL and Redis; find slow and blocked queries |
 | [Notifications](https://ai-turn.github.io/everyup/en/guide/notifications) | Telegram / Discord / Slack / webhook / email / ntfy channels and alert rules |
 | [Maintenance windows](https://ai-turn.github.io/everyup/en/guide/maintenance-windows) | Silence alerts during planned work and leave it out of uptime |
 | [Versions](https://ai-turn.github.io/everyup/en/guide/versions) | Search the versions of the programs your servers, containers and apps use |

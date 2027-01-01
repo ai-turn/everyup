@@ -3,7 +3,7 @@ import type { DatabaseBlock, DatabaseWaiter } from '../../services/api';
 import { blockedNow, killCommand } from './databaseBlocks';
 import { formatSql, indexHint, queryTrend } from './databaseQueries';
 import { peakRow, recentPair, summaryOf, thin, trendRows, type DatabaseHistory } from './databaseTrends';
-import { attentionText, bytesText, formatRate, formatResponse, isHigh } from './databaseValues';
+import { addressError, attentionText, bytesText, connectable, formatRate, formatResponse, isHigh } from './databaseValues';
 
 const MB = 1024 ** 2, MINUTE = 60_000, WEEK = 7 * 86_400_000;
 const waiter = (id: string, waitsFor?: string): DatabaseWaiter => ({ id, seconds: 10, waitsFor });
@@ -91,4 +91,14 @@ test('a chart keeps the lowest and the highest point of each step, in order', ()
   const points = [3, 9, 1, 5, undefined, 4].map((connections, i) => ({ at: '', t: i * MINUTE, connections }));
   expect(thin(points, 'connections', 4 * MINUTE).map(({ t, connections }) => [t / MINUTE, connections])).toEqual([[1, 9], [2, 1], [5, 4]]);
   expect(thin(points, 'responseMs', 4 * MINUTE)).toEqual([]);
+});
+
+test('an address is a host and a port only, so a password never leaves the browser', () => {
+  for (const ok of ['10.0.0.5:5432', 'db.example.com', '[fd00::5]:6379', ' db.example.com ']) expect(addressError(ok)).toBeUndefined();
+  for (const bad of ['', '  ', 'postgres://db.example.com', 'app:secret@db.example.com', 'db.example.com?password=x', "db'; id", 'db name']) expect(addressError(bad)).toBeTruthy();
+});
+
+test('only a DB with a connect command is offered', () => {
+  const found = [{ kind: 'redis', name: 'Redis' }, { kind: 'redis', name: 'cache', container: 'shop/cache' }, { kind: 'mongodb', name: 'MongoDB' }] as const;
+  expect(connectable([...found]).map(({ name }) => name)).toEqual(['Redis']);
 });
