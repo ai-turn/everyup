@@ -254,6 +254,7 @@ stub curl <<'S'
 case "$*" in
   *"2 telnet://"*) [ -z "${PLAIN:-}" ] || echo '-NOAUTH Authentication required.' ;;
   *telnet://*) [ -z "${DOWN:-}" ] || exit 7; while [ "$1" != -o ]; do shift; done; printf 'J\0\0\0\n%s\0' "${GREETING:-8.4.3}" > "$2"; printf 0.001 ;;
+  *time_appconnect*) [ -n "${PLAIN:-}" ] || printf 0.01 ;;
   *http_code*) cat > "$WORK/header"; printf '%s' "${ANSWER:-200}" ;;
   *versions.sh) while [ "$1" != -o ]; do shift; done; : > "$2" ;;
 esac
@@ -283,7 +284,7 @@ case "$*" in
     for yaml; do :; done
     cp "${yaml#--config=}" "$WORK/trial.yaml"
     if [ -n "${TRIAL_ERROR:-}" ]; then printf '2027-01-01T00:00:00Z\terror\tscraper\t{"error": "%s"}\n' "$TRIAL_ERROR"; exit 1; fi
-    for name in mysql.uptime postgresql.backends redis.uptime sqlserver.user.connection.count db.uptime; do printf '     -> Name: %s\nValue: 5\n' "$name"; done
+    for name in mysql.uptime postgresql.backends redis.uptime sqlserver.user.connection.count oracledb.sessions.usage mongodb.uptime elasticsearch.node.http.connections db.uptime; do printf '     -> Name: %s\nValue: 5\n' "$name"; done
     printf '     -> Name: db.query_stats\nValue: %s\n' "${STATS:-1}" ;;
   *) [ -z "${INVALID:-}" ] || { echo "invalid keys: nonsense"; exit 1; } ;;
 esac
@@ -361,6 +362,28 @@ case="Redis without a password, on another server that does not encrypt"
 PLAIN=1 command db db-1 redis cache.internal
 has "endpoint: 'cache.internal:6379'" "$yaml"; has 'tls: {insecure: true}' "$yaml"; has 'not encrypted' "$work/out"
 command remove-db db-1
+
+case="MongoDB and Elasticsearch without a login"
+PLAIN=1 command db db-1 mongodb
+has "hosts: [{endpoint: '127.0.0.1:27017/?serverSelectionTimeoutMS=5000'}]" "$yaml"; has 'direct_connection: true' "$yaml"; has '# account: none' "$yaml"
+has 'delete_key(log.attributes, "mongodb.operation.comment")' "$yaml"; has 'max_explain_each_interval: 0' "$yaml"
+if grep -q 'sql_query' "$yaml"; then exit 1; fi
+command remove-db db-1
+PLAIN=1 command db db-1 elasticsearch es.internal
+has "endpoint: 'http://es.internal:9200'" "$yaml"; has 'skip_cluster_metrics: true' "$yaml"; has 'not encrypted' "$work/out"
+command remove-db db-1
+
+case="Oracle"
+refuse db db-1 oracle; has 'Oracle needs the name of the database' "$work/out"
+sed "s|^receivers:|#   endpoint: '10.0.0.9:1521/SHOP'\n#   username: 'everyup_db1'\n#   password: 'pw1'\nreceivers:|" > "$yaml" <<'Y'
+# account: hand
+receivers:
+  oracledb/everyup-db-db-1: {}
+Y
+PLAIN=1 command db db-1 oracle 10.0.0.9
+has "datasource: 'oracle://everyup_db1:pw1@10.0.0.9:1521/SHOP?CONNECTION+TIMEOUT=10'" "$yaml"; has 'driver: oracle' "$yaml"; has 'delete_key(log.attributes, "oracledb.query_plan")' "$yaml"
+command remove-db db-1; has 'DROP USER everyup_db1 CASCADE; DROP PROFILE everyup_db1 CASCADE;' "$work/out"
+
 case="a certificate nobody here knows"
 stub systemd-run <<'S'
 case "$*" in *everyup-db-trial*) ;; *) exit 0 ;; esac
@@ -378,7 +401,7 @@ export DOWN=1; refuse db db-1 mysql 10.0.0.9:3307; has 'Nothing answers at 10.0.
 test ! -e "$yaml"
 
 case="what is not a database or an address"
-refuse db db-1 oracle; has 'cannot connect this kind' "$work/out"
+refuse db db-1 cassandra; has 'cannot connect this kind' "$work/out"
 refuse db db-1 mysql "a'b"; refuse db db-1 mysql db:port; refuse db 'a/b' mysql; refuse db db-1
 
 case="the Collector's own log"

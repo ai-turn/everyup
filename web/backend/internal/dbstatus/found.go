@@ -15,8 +15,11 @@ func SameFamily(a, b string) bool {
 // KindOfProduct is the kind of a program on the 버전 screen (inventory's names), "" for what is no database
 // or none that can be watched.
 func KindOfProduct(name string) string {
-	if name == "Valkey" {
+	switch name {
+	case "Valkey":
 		return Redis
+	case "Oracle Database":
+		return Oracle
 	}
 	for kind, label := range Labels {
 		if label == name {

@@ -2,7 +2,7 @@
 
 Find when a database became slow and which query caused it, on one screen. Open a server and select the **DB** tab.
 
-You can connect MySQL, MariaDB, PostgreSQL, SQL Server and Redis that a Linux or Windows server can reach: a database installed on that
+You can connect MySQL, MariaDB, PostgreSQL, SQL Server, Oracle, MongoDB, Elasticsearch and Redis that a Linux or Windows server can reach: a database installed on that
 server, or one on another server or in the cloud. A [database in a container](#container) can
 be connected without publishing its port.
 
@@ -23,12 +23,12 @@ Within 30 seconds of the command finishing, the dialog changes to **수집 중**
 The command creates an account that can only read status, and checks that it can connect. It does not change the database's settings or restart
 it. If it cannot connect, it tells you why and changes nothing. It is safe to run again. If you closed the dialog, **연결 명령 보기** (View connect command) shows the command again.
 
-A server can have up to 20 databases. Each one adds 4 to 13 MB to the Collector's memory use, and the first SQL Server adds 30 to 40 MB.
+A server can have up to 20 databases. Each one adds 4 to 13 MB to the Collector's memory use, and the first SQL Server or Oracle adds 30 to 40 MB.
 
 ### Account and permissions {#account}
 
-For a database installed on the server, the command creates the account itself. For a database on another server, for MySQL,
-MariaDB and PostgreSQL on Windows, or when it cannot log in as an administrator, it prints the SQL to run and waits. Run that SQL as an administrator of the database, then continue.
+The command creates the account itself for MySQL, MariaDB and PostgreSQL installed on Linux, and for SQL Server installed on Windows.
+For any other database, for one on another server, or when it cannot log in as an administrator, it prints the SQL or command that creates the account and waits. Run that as an administrator of the database, then continue.
 
 | Database | Account | Permissions |
 | --- | --- | --- |
@@ -36,11 +36,15 @@ MariaDB and PostgreSQL on Windows, or when it cannot log in as an administrator,
 | MariaDB | `everyup@localhost` | The same, with `SLAVE MONITOR` instead of `REPLICATION CLIENT` from 10.5 |
 | PostgreSQL | `otelcol-contrib` (socket login without a password), or `everyup` if socket login is off | `pg_monitor` |
 | SQL Server | `NT AUTHORITY\SYSTEM` for SQL Server on a Windows server (the Collector's Windows account, without a password) | `VIEW SERVER PERFORMANCE STATE` from 2022, `VIEW SERVER STATE` up to 2019 |
+| Oracle | `EVERYUP_1A2B3C4D` | `CREATE SESSION` and `SELECT` on 21 status views |
+| MongoDB | `everyup_1a2b3c4d`, or none when MongoDB does not use logins | `clusterMonitor` |
+| Elasticsearch | `everyup_1a2b3c4d`, or none when its security features are off | `monitor` on the cluster |
 | Redis | None when Redis has no password | `+info +ping` |
 
 - On another server, each database gets its own account name, such as `everyup_1a2b3c4d`.
+- For Oracle, the command also asks for the service name that your apps connect to. If there are several databases (PDBs), add each one separately.
 - A read-only replica cannot create accounts. Run the SQL on the primary and the account reaches the replica.
-- None of these accounts can read your application's tables or Redis keys. The MySQL, MariaDB and PostgreSQL accounts are limited to 20 connections at a time.
+- None of these accounts can read your application's tables, documents or Redis keys. The MySQL, MariaDB and PostgreSQL accounts are limited to 20 connections at a time.
 
 ### SQL Server {#sql-server}
 
@@ -56,18 +60,43 @@ MariaDB and PostgreSQL on Windows, or when it cannot log in as an administrator,
 
 ### Databases in containers {#container}
 
-On a server with the Docker Collector, MySQL, MariaDB, PostgreSQL, SQL Server and Redis containers appear in the **DB 추가** list, for example
+On a server with the Docker Collector, MySQL, MariaDB, PostgreSQL, SQL Server, Oracle, MongoDB, Elasticsearch and Redis containers appear in the **DB 추가** list, for example
 as `shop/db 컨테이너` (container). Choose one and run the command shown on the server where the container runs. The command creates the account
-with the administrator password set on the container. If it cannot find one, it prints the SQL to run and waits.
+with the administrator password set on the container. If it cannot find one, it prints what to run and waits.
 
 - **Account**: each database gets its own name, such as `everyup_1a2b3c4d`. The permissions are those in [the table above](#account).
 - **Redis**: if Redis cannot save a new account, the command creates none and uses the password of Redis. Only `INFO` and `PING` are run.
+- **Oracle**: if the container has several databases (PDBs), the one in `ORACLE_DATABASE` or `ORACLE_PDB` is read, or else the first one. To read another, put `DB_SERVICE=name` in front of the command.
 - **Network**: the Docker Collector joins the container's Docker network. It leaves when the container stops or you disconnect the database. If the container is created again under the same name, collection continues.
 - **Password**: it is stored only in the Docker Collector's volume on the server.
 - **Memory**: with three databases connected, the Docker Collector uses about 4 MB more.
 
 If `docker compose down` reports that it could not remove the network, run it once more. If you use a Docker socket proxy, first choose
 [how the Collector joins the network](https://github.com/ai-turn/everyup/blob/main/agent/docs/docker-socket-proxy.md#databases-in-containers).
+
+### Cloud databases {#cloud}
+
+One server that can connect to the cloud database reads it. That is usually the server of the application that uses the database.
+
+1. In the cloud's firewall or security group, allow that server to connect to the database's port. EveryUp's own address does not need access.
+2. On that server's **DB** tab, select **DB 추가** and enter the address and port given by the cloud under **다른 서버나 클라우드의 DB** (DB on another server or in the cloud).
+3. Run the command on that server. When it prints how to create the account, run that in the cloud database as its administrator, then continue.
+
+| Service | What is different |
+| --- | --- |
+| Amazon RDS for MySQL, MariaDB | Turn on `performance_schema` in the parameter group and reboot the database |
+| Amazon RDS for PostgreSQL | `pg_stat_statements` is preloaded from version 11. Only run `CREATE EXTENSION pg_stat_statements;` |
+| Amazon RDS for Oracle | `GRANT` does not work on views of `SYS`. Run the `rdsadmin.rdsadmin_util.grant_sys_object` calls that the command prints |
+| Azure Database for PostgreSQL | First add `pg_stat_statements` to the server parameter `azure.extensions` |
+| Google Cloud SQL for MySQL | `performance_schema` is off on instances with less than 12 GB of memory. Turn it on with a database flag |
+| Amazon ElastiCache | Users cannot be created with a command. Create one with `+info +ping` in the AWS console |
+| MongoDB Atlas | Instead of the `mongodb+srv://` address, enter the address of one server, which contains `shard-00-00`, with port `27017`. Create the account under **Database Access** in Atlas |
+
+::: warning Cloud databases have not been tried for real yet
+This section was written from the documentation of each service. If something is different, please open an [issue](https://github.com/ai-turn/everyup/issues).
+:::
+
+Queries on the databases that the cloud uses itself, such as `rdsadmin`, `azure_maintenance` and `cloudsqladmin`, are not listed.
 
 ### Settings to turn on in the database {#settings}
 
@@ -106,11 +135,14 @@ EveryUp never connects to the database. It receives only what the Collector on t
 | Sent | Not sent |
 | --- | --- |
 | Numbers such as connections, response time and size | The password of the account |
-| The shape of each query, with values replaced by `?` or `$1` | Values used in a query, and query results |
-| For blocked queries: user name, client address and table name | Table contents |
-| Names, call counts and times of Redis commands | Redis keys and values |
+| The shape of each query, with values replaced by `?` or `$1` | Values used in a query, query results and execution plans |
+| For blocked queries: user name, client address and table name | Contents of tables and documents |
+| Names, call counts and times of Redis commands and Elasticsearch operations | Redis keys and values, Elasticsearch search terms and index names |
 
 The password is stored only on the server that connects to the database.
+
+MongoDB writes slow queries to its own log with their values. If you collect MongoDB's log, the values are in that log. The Docker Collector
+collects container logs by default.
 
 For a database on another server, the Collector tries TLS first and verifies the certificate. If the server does not know the certificate
 authority, the connection is encrypted without verification; if the database does not support TLS, it is not encrypted. The command tells you in
@@ -122,6 +154,9 @@ both cases. To verify the certificate, add the authority's certificate to the se
 2. On the **평균 응답 시간** (Average response time) chart, drag across the part that rose to zoom in. The dashed line is the same time last week.
 3. Under **시간을 많이 쓴 쿼리** (Queries by total time), select the first query. The list is ordered by share of the time the database spent working in that period.
 4. Read the full query and its trend in the expanded row. A query that reads far more than it returns also names the column to check for an index.
+
+For MongoDB, the list has only slow queries: 100 ms or more by default, or the `slowms` set in MongoDB. Elasticsearch and Redis are listed by
+operation or command, such as `QUERY` and `GET`, instead of by query.
 
 Select a column heading to sort by average time or by how often a query runs. The database, time range and sort order stay in the address, so you can share the link.
 
@@ -156,7 +191,7 @@ To be alerted, turn on the **DB 확인 필요** (DB needs attention) rule under 
 ## Disconnect {#disconnect}
 
 1. Expand **연결 정보** (Connection details) at the bottom of the **DB** tab and select **연결 해제** (Disconnect).
-2. Run the command shown on the server. It stops collection and removes the account it created. For an account you created with SQL, it prints the SQL that removes it.
+2. Run the command shown on the server. It stops collection and removes the account it created. For an account you created yourself, it prints how to remove it.
 3. Select **연결 해제** in the dialog. The stored history is deleted too.
 
 The `pg_stat_statements` extension stays in PostgreSQL. You can also rename the database under **연결 정보**. Only administrators can add, rename or disconnect a database.

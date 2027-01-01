@@ -12,11 +12,21 @@ const (
 	postgresqlKind = "postgresql"
 	redisKind      = "redis"
 	sqlserverKind  = "sqlserver"
+	oracleKind     = "oracle"
+	mongodbKind    = "mongodb"
+	elasticKind    = "elasticsearch"
 )
 
-var labels = map[string]string{mysqlKind: "MySQL", mariadbKind: "MariaDB", postgresqlKind: "PostgreSQL", redisKind: "Redis", sqlserverKind: "SQL Server"}
+var labels = map[string]string{mysqlKind: "MySQL", mariadbKind: "MariaDB", postgresqlKind: "PostgreSQL", redisKind: "Redis", sqlserverKind: "SQL Server",
+	oracleKind: "Oracle", mongodbKind: "MongoDB", elasticKind: "Elasticsearch"}
 
-var ports = map[string]int{mysqlKind: 3306, mariadbKind: 3306, postgresqlKind: 5432, redisKind: 6379, sqlserverKind: 1433}
+var ports = map[string]int{mysqlKind: 3306, mariadbKind: 3306, postgresqlKind: 5432, redisKind: 6379, sqlserverKind: 1433,
+	oracleKind: 1521, mongodbKind: 27017, elasticKind: 9200}
+
+// withoutSQL are the kinds whose receiver sends all there is. They are also those that may ask for no account.
+func withoutSQL(kind string) bool {
+	return kind == redisKind || kind == mongodbKind || kind == elasticKind
+}
 
 // What the receivers lack comes from SQL of our own. The same SQL is in collector_install.sh, for databases
 // that the server's own Collector reads; TestSameAsServerCommand compares the two. A value below 0 could not
@@ -83,6 +93,11 @@ FROM pg_stat_activity WHERE pid <> pg_backend_pid()`, on),
 FROM (SELECT COALESCE(SUM(CASE WHEN COALESCE(DB_NAME(database_id), '') NOT IN ('master', 'tempdb', 'model', 'msdb') THEN size_on_disk_bytes END), 0) AS size,
  COALESCE(SUM(num_of_bytes_read), 0) AS disk_read FROM sys.dm_io_virtual_file_stats(NULL, NULL)) files`,
 			values("connections_max:db.connections.max uptime:db.uptime:s size:db.size:By disk_read:db.disk.read:By")}}
+	case oracleKind:
+		return []measure{{`SELECT ROUND((SYSDATE - startup_time) * 86400) AS "uptime",
+ (SELECT COUNT(*) FROM v$session WHERE blocking_session IS NOT NULL AND event LIKE 'enq%') AS "blocked",
+ (SELECT COALESCE(ROUND((SYSDATE - MIN(start_date)) * 86400), 0) FROM v$transaction) AS "longest" FROM v$instance`,
+			values("uptime:db.uptime:s blocked:db.blocked longest:db.transaction.longest:s")}}
 	}
 	return nil
 }
@@ -108,6 +123,8 @@ func blocks(kind, version string) string {
 		return fmt.Sprintf(postgresqlBlocks, masked("w"), masked("b"))
 	case kind == sqlserverKind:
 		return sqlserverBlocks
+	case kind == oracleKind:
+		return oracleBlocks
 	}
 	return ""
 }
@@ -249,6 +266,25 @@ SELECT CAST(w.waiter AS varchar(11)) AS waiting_session, COALESCE(a.login, '') A
  COALESCE(b.db, '') AS blocking_database, COALESCE(b.query, '') AS blocking_query, CAST(COALESCE(b.idle, 0) AS char(1)) AS blocking_idle,
  CAST(COALESCE(b.seconds, 0) AS varchar(11)) AS blocking_seconds, '' AS object, w.mode AS lock_mode
 FROM @everyup_waits w LEFT JOIN @everyup_sessions a ON a.id = w.waiter LEFT JOIN @everyup_sessions b ON b.id = w.blocker`
+
+// V$SQL keeps a query as it was sent, here without line ends: a "--" comment goes on to its end. A q'...' text can
+// end in many ways, so everything from it on is replaced. ALTER SYSTEM KILL SESSION takes the session as it is here.
+var oracleBlocks = func() string {
+	query := func(s string) string {
+		return `COALESCE((SELECT MAX(REGEXP_REPLACE(q.sql_text, '/\*([^*]|\*+[^*/])*(\*+/|$)|--.*|[nN]?[qQ]''.*|''([^'']|'''')*(''|$)|(^|[^A-Za-z0-9_$#.:"''])[0-9][0-9A-Za-z_.]*', '\5?', 1, 0, 'n')) FROM v$sql q WHERE q.sql_id = ` + s + `), ' ')`
+	}
+	return `SELECT w.sid || ',' || w.serial# AS "waiting_session", COALESCE(w.username, ' ') AS "waiting_user", COALESCE(w.machine, ' ') AS "waiting_client",
+ COALESCE(w.module, w.program, ' ') AS "waiting_app", SYS_CONTEXT('USERENV', 'CON_NAME') AS "waiting_database",
+ ` + query("w.sql_id") + ` AS "waiting_query", TO_CHAR(w.seconds_in_wait) AS "waited_seconds",
+ COALESCE(b.sid || ',' || NULLIF(TO_CHAR(b.serial#), ''), TO_CHAR(w.blocking_session)) AS "blocking_session", COALESCE(b.username, ' ') AS "blocking_user",
+ COALESCE(b.machine, ' ') AS "blocking_client", COALESCE(b.module, b.program, ' ') AS "blocking_app", SYS_CONTEXT('USERENV', 'CON_NAME') AS "blocking_database",
+ ` + query("COALESCE(b.sql_id, b.prev_sql_id)") + ` AS "blocking_query", CASE b.status WHEN 'INACTIVE' THEN '1' ELSE '0' END AS "blocking_idle",
+ TO_CHAR(COALESCE(ROUND((SYSDATE - t.start_date) * 86400), 0)) AS "blocking_seconds",
+ COALESCE((SELECT MAX(o.object_name) FROM dba_objects o WHERE o.object_id = w.row_wait_obj#), ' ') AS "object",
+ DECODE(MOD(w.p1, 65536), 2, 'ROW SHARE', 3, 'ROW EXCLUSIVE', 4, 'SHARE', 5, 'SHARE ROW EXCLUSIVE', 6, 'EXCLUSIVE', ' ') AS "lock_mode"
+FROM v$session w LEFT JOIN v$session b ON b.sid = w.blocking_session LEFT JOIN v$transaction t ON t.ses_addr = b.saddr
+WHERE w.blocking_session IS NOT NULL AND w.event LIKE 'enq%' FETCH FIRST 200 ROWS ONLY`
+}()
 
 // atLeast reports whether a version such as "8.0.36" is major.minor or newer. An unknown one counts as new.
 func atLeast(version string, major, minor int) bool {

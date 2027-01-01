@@ -18,7 +18,7 @@ const (
 )
 
 // rulesVersion makes every stored list be judged again at its next report. Raise it with any change below.
-const rulesVersion = "2"
+const rulesVersion = "3"
 
 // product is a program the screen shows at once: web and application servers, databases and language
 // runtimes. The operating system, the kernel and what users entered are shown as well.
@@ -52,6 +52,7 @@ var products = []product{
 	{"MySQL", []string{"mysql"}, "", `mysql-server-\d[\d.]*|mysql-server|mysql-community-server|MySQL Server [\d.]+`},
 	{"MariaDB", []string{"mariadb"}, "mysql", `mariadb-server(-\d[\d.]*)?|MariaDB [\d.]+ .*`},
 	{"MongoDB", []string{"mongo"}, "", `mongodb-org-server|mongodb-server|MongoDB [\d.]+ .*`},
+	{"Oracle Database", []string{"oracle"}, "oracle", `oracle-database-(free|xe|ee|se2)-\d+\w*`},
 	{"Redis", []string{"redis"}, "", `redis|redis-server`},
 	{"Valkey", []string{"valkey"}, "redis", `valkey|valkey-server`},
 	{"Memcached", []string{"memcached"}, "", `memcached`},

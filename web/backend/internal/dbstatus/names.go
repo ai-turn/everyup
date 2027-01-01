@@ -247,6 +247,8 @@ var operations = map[string]struct {
 type Operation struct {
 	Name      string
 	Calls, Ms float64
+
+	callsAt, msAt time.Time
 }
 
 // KindOf reads the kind from db.system.name. "" when it names none of ours.
@@ -312,11 +314,15 @@ func Read(kind string, points []Point) (samples []Sample, ops []Operation) {
 			i = len(ops)
 			ops = append(ops, Operation{Name: name})
 		}
-		if p.Name == spec.calls {
-			ops[i].Calls = p.Value
-		} else {
-			ops[i].Ms = p.Value * spec.scale
+		// The nodes of a cluster each send their own count.
+		value, at, scale := &ops[i].Calls, &ops[i].callsAt, 1.0
+		if p.Name == spec.time {
+			value, at, scale = &ops[i].Ms, &ops[i].msAt, spec.scale
 		}
+		if p.At.Sub(*at) >= JoinWithin {
+			*value = 0
+		}
+		*value, *at = *value+p.Value*scale, p.At
 	}
 	return samples, ops
 }

@@ -70,16 +70,19 @@ func (m *Manager) listen(ctx context.Context) {
 // Command is the other end: it returns the exit code. The password comes on standard input, so that it is in
 // no list of processes.
 func Command(dataDir string, args []string, in io.Reader, out io.Writer) int {
-	const usage = "usage: everyup-agent database find <container> | connect <id> <kind> <container> [<user>|-] | forget <id>"
+	const usage = "usage: everyup-agent database find <container> | connect <id> <kind> <container> [<user>|- [<service>]] | forget <id>"
 	o := order{}
 	switch {
 	case len(args) == 2 && args[0] == "find":
 		o.Container = args[1]
 	case len(args) == 2 && args[0] == "forget":
 		o.ID = args[1]
-	case (len(args) == 4 || len(args) == 5) && args[0] == "connect":
+	case len(args) >= 4 && len(args) <= 6 && args[0] == "connect":
 		o.ID, o.Kind, o.Container = args[1], args[2], args[3]
-		if len(args) == 5 {
+		if len(args) == 6 {
+			o.Service = args[5]
+		}
+		if len(args) > 4 {
 			password, err := io.ReadAll(io.LimitReader(in, 1<<12))
 			if err != nil {
 				fmt.Fprintln(out, err)
@@ -147,10 +150,10 @@ func (m *Manager) obey(ctx context.Context, o order) answer {
 }
 
 // connect tries the database with exactly what would be used from then on, and keeps it when that works.
-// Without an account it takes the one it has, or none for a Redis without a password.
+// Without an account it takes the one it has, or none for a database that asks for none.
 func (m *Manager) connect(ctx context.Context, d Database) answer {
 	if ports[d.Kind] == 0 {
-		return answer{1, "EveryUp cannot read this kind of database in a container: " + d.Kind + ". Use mysql, mariadb, postgresql, redis or sqlserver."}
+		return answer{1, "EveryUp cannot read this kind of database in a container: " + d.Kind + ". Use mysql, mariadb, postgresql, redis, sqlserver, oracle, mongodb or elasticsearch."}
 	}
 	m.mu.Lock()
 	m.trying[d.Container]++ // its network is in use
@@ -182,7 +185,7 @@ func (m *Manager) connect(ctx context.Context, d Database) answer {
 			return answer{1, refusal}
 		}
 		if again && stored.Container == d.Container {
-			d.User, d.Password = stored.User, stored.Password
+			d.User, d.Password, d.Service = stored.User, stored.Password, stored.Service
 		}
 	}
 
@@ -203,10 +206,10 @@ func (m *Manager) connect(ctx context.Context, d Database) answer {
 	address := net.JoinHostPort(host, strconv.Itoa(ports[d.Kind]))
 	conn, err := (&net.Dialer{Timeout: patience}).DialContext(ctx, "tcp", address)
 	if err != nil {
-		return answer{1, fmt.Sprintf("Nothing answers at port %d of the container %s. Check that the database has started, and that it listens for other containers and not only for its own (bind-address, listen_addresses or bind).", ports[d.Kind], c.Name)}
+		return answer{1, fmt.Sprintf("Nothing answers at port %d of the container %s. Check that the database has started, and that it listens for other containers and not only for its own (bind-address, listen_addresses, bind or bindIp).", ports[d.Kind], c.Name)}
 	}
 	_ = conn.Close()
-	if d.User == "" && d.Password == "" && d.Kind != redisKind {
+	if d.User == "" && d.Password == "" && !withoutSQL(d.Kind) {
 		return answer{needsAccount, ""}
 	}
 
@@ -215,7 +218,7 @@ func (m *Manager) connect(ctx context.Context, d Database) answer {
 		code := 1
 		if t.problem == ProblemPassword {
 			code = needsAccount
-			if !given { // what was stored does not work any more, or Redis asks for a password: no news
+			if !given { // what was stored does not work any more, or the database asks for an account: no news
 				return answer{code, ""}
 			}
 		}
@@ -288,8 +291,8 @@ func try(ctx context.Context, d Database, host string) trial {
 			mu.Unlock()
 		})
 	}()
-	left := 2 // the receiver and, except for Redis, SQL of our own
-	if d.Kind == redisKind {
+	left := 2 // the receiver and, for most, SQL of our own
+	if withoutSQL(d.Kind) {
 		left = 1
 	}
 	var err error

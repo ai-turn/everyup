@@ -4,6 +4,7 @@ import type { DatabaseBlock, DatabaseKind, DatabaseWaiter } from '../../services
 /** 세션을 끝내는 명령. 종류마다 다르고, 모르는 종류에는 없다. */
 export function killCommand(kind: DatabaseKind, session: string): string | undefined {
   if (kind === 'postgresql') return `SELECT pg_terminate_backend(${session});`;
+  if (kind === 'oracle') return `ALTER SYSTEM KILL SESSION '${session}' IMMEDIATE;`;
   return kind === 'mysql' || kind === 'mariadb' || kind === 'sqlserver' ? `KILL ${session};` : undefined;
 }
 

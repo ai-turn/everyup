@@ -6,7 +6,10 @@ import (
 	"net"
 	"strings"
 
+	"github.com/open-telemetry/opentelemetry-collector-contrib/receiver/elasticsearchreceiver"
+	"github.com/open-telemetry/opentelemetry-collector-contrib/receiver/mongodbreceiver"
 	"github.com/open-telemetry/opentelemetry-collector-contrib/receiver/mysqlreceiver"
+	"github.com/open-telemetry/opentelemetry-collector-contrib/receiver/oracledbreceiver"
 	"github.com/open-telemetry/opentelemetry-collector-contrib/receiver/postgresqlreceiver"
 	"github.com/open-telemetry/opentelemetry-collector-contrib/receiver/redisreceiver"
 	"github.com/open-telemetry/opentelemetry-collector-contrib/receiver/sqlserverreceiver"
@@ -30,15 +33,22 @@ func factory(kind string) receiver.Factory {
 		return redisreceiver.NewFactory()
 	case sqlserverKind:
 		return sqlserverreceiver.NewFactory()
+	case oracleKind:
+		return oracledbreceiver.NewFactory()
+	case mongodbKind:
+		return mongodbreceiver.NewFactory()
+	case elasticKind:
+		return elasticsearchreceiver.NewFactory()
 	}
 	return mysqlreceiver.NewFactory()
 }
 
 // receiverSettings has the keys of the receiver's YAML. It is what collector_install.sh writes, where
 // TestSameAsServerCommand compares them: what the screens show and no more.
-func receiverSettings(kind, host string, port int, user, password string, stats bool) map[string]any {
+func receiverSettings(d Database, known facts, host string, port int) map[string]any {
 	enabled := func(on bool) map[string]any { return map[string]any{"enabled": on} }
-	all := map[string]any{"collection_interval": "30s", "username": user, "password": password}
+	address := net.JoinHostPort(host, fmt.Sprint(port))
+	all := map[string]any{"collection_interval": "30s", "username": d.User, "password": d.Password}
 	metrics := map[string]any{}
 	choose := func(prefix, wanted, unwanted string) {
 		for _, name := range strings.Fields(wanted) {
@@ -49,14 +59,29 @@ func receiverSettings(kind, host string, port int, user, password string, stats 
 		}
 		all["metrics"] = metrics
 	}
-	if kind == sqlserverKind {
+	switch known.kind {
+	case sqlserverKind:
 		all["server"], all["port"] = host, port
-	} else {
-		all["endpoint"], all["transport"] = net.JoinHostPort(host, fmt.Sprint(port)), "tcp"
+	case oracleKind:
+		all["endpoint"], all["service"] = address, d.Service
+	case mongodbKind:
+		// Only this one: the other members of a replica set are databases of their own.
+		// Without the two limits, stopping takes a minute while MongoDB does not answer.
+		all["hosts"], all["direct_connection"] = []any{map[string]any{"endpoint": address + "/?serverSelectionTimeoutMS=5000"}}, true
+		all["timeout"] = "10s"
+		all["tls"] = map[string]any{"insecure": true}
+	case elasticKind:
+		all["endpoint"] = "http://" + address
+		if known.encrypted {
+			all["endpoint"] = "https://" + address
+		}
+		all["tls"] = map[string]any{"insecure": false, "insecure_skip_verify": true} // it makes its own certificate
+	default:
+		all["endpoint"], all["transport"] = address, "tcp"
 		all["tls"] = map[string]any{"insecure": true}
 	}
 	top := map[string]any{"db.server.top_query": enabled(true)}
-	switch kind {
+	switch known.kind {
 	case mysqlKind, mariadbKind:
 		choose("mysql.", "query.count query.execution.time innodb.transaction.active.duration.max innodb.row_lock.wait.count replica.time_behind_source replica.thread.running",
 			"buffer_pool.data_pages buffer_pool.page_flushes buffer_pool.pages double_writes handlers index.io.wait.count index.io.wait.time locks log_operations mysqlx_connections opened_resources operations page_operations prepared_statements row_locks row_operations sorts table.io.wait.count table.io.wait.time tmp_resources")
@@ -66,13 +91,14 @@ func receiverSettings(kind, host string, port int, user, password string, stats 
 	case postgresqlKind:
 		wanted := "blks_hit blks_read deadlocks wal.delay"
 		all["events"] = map[string]any{}
-		if stats {
+		if known.stats {
 			wanted += " query.execution.time"
 			all["events"] = top
 		}
 		choose("postgresql.", wanted,
 			"bgwriter.buffers.allocated bgwriter.buffers.writes bgwriter.checkpoint.count bgwriter.duration bgwriter.maxwritten blocks_read commits database.count index.scans index.size operations replication.data_delay rollbacks rows table.count table.size table.vacuum.count wal.age wal.lag")
 		all["resource_attributes"] = map[string]any{"db.system.version": enabled(true)}
+		all["exclude_databases"] = cloudDatabases
 		// An EXPLAIN of each query would leave errors in the database's log, and its result is not stored.
 		all["top_query_collection"] = map[string]any{"collection_interval": "60s", "top_n_query": 50, "max_explain_each_interval": 0}
 	case redisKind:
@@ -84,9 +110,27 @@ func receiverSettings(kind, host string, port int, user, password string, stats 
 		all["resource_attributes"] = map[string]any{"db.system.version": enabled(true)}
 		all["events"] = top
 		all["top_query_collection"] = map[string]any{"collection_interval": "60s", "top_query_count": 50}
+	case oracleKind:
+		choose("oracledb.", "sql_service.response.duration buffer_cache.utilization sga.usage",
+			"cpu_time dml_locks.limit dml_locks.usage enqueue_locks.limit enqueue_locks.usage enqueue_resources.limit enqueue_resources.usage exchange_deadlocks hard_parses logical_reads parse_calls processes.limit processes.usage tablespace_size.limit transactions.limit transactions.usage user_commits user_rollbacks")
+		all["events"] = top
+		all["top_query_collection"] = map[string]any{"collection_interval": "60s", "top_query_count": 50}
+	case mongodbKind:
+		choose("mongodb.", "operation.latency.count operation.latency.time wtcache.bytes.read lock.deadlock.count replica_set.lag uptime global_lock.queue.count",
+			"collection.count cursor.count cursor.timeout.count data.size database.count document.operation.count extent.count global_lock.time index.access.count index.count index.size network.io.receive network.io.transmit network.request.count object.count operation.count operation.time session.count")
+		all["resource_attributes"] = map[string]any{"db.system.version": enabled(true)}
+		all["events"] = top
+		all["top_query_collection"] = map[string]any{"collection_interval": "60s", "top_query_count": 50, "max_explain_each_interval": 0}
+	case elasticKind:
+		choose("elasticsearch.", "", "breaker.memory.estimated breaker.memory.limit breaker.tripped indexing_pressure.memory.limit indexing_pressure.memory.total.primary_rejections indexing_pressure.memory.total.replica_rejections memory.indexing_pressure node.cache.count node.cache.evictions node.cache.memory.usage node.cluster.connections node.cluster.io node.disk.io.write node.documents node.fs.disk.available node.fs.disk.free node.fs.disk.total node.ingest.documents node.ingest.documents.current node.ingest.operations.failed node.open_files node.pipeline.ingest.documents.current node.pipeline.ingest.documents.preprocessed node.pipeline.ingest.operations.failed node.script.cache_evictions node.script.compilation_limit_triggered node.script.compilations node.shards.data_set.size node.shards.reserved.size node.thread_pool.tasks.finished node.thread_pool.tasks.queued node.thread_pool.threads node.translog.operations node.translog.size node.translog.uncommitted.size os.cpu.load_avg.15m os.cpu.load_avg.1m os.cpu.load_avg.5m os.cpu.usage os.memory")
+		choose("jvm.", "", "classes.loaded gc.collections.count gc.collections.elapsed memory.heap.committed memory.nonheap.committed memory.nonheap.used memory.pool.max memory.pool.used threads.count")
+		all["skip_cluster_metrics"], all["indices"] = true, []any{}
 	}
 	return all
 }
+
+// cloudDatabases belong to the cloud service, which lets nobody into some of them.
+var cloudDatabases = []string{"rdsadmin", "azure_maintenance", "azure_sys", "cloudsqladmin", "alloydbadmin", "alloydbmetadata"}
 
 type noExtensions struct{}
 
@@ -122,7 +166,7 @@ func startReceiver(ctx context.Context, kind string, settings map[string]any, ou
 		return nil, err
 	}
 	starting := []component.Component{m}
-	if kind != redisKind {
+	if kind != redisKind && kind != elasticKind {
 		logs, err := consumer.NewLogs(func(_ context.Context, l plog.Logs) error { out.logs(l); return nil })
 		if err != nil {
 			return nil, err
