@@ -65,11 +65,11 @@ test('outage history lists the monitor episodes with state and duration', async 
   expect(asked(6)).toBe(1);
   await page.goBack();
   await expect(page).toHaveURL(/\/monitors\/http-monitor\?range=24h$/);
-  // 견준 구간이 24시간 안에 들어가지 않으면 그때를 보일 화면이 없어 값만 남는다.
+  // 하루가 지난 장애도 그 시각을 여는 링크다.
   ended(5, now - 24 * 3_600_000 + 600_000);
   await page.goto('./incidents/5');
   await expect(past).toContainText('API 오류율0.5% → 20.0%orders-api');
-  await expect(past.getByRole('link')).toHaveCount(0);
+  await expect(past.getByRole('link', { name: 'API 오류율' })).toHaveAttribute('href', /\/apps\/orders\?tab=requests&from=[^&]+Z&to=[^&]+Z$/);
   // 연결한 데이터가 없는 서버에는 비교가 없다.
   state.responses.set('GET /observed-services', []);
   await page.reload();

@@ -121,7 +121,7 @@ test('request failures remain distinct from zero results', async ({ page }) => {
   await page.goto('./servers/server-1/api/api-test');
   const results = page.getByRole('region', { name: '전체 요청' });
   await expect(results.getByText('API 요청을 불러오지 못했습니다', { exact: true })).toBeVisible();
-  await expect(results.getByText('최근 6시간 동안 받은 API 요청이 없습니다', { exact: true })).toHaveCount(0);
+  await expect(results.getByText('이 기간에 받은 API 요청이 없습니다', { exact: true })).toHaveCount(0);
 });
 
 function requestRows(): ApiRequest[] {

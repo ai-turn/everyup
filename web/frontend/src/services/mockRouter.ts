@@ -1,6 +1,7 @@
 import { evenly, mockMetricQuery } from '../mocks/metricQuery';
 import { PAYMENT_RESTARTS, containerUsageAt } from '../mocks/demoMetrics';
-import { hostUsage, noise, queryWindow, sampleTimes, seedOf, spike, wander } from '../mocks/demoSignal';
+import { hostUsage, noise, queryWindow, sampleTimes, seedOf, spike, summarize, wander, within } from '../mocks/demoSignal';
+import { stepOf } from '../components/common/timeRange';
 import { usersMock } from '../mocks/users';
 import { apiTokensMock } from '../mocks/apiTokens';
 import { auditMock } from '../mocks/audit';
@@ -23,6 +24,7 @@ import { createServiceTelemetry, telemetryTraces, telemetryQuantiles, type DemoT
 import type {
   LogEntry,
   LogPattern,
+  LogHistogram,
   LogHistogramBucket,
   LogServiceSummary,
   AlertRule,
@@ -607,9 +609,13 @@ const mockDeploys: AgentEvent[] = [
 ];
 
 /** 컨테이너의 CPU·메모리 표본. */
-function usageSamples(service: AgentServiceFlat, name: 'cpu' | 'memory', window: [number, number]): [number, number][] {
+function usageSamples(service: AgentServiceFlat, name: 'cpu' | 'memory', window: [number, number]): [t: number, value: number, max?: number][] {
   const at = containerUsageAt(service.key, mockAgentServicesFlat.findIndex(row => row.agentId === service.agentId && row.key === service.key), name, getDemoScenario() !== 'normal');
-  return at ? sampleTimes(...window).times.map((t): [number, number] => [t, name === 'cpu' ? at(t) : Math.round(at(t))]) : [];
+  if (!at) return [];
+  const round = (value: number) => name === 'cpu' ? value : Math.round(value);
+  const { step, times, hourly } = sampleTimes(...window);
+  if (!hourly) return times.map((t) => [t, round(at(t))]);
+  return times.map((t) => { const { avg, max } = summarize(within(t, step, window[1]).map(at)); return [t, round(avg), round(max)]; });
 }
 function mockUsageLine(service: AgentServiceFlat, name: 'cpu' | 'memory'): ContainerUsageLine | undefined {
   const samples = usageSamples(service, name, [Date.now() - 6 * 3_600_000, Date.now()]);
@@ -704,19 +710,19 @@ const mockAgentServiceRequests: ApiRequest[] = [
   { id: 204, serviceId: '', serviceName: 'shop/api', requestId: 'r04', method: 'GET',    path: '/api/v1/products',        pathTemplate: '/api/v1/products',    statusCode: 200, durationMs: 67,  isError: false, createdAt: new Date(nowAgent - 600_000).toISOString() },
 ];
 
-// Like the server: `bucketMins`-wide buckets aligned to multiples of the width.
-function mockBucketStart(endpoint: string, fallbackMins: number) {
+// 백엔드처럼 `bucketMins`가 있으면 그 폭, 없으면 창의 길이로 정한 폭이다. 폭의 배수에 놓인다.
+function mockBuckets(endpoint: string) {
   const query = new URLSearchParams(endpoint.split('?')[1] ?? '');
-  const mins = Number(query.get('bucketMins')) || fallbackMins;
-  const width = mins * 60_000;
-  const to = Date.parse(query.get('to') ?? '') || nowAgent;
-  return { width, last: Math.floor(to / width) * width, count: Math.round((to - (Date.parse(query.get('from') ?? '') || to - 6 * 3_600_000)) / width) };
+  const [from, to] = queryWindow(query, nowAgent);
+  const series = (name: string, value: number) => Date.parse(query.get(name) ?? '') || value;
+  const width = Number(query.get('bucketMins')) * 60_000 || stepOf([series('seriesFrom', from), series('seriesTo', to)]);
+  return { width, last: Math.floor(to / width) * width, count: Math.floor(to / width) - Math.floor(from / width) };
 }
 
 // Derive chart buckets from the same requests shown in the detail list.
 function mockRequestStats(endpoint: string) {
   const rows = endpointRequests(endpoint);
-  const { width } = mockBucketStart(endpoint, 5);
+  const { width } = mockBuckets(endpoint);
   const grouped = new Map<number, ApiRequest[]>();
   for (const row of rows) {
     const start = Math.floor(Date.parse(row.createdAt) / width) * width;
@@ -731,7 +737,7 @@ function mockRequestStats(endpoint: string) {
     const [p50, p95, p99] = [percentile(0.5), percentile(0.95), percentile(0.99)];
     return { time: new Date(start).toISOString(), count, errorCount, ...statusClassCounts(batch), p50, p95, p99, timed: values.length };
   });
-  return { buckets };
+  return { stepSeconds: width / 1000, buckets };
 }
 
 // 쌓은 막대의 분류별 건수. 백엔드 countRequest와 같다.
@@ -743,7 +749,7 @@ function statusClassCounts(rows: ApiRequest[]) {
 // 오류 유형: Endpoint + 상태 코드 + 메시지. 5xx 먼저, 많은 순, 최근 순(백엔드 ErrorGroups와 같다).
 const errorKey = (row: ApiRequest) => `${row.method} ${row.pathTemplate || row.path} ${row.statusCode} ${row.error ?? ''}`;
 function mockRequestErrors(endpoint: string) {
-  const { width } = mockBucketStart(endpoint, 5);
+  const { width } = mockBuckets(endpoint);
   const failures = endpointRequests(endpoint).filter(row => row.isError || row.statusCode >= 400);
   const groups = groupRows(failures, errorKey);
   const trends = groupRows(seriesRequests(endpoint).filter(row => row.isError || row.statusCode >= 400), errorKey);
@@ -759,23 +765,24 @@ function mockRequestErrors(endpoint: string) {
   }).sort((a, b) => Number(b.statusCode >= 500) - Number(a.statusCode >= 500) || b.count - a.count || b.lastAt.localeCompare(a.lastAt));
   const { count4xx } = statusClassCounts(failures);
   const count5xx = failures.filter(row => row.statusCode >= 500).length;
-  return { groups: out.slice(0, 200), total: out.length, count5xx, count4xx, countOtel: failures.length - count5xx - count4xx };
+  return { stepSeconds: width / 1000, groups: out.slice(0, 200), total: out.length, count5xx, count4xx, countOtel: failures.length - count5xx - count4xx };
 }
 
 // Use the service's own logs for its volume histogram — filtered like the list,
 // so a level or search narrows the chart and its totals too.
-function mockLogHistogram(endpoint: string) {
+function mockLogHistogram(endpoint: string): LogHistogramBucket[] | LogHistogram {
   const buckets: LogHistogramBucket[] = [];
-  const { width, last, count: n } = mockBucketStart(endpoint, 10);
+  const { width, last, count: n } = mockBuckets(endpoint);
   const rows = filterMockLogs(endpointTelemetry(endpoint)?.logs ?? [], endpoint);
-  if (rows.length === 0) return buckets;
+  const answer = (list: LogHistogramBucket[]) => /[?&]bucketMins=/.test(endpoint) ? list : { stepSeconds: width / 1000, buckets: list };
+  if (rows.length === 0) return answer(buckets);
   for (let i = n; i >= 0; i -= 1) {
     const time = new Date(last - i * width).toISOString();
     const bucket = { time, error: 0, warn: 0, info: 0, debug: 0, trace: 0 };
     rows.forEach(log => { const at = new Date(log.createdAt).getTime(); if (at >= last - i * width && at < last - (i - 1) * width) bucket[log.level] += 1; });
     buckets.push(bucket);
   }
-  return buckets;
+  return answer(buckets);
 }
 
 // Hourly error/warn buckets for the logs page cards, newest last: errors keyed by
@@ -934,13 +941,13 @@ const checkP95 = (values: number[]) => {
   return sorted[Math.ceil(values.length * 0.95) - 1];
 };
 
-// 응답 시간 6H·24H 버킷 — 실제 API처럼 성공한 체크만 평균하고, p95는 원시 체크에서 낸다.
-function mockResponseHistory(range: string, metrics = mockUptimeMetrics): ResponseHistory {
-  const [hours, bucketMs] = range === '1h' ? [1, 120_000] : range === '6h' ? [6, 300_000] : [24, 1_200_000];
+// 응답 시간 버킷 — 실제 API처럼 성공한 체크만 평균하고, p95는 원시 체크에서 낸다.
+function mockResponseHistory(window: [number, number], metrics = mockUptimeMetrics): ResponseHistory {
+  const bucketMs = Math.max(stepOf(window, 90), 60_000);
   const buckets = new Map<number, ServiceHistoryPoint & { sum: number; ok: number[] }>();
   for (const metric of [...metrics].reverse()) {
     const at = new Date(metric.checkedAt).getTime();
-    if (at < nowAgent - hours * 3_600_000) continue;
+    if (at < window[0] || at > window[1]) continue;
     const t = at - (at % bucketMs);
     const bucket = buckets.get(t) ?? { time: new Date(t).toISOString(), latencyMs: 0, uptimePct: 0, total: 0, sum: 0, ok: [] };
     bucket.total += 1;
@@ -949,7 +956,7 @@ function mockResponseHistory(range: string, metrics = mockUptimeMetrics): Respon
   }
   const points = [...buckets.values()].map(({ sum, ok, ...point }) => ({ ...point, latencyMs: ok.length ? sum / ok.length : 0,
     uptimePct: (ok.length / point.total) * 100, p95Ms: checkP95(ok) }));
-  return { points, p95Ms: checkP95([...buckets.values()].flatMap((bucket) => bucket.ok)) };
+  return { points, stepSeconds: bucketMs / 1000, p95Ms: checkP95([...buckets.values()].flatMap((bucket) => bucket.ok)) };
 }
 
 // 8분간의 연속 실패. 수집 공백은 장애 이력으로 만들지 않는다.
@@ -1294,11 +1301,9 @@ function mockRequestEndpoints(endpoint: string) {
   const key = (row: ApiRequest) => `${row.method} ${row.pathTemplate || row.path}`;
   const all = endpointRequests(endpoint);
   const trends = groupRows(seriesRequests(endpoint), key);
-  // bucketMins가 있으면 Endpoint마다 구간별 오류·p95(스파크라인)를 붙인다. 백엔드처럼 요청이 있던 구간만이다.
-  const bucketMins = Number(new URLSearchParams(endpoint.split('?')[1] ?? '').get('bucketMins')) || 0;
-  const width = bucketMins * 60_000;
+  // Endpoint마다 구간별 오류·p95(스파크라인). 백엔드처럼 요청이 있던 구간만이다.
+  const { width } = mockBuckets(endpoint);
   const series = (rows: ApiRequest[]) => {
-    if (!bucketMins) return {};
     const slots = new Map<number, ApiRequest[]>();
     rows.forEach(row => { const slot = Math.floor(Date.parse(row.createdAt) / width) * width; slots.set(slot, [...(slots.get(slot) ?? []), row]); });
     return { series: [...slots.entries()].sort(([a], [b]) => a - b).map(([time, batch]) => ({ time: new Date(time).toISOString(), count: batch.length, errorCount: batch.filter(row => row.isError).length, p95: mockLatency(batch).p95 })) };
@@ -1307,7 +1312,7 @@ function mockRequestEndpoints(endpoint: string) {
     method: rows[0].method, path: rows[0].pathTemplate || rows[0].path, count: rows.length, ...mockLatency(rows),
     ...series(trends.get(name) ?? []),
   })).sort((a, b) => b.errorCount - a.errorCount || b.p95 - a.p95 || b.count - a.count);
-  return { endpoints: endpoints.slice(0, 200), total: endpoints.length, count: all.length, errorCount: all.filter(row => row.isError).length };
+  return { stepSeconds: width / 1000, endpoints: endpoints.slice(0, 200), total: endpoints.length, count: all.length, errorCount: all.filter(row => row.isError).length };
 }
 
 // 방금 추가해 아직 수신하지 않은 Collector — 백엔드처럼 info는 NO_DATA, 이력은 빈 배열이다.
@@ -1352,16 +1357,28 @@ function mockHostMetrics(id: string, endpoint: string) {
   const range = query.get('range') ?? '6h';
   if (awaitingFirstMetric(id)) return { range, points: [] };
   const info = mockHostInfo(id);
-  const { times } = sampleTimes(...queryWindow(query, nowAgent));
+  const window = queryWindow(query, nowAgent);
+  const { step, times, hourly } = sampleTimes(...window);
   const usageAt = hostUsage(info.hostname, { cpu: info.cpu.usage, memory: info.memory.usage, disk: info.disk.usage, netIn: info.network.in ?? 0, netOut: info.network.out ?? 0 }, nowAgent,
     // 진행 중인 `메모리 80% 초과`가 시작한 때에 기준을 넘는다.
     id === 'infra_mock_db_01' && getDemoScenario() !== 'normal' ? { start: dbBreachStart, threshold: 80 } : undefined);
   const filling = id === 'infra_mock_db_01' && getDemoScenario() !== 'normal';
-  return { range, ...(filling && {
+  const diskAt = (t: number) => demoDiskPercent((nowAgent - t) / 3_600_000);
+  const timeline = times.map((t) => {
+    if (!hourly) return { t, ...usageAt(t) };
+    const inside = within(t, step, window[1]).map(usageAt);
+    const pick = (key: 'cpu' | 'memUsage' | 'diskUsage' | 'netIn' | 'netOut') => summarize(inside.map((usage) => usage[key]));
+    const [cpu, memUsage, diskUsage, netIn, netOut] = [pick('cpu'), pick('memUsage'), pick('diskUsage'), pick('netIn'), pick('netOut')];
+    return { t, cpu: cpu.avg, memUsage: memUsage.avg, diskUsage: diskUsage.avg, netIn: netIn.avg, netOut: netOut.avg,
+      max: { cpu: cpu.max, memUsage: memUsage.max, diskUsage: diskUsage.max, netIn: netIn.max, netOut: netOut.max } };
+  });
+  const over = (key: 'cpu' | 'memUsage' | 'diskUsage' | 'netIn' | 'netOut') => ({
+    avg: summarize(timeline.map((usage) => usage[key])).avg, max: Math.max(...timeline.map((usage) => 'max' in usage && usage.max ? usage.max[key] : usage[key])),
+  });
+  return { range, stepSeconds: step / 1000, summary: { cpu: over('cpu'), memUsage: over('memUsage'), diskUsage: over('diskUsage'), netIn: over('netIn'), netOut: over('netOut') }, ...(filling && {
     diskForecasts: [{ mount: DEMO_DISK.mount, percent: DEMO_DISK.percent, bytesPerHour: DEMO_DISK.size * DEMO_DISK.perHour / 100, hoursLeft: (100 - DEMO_DISK.percent) / DEMO_DISK.perHour }],
-    ...(query.get('disk') === DEMO_DISK.mount && { disk: { mount: DEMO_DISK.mount, points: times.map(t => ({ timestamp: new Date(t).toISOString(), usage: demoDiskPercent((nowAgent - t) / 3_600_000) })) } }),
-  }), points: times.map((t, i) => {
-    const usage = usageAt(t);
+    ...(query.get('disk') === DEMO_DISK.mount && { disk: { mount: DEMO_DISK.mount, points: times.map(t => ({ timestamp: new Date(t).toISOString(), usage: diskAt(t), ...(hourly && { max: diskAt(Math.min(t + step, window[1])) }) })) } }),
+  }), points: timeline.map(({ t, ...usage }, i) => {
     return {
       timestamp: new Date(t).toISOString(), ...usage,
       loadAverage: info.cpu.cores * usage.cpu / 100,
@@ -1451,15 +1468,13 @@ function serviceHistory(endpoint: string, scenario: MockScenario): ResponseHisto
   if (scenario === 'empty') return { points: [] };
   const [, , agentId, , encodedKey] = endpoint.split('/');
   const key = decodeURIComponent(encodedKey);
-  const range = new URLSearchParams(endpoint.split('?')[1]).get('range') ?? '24h';
-  // 실제 API(handlers/agents.go)처럼 1h·6h·24h를 2·5·20분 버킷으로 자르고 버킷 시작 시각을 돌려준다.
-  const [hours, bucketMs] = range === '1h' ? [1, 120_000] : range === '6h' ? [6, 300_000] : [24, 1_200_000];
+  // 실제 API처럼 버킷 시작 시각을 돌려준다.
+  const [since, now] = queryWindow(new URLSearchParams(endpoint.split('?')[1]), Date.now(), '24h');
+  const bucketMs = Math.max(stepOf([since, now], 90), 60_000);
   // 표의 응답 시간과 같은 값 둘레에서 흔들린다. 지금 실패 중이면 마지막 지연은 시간 초과라 평소 값(42ms)을 쓴다.
   const service = scenarioServices(scenario).find(row => row.agentId === agentId && row.key === key);
   // 컨테이너 상태만 확인하는 체크는 응답 시간을 재지 않는다. 백엔드는 0으로 저장한다.
   const usualMs = service?.checkType === 'docker' ? 0 : service?.healthy ? parseFloat(service.lastLatency ?? '') || 42 : 42;
-  const now = Date.now();
-  const since = now - hours * 3_600_000;
   const first = Math.floor(since / bucketMs) * bucketMs;
   const points = Array.from({ length: Math.floor((now - first) / bucketMs) + 1 }, (_, i) => {
     const start = first + i * bucketMs;
@@ -1470,7 +1485,7 @@ function serviceHistory(endpoint: string, scenario: MockScenario): ResponseHisto
       p95Ms: checks.healthyChecks >= 20 ? Math.round(latencyMs * 1.6) : undefined, healthy: checks.healthyChecks };
   });
   const healthy = points.reduce((sum, point) => sum + point.healthy, 0);
-  return { points: points.map(({ healthy: _healthy, ...point }) => point),
+  return { points: points.map(({ healthy: _healthy, ...point }) => point), stepSeconds: bucketMs / 1000,
     p95Ms: healthy >= 20 ? Math.round(Math.max(...points.map((point) => point.latencyMs)) * 1.6) : undefined };
 }
 
@@ -1542,10 +1557,12 @@ function scenarioMonitors(scenario: MockScenario): UptimeMonitor[] {
 
 // 장애 중인 모니터의 진행 중인 장애를 이력 앞에 붙인다. 경로는 지금 소속된 서버를 따른다.
 // 장애 중이면 outageStart 이후의 체크를 실패로 바꾼다.
-function monitorChecks(monitorId: string, scenario: MockScenario): UptimeMonitorMetric[] {
-  const metrics = monitorData.get(monitorId)?.metrics ?? [];
+function monitorChecks(monitorId: string, scenario: MockScenario, window?: [number, number]): UptimeMonitorMetric[] {
+  const index = mockUptimeMonitors.findIndex(({ id }) => id === monitorId);
+  const metrics = window && window[0] < nowAgent - 86_400_000 && monitorData.has(monitorId) ? demoMonitorMetrics(mockUptimeMonitors[index], index, window)
+    : monitorData.get(monitorId)?.metrics ?? [];
   if (!outageApplies(monitorId, scenario)) return metrics;
-  const monitor = mockUptimeMonitors.find(({ id }) => id === monitorId);
+  const monitor = mockUptimeMonitors[index];
   return metrics.map(check => Date.parse(check.checkedAt) < outageStart ? check
     : { ...check, status: 'failure' as const, responseTime: monitor?.timeout ?? check.responseTime, statusCode: undefined, ...(monitor ? timeoutFailure(monitor) : { errorMessage: '시간 초과' }) });
 }
@@ -1617,7 +1634,7 @@ function incidentCompareMock(id: string, scenario: MockScenario): IncidentCompar
   const [requests, logs] = (['requests', 'logs'] as const).map((part) => apps.map((app) => {
     const [before, after] = spans.map((span) => {
       const path = `/observed-services/${app.id}`;
-      if (part === 'logs') return { count: 0, errors: mockLogHistogram(`${path}/log-histogram${window(span)}`).reduce((sum, bucket) => sum + bucket.error, 0) };
+      if (part === 'logs') return { count: 0, errors: (mockLogHistogram(`${path}/log-histogram${window(span)}&bucketMins=1`) as LogHistogramBucket[]).reduce((sum, bucket) => sum + bucket.error, 0) };
       const rows = endpointRequests(`${path}/request-stats${window(span)}`);
       return { count: rows.length, errors: rows.filter(row => row.isError).length };
     });
@@ -2367,9 +2384,9 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
   }
   if (/^\/metrics\/history\?/.test(endpoint)) {
     const query = new URLSearchParams(endpoint.split('?')[1]);
-    const range = query.get('range') ?? '24h';
+    const window = queryWindow(query, nowAgent, '24h');
     return Object.fromEntries((query.get('ids') ?? '').split(',').filter(Boolean)
-      .map((id) => [id, mockResponseHistory(range, monitorChecks(id, scenario)).points])) as T;
+      .map((id) => [id, mockResponseHistory(window, monitorChecks(id, scenario, window)).points])) as T;
   }
   const uptimeDataMatch = endpoint.match(/^\/services\/([^/]+)\/(metrics\/summary|metrics\/history|metrics\/response-history|metrics|uptime|failures|incidents)(?:\?|$)/);
   if (uptimeDataMatch) {
@@ -2380,9 +2397,11 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
     const today = outageApplies(uptimeDataMatch[1], scenario) ? summarizeChecks(uptimeDataMatch[1], checks) : undefined;
     const history = scenarioMonitorHistory(uptimeDataMatch[1], scenario);
     if (part === 'metrics/summary') return (!checks.length ? null : today && history ? monthSummary(today, history) : data?.summary) as T;
-    const range = new URLSearchParams(endpoint.split('?')[1]).get('range') ?? '24h';
-    if (part === 'metrics/history') return mockResponseHistory(range, checks).points as T;
-    if (part === 'metrics/response-history') return mockResponseHistory(range, checks) as T;
+    if (part === 'metrics/history' || part === 'metrics/response-history') {
+      const window = queryWindow(new URLSearchParams(endpoint.split('?')[1]), nowAgent, '24h');
+      const history = mockResponseHistory(window, monitorChecks(uptimeDataMatch[1], scenario, window));
+      return (part === 'metrics/history' ? history.points : history) as T;
+    }
     if (part === 'metrics') return checks.slice(0, Number(new URLSearchParams(endpoint.split('?')[1]).get('limit') ?? 100)) as T;
     if (part === 'uptime') return (history ?? { percentage: 100, days: [] }) as T;
     if (part === 'failures') return (data?.failures ?? []) as T;
@@ -2467,8 +2486,8 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
   // /agents/:agentId/deploys
   if (/^\/agents\/[^/]+\/deploys/.test(endpoint)) {
     const query = new URLSearchParams(endpoint.split('?')[1] ?? '');
-    const [key, from] = [query.get('key'), query.get('from')];
-    return mockDeploys.filter(row => row.agentId === endpoint.split('/')[2] && (!key || row.targetKey === key) && (!from || Date.parse(row.time) >= Date.parse(from))
+    const [key, from, to] = [query.get('key'), query.get('from'), query.get('to')];
+    return mockDeploys.filter(row => row.agentId === endpoint.split('/')[2] && (!key || row.targetKey === key) && (!from || Date.parse(row.time) >= Date.parse(from)) && (!to || Date.parse(row.time) <= Date.parse(to))
       && (row.type !== 'restart' || (query.has('restarts') && scenario !== 'normal'))).map(row => row.type === 'restart' ? { ...row, time: fixtureTime(row.time) } : row) as T;
   }
   // /agents/:agentId/container-usage — 모든 컨테이너의 CPU와 메모리를 한 번에
@@ -2482,7 +2501,9 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
   if (usageMatch) {
     const service = scenarioServices(scenario).find(row => row.agentId === usageMatch[1] && row.key === decodeURIComponent(usageMatch[2]));
     const window = queryWindow(new URLSearchParams(endpoint.split('?')[1]), Date.now());
-    return { ...hostCapacity(usageMatch[1]), cpu: service ? usageSamples(service, 'cpu', window) : [], memory: service ? usageSamples(service, 'memory', window) : [] } as T;
+    const [cpu, memory] = (['cpu', 'memory'] as const).map((name) => service ? usageSamples(service, name, window) : []);
+    const over = (samples: typeof cpu) => samples.length ? { avg: summarize(samples.map(([, value]) => value)).avg, max: Math.max(...samples.map(([, value, max]) => max ?? value)) } : null;
+    return { ...hostCapacity(usageMatch[1]), stepSeconds: sampleTimes(...window).step / 1000, summary: { cpu: over(cpu), memory: over(memory) }, cpu, memory } as T;
   }
   // /agents/:agentId/uptime — project-level rollup
   if (/^\/agents\/[^/]+\/uptime/.test(endpoint)) return agentUptime(endpoint, scenario) as T;

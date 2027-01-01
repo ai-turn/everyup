@@ -1,3 +1,5 @@
+import { stepOf } from '../components/common/timeRange';
+
 // 데모 값의 바탕: 같은 대상과 같은 시각이면 언제 물어도 같은 값이다. 기간을 바꾸거나 확대해도 같은 순간의 값이 같다.
 
 const MINUTE = 60_000;
@@ -74,15 +76,18 @@ export function hostUsage(name: string, now: HostNow, nowAt: number, rise?: Memo
   return (t: number) => ({ cpu: limit(cpu(t)), memUsage: limit(memory(t)), diskUsage: limit(disk(t)), netIn: Math.max(0, netIn(t)), netOut: Math.max(0, netOut(t)) });
 }
 
-const STEPS = [15, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200, 21_600, 43_200, 86_400].map((seconds) => seconds * 1000);
-
-/** 창을 나누는 시각. 점은 300개 안쪽이고 간격의 배수에 놓이며, 마지막 점은 창의 끝이다. */
+/** 창을 나누는 시각. 서버처럼 7일까지는 1분 이상, 더 길면(`hourly`) 한 시간이나 하루의 평균과 최대다. 간격의 배수에 놓이고 마지막 점은 창의 끝이다. */
 export function sampleTimes(from: number, to: number) {
-  const step = STEPS.find((ms) => (to - from) / ms <= 300) ?? STEPS[STEPS.length - 1];
+  const hourly = to - from > 7 * DAY + HOUR;
+  const step = hourly ? Math.max(stepOf([from, to], 400), HOUR) : Math.max(stepOf([from, to], 180), MINUTE);
   const times: number[] = [];
   for (let t = Math.ceil(from / step) * step; t < to - step / 2; t += step) times.push(t);
-  return { step, times: [...times, to] };
+  return { step, hourly, times: [...times, to] };
 }
+
+/** 점 하나가 담는 시각들. 평균과 최대를 낼 만큼만 고른다. */
+export const within = (t: number, step: number, to: number) => Array.from({ length: 24 }, (_, i) => t + (i * step) / 24).filter((at, i) => i === 0 || at <= to);
+export const summarize = (values: number[]) => ({ avg: values.reduce((sum, value) => sum + value, 0) / values.length, max: Math.max(...values) });
 
 const UNIT_MS = { m: MINUTE, h: HOUR, d: DAY } as const;
 /** 조회의 창: `from`·`to`가 있으면 그것, 없으면 `range`(`6h`)만큼의 최근이다. */

@@ -129,15 +129,15 @@ test('Docker host metrics belong to the Docker server', () => {
   for (const resource of docker) expect(rows.find(row => row.server.id === resource.id)?.targets.infrastructure?.id).toBe(resource.id);
 });
 
-// 실제 API처럼 2·5·20분 버킷이 빈틈없이 이어져야 응답 시간 차트가 떨어진 점이 아니라 선으로 그려진다.
+// 실제 API처럼 같은 길이의 버킷이 빈틈없이 이어져야 응답 시간 차트가 떨어진 점이 아니라 선으로 그려진다.
 test('Docker service response buckets match the chart bucket size', () => {
   const service = mockRouter<AgentServiceFlat[]>('/agents/services/all')[0];
-  for (const [range, bucketMs] of [['1h', 120_000], ['6h', 300_000], ['24h', 1_200_000]] as const) {
+  for (const [range, bucketMs] of [['1h', 60_000], ['6h', 300_000], ['24h', 1_200_000]] as const) {
     const points = mockRouter<ServiceHistoryPoint[]>(`/agents/${service.agentId}/services/${encodeURIComponent(service.key)}/history?range=${range}`);
     const times = points.map(row => Date.parse(row.time));
     expect(times.every(t => t % bucketMs === 0), range).toBe(true);
     expect(times.slice(1).every((t, i) => t - times[i] === bucketMs), range).toBe(true);
-    expect(points.length, range).toBeGreaterThanOrEqual({ '1h': 30, '6h': 72, '24h': 72 }[range]);
+    expect(points.length, range).toBeGreaterThanOrEqual({ '1h': 60, '6h': 72, '24h': 72 }[range]);
   }
 });
 
