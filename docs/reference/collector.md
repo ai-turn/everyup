@@ -18,7 +18,7 @@ EveryUp Docker Collector는 모니터링할 Docker 호스트에서 실행합니�
 
 ## 로그와 API 요청
 
-### 로그
+### 로그 {#logs}
 
 Docker Collector는 Docker stdout/stderr를 읽어 Web에 로그로 저장합니다. Collector가 볼 수
 있는 로그는 다음 명령으로 확인할 수 있습니다.

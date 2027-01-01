@@ -1,8 +1,21 @@
 /* 제품(web/frontend)과 같은 폰트·색. 값의 출처는 web/frontend/src/tokens.css(기본 라이트·다크 테마), 규칙은 DESIGN.md. */
 
+/* Pretendard가 오기 전에 잠깐 쓰는 글꼴. 컴퓨터에 있는 글꼴의 폭과 높이를 Pretendard에 맞춰,
+   글꼴이 바뀌어도 줄 수가 그대로이고 아래 내용이 밀리지 않는다. 새로 받는 파일은 없다.
+   size-adjust = 문서 글에서 잰 글자당 평균 폭의 비율, ascent·descent = Pretendard 값(95.21%·24.12%) ÷ size-adjust.
+   한글 글꼴에 든 라틴 글자와 공백은 폭의 비율이 달라 한글(U+3000부터)과 나눠 맞춘다. */
+@font-face { font-family: 'Pretendard Windows'; font-weight: 100 500; src: local('Segoe UI'), local('SegoeUI'); size-adjust: 101.5%; ascent-override: 93.8%; descent-override: 23.8%; line-gap-override: 0%; unicode-range: U+0-2FFF; }
+@font-face { font-family: 'Pretendard Windows'; font-weight: 501 900; src: local('Segoe UI Bold'), local('SegoeUI-Bold'); size-adjust: 98.7%; ascent-override: 96.4%; descent-override: 24.4%; line-gap-override: 0%; unicode-range: U+0-2FFF; }
+@font-face { font-family: 'Pretendard Windows'; font-weight: 100 500; src: local('Malgun Gothic'), local('MalgunGothic'); size-adjust: 86.4%; ascent-override: 110.2%; descent-override: 27.9%; line-gap-override: 0%; unicode-range: U+3000-D7FF; }
+@font-face { font-family: 'Pretendard Windows'; font-weight: 501 900; src: local('Malgun Gothic Bold'), local('MalgunGothicBold'); size-adjust: 86.4%; ascent-override: 110.2%; descent-override: 27.9%; line-gap-override: 0%; unicode-range: U+3000-D7FF; }
+@font-face { font-family: 'Pretendard Mac'; font-weight: 100 500; src: local('Helvetica Neue'), local('HelveticaNeue'); size-adjust: 99.1%; ascent-override: 96.1%; descent-override: 24.3%; line-gap-override: 0%; unicode-range: U+0-2FFF; }
+@font-face { font-family: 'Pretendard Mac'; font-weight: 501 900; src: local('Helvetica Neue Bold'), local('HelveticaNeue-Bold'); size-adjust: 97.2%; ascent-override: 98.0%; descent-override: 24.8%; line-gap-override: 0%; unicode-range: U+0-2FFF; }
+@font-face { font-family: 'Pretendard Mac'; font-weight: 100 500; src: local('Apple SD Gothic Neo Regular'), local('AppleSDGothicNeo-Regular'); ascent-override: 95.2%; descent-override: 24.1%; line-gap-override: 0%; unicode-range: U+3000-D7FF; }
+@font-face { font-family: 'Pretendard Mac'; font-weight: 501 900; src: local('Apple SD Gothic Neo Bold'), local('AppleSDGothicNeo-Bold'); ascent-override: 95.2%; descent-override: 24.1%; line-gap-override: 0%; unicode-range: U+3000-D7FF; }
+
 :root {
-  /* 제품 --font-sans와 같은 스택. Pretendard(index.ts에서 동적 서브셋을 싣는다)가 한글·라틴·숫자를 모두 그린다. */
-  --vp-font-family-base: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  /* 제품 --font-sans의 스택에 위의 두 글꼴을 더했다. Pretendard(index.ts에서 동적 서브셋을 싣는다)가 한글·라틴·숫자를 모두 그린다. */
+  --vp-font-family-base: 'Pretendard Variable', Pretendard, 'Pretendard Windows', 'Pretendard Mac', -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   /* Pretendard가 둘째인 이유: Geist Mono에는 한글이 없어,
      빠지면 `<Web 주소>`·명령 주석의 한글이 Windows에서 굴림체로 그려졌다. */
   --vp-font-family-mono: 'Geist Mono Variable', 'Pretendard Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -182,7 +195,7 @@ html:not(.dark) .only-dark {
   display: none !important;
 }
 
-/* 홈 레이아웃 체계. 히어로 아래의 섹션(화면 캐러셀·기능 카드·구성도·질문·마무리)은 모두 .home-section 하나로
+/* 홈 레이아웃 체계. 히어로 아래의 섹션(화면 캐러셀·그림·기능 카드·질문·마무리)은 모두 .home-section 하나로
    폭·좌우 여백·위 간격을 맞춘다. 폭은 VitePress 히어로와 같은 1152px, 좌우 여백은 24/48/64px.
    세로 간격은 아래 네 단계만 쓴다 (히어로 안의 간격도 같은 값, 아래 "히어로 간격").
    --home-gap     섹션과 섹션 사이, 마지막 섹션 → 푸터 (휴대폰 64 · 넓은 화면 96)
@@ -228,7 +241,7 @@ html:not(.dark) .only-dark {
   max-width: var(--home-width);
   margin-inline: auto;
 }
-/* 섹션 제목 + 한 줄 설명. 구성도·질문·마무리가 같은 크기를 쓴다 (휴대폰 히어로 h1 28px보다 한 단계 작게).
+/* 섹션 제목 + 한 줄 설명. 그림·질문·마무리가 같은 크기를 쓴다 (휴대폰 히어로 h1 28px보다 한 단계 작게).
    홈의 글자 크기는 rem, 행간은 단위 없는 값이다: 브라우저 기본 글꼴 크기를 키우면 함께 커진다 (16px 기준 값은 주석) */
 .home-h2 {
   margin: 0;
@@ -373,10 +386,14 @@ html:not(.dark) .only-dark {
   height: auto;
 }
 
-/* 구성도 (Topology.vue). 홈에서는 기능 카드 아래(.home-section), 소개 페이지에서는 구성 표 위.
+/* "서버에서 EveryUp까지" 그림(HomeFigure.vue)을 받는 동안의 자리. 다른 쪽에서 홈으로 넘어올 때만 비어 있다. 나머지 CSS는 home-figure.css */
+.home-figure-slot:empty {
+  min-height: 1150px;
+}
+
+/* 구성도 (Topology.vue). 소개 페이지의 구성 표 위.
    문서 본문(.vp-doc)의 목록·문단·링크 스타일을 덮어써야 해서 선택자를 .topology 아래로 둔다. */
 .topology {
-  container-type: inline-size;
   margin: 0 auto;
 }
 .vp-doc .topology {
@@ -641,67 +658,6 @@ html:not(.dark) .only-dark {
   line-height: 1.6;
   color: var(--vp-c-text-2);
 }
-/* 휴대폰 홈: 칩의 보조 설명을 숨겨 구성도 높이를 줄인다. 이름·링크·연결 방향은 남는다 */
-@media (max-width: 639px) {
-  .home-topology .topology-sub {
-    display: none;
-  }
-}
-/* 가로 배치는 홈처럼 넓을 때만. 문서 본문(약 690px)에서는 세로로 쌓아 칩 글이 덜 꺾이게 한다 */
-@container (min-width: 860px) {
-  /* 가로 배치에서는 채널 영역이 좁아 한 줄에 하나 */
-  .topology .topology-channels {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  /* 영역은 내용만큼의 높이로 두고 모두 가운데 줄(가장 높은 영역의 가운데)에 맞춘다.
-     연결 열만 전체 높이로 늘여 화살표를 그 가운데 줄에 두므로, 화살표는 양쪽 영역의 세로 가운데에 닿는다.
-     같은 높이로 늘였을 때는 낮은 영역 아래에 150~170px의 빈 점선 상자가 남았다. */
-  .topology-flow {
-    flex-direction: row;
-    align-items: center;
-  }
-  .topology-zone {
-    flex: 1 1 0;
-    min-width: 0;
-  }
-  .topology-zone:last-child {
-    flex-grow: 0.6;
-  }
-  /* 연결 열: 위·아래 빈 칸이 같은 높이라 화살표(가운데 줄)가 가장 높은 영역의 정확히 가운데에 온다.
-     화살표는 열 폭을 꽉 채워 양쪽 영역의 테두리에 닿는다. 설명은 화살표 아래 */
-  .topology-edge {
-    flex: none;
-    align-self: stretch;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 1fr auto 1fr;
-    width: 88px;
-    padding: 0 4px;
-    text-align: center;
-  }
-  /* 88px 열에서 포트 글자(HTTP(S) :3001)가 넘쳐 옆 영역을 덮었다. 좁은 열에서는 줄을 바꾼다 */
-  .topology .topology-edge code {
-    white-space: normal;
-  }
-  .topology-arrow {
-    grid-row: 2;
-    width: 100%;
-    margin: 0;
-    transform: none;
-  }
-  .topology .topology-edge p {
-    grid-row: 3;
-    align-self: start;
-    margin-top: 6px;
-  }
-}
-/* 홈처럼 넓을 때는 연결 설명이 한 줄씩 들어가게 */
-@container (min-width: 960px) {
-  .topology-edge {
-    width: 128px;
-  }
-}
-
 /* 히어로: 가운데 정렬. "EveryUp"은 브랜드 표시로 작게, 핵심 문장을 가장 크게, 설명은 보통 굵기로.
    VitePress 기본은 글 영역을 2/3 폭·392px로 묶고 이름과 문장을 같은 크기로 그려 위계가 없었다. */
 .VPHero .main {
@@ -763,7 +719,10 @@ html:not(.dark) .only-dark {
   }
 }
 @media (min-width: 960px) {
+  /* 영어 제목은 본문 폭(1152px)보다 9px만 길어, 글꼴이 조금만 달라도 한 줄과 두 줄 사이를 오갔다.
+     영어(1161px)와 한국어(982px)의 중간에서 끊어 어떤 글꼴에서도 영어는 두 줄, 한국어는 한 줄이다 */
   .VPHero .text {
+    max-width: 67rem; /* 1072px */
     font-size: 3.5rem; /* 56px */
   }
   .VPHero .tagline {

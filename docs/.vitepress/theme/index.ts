@@ -1,4 +1,4 @@
-import { h, onMounted, watch } from 'vue'
+import { defineAsyncComponent, h, onMounted, watch } from 'vue'
 import { useData } from 'vitepress'
 import { setupA11y } from './a11y'
 // 본문 폰트는 아래에서 싣는 Pretendard만 쓴다. 기본 테마의 Inter는 받기만 하고 화면에 쓰이지 않았다.
@@ -18,6 +18,9 @@ import '@fontsource-variable/geist-mono'
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css'
 import './custom.css'
 
+// 첫 화면에만 나오는 큰 그림이라 따로 받는다: 바로 가져오면 모든 쪽이 받는 공통 묶음에 들어간다
+const HomeFigure = defineAsyncComponent(() => import('./HomeFigure.vue'))
+
 export default {
   extends: DefaultTheme,
   Layout: () =>
@@ -25,8 +28,7 @@ export default {
       // 상단 바: 기본 DOM 순서는 검색 → 메뉴라서, 메뉴를 왼쪽에 보여 주면 키보드 순서가 화면과 어긋난다.
       // 메뉴를 검색 앞에 다시 그리고 원래 메뉴는 custom.css에서 숨긴다.
       'nav-bar-content-before': () => h(VPNavBarMenu, { class: 'menu-lead' }),
-      // 홈: 히어로 바로 아래에 제품 화면 캐러셀, 기능 카드 아래에 구성도와 마무리 섹션 (기본 레이아웃에는 이 자리가 없다)
-      // 홈 구성도는 섹션 제목과 한 줄 설명만 두고, 아래 설명문(caption)은 뺀다: 핵심 사실(인바운드 포트 불필요)은 히어로 부제가 말한다
+      // 홈: 히어로 바로 아래에 제품 화면 캐러셀, 그 아래에 "서버에서 EveryUp까지" 그림과 기능 카드, 질문과 마무리 섹션 (기본 레이아웃에는 이 자리가 없다)
       // 히어로 버튼 바로 아래에 설치 명령 한 줄
       // 히어로 제목 위의 릴리스 소식 한 줄 (frontmatter news)
       'home-hero-info-before': () => h(HomeNews),
@@ -34,12 +36,8 @@ export default {
       'home-hero-after': () => h(HomeCarousel),
       // 기능 카드는 frontmatter cards를 HomeFeatures가 그린다: 기본 features 카드는 카드 전체가 링크라 제목에 화면 전환 버튼을 넣을 수 없다
       // 홈 섹션은 모두 .home-section(custom.css의 홈 레이아웃 체계)으로 폭·여백·간격을 맞춘다
-      'home-features-before': () => h(HomeFeatures),
-      'home-features-after': () => [
-        h('div', { class: 'home-section home-topology' }, [h(Topology, { noCaption: true, heading: true })]),
-        h(HomeFaq),
-        h(HomeClosing),
-      ],
+      'home-features-before': () => [h('div', { class: 'home-figure-slot' }, h(HomeFigure)), h(HomeFeatures)],
+      'home-features-after': () => [h(HomeFaq), h(HomeClosing)],
     }),
   // 소개 페이지 마크다운에서 <Topology />로 쓴다
   enhanceApp({ app }) {

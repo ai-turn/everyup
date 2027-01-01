@@ -1,0 +1,114 @@
+/* 홈 "서버에서 EveryUp까지" 그림의 배치 (HomeFigure.vue). 이 파일은 첫 화면의 HTML에만 들어간다(home-figure-art.ts).
+   그림 안의 색·장면·움직임은 docs/scripts/home-figure.py가 SVG의 <style>로 만든다.
+   가로 그림은 1088px부터다: 그림 폭이 960px(1088 - 좌우 여백 64×2)보다 좁으면 화면 속 글자가 12px보다 작아진다. */
+.hf {
+  position: relative;
+}
+.hf svg,
+.hf-tall {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.hf text {
+  font-kerning: none; /* home-figure.py가 잰 글자 폭과 같아야 이어 붙인 글자의 간격이 맞는다 */
+  user-select: none;
+}
+.hf-labels {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--home-text-ui);
+  line-height: 1.5;
+  color: var(--vp-c-text-2);
+}
+.hf-labels :is(a, strong) {
+  font-size: var(--home-text-lede);
+  font-weight: 600;
+  color: var(--vp-c-text-1);
+}
+.home-figure a {
+  color: var(--vp-c-brand-1);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.home-figure a:focus-visible {
+  border-radius: 4px;
+}
+@media (hover: hover) {
+  .home-figure a:hover {
+    color: var(--vp-c-brand-2);
+  }
+}
+.hf-labels span {
+  display: block;
+}
+.hf-labels .is-down span {
+  color: var(--vp-c-danger-1);
+}
+.hf-caption {
+  margin-top: var(--home-gap-md);
+  font-size: var(--home-text-ui);
+  line-height: 1.6;
+  color: var(--vp-c-text-2);
+}
+/* 상태는 색과 모양을 함께 쓴다(DESIGN.md): 장애는 네모 */
+.hf-l5 span::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-radius: 2px;
+  background-color: currentColor;
+}
+/* 스크립트가 없으면 장면을 바꿀 수 없다 */
+@media (scripting: none) {
+  .home-figure .hf-tabs.hf-tabs {
+    display: none;
+  }
+}
+
+@media (min-width: 1088px) {
+  .hf-tall {
+    display: none;
+  }
+  /* 이름 줄(24px)의 가운데가 안내선에 온다. 좌표 --x, --y는 home-figure.py가 준다 */
+  .hf-labels li {
+    position: absolute;
+    top: calc(var(--y) - 12px);
+    left: var(--x);
+    white-space: nowrap;
+  }
+  .hf-labels li:is(.hf-l0, .hf-l1, .hf-l2, .hf-l3, .hf-l4, .hf-l5) {
+    right: calc(100% - var(--x));
+    left: auto;
+    text-align: right;
+  }
+  /* 보이지 않는 장면에서도 키보드로 닿으면 보인다 */
+  .hf-labels li:focus-within {
+    opacity: 1 !important;
+  }
+}
+@media (max-width: 1087px) {
+  .hf-wide,
+  .home-figure .hf-tabs.hf-tabs {
+    display: none;
+  }
+  /* 세로 그림 안에 같은 이름표가 있다. 그 글자가 12px보다 작아지는 폭에서만 그림 아래에 목록으로 보인다 */
+  .hf-labels {
+    display: none;
+  }
+  /* 장면은 가로 그림에만 있다 */
+  .hf-labels li {
+    opacity: 1 !important;
+  }
+}
+@media (max-width: 821px) {
+  .hf-labels {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+    gap: var(--home-gap-sm) var(--home-gap-md);
+    margin-top: var(--home-gap-md);
+  }
+}

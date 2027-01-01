@@ -19,7 +19,7 @@ Installation is in the [Quick Start](../guide/quickstart#docker), ports and toke
 
 ## Logs and API requests
 
-### Logs
+### Logs {#logs}
 
 The Docker Collector reads Docker stdout/stderr and stores those lines as logs in Web. Check
 what it can see with:
