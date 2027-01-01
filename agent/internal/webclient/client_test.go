@@ -61,7 +61,7 @@ func TestClientEnrollAndSendEvents(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("SendEvents returned error: %v", err)
 	}
-	if err := client.SendServices(t.Context(), ServiceSnapshotRequest{
+	if _, err := client.SendServices(t.Context(), ServiceSnapshotRequest{
 		AgentID:   "agent-1",
 		AgentName: "agent",
 		Services: []ServiceSnapshot{{

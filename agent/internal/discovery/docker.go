@@ -115,8 +115,13 @@ func (c *DockerClient) FollowLogs(ctx context.Context, containerID string, since
 
 // WatchStarts calls started once it is connected and then for every container that starts.
 func (c *DockerClient) WatchStarts(ctx context.Context, started func()) error {
-	filters := url.Values{"filters": {`{"type":["container"],"event":["start"]}`}}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://docker/events?"+filters.Encode(), nil)
+	return c.WatchContainers(ctx, started, func(ContainerEvent) { started() }, "start")
+}
+
+// WatchContainers calls connected once, and visit for every event with one of the actions.
+func (c *DockerClient) WatchContainers(ctx context.Context, connected func(), visit func(ContainerEvent), actions ...string) error {
+	filters, _ := json.Marshal(map[string][]string{"type": {"container"}, "event": actions})
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://docker/events?"+url.Values{"filters": {string(filters)}}.Encode(), nil)
 	if err != nil {
 		return err
 	}
@@ -128,12 +133,13 @@ func (c *DockerClient) WatchStarts(ctx context.Context, started func()) error {
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("docker events returned %d", resp.StatusCode)
 	}
+	connected()
 	for decoder := json.NewDecoder(resp.Body); ; {
-		started()
-		var event json.RawMessage
+		var event ContainerEvent
 		if err := decoder.Decode(&event); err != nil {
 			return err
 		}
+		visit(event)
 	}
 }
 
@@ -411,8 +417,12 @@ type dockerContainer struct {
 	State           string            `json:"State"`   // "running", "exited", "dead", "created", etc.
 	Created         int64             `json:"Created"` // Unix seconds
 	Status          string            `json:"Status"`  // human-readable, e.g. "Up 2 hours", "Exited (0) 3 minutes ago"
+	HostConfig      struct {
+		NetworkMode string `json:"NetworkMode"`
+	} `json:"HostConfig"`
 	NetworkSettings struct {
 		Networks map[string]struct {
+			NetworkID         string `json:"NetworkID"`
 			IPAddress         string `json:"IPAddress"`
 			GlobalIPv6Address string `json:"GlobalIPv6Address"`
 		} `json:"Networks"`
