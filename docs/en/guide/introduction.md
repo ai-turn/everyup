@@ -34,7 +34,7 @@ own page. Overview and alerts cover both paths per server.
 | API response times and traces | Request count, error rate, response time trends, spans | [Connect the app directly through OpenTelemetry](./monitoring-setup#direct-otel), use [automatic collection](./monitoring-setup#auto-collect) for systemd services on Linux without changing the app, or use the [eBPF Observer](./ebpf-observer) installed with the Docker Collector |
 | API status | Request method, path, and status code parsed from access logs | App or proxy access-log output on a server with a Docker Collector |
 | Header and body capture | Request details and captured bodies | [Language-specific instrumentation](./otel-instrumentation). Automatic body capture is opt-in for Node.js. |
-| Databases | Response time, the queries that use the most time, blocked queries, connections | [Connect a database](./databases) (MySQL, MariaDB, PostgreSQL, SQL Server, Redis) |
+| Databases | Response time, the queries that use the most time, blocked queries, connections | [Connect a database](./databases) (MySQL, MariaDB, PostgreSQL, SQL Server, Oracle, MongoDB, Elasticsearch, Redis) |
 | Logs | Error and warning trends, recurring messages, search | Export OTLP logs from the app, [connect server logs](./monitoring-setup#server-logs) (log files, systemd, Windows Event Log), or collect stdout/stderr with the Docker Collector |
 | Application metrics | Values and trends for metrics your app exports | Configure OTLP metric export in the app or an OpenTelemetry Collector |
 | Infrastructure | Host CPU, memory, disk, and network trends | [Connect infrastructure through an OpenTelemetry Collector](./monitoring-setup#direct-otel) or enable the Docker Collector's infrastructure collection |
