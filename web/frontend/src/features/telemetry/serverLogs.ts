@@ -2,6 +2,7 @@ import { INSTALL_QUESTIONS, type LogSources } from '../infrastructure/collectorC
 import { COLLECTED_FROM_NOW, SERVER_LOGS, collectorSignals } from './appSetups';
 
 export type LogOs = 'linux' | 'windows';
+export const OS_OPTIONS = [{ value: 'linux', label: 'Linux' }, { value: 'windows', label: 'Windows' }] as const satisfies readonly { value: LogOs; label: string }[];
 export type LogKind = LogSources['kind'];
 
 /** 운영체제마다 고를 수 있는 로그. 새 앱의 첫 값은 파일이다. */

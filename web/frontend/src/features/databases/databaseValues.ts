@@ -1,18 +1,18 @@
 import type { StatusTone } from '../../components/common/statusTone';
-import type { DatabaseAttention, DatabaseKind, DatabaseProblem, DatabaseStatus, FoundDatabase } from '../../services/api';
+import type { Database, DatabaseAttention, DatabaseKind, DatabaseProblem, DatabaseStatus, FoundDatabase } from '../../services/api';
 import { formatDuration } from '../../utils/incidentFormat';
 
 export const KIND_NAME: Record<DatabaseKind, string> = {
   mysql: 'MySQL', mariadb: 'MariaDB', postgresql: 'PostgreSQL', sqlserver: 'SQL Server', redis: 'Redis', oracle: 'Oracle', mongodb: 'MongoDB', elasticsearch: 'Elasticsearch',
 };
 /** 연결 명령이 있는 종류. 더하면 `DB 추가`의 선택지와 찾은 DB에 나온다. */
-export const CONNECTABLE: readonly DatabaseKind[] = ['postgresql', 'mysql', 'mariadb', 'redis'];
-/** 컨테이너로 실행하는 것 가운데 연결할 수 있는 종류. */
-const IN_CONTAINER: readonly DatabaseKind[] = [...CONNECTABLE, 'sqlserver'];
+export const CONNECTABLE: readonly DatabaseKind[] = ['postgresql', 'mysql', 'mariadb', 'sqlserver', 'redis'];
 /** 이 서버에서 찾은 것 가운데 지금 연결할 수 있는 것. */
-export const connectable = (found: FoundDatabase[]) => found.filter(({ kind, container }) => (container ? IN_CONTAINER : CONNECTABLE).includes(kind));
+export const connectable = (found: FoundDatabase[]) => found.filter(({ kind }) => CONNECTABLE.includes(kind));
 /** 컨테이너의 열쇠(`shop:db`)를 컨테이너 목록의 이름(`shop/db`)으로 쓴다. */
 export const containerName = (key: string) => key.replace(':', '/');
+/** 명령을 실행할 운영체제. 컨테이너의 DB에는 Docker Collector의 명령 하나뿐이다. 모르면 고른 것을 쓴다. */
+export const osOf = (db: Pick<Database, 'container' | 'os'>, chosen: 'linux' | 'windows') => db.container ? 'linux' : db.os ?? chosen;
 /** 시작 버튼과 창의 이름. */
 export const ADD_DATABASE = 'DB 추가';
 /** 명령과 연결 문자열에 들어가므로 서버(handlers/databases.go)와 같은 글자를 막는다. */

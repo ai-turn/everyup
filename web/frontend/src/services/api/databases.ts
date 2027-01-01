@@ -28,6 +28,8 @@ export interface DatabaseStatus {
   createdAt: string; updatedAt: string;
   status: 'waiting' | 'collecting' | 'stopped';
   lastSeenAt?: string; version?: string;
+  /** DB의 값을 보내는 서버의 운영체제. 서버의 프로그램 목록을 받지 못했으면 없다. */
+  os?: 'linux' | 'windows';
   /** 수집 중일 때만 있다. */
   now?: DatabaseValues;
   sizeGrowth?: { bytes: number; since: string };
@@ -62,7 +64,7 @@ export interface DatabaseBlock {
 }
 
 /** 등록한 DB. 상태는 DatabaseStatus에 있다. */
-export type Database = Pick<DatabaseStatus, 'id' | 'serverId' | 'kind' | 'name' | 'address' | 'container' | 'createdAt' | 'updatedAt'>;
+export type Database = Pick<DatabaseStatus, 'id' | 'serverId' | 'kind' | 'name' | 'address' | 'container' | 'os' | 'createdAt' | 'updatedAt'>;
 /** 서버에서 찾았고 아직 등록하지 않은 DB. `container`가 있으면 컨테이너다. */
 export interface FoundDatabase { kind: DatabaseKind; name: string; version?: string; container?: string }
 

@@ -102,5 +102,5 @@ test('an address is a host and a port only, so a password never leaves the brows
 
 test('only a DB with a connect command is offered', () => {
   const found = [{ kind: 'redis', name: 'Redis' }, { kind: 'sqlserver', name: 'SQL Server' }, { kind: 'sqlserver', name: 'shop/db', container: 'shop:db' }, { kind: 'mongodb', name: 'shop/log', container: 'shop:log' }] as const;
-  expect(connectable([...found]).map(({ name }) => name)).toEqual(['Redis', 'shop/db']);
+  expect(connectable([...found]).map(({ name }) => name)).toEqual(['Redis', 'SQL Server', 'shop/db']);
 });

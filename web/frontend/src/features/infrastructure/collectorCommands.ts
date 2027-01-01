@@ -106,11 +106,16 @@ export function updateServiceCommand(baseUrl: string, app: { os: 'unix' | 'windo
 const databaseCommand = (baseUrl: string, script: string, options: string) => `curl -fsSL '${quotable(baseUrl)}/api/v1/${script}' | sudo sh -s -- '${quotable(baseUrl)}' ${options}`;
 /** 컨테이너의 DB는 그 서버의 Docker Collector가 읽는다. 명령도 따로다(handlers/agent_database.sh). */
 const containerDatabase = (baseUrl: string, action: string, { id, kind, container }: CommandDatabase) => databaseCommand(baseUrl, 'agents/database.sh', `${action} '${id}' '${kind}' ${shellQuote(container ?? '')}`);
-interface CommandDatabase { id: string; kind: string; address?: string; container?: string }
-export const connectDatabaseCommand = (baseUrl: string, db: CommandDatabase) => db.container ? containerDatabase(baseUrl, 'db', db)
-  : databaseCommand(baseUrl, 'collector/install.sh', `db '${db.id}' '${db.kind}'${db.address ? ` ${shellQuote(db.address)}` : ''}`);
-export const removeDatabaseCommand = (baseUrl: string, db: CommandDatabase) => db.container ? containerDatabase(baseUrl, 'remove-db', db)
-  : databaseCommand(baseUrl, 'collector/install.sh', `remove-db '${db.id}'`);
+interface CommandDatabase { id: string; kind: string; address?: string; container?: string; os?: 'linux' | 'windows' }
+export function connectDatabaseCommand(baseUrl: string, db: CommandDatabase): string {
+  if (db.container) return containerDatabase(baseUrl, 'db', db);
+  if (db.os === 'windows') return windowsCommand(baseUrl, `-Database '${db.id}' -Kind '${db.kind}'${db.address ? ` -Address ${powershellQuote(db.address)}` : ''}`);
+  return databaseCommand(baseUrl, 'collector/install.sh', `db '${db.id}' '${db.kind}'${db.address ? ` ${shellQuote(db.address)}` : ''}`);
+}
+export function removeDatabaseCommand(baseUrl: string, db: CommandDatabase): string {
+  if (db.container) return containerDatabase(baseUrl, 'remove-db', db);
+  return db.os === 'windows' ? windowsCommand(baseUrl, `-Database '${db.id}' -Remove`) : databaseCommand(baseUrl, 'collector/install.sh', `remove-db '${db.id}'`);
+}
 
 /**
  * Docker로 실행할 때의 설정 파일. 호스트의 /를 /hostfs로 읽어야 컨테이너가 아니라 호스트를 잰다.
