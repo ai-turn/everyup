@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { LoadErrorBanner, Section } from '../../components/common';
+import { isPast, rangeParams, type GlobalTimeRange } from '../../components/common/timeRange';
 import { api, type AgentIncident, type AgentServiceFlat, type LogEntry } from '../../services/api';
 import { hasDatedTimes } from '../../utils/incidentFormat';
 import { IncidentCard, IncidentCell } from '../incidents/IncidentCard';
@@ -27,22 +28,24 @@ export function ContainerIncidentCard({ service, incidents }: { service: AgentSe
     </>} />;
 }
 
-/** 최근 로그(G안): 이 컨테이너의 마지막 로그 여덟 줄. 로그 탭과 같은 한 줄 행(LogLine)이다. */
-export function RecentContainerLogs({ agentId, serviceKey, refreshKey, onOpenLogs }: { agentId: string; serviceKey: string; refreshKey: number; onOpenLogs: () => void }) {
+/** 최근 로그(G안): 이 컨테이너의 마지막 로그 여덟 줄. 지난 시간을 보면 그 시간의 마지막 여덟 줄이다. 로그 탭과 같은 한 줄 행(LogLine)이다. */
+export function RecentContainerLogs({ agentId, serviceKey, refreshKey, range, onOpenLogs }: { agentId: string; serviceKey: string; refreshKey: number; range: GlobalTimeRange; onOpenLogs: () => void }) {
+  const past = isPast(range) ? range : undefined;
+  const title = past ? '고른 시간의 로그' : '최근 로그';
   const [logs, setLogs] = useState<LogEntry[] | null | undefined>(undefined);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let alive = true;
-    api.getAgentServiceLogs(agentId, serviceKey, { limit: 8 })
+    api.getAgentServiceLogs(agentId, serviceKey, { limit: 8, ...(past && rangeParams(past)) })
       .then((page) => { if (alive) setLogs(page?.data ?? []); })
       .catch(() => { if (alive) setLogs(null); });
     return () => { alive = false; };
-  }, [agentId, serviceKey, refreshKey, attempt]);
+  }, [agentId, serviceKey, refreshKey, attempt, past]);
   const dated = hasDatedTimes((logs ?? []).map((log) => log.createdAt));
   return (
-    <Section label="최근 로그" title="최근 로그"
+    <Section label={title} title={title}
       actions={<button type="button" onClick={onOpenLogs} className="inline-flex min-h-11 cursor-pointer items-center type-caption text-text-muted link-underline sm:min-h-0">로그 보기</button>}>
-      {logs === undefined ? <Skeleton className="h-32 rounded-md" label="최근 로그 불러오는 중…" />
+      {logs === undefined ? <Skeleton className="h-32 rounded-md" label={`${title} 불러오는 중…`} />
         : logs === null ? <LoadErrorBanner inline title="로그를 불러오지 못했습니다" onRetry={() => { setLogs(undefined); setAttempt((n) => n + 1); }} />
           : logs.length === 0 ? <p className="py-3 type-body text-text-muted">로그 없음</p> : (
             <ol className={LOG_LIST}>

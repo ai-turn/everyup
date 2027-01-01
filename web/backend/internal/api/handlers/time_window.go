@@ -147,6 +147,15 @@ func (w timeWindow) lineStep() time.Duration { return max(w.step(90), time.Minut
 // sampleStep makes up to 180 steps, for a line that keeps the lowest and highest value of each.
 func (w timeWindow) sampleStep() time.Duration { return max(w.step(180), time.Minute) }
 
+// usageLineStep makes up to 90 points of a container list's line. A step holds a sample of every Docker
+// Collector: one of before 2027-01 measures once in 2 minutes.
+func (w timeWindow) usageLineStep(hourly bool) time.Duration {
+	if hourly {
+		return max(w.step(90), time.Hour)
+	}
+	return max(w.step(90), 3*time.Minute)
+}
+
 // hourly reports whether the charts of servers and containers must read the hours, and in which steps:
 // when the window is longer than a week, or starts before what is stored by the minute.
 func (w timeWindow) hourly(retention func(config.RetentionConfig) string) (step time.Duration, ok bool) {

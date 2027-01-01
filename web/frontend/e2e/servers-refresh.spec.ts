@@ -636,7 +636,7 @@ test('a failed trend keeps the values and says so once below the cards, and the 
   });
   await page.goto('./servers/s1');
   const figures = panel(page).getByRole('region', { name: '주요 지표' });
-  await expect(figures.getByRole('alert')).toHaveText(/최근 6시간 추이를 불러오지 못했습니다/);
+  await expect(figures.getByRole('alert')).toHaveText(/추이를 불러오지 못했습니다/);
   await expect(figures.locator('[data-layout-card]').filter({ hasText: /^CPU/ })).toContainText('42.0%');
   await expect(figures.locator('[data-plot]')).toHaveCount(0);
   failing = false;

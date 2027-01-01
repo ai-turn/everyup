@@ -371,12 +371,12 @@ export const servicesApi = {
   regeneratePushToken: (id: string) =>
     request<{ pushToken: string }>(`/services/${id}/push-token`, { method: 'POST' }),
 
-  // Logs page: both cover the last 24 hours.
-  getLogSummary: (serverId?: string) =>
-    request<LogServiceSummary[]>(`/logs/summary${serverId ? `?serverId=${encodeURIComponent(serverId)}` : ''}`),
+  // Both cover the last 24 hours without a range.
+  getLogSummary: (serverId?: string, range: GlobalTimeRange = '24h') =>
+    request<LogServiceSummary[]>(`/logs/summary?${rangeQuery(range)}${serverId ? `&serverId=${encodeURIComponent(serverId)}` : ''}`),
   /** One Docker environment's or one server's patterns, or all direct connections' without either. */
-  getLogPatterns: ({ agentId, serverId, limit = 10 }: { agentId?: string; serverId?: string; limit?: number } = {}) =>
-    request<LogPattern[]>(`/logs/patterns?limit=${encodeURIComponent(limit)}${agentId ? `&agentId=${encodeURIComponent(agentId)}` : ''}${serverId ? `&serverId=${encodeURIComponent(serverId)}` : ''}`),
+  getLogPatterns: ({ agentId, serverId, limit = 10, range = '24h' }: { agentId?: string; serverId?: string; limit?: number; range?: GlobalTimeRange } = {}) =>
+    request<LogPattern[]>(`/logs/patterns?${rangeQuery(range)}&limit=${encodeURIComponent(limit)}${agentId ? `&agentId=${encodeURIComponent(agentId)}` : ''}${serverId ? `&serverId=${encodeURIComponent(serverId)}` : ''}`),
 
   getTrace: (traceId: string) =>
     request<TraceDetail>(`/traces/${traceId}`),

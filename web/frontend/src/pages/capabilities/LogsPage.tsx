@@ -4,6 +4,7 @@ import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 import { useSpinAction } from '../../hooks/useSpinAction';
 import { useBreadcrumb } from '../../contexts/BreadcrumbContext';
 import { useListView } from '../../hooks/useListView';
+import { windowOf } from '../../components/common/timeRange';
 import { LogServiceOverview } from '../../features/logs/components/LogServiceOverview';
 import { allLogRows, withLogSummaries, type LogPatternRow, type LogServiceRow } from '../../features/logs/logServiceRows';
 import { SERVERS_PATH } from '../../features/servers/serverPaths';
@@ -55,7 +56,7 @@ export function LogsPage() {
         const next = withLogSummaries(base, summaries ?? [], patternRows ?? []);
         setError(null);
         setUpdatedAt(new Date());
-        setSpan(next.span);
+        setSpan(windowOf('24h'));
         setRows(next.rows);
         setPatterns(patternRows === null ? null : next.patterns);
       })
@@ -81,7 +82,7 @@ export function LogsPage() {
         <EmptyState icon={ScrollText} title="아직 받은 로그가 없습니다" description="서버에 Docker Collector를 설치하거나 앱을 연결하면 로그가 여기에 표시됩니다." headingLevel="h2"
           action={{ label: '서버 목록 보기', to: SERVERS_PATH }} />
       ) : (
-        <LogServiceOverview rows={rows} patterns={patterns} span={span} view={view} returnTo={returnTo} title={LIST_TITLE} noun="이름"
+        <LogServiceOverview rows={rows} patterns={patterns} range="24h" span={span} view={view} returnTo={returnTo} title={LIST_TITLE} noun="이름"
           meta={`오류 ${rows.reduce((sum, row) => sum + (row.summary?.error ?? 0), 0).toLocaleString()}건`} onRetryPatterns={reload} />
       )}
     </div>

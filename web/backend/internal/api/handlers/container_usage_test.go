@@ -111,6 +111,13 @@ func TestContainerUsageIsNotTheAppsMetric(t *testing.T) {
 		len(lines[0].CPU.Values) != 72 || lines[0].CPU.Values[0] != nil || *lines[0].Memory.Values[71] != 0.5 {
 		t.Fatalf("usage lines = %+v", lines)
 	}
+	get("/container-usage?range=1h", &list)
+	if line := list.Containers[0].CPU; line.Now != nil || line.UsageSummary == nil || line.Avg != 0.5 {
+		t.Fatalf("usage of a window = %+v", line)
+	}
+	if response, _ := ts.doRequest(t, "GET", "/api/v1/agents/"+agent.ID+"/container-usage?from=yesterday", nil, auth...); response.StatusCode != 400 {
+		t.Fatalf("a window that cannot be read: %d", response.StatusCode)
+	}
 	var usage database.ContainerUsage
 	get("/services/shop:api/usage?range=1h", &usage)
 	if len(usage.CPU) != 1 || len(usage.Memory) != 1 || usage.CPU[0][1] != 0.5 || time.Since(time.UnixMilli(int64(usage.CPU[0][0]))) > time.Minute {

@@ -28,11 +28,11 @@ function endsWithVowel(name: string): boolean {
   return /[aeiouyw]/i.test(last);
 }
 
-/** 오늘이면 시:분, 아니면 날짜와 시:분. 확인한 시각은 짧게 한 번 보인다. */
+/** 오늘이면 시:분, 아니면 `어제`나 날짜와 시:분. 확인한 시각은 짧게 한 번 보인다. */
 const ackTime = (at: string) => {
   const day = formatIncidentTime(at);
   const clock = formatClock(at);
-  return day === clock ? clock : `${day} ${clock}`;
+  return day.endsWith(clock) ? day : `${day} ${clock}`;
 };
 
 /** "김민준이 12:41에 확인 처리" */

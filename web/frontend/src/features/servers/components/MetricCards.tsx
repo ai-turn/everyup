@@ -32,7 +32,7 @@ const wideOf = (count: number, index: number) =>
  * 서버 개요와 컨테이너 개요의 지표 카드 줄(DESIGN.md §4.7): 라벨 → 값 → 보조 글 → 최근 6시간 추세선. 카드마다 그 카드의 값이 어떻게 움직였는지 보이는 선 하나뿐이고
  * 축·눈금·툴팁·최대값은 없다. 네 줄을 subgrid로 나눠 써서 라벨이 두 줄인 카드가 있어도 값과 선의 높이가 같다.
  */
-export function MetricCards({ cards, error, label: name = '주요 지표' }: { label?: string; cards: MetricCard[]; error?: { onRetry: () => void; retrying: boolean } }) {
+export function MetricCards({ cards, error, label: name = '주요 지표', note = '선은 최근 6시간의 추이입니다' }: { label?: string; cards: MetricCard[]; /** 값과 선의 기간을 말하는 한 줄. */ note?: string; error?: { onRetry: () => void; retrying: boolean } }) {
   return (
     <section aria-label={name} className="@container flex flex-col gap-label">
       <div className={`grid grid-cols-1 gap-tile ${COLUMNS[cards.length]}`}>
@@ -51,8 +51,8 @@ export function MetricCards({ cards, error, label: name = '주요 지표' }: { l
         })}
       </div>
       {error
-        ? <LoadErrorBanner inline title="최근 6시간 추이를 불러오지 못했습니다" {...error} />
-        : <p className="text-right type-caption text-text-faint">선은 최근 6시간의 추이입니다</p>}
+        ? <LoadErrorBanner inline title="추이를 불러오지 못했습니다" {...error} />
+        : <p className="text-right type-caption text-text-faint">{note}</p>}
     </section>
   );
 }

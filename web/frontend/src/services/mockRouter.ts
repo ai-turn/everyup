@@ -608,6 +608,8 @@ const mockDeploys: AgentEvent[] = [
   })),
 ];
 
+const usageTotal = (samples: [t: number, value: number, max?: number][]) => samples.length
+  ? { avg: summarize(samples.map(([, value]) => value)).avg, max: Math.max(...samples.map(([, value, max]) => max ?? value)) } : null;
 /** 컨테이너의 CPU·메모리 표본. */
 function usageSamples(service: AgentServiceFlat, name: 'cpu' | 'memory', window: [number, number]): [t: number, value: number, max?: number][] {
   const at = containerUsageAt(service.key, mockAgentServicesFlat.findIndex(row => row.agentId === service.agentId && row.key === service.key), name, getDemoScenario() !== 'normal');
@@ -617,7 +619,11 @@ function usageSamples(service: AgentServiceFlat, name: 'cpu' | 'memory', window:
   if (!hourly) return times.map((t) => [t, round(at(t))]);
   return times.map((t) => { const { avg, max } = summarize(within(t, step, window[1]).map(at)); return [t, round(avg), round(max)]; });
 }
-function mockUsageLine(service: AgentServiceFlat, name: 'cpu' | 'memory'): ContainerUsageLine | undefined {
+function mockUsageLine(service: AgentServiceFlat, name: 'cpu' | 'memory', window?: [number, number]): ContainerUsageLine | undefined {
+  if (window) {
+    const rows = usageSamples(service, name, window);
+    return rows.length ? { now: null, ...usageTotal(rows)!, values: rows.map(([, value]) => value) } : undefined;
+  }
   const samples = usageSamples(service, name, [Date.now() - 6 * 3_600_000, Date.now()]);
   if (!samples.length) return undefined;
   const from = Date.now() - 6 * 3_600_000;
@@ -802,13 +808,14 @@ function mockLogScopes(scenario: MockScenario, serverId = '', withDocker = false
   ];
 }
 
-function mockLogSummary(scenario: MockScenario, serverId = ''): LogServiceSummary[] {
+function mockLogSummary(scenario: MockScenario, serverId: string, [from, to]: [number, number]): LogServiceSummary[] {
+  const step = stepOf([from, to], 25);
   return mockLogScopes(scenario, serverId, true).map(({ data, ...scope }) => {
     const rows = data?.logs ?? [];
-    const recent = rows.filter(log => new Date(log.createdAt).getTime() >= nowAgent - 86_400_000);
+    const recent = rows.filter(log => Date.parse(log.createdAt) >= from && Date.parse(log.createdAt) <= to);
     const buckets = new Map<string, LogServiceSummary['buckets'][number]>();
     for (const log of recent) {
-      const time = new Date(Math.floor(new Date(log.createdAt).getTime() / 3_600_000) * 3_600_000).toISOString();
+      const time = new Date(Math.floor(Date.parse(log.createdAt) / step) * step).toISOString();
       const bucket = buckets.get(time) ?? { time, error: 0, warn: 0, info: 0, debug: 0, trace: 0 };
       bucket[log.level] += 1;
       buckets.set(time, bucket);
@@ -825,13 +832,13 @@ function mockLogSummary(scenario: MockScenario, serverId = ''): LogServiceSummar
   });
 }
 
-function mockLogPatterns(scenario: MockScenario, agentId: string, serverId = ''): LogPattern[] {
+function mockLogPatterns(scenario: MockScenario, agentId: string, serverId: string, [from, to]: [number, number]): LogPattern[] {
   return mockLogScopes(scenario, serverId).filter(scope => ('agentId' in scope ? scope.agentId : '') === agentId)
     .flatMap(({ data, ...scope }) => {
       const groups = new Map<string, LogPattern>();
       for (const log of data?.logs ?? []) {
         if (log.level !== 'error' && log.level !== 'warn') continue;
-        if (new Date(log.createdAt).getTime() < nowAgent - 86_400_000) continue;
+        if (Date.parse(log.createdAt) < from || Date.parse(log.createdAt) > to) continue;
         const fingerprint = mockFingerprint(log);
         const existing = groups.get(fingerprint);
         if (existing) { existing.count += 1; existing.firstSeen = log.createdAt; }
@@ -2377,10 +2384,13 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
     const activeIncident = monitor.isActive && monitor.status === 'unhealthy' ? monitorIncidents(monitor).find(incident => incident.active) : undefined;
     return { ...monitor, recentChecks: monitorChecks(monitor.id, scenario).slice(0, 10), activeIncident };
   }) as T;
-  if (/^\/logs\/summary(?:\?|$)/.test(endpoint)) return mockLogSummary(scenario, new URLSearchParams(endpoint.split('?')[1]).get('serverId') ?? '') as T;
+  if (/^\/logs\/summary(?:\?|$)/.test(endpoint)) {
+    const query = new URLSearchParams(endpoint.split('?')[1]);
+    return mockLogSummary(scenario, query.get('serverId') ?? '', queryWindow(query, Date.now(), '24h')) as T;
+  }
   if (/^\/logs\/patterns(?:\?|$)/.test(endpoint)) {
     const query = new URLSearchParams(endpoint.split('?')[1]);
-    return mockLogPatterns(scenario, query.get('agentId') ?? '', query.get('serverId') ?? '') as T;
+    return mockLogPatterns(scenario, query.get('agentId') ?? '', query.get('serverId') ?? '', queryWindow(query, Date.now(), '24h')) as T;
   }
   if (/^\/metrics\/history\?/.test(endpoint)) {
     const query = new URLSearchParams(endpoint.split('?')[1]);
@@ -2491,10 +2501,12 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
       && (row.type !== 'restart' || (query.has('restarts') && scenario !== 'normal'))).map(row => row.type === 'restart' ? { ...row, time: fixtureTime(row.time) } : row) as T;
   }
   // /agents/:agentId/container-usage — 모든 컨테이너의 CPU와 메모리를 한 번에
-  if (/^\/agents\/[^/]+\/container-usage$/.test(endpoint)) {
+  if (/^\/agents\/[^/]+\/container-usage(?:\?|$)/.test(endpoint)) {
     const agentId = endpoint.split('/')[2];
+    const query = endpoint.split('?')[1];
+    const window = query ? queryWindow(new URLSearchParams(query), Date.now()) : undefined;
     return { ...hostCapacity(agentId), containers: scenarioServices(scenario).filter(service => service.agentId === agentId)
-      .map(service => ({ serviceName: service.name, cpu: mockUsageLine(service, 'cpu'), memory: mockUsageLine(service, 'memory') })) } as T;
+      .map(service => ({ serviceName: service.name, cpu: mockUsageLine(service, 'cpu', window), memory: mockUsageLine(service, 'memory', window) })) } as T;
   }
   // /agents/:agentId/services/:key/usage
   const usageMatch = endpoint.match(/^\/agents\/([^/]+)\/services\/([^/?]+)\/usage/);
@@ -2502,8 +2514,7 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
     const service = scenarioServices(scenario).find(row => row.agentId === usageMatch[1] && row.key === decodeURIComponent(usageMatch[2]));
     const window = queryWindow(new URLSearchParams(endpoint.split('?')[1]), Date.now());
     const [cpu, memory] = (['cpu', 'memory'] as const).map((name) => service ? usageSamples(service, name, window) : []);
-    const over = (samples: typeof cpu) => samples.length ? { avg: summarize(samples.map(([, value]) => value)).avg, max: Math.max(...samples.map(([, value, max]) => max ?? value)) } : null;
-    return { ...hostCapacity(usageMatch[1]), stepSeconds: sampleTimes(...window).step / 1000, summary: { cpu: over(cpu), memory: over(memory) }, cpu, memory } as T;
+    return { ...hostCapacity(usageMatch[1]), stepSeconds: sampleTimes(...window).step / 1000, summary: { cpu: usageTotal(cpu), memory: usageTotal(memory) }, cpu, memory } as T;
   }
   // /agents/:agentId/uptime — project-level rollup
   if (/^\/agents\/[^/]+\/uptime/.test(endpoint)) return agentUptime(endpoint, scenario) as T;

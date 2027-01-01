@@ -70,33 +70,31 @@ func (h *LogHandler) GetAll(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{"success": true, "data": fiber.Map{"data": logs, "total": total}})
 }
 
-// logsPageWindowStart is where the logs page's window begins: far enough back
+// logsPageWindow is the window of the logs page unless the request has its own: far enough back
 // to catch last night, recent enough that a finished incident stops counting.
-// UTC because OTLP stores UTC timestamps and the driver compares times as text.
-func logsPageWindowStart() time.Time {
-	return time.Now().UTC().Add(-24 * time.Hour)
-}
+const logsPageWindow = 24 * time.Hour
 
-// GetSummary returns each log service's error/warn activity over the logs page
-// window, bucketed hourly, optionally for one server's apps. GET /logs/summary?serverId=
+// GetSummary returns each log service's error/warn activity over the window in up to 25 buckets (24 hours:
+// one an hour), optionally for one server's apps. GET /logs/summary?serverId=&from=&to=
 func (h *LogHandler) GetSummary(c *fiber.Ctx) error {
-	summaries, err := h.repo.Summary(logsPageWindowStart(), 60, c.Query("serverId"))
+	window := windowOf(c, logsPageWindow)
+	summaries, err := h.repo.Summary(window.From, window.To, window.step(25), c.Query("serverId"))
 	if err != nil {
 		return internalError(c, ErrCodeDatabase, err)
 	}
 	return c.JSON(fiber.Map{"success": true, "data": summaries})
 }
 
-// GetPatterns returns the most frequent error/warn log patterns over the logs
-// page window, for one Docker environment or, without agentId, for direct
+// GetPatterns returns the most frequent error/warn log patterns over the window, for one Docker environment or, without agentId, for direct
 // connections, optionally only one server's apps.
-// GET /logs/patterns?agentId=&serverId=&limit= (default 10)
+// GET /logs/patterns?agentId=&serverId=&limit= (default 10)&from=&to=
 func (h *LogHandler) GetPatterns(c *fiber.Ctx) error {
 	limit, _ := strconv.Atoi(c.Query("limit", "10"))
 	if limit <= 0 || limit > 50 {
 		limit = 10
 	}
-	patterns, err := h.repo.Patterns(logsPageWindowStart(), c.Query("agentId"), c.Query("serverId"), limit)
+	window := windowOf(c, logsPageWindow)
+	patterns, err := h.repo.Patterns(window.From, window.To, c.Query("agentId"), c.Query("serverId"), limit)
 	if err != nil {
 		return internalError(c, ErrCodeDatabase, err)
 	}

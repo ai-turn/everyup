@@ -211,10 +211,11 @@ function TrendCard({
     ...ruleLabels(thresholds, chart.unit),
     ...(limit ? [{ id: 'limit', y: limit.value, text: limit.label, tone: 'attn' as const }] : []),
   ];
-  // 선 끝 이름표는 선 모양 견본 + 이름 + 끝 값(`수신 3.20`)이다. 단위는 제목 옆에 한 번 쓴다.
+  // 선 끝 이름표는 선 모양 견본 + 이름 + 끝 값(`수신 3.20`)이다. 단위는 제목 옆에 한 번 쓴다. 긴 기간은 끝 점이 구간의 평균이라 지금 값을 붙이지 않는다.
   const endLabels = chart.series.map((s, i) => {
     const last = currentValue(chart, s.key);
-    return { id: s.key, text: !past && !chart.maxKey && Number.isFinite(last) ? `${s.label} ${format(last)}` : s.label, points: curves[i], swatch: { color: s.color, dash: s.dash } };
+    return { id: s.key, text: !past && !chart.now && Number.isFinite(last) ? `${s.label} ${format(last)}` : s.label, points: curves[i], swatch: { color: s.color, dash: s.dash },
+      ...(chart.maxKey && { side: s.key === chart.maxKey ? 'above' as const : 'below' as const }) };
   });
   const peak = single && !chart.maxKey && usage && (past || maxVal > current) ? curves[0].find(([, value]) => value === maxVal) : undefined;
   const peaks = peak ? [{ id: 'peak', text: `최대 ${withUnit(formatMetricValue(maxVal), chart.unit)} · ${formatTimeIn(peak[0], domain)}`, points: [peak] }] : [];
@@ -291,7 +292,11 @@ function TrendCard({
                 content={({ active, label, payload, coordinate }) => showTooltip && (
                   <CardTooltip coordinate={coordinate}><ChartTooltip active={active} label={label} unit={chart.unit} theme={theme} valueFormatter={format}
                     // 견본은 그 시리즈의 선 모양이다(송신 파선, DESIGN.md §7 차트 값 상자).
-                    payload={(payload as TooltipPayloadItem[] | undefined)?.map((item) => ({ ...item, dash: chart.series.find((s) => s.key === item.dataKey)?.dash }))} /></CardTooltip>
+                    payload={(payload as TooltipPayloadItem[] | undefined)?.map((item) => {
+                      const s = chart.series.find(({ key }) => key === item.dataKey);
+                      // 기준을 넘으면 선의 색이 그라데이션이라 짧은 견본에는 그려지지 않는다.
+                      return { ...item, dash: s?.dash, color: s?.color ?? item.color };
+                    })} /></CardTooltip>
                 )}
               />
               {areaGradient(gradientId)}

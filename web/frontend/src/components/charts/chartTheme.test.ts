@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from 'vitest';
-import { compareTier, seriesStyle, tierStyle, tickFits, getChartTheme, tierLabel, tierLine, formatAxisValue, lineDots, metricDisplayUnit, metricValueFormatter, niceTicks, niceYAxis, splitGaps, windowGaps } from './chartTheme';
+import { compareTier, seriesStyle, tierStyle, tickFits, timeTicks, formatAxisTime, getChartTheme, tierLabel, tierLine, formatAxisValue, lineDots, metricDisplayUnit, metricValueFormatter, niceTicks, niceYAxis, splitGaps, windowGaps } from './chartTheme';
 
 test('metric values are scaled to a readable unit before ticks are picked', () => {
   expect(metricDisplayUnit('s', 0.08)).toEqual({ unit: 'ms', factor: 1000 });
@@ -105,4 +105,12 @@ describe('선 단계', () => {
     expect(tierLabel('hero').tone).toBe('strong');
     expect(tierLabel(1)).toEqual({ tone: 'muted', swatch: { color: 'var(--text-faint)', dash: '6 3' } });
   });
+});
+
+test('ticks longer than a month sit on calendar days', () => {
+  const at = (year: number, month: number, day: number) => new Date(year, month - 1, day, 9, 14).getTime();
+  const labels = (from: number, to: number) => timeTicks(from, to).map((t) => formatAxisTime(t, [from, to]));
+  expect(labels(at(2026, 12, 2), at(2027, 1, 1))).toHaveLength(6);
+  expect(labels(at(2026, 10, 3), at(2027, 1, 1))).toEqual(['10/15', '11/1', '11/15', '12/1', '12/15', '1/1']);
+  expect(labels(at(2026, 1, 1), at(2027, 1, 1))).toEqual(['2월', '3월', '4월', '5월', '6월', '7월', '8월', '9월', '10월', '11월', '12월', '1월']);
 });

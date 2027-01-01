@@ -36,7 +36,7 @@ export function TimeRangePicker({ value, size, long }: {
       <IconButton icon={ChevronLeft} label={`이전 ${length}`} tone="quiet" size={size} className="w-8! shrink-0" onClick={() => setRange(shiftRange(range, -1))} />
       <SegmentedControl options={wide ? BUTTONS : []} value={range} onChange={setRange} size={size} ariaLabel="기간"
         trailing={<Calendar range={range} onChange={setRange} size={size} long={long} />} />
-      <IconButton icon={ChevronRight} label={`다음 ${length}`} tone="quiet" size={size} className="w-8! shrink-0" aria-disabled={!past}
+      <IconButton icon={ChevronRight} label={`다음 ${length}`} tone="quiet" size={size} className="w-8! shrink-0 aria-disabled:text-text-muted/45!" aria-disabled={!past}
         title={past ? undefined : '지금까지 보고 있습니다'} onClick={() => setRange(shiftRange(range, 1))} />
     </div>
   );

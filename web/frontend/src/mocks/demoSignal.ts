@@ -85,8 +85,8 @@ export function sampleTimes(from: number, to: number) {
   return { step, hourly, times: [...times, to] };
 }
 
-/** 점 하나가 담는 시각들. 평균과 최대를 낼 만큼만 고른다. */
-export const within = (t: number, step: number, to: number) => Array.from({ length: 24 }, (_, i) => t + (i * step) / 24).filter((at, i) => i === 0 || at <= to);
+/** 점 하나가 담는 시각들. 평균과 최대를 낼 만큼만 고른다. 창의 끝에 걸린 점은 끝까지의 한 구간이다: 지금 값 하나만 담으면 선 끝이 튄다. */
+export const within = (t: number, step: number, to: number) => Array.from({ length: 24 }, (_, i) => Math.min(t, to - step) + (i * step) / 24);
 export const summarize = (values: number[]) => ({ avg: values.reduce((sum, value) => sum + value, 0) / values.length, max: Math.max(...values) });
 
 const UNIT_MS = { m: MINUTE, h: HOUR, d: DAY } as const;

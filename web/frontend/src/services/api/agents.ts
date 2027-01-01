@@ -161,8 +161,8 @@ interface HostCapacity {
   memoryTotal: number;
 }
 
-/** 목록의 작은 선 하나. `now`는 최근 10분에 받은 마지막 값이고, 없으면 null이다. */
-export interface ContainerUsageLine {
+/** 목록의 작은 선 하나. `now`는 최근 10분에 받은 마지막 값이고, 없으면 null이다. 기간을 정해 물으면 `now` 대신 그 기간의 평균과 최대다. */
+export interface ContainerUsageLine extends Partial<UsageSummary> {
   now: number | null;
   values: (number | null)[];
 }
@@ -402,9 +402,9 @@ export const agentsApi = {
   // Names of the containers whose app sent a metric in the last 15 minutes.
   getMetricContainers: (agentId: string) =>
     request<string[]>(`/agents/${agentId}/metric-containers`),
-  // CPU and memory of every container in one call: 6 hours in 5-minute steps, and the latest value.
-  getContainerUsage: (agentId: string) =>
-    request<ContainerUsageList>(`/agents/${agentId}/container-usage`),
+  // CPU and memory of every container in one call: 6 hours in 5-minute steps and the latest value, or the average and maximum of `range`.
+  getContainerUsage: (agentId: string, range?: GlobalTimeRange) =>
+    request<ContainerUsageList>(`/agents/${agentId}/container-usage${range ? `?${rangeQuery(range)}` : ''}`),
   getAgentServiceUsage: (agentId: string, key: string, range: GlobalTimeRange) =>
     request<ContainerServiceUsage>(`/agents/${agentId}/services/${encodeURIComponent(key)}/usage?${rangeQuery(range)}`),
   getAgentServiceMetricHealth: (agentId: string, key: string) =>
