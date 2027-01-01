@@ -253,6 +253,8 @@ const GUIDE_SHOTS = [
   { name: 'server-add-panel', url: '/servers/new', clip: 'shell', width: 1280, maxHeight: 620 },
   { name: 'maintenance-windows', url: '/settings/maintenance', clip: 'content' },
   { name: 'versions', url: '/versions', clip: 'content', maxHeight: 620 },
+  // DB: 막힌 쿼리, 그래프, 쿼리 목록의 첫 줄까지
+  { name: 'databases', url: '/servers/server_mock_db_primary_01/databases?db=db_mock_orders', clip: '[role="tabpanel"]', width: 1280, height: 1400, maxHeight: 1060 },
   { name: 'users-roles', url: '/settings/users', clip: 'content' },
   { name: 'api-tokens', url: '/settings/api-tokens', clip: 'content', maxHeight: 560 },
   { name: 'audit-log', url: '/settings/audit', clip: 'content', maxHeight: 620 },

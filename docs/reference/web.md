@@ -104,7 +104,7 @@ EVERYUP_RETENTION_LOGS=7d
   1분마다 기록한 서버의 CPU·메모리·디스크·네트워크. 환경 설정 화면에서는 이름이 **인프라 기록**이며 1일, 3일, 7일 중에서
   선택합니다.
 - **`EVERYUP_RETENTION_APIREQUESTSDAYS`** · 기본값 `14`\
-  API 요청(일). 환경 설정 화면에서는 1일, 3일, 7일, 14일 중에서 선택합니다.
+  API 요청과 [DB](../guide/databases)의 기록(일). 환경 설정 화면에서는 1일, 3일, 7일, 14일 중에서 선택합니다.
 - **`EVERYUP_RETENTION_SPANSDAYS`** · 기본값 `7`\
   트레이스(일). 환경 설정 화면에서는 1일, 3일, 7일 중에서 선택합니다.
 - **`EVERYUP_RETENTION_BODYCAPTUREDAYS`** · 기본값 `7`\
@@ -207,6 +207,7 @@ Web은 로그, 트레이스, API 요청, 메트릭의 attribute를 저장하기 
 | Docker Collector 동기화 (`/agents` 호환 API) | `POST /agents/enroll`<br>`POST /agents/:agentId/services`<br>`POST /agents/:agentId/events`<br>`POST /agents/:agentId/metrics`<br>`POST /inventory` |
 | 서버 | `GET /servers` (`?include=docker`면 Docker Collector가 있는 서버도)<br>`POST /servers/:id/merge`<br>`GET /same-host-dismissals` |
 | 버전 | `GET /versions` (`?q=`, `?serverId=`)<br>`POST /versions`<br>`PUT /versions/:id`<br>`DELETE /versions/:id` |
+| DB | `GET /databases` (`?serverId=`)<br>`POST /databases`<br>`PUT /databases/:id`<br>`DELETE /databases/:id`<br>`GET /databases/:id/trends`<br>`GET /databases/:id/queries`<br>`GET /databases/:id/blocks` |
 | 컨테이너 상세 | `GET /agents/services/all`<br>`GET /agents/:agentId/services/:key/history`<br>`GET /agents/:agentId/services/:key/uptime`<br>`GET /agents/:agentId/services/:key/logs`<br>`GET /agents/:agentId/services/:key/requests` |
 
 스크립트·CI는 [API 토큰](../guide/api-tokens)을 `Authorization: Bearer eu_…` 헤더로 보내 같은 API를 씁니다.

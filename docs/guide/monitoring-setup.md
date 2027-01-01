@@ -333,7 +333,7 @@ sudo rpm -U otelcol-contrib_0.167.0_linux_amd64.rpm    # RHEL, Rocky, AlmaLinux
 EveryUp을 업그레이드한 뒤 **인프라** 탭에서 API Key를 다시 발급받아 새 명령을 실행하면, Collector도 새 EveryUp에 맞는 버전으로 업그레이드됩니다.
 다른 설정과 함께 쓰는 Collector는 직접 업그레이드하세요.
 
-EveryUp 설정만 있는 Collector는 패키지를 제거하면 됩니다. [자동 수집](#auto-collect)으로 연결한 앱이 있다면 먼저 연결을 끊으세요.
+EveryUp 설정만 있는 Collector는 패키지를 제거하면 됩니다. [자동 수집](#auto-collect)으로 연결한 앱과 [DB](./databases#disconnect)가 있다면 먼저 연결을 끊으세요.
 
 ```bash
 sudo dpkg -P otelcol-contrib    # Ubuntu, Debian
