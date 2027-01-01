@@ -130,6 +130,8 @@ func (s *Scheduler) cleanup() {
 		n, err = database.NewSystemMetricRepository().DeleteOld(s.ctx, config.GetRetentionDuration(cfg.Retention.SystemMetrics))
 		report("system metrics", n, err)
 	}
+	n, err = database.DeleteUsageHours(s.ctx, time.Now().AddDate(0, -database.UsageHoursMonths, 0))
+	report("hourly usage", n, err)
 
 	n, err = database.NewApiRequestRepository().DeleteOlderThan(s.ctx, daysAgo(cfg.Retention.ApiRequestsDays, 14))
 	report("api_requests", n, err)

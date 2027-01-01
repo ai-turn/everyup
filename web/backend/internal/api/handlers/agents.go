@@ -14,6 +14,7 @@ import (
 
 	"github.com/aiturn/everyup/internal/alerter"
 	"github.com/aiturn/everyup/internal/api/middleware"
+	"github.com/aiturn/everyup/internal/config"
 	"github.com/aiturn/everyup/internal/crypto"
 	"github.com/aiturn/everyup/internal/database"
 	"github.com/aiturn/everyup/internal/models"
@@ -1019,7 +1020,7 @@ func (h *AgentHandler) GetContainerUsage(c *fiber.Ctx) error {
 }
 
 // GetServiceUsage returns one container's CPU and memory: the lowest and highest sample of each step, and
-// the average and maximum of all samples.
+// the average and maximum of all samples. Over a week, each step's average and maximum instead.
 // GET /agents/:agentId/services/:key/usage?from=&to=
 func (h *AgentHandler) GetServiceUsage(c *fiber.Ctx) error {
 	window := windowOf(c, 6*time.Hour)
@@ -1033,11 +1034,15 @@ func (h *AgentHandler) GetServiceUsage(c *fiber.Ctx) error {
 			"error":   fiber.Map{"code": "NOT_FOUND", "message": "service not found"},
 		})
 	}
-	usage, err := h.otelMetricRepo.ContainerUsage(service.AgentID, service.Name, window.From, window.end(), window.sampleStep())
+	read, step := h.otelMetricRepo.ContainerUsage, window.sampleStep()
+	if long, ok := window.hourly(func(r config.RetentionConfig) string { return strconv.Itoa(r.OtelMetricsDays) + "d" }); ok {
+		read, step = h.otelMetricRepo.ContainerLongUsage, long
+	}
+	usage, err := read(service.AgentID, service.Name, window.From, window.end(), step)
 	if err != nil {
 		return internalError(c, "DATABASE_ERROR", err)
 	}
-	return h.withHostCapacity(c, service.AgentID, fiber.Map{"stepSeconds": stepSeconds(window.sampleStep()), "cpu": usage.CPU, "memory": usage.Memory, "summary": usage.Summary})
+	return h.withHostCapacity(c, service.AgentID, fiber.Map{"stepSeconds": stepSeconds(step), "cpu": usage.CPU, "memory": usage.Memory, "summary": usage.Summary})
 }
 
 // withHostCapacity adds what the usage is a share of. Both are 0 from a Collector that does not send them.

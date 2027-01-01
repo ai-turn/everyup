@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v2"
+
+	"github.com/aiturn/everyup/internal/config"
 )
 
 // timeWindow is the time a screen looks at: from and to (RFC 3339), or a range that ends at to or now.
@@ -100,9 +102,11 @@ func parseRange(raw string) (time.Duration, error) {
 	return length, nil
 }
 
+// end is a moment past now for a window without an end. A record written in the same clock tick is stored
+// with a longer text ("... m=+1.2"), which sorts after the text of now and would be left out.
 func (w timeWindow) end() time.Time {
 	if w.To.IsZero() {
-		return time.Now().UTC()
+		return time.Now().UTC().Add(time.Millisecond)
 	}
 	return w.To
 }
@@ -142,5 +146,21 @@ func (w timeWindow) lineStep() time.Duration { return max(w.step(90), time.Minut
 
 // sampleStep makes up to 180 steps, for a line that keeps the lowest and highest value of each.
 func (w timeWindow) sampleStep() time.Duration { return max(w.step(180), time.Minute) }
+
+// hourly reports whether the charts of servers and containers must read the hours, and in which steps:
+// when the window is longer than a week, or starts before what is stored by the minute.
+func (w timeWindow) hourly(retention func(config.RetentionConfig) string) (step time.Duration, ok bool) {
+	const week, slack = 7 * 24 * time.Hour, time.Hour // a window that ends now is read a little later
+	kept := week
+	if cfg := config.Get(); cfg != nil {
+		if set := config.GetRetentionDuration(retention(cfg.Retention)); set > 0 { // 0: the default
+			kept = set
+		}
+	}
+	if w.end().Sub(w.From) <= week+slack && time.Since(w.From) <= kept+slack {
+		return 0, false
+	}
+	return max(w.step(400), time.Hour), true
+}
 
 func stepSeconds(step time.Duration) int { return int(step / time.Second) }

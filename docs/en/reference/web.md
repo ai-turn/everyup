@@ -107,7 +107,8 @@ one day.
 - **`EVERYUP_RETENTION_LOGS`** · default `3d`\
   Logs
 - **`EVERYUP_RETENTION_SYSTEMMETRICS`** · default `7d`\
-  Host metrics. Settings calls them **인프라 기록** (Infrastructure records) and offers 1, 3, and 7 days.
+  Server CPU, memory, disk, and network usage, recorded every minute. Settings calls it **인프라 기록**
+  (Infrastructure records) and offers 1, 3, and 7 days.
 - **`EVERYUP_RETENTION_APIREQUESTSDAYS`** · default `14`\
   API requests (days). Settings offers 1, 3, 7, and 14 days.
 - **`EVERYUP_RETENTION_SPANSDAYS`** · default `7`\
@@ -117,11 +118,15 @@ one day.
 - **`EVERYUP_RETENTION_AUDITDAYS`** · default `90`\
   Audit log (days). Settings offers 30, 90, and 180 days, and 1 year.
 - **`EVERYUP_RETENTION_OTELMETRICSDAYS`** · default `7`\
-  Metrics apps send over OTLP (days). Settings calls them **메트릭** (Metrics) and offers 1, 3, and 7 days.
+  Metrics apps send over OTLP, and container CPU and memory, recorded every 30 seconds (days). Settings calls them **메트릭** (Metrics) and offers 1, 3, and 7 days.
 
 Each uptime monitor's check count, success count, and response times are combined per hour and kept for 100 days, and this
 period cannot be changed. The 30- and 90-day uptime and the 90-day bars are calculated from these hourly values, so uptime
 stays the same after the individual records are deleted. Deleting a monitor deletes its hourly values too.
+
+The hourly average and maximum of server CPU, memory, disk, and network usage and of container CPU and memory are kept for
+13 months, and this period cannot be changed. They stay after the original records are deleted. A redeployed container
+continues its history as long as its name stays the same. Disconnecting a server deletes its hourly values too.
 
 Container status history is kept for 100 days, and this period cannot be changed. Container uptime and outage history are
 calculated from it. The history of containers that no longer exist and of disconnected Docker environments is also

@@ -1,6 +1,7 @@
 package handlers_test
 
 import (
+	"context"
 	"net/url"
 	"strings"
 	"testing"
@@ -45,7 +46,7 @@ func TestWindowOfAScreen(t *testing.T) {
 	if peak != 97 || week.Summary.CPU.Max != 97 || week.StepSeconds != 7200 || len(week.Points) > 4*84 {
 		t.Errorf("a week: peak %v, %d points of %d s, %+v", peak, len(week.Points), week.StepSeconds, week.Summary)
 	}
-	// from and to win over range; a start before the first record is no error.
+	// from and to win over range.
 	from, to := now.Add(-50*time.Hour), now.Add(-49*time.Hour)
 	hour := get(url.Values{"range": {"7d"}, "from": {rfc(from)}, "to": {rfc(to)}})
 	if n := len(hour.Points); n < 11 || n > 13 || hour.StepSeconds != 60 {
@@ -56,8 +57,25 @@ func TestWindowOfAScreen(t *testing.T) {
 			t.Errorf("point at %s, %v", p.Timestamp, err)
 		}
 	}
+
+	// Over a week, what was deleted by the minute is still there by the hour, with the average and the highest.
+	if _, err := repo.DeleteOld(context.Background(), 24*time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	// A start before the first record is no error.
 	if old := get(url.Values{"from": {"2020-01-01T00:00:00Z"}}); len(old.Points) == 0 {
 		t.Error("no points for a window from before the first record")
+	}
+	month := get(url.Values{"range": {"30d"}})
+	peak = 0
+	for _, p := range month.Points {
+		if p.Max == nil || p.CPU > 30 {
+			t.Fatalf("point = %+v, want an average and the highest", p)
+		}
+		peak = max(peak, p.Max.CPU)
+	}
+	if peak != 97 || month.Summary.CPU.Max != 97 || month.StepSeconds != 7200 {
+		t.Errorf("month: highest %v of %d points of %d s, %+v", peak, len(month.Points), month.StepSeconds, month.Summary)
 	}
 
 	for _, query := range []string{
