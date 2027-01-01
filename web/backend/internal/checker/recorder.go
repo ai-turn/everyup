@@ -135,6 +135,9 @@ func (s *Scheduler) cleanup() {
 
 	n, err = database.NewApiRequestRepository().DeleteOlderThan(s.ctx, daysAgo(cfg.Retention.ApiRequestsDays, 14))
 	report("api_requests", n, err)
+	// A database's queries are looked at together with the requests that ran them.
+	n, err = database.NewDBInstanceRepository().DeleteBefore(s.ctx, daysAgo(cfg.Retention.ApiRequestsDays, 14))
+	report("database samples and queries", n, err)
 
 	// Spans and the bodies captured inside them age out separately: a short
 	// body window should not cost trace history.
