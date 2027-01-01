@@ -59,7 +59,7 @@ const labels = computed(() =>
         { at: 'l0', name: 'CPU · memory · disk', value: '47.6% · 58.4% · 41.2%', to: '/guide/monitoring-setup#host-metrics-source' },
         { at: 'col', name: 'Collector', to: '/guide/introduction#docker-collector' },
         { at: 'out', name: 'Outbound only', value: 'No server ports to open' },
-        { at: 'ev', name: 'EveryUp', value: 'Down to the cause, on one screen' },
+        { at: 'ev', name: 'EveryUp', value: 'See why on one screen' },
       ]
   ).map((l) => ({ ...l, name: glue(l.name), value: l.value && glue(l.value) })),
 )

@@ -530,14 +530,14 @@ LABELS = {
            ('API requests · traces', 'POST /api/v1/payments 503', 'critt'), ('Logs', 'Payment gateway timeout', 'critt'), ('Server', 'Down', 'critt')],
 }
 OUTBOUND = {'ko': ('나가는 연결만', '서버 포트를 열지 않아도 됩니다'), 'en': ('Outbound only', 'No server ports to open')}
-EVERYUP = {'ko': ('EveryUp', '원인까지 한 화면에'), 'en': ('EveryUp', 'Down to the cause, on one screen')}
+EVERYUP = {'ko': ('EveryUp', '원인까지 한 화면에'), 'en': ('EveryUp', 'See why on one screen')}
 
 
-def bar_line(a, b, cls):
+def bar_line(a, b, cls, halo=True, line=True):
     """a에서 b로 자라나는 선. 바깥 g가 방향을, 안쪽 g가 scaleX를 맡는다(stroke-dashoffset은 매 프레임 다시 그려야 해서 쓰지 않는다)."""
     size, angle = math.dist(a, b), math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
     shape = lambda c, h, pad: f'<path class="{c}" d="M{n(-pad)} {n(-h / 2)}H{n(size + pad)}V{n(h / 2)}H{n(-pad)}Z"/>'
-    body = shape('inkf', 3, 0) if cls == 'trunk' else shape('bg', 9, 0) + shape('critl', 3.5, 1.7)
+    body = shape('inkf', 3, 0) if cls == 'trunk' else shape('bg', 9, 0) * halo + shape('critl', 3.5, 1.7) * line
     return f'<g transform="translate({n(a[0])} {n(a[1])}) rotate({n(angle, 2)})"><g class="{cls}">{body}</g></g>'
 
 
@@ -567,9 +567,13 @@ class Figure:
         tabs = s.take()
         s.prism(rect(x0, ROW_Y - 10, board_w, 20), -14, top + 14, 'c')
         s.poly([(x0 + 8, face_y, -6), (x1 - 8, face_y, -6), (x1 - 8, face_y, top - 8), (x0 + 8, face_y, top - 8)], 'face')
+        slot = lambda z, cls: s.poly([(a, face_y, b) for a, b in rect(slot_x - CHIP_W / 2 - 7, z - CHIP_H / 2, CHIP_W + 14, CHIP_H, 4)], cls)
         for z in slot_z:
-            s.poly([(a, face_y, b) for a, b in rect(slot_x - CHIP_W / 2 - 7, z - CHIP_H / 2, CHIP_W + 14, CHIP_H, 4)], 'e cb')
+            slot(z, 'e cb')
         self.board = tabs + s.take()
+        slot(slot_z[4], 'face')
+        slot(slot_z[4], 'e cb')
+        self.log_slot = s.take()
         self.slots = [s.at(slot_x, face_y, z) for z in slot_z]
 
         # 층, 층 사이의 점선, 이름표
@@ -796,10 +800,11 @@ def body(fig):
         out += (f'<g class="K{i}"><g id="hf-c{i}">{fig.chips[i][1]}</g></g>' if i < 5 else '') + f'<g class="B{i}">{fig.leaders[i]}</g></g>'
         out += f'<g class="gs">{fig.guides[i]}</g>' if i < 5 else ''
         out += f'<g class="T{i - 1}">{fig.cause[i - 1]}</g>' if i - 1 in fig.cause else ''
-    out += (board if fig.wide else '') + slots
+    out += board if fig.wide else ''
     out += f'<g class="scr">{fig.frame}{"".join(fig.sections[k][0] for k in SECTIONS)}{"" if fig.wide else fig.everyup_label}</g>'
     out += ''.join(f'<g class="S{i}">{fig.sections[k][1]}</g>' for i, k in enumerate(SECTIONS))
-    out += '<g class="T4">' + ''.join(bar_line(*seg, f'red{i}') for i, seg in enumerate(fig.red)) + '</g>'
+    out += '<g class="T4">' + ''.join(bar_line(*seg, f'red{i}', halo, not halo) for halo in (True, False) for i, seg in enumerate(fig.red)) + fig.log_slot + '</g>'
+    out += slots  # 로그 칸과 조각은 빨간 선보다 위: 선이 칸에 들어갔다가 나오는 것으로 보인다
     out += f'<path class="ar tip" d="{fig.arrow}"/>' + ('' if fig.wide else f'<g class="zo">{fig.out_label}</g>')
     return out + ''.join(f'<g class="M{i}">{chip(i)}</g>' for i in range(5))
 
