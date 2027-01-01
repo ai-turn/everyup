@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"os/exec"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -282,7 +283,7 @@ case "$*" in
     for yaml; do :; done
     cp "${yaml#--config=}" "$WORK/trial.yaml"
     if [ -n "${TRIAL_ERROR:-}" ]; then printf '2027-01-01T00:00:00Z\terror\tscraper\t{"error": "%s"}\n' "$TRIAL_ERROR"; exit 1; fi
-    for name in mysql.uptime postgresql.backends redis.uptime; do printf '     -> Name: %s\nValue: 5\n' "$name"; done
+    for name in mysql.uptime postgresql.backends redis.uptime sqlserver.user.connection.count db.uptime; do printf '     -> Name: %s\nValue: 5\n' "$name"; done
     printf '     -> Name: db.query_stats\nValue: %s\n' "${STATS:-1}" ;;
   *) [ -z "${INVALID:-}" ] || { echo "invalid keys: nonsense"; exit 1; } ;;
 esac
@@ -341,6 +342,20 @@ case="PostgreSQL that asks the system's users for a password"
 NO_PEER=1 command db db-1 postgresql
 has "username: 'everyup'" "$yaml"; has '# account: postgresql everyup' "$yaml"; has "ALTER ROLE everyup PASSWORD '$(password)'" "$work/sql"
 command remove-db db-1
+
+case="SQL Server"
+export NO_ROOT=1; refuse db db-1 sqlserver 10.0.0.9; has 'Run the command in a terminal' "$work/out"
+refuse db db-1 sqlserver shop.database.windows.net; has 'Run the command in a terminal' "$work/out"
+unset NO_ROOT
+sed "s|^receivers:|#   endpoint: '10.0.0.9:1433'\n#   username: 'everyup_db1'\n#   password: 'pw1'\nreceivers:|" > "$yaml" <<'Y'
+# account: hand
+receivers:
+  sql_server/everyup-db-db-1: {}
+Y
+command db db-1 sqlserver 10.0.0.9; has "datasource: 'sqlserver://everyup_db1:pw1@10.0.0.9:1433?protocol=tcp&" "$yaml"; has 'trustservercertificate=false' "$yaml"
+has 'sqlserver.availability_group.database_replica.secondary_lag: {enabled: true}' "$yaml"; has 'driver: sqlserver' "$yaml"; has 'db.connections.max' "$yaml"
+refuse db db-2 sqlserver 10.0.0.9; has 'connected to EveryUp already, as db-1' "$work/out"
+command remove-db db-1; has 'DROP LOGIN [everyup_db1]' "$work/out"
 
 case="Redis without a password, on another server that does not encrypt"
 PLAIN=1 command db db-1 redis cache.internal
@@ -786,6 +801,23 @@ func TestCollectorInstaller(t *testing.T) {
 				t.Fatalf("%v\n%s", err, out)
 			}
 		})
+	}
+}
+
+// What is asked of a database must not depend on the system the Collector runs on.
+func TestDatabasesAreAskedTheSameOnWindows(t *testing.T) {
+	blocks := regexp.MustCompile(`(?s)<<'?(?:SQL|REGEXP)'?\n(.*?)\n(?:SQL|REGEXP)\n`).FindAllStringSubmatch(collectorInstallScript, -1)
+	found := 0
+	for _, block := range blocks {
+		if text := strings.TrimSpace(block[1]); regexp.MustCompile(`^(SELECT|SET NOCOUNT|\(\?s\)|/\\*)`).MatchString(text) {
+			found++
+			if !strings.Contains(collectorInstallPowerShell, block[1]) {
+				t.Errorf("collector_install.ps1 does not have:\n%s", block[1])
+			}
+		}
+	}
+	if found < 10 {
+		t.Errorf("only %d questions found in collector_install.sh", found)
 	}
 }
 
