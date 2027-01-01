@@ -18,7 +18,7 @@ describe('고른 시간', () => {
     expect(rangeName(yesterday(now), now)).toBe('어제');
     expect(rangeName(pastRange(at(31, 21, 30), at(31, 22, 20)), now)).toBe('12월 31일 21:30 ~ 22:20');
     expect(rangeName(pastRange(at(30, 21, 30), at(31, 2, 10)), now)).toBe('12월 30일 21:30 ~ 12월 31일 02:10');
-    expect(rangeName(pastRange(at(31, 21, 30), at(32, 2, 10)), now)).toBe('2026년 12월 31일 21:30 ~ 2027년 1월 1일 02:10');
+    expect(rangeName(pastRange(at(31, 21, 30), at(32, 2, 10)), now)).toBe('12월 31일 21:30 ~ 1월 1일 02:10');
   });
 
   it('길이만큼 옮기고 지금에 이르면 최근으로 돌아온다', () => {

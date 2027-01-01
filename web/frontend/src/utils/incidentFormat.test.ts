@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { formatAgo, formatDate, formatDateTimeRange, formatDuration, formatMs, formatTableTime, withUnit } from './incidentFormat';
+import { describe, expect, it, vi } from 'vitest';
+import { formatAgo, formatDate, formatDateTimeRange, formatDuration, formatIncidentTime, formatMs, formatTableTime, withUnit } from './incidentFormat';
 
 describe('formatDuration', () => {
   it('uses at most two units and drops a zero second unit', () => {
@@ -33,14 +33,25 @@ describe('formatDate', () => {
   });
 });
 
+describe('formatIncidentTime', () => {
+  it('keeps the clock for something that started within a day', () => {
+    vi.setSystemTime(new Date('2027-01-01T00:03:00'));
+    expect(formatIncidentTime(new Date('2027-01-01T00:01:00').toISOString())).toBe('00:01');
+    expect(formatIncidentTime(new Date('2026-12-31T23:57:00').toISOString())).toBe('어제 23:57');
+    expect(formatIncidentTime(new Date('2026-12-30T23:57:00').toISOString())).toBe('12월 30일');
+  });
+});
+
 describe('formatDateTimeRange', () => {
   it.each([
     ['same day', '2026-12-20T15:29:54', '2026-12-20T21:29:54', '12월 20일 15:29:54 ~ 21:29:54'],
     ['across midnight', '2026-12-19T23:55:00', '2026-12-20T00:05:00', '12월 19일 23:55:00 ~ 12월 20일 00:05:00'],
     ['24 hours', '2026-12-19T21:29:54', '2026-12-20T21:29:54', '12월 19일 21:29:54 ~ 12월 20일 21:29:54'],
     ['7 days', '2026-12-18T21:29:54', '2026-12-25T21:29:54', '12월 18일 21:29:54 ~ 12월 25일 21:29:54'],
-    ['across years', '2026-12-25T21:29:54', '2027-01-01T21:29:54', '2026년 12월 25일 21:29:54 ~ 2027년 1월 1일 21:29:54'],
+    ['across years', '2026-12-25T21:29:54', '2027-01-01T21:29:54', '12월 25일 21:29:54 ~ 1월 1일 21:29:54'],
+    ['only the day older than 11 months', '2026-01-20T10:00:00', '2026-03-01T10:00:00', '2026년 1월 20일 10:00:00 ~ 3월 1일 10:00:00'],
   ])('formats %s', (_case, from, to, expected) => {
+    vi.setSystemTime(new Date('2027-01-02T12:00:00'));
     expect(formatDateTimeRange(Date.parse(from), Date.parse(to), true)).toBe(expected);
   });
 

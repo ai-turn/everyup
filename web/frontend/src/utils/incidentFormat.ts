@@ -55,10 +55,12 @@ export function formatClock(value: string | number | Date, seconds = false): str
 /** 밀리초까지(`05:21:53.120`). 같은 초에 반복된 로그를 가른다. */
 export const formatClockMs = (value: string | number | Date) => `${formatClock(value, true)}.${String(new Date(value).getMilliseconds()).padStart(3, '0')}`;
 
-/** 오늘이면 시:분, 그 전이면 월/일(`11월 17일`). 목록에서 폭이 일정하게 유지된다. */
+/** 오늘이면 시:분, 하루가 지나지 않은 어제면 `어제 23:57`, 그 전이면 월/일(`11월 17일`). 자정 직전에 시작한 일도 시각이 보인다. */
 export function formatIncidentTime(iso: string): string {
   const d = new Date(iso);
-  return isToday(d) ? formatClock(d) : monthDay(d);
+  if (isToday(d)) return formatClock(d);
+  const ago = Date.now() - d.getTime();
+  return ago > 0 && ago < 86_400_000 ? `어제 ${formatClock(d)}` : monthDay(d);
 }
 
 /**
@@ -81,12 +83,12 @@ export function formatDateTime(value: string | number | Date): string {
   return isToday(d) ? formatClock(d, true) : `${monthDay(d)} ${formatClock(d, true)}`;
 }
 
-/** 조회 구간은 오늘과 무관하게 시작 날짜를 쓰고, 날짜가 바뀌면 끝에도 붙인다. 해가 바뀌거나 1년 가까이 지났으면 연도까지 쓴다. */
+/** 조회 구간은 오늘과 무관하게 시작 날짜를 쓰고, 날짜가 바뀌면 끝에도 붙인다. 연도는 11개월보다 오래된 날짜에만 쓴다: 기록은 13개월까지라 그보다 가까운 날짜는 달과 날만으로 하나다. */
 export function formatDateTimeRange(from: number, to: number, seconds = false): string {
   const start = new Date(from);
   const end = new Date(to);
-  const date = start.getFullYear() !== end.getFullYear() || Date.now() - from > 330 * 86_400_000
-    ? (d: Date) => d.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' }) : monthDay;
+  const date = (d: Date) => Date.now() - d.getTime() > 330 * 86_400_000
+    ? d.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' }) : monthDay(d);
   const endDate = start.toDateString() === end.toDateString() ? '' : `${date(end)} `;
   return `${date(start)} ${formatClock(start, seconds)} ~ ${endDate}${formatClock(end, seconds)}`;
 }

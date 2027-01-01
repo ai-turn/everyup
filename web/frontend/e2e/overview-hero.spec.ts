@@ -7,25 +7,28 @@ test.use({ baseURL: API_URL, viewport: { width: 1440, height: 1000 } });
 // 개요의 주인공 차트(DESIGN.md §4.8): 지금 가장 나쁜 업타임 모니터의 체크 응답 시간. 상태마다 꾸며 낸 값 없이 까닭을 말한다.
 const hero = (page: Page) => page.locator('section').filter({ has: page.getByRole('heading', { name: /체크 응답 시간$/ }) });
 const step = 120_000;
-const points = (values: (number | null)[]) => {
-  const end = Math.floor(Date.now() / step) * step;
+const NOW = new Date('2026-12-30T00:03:00').getTime();
+const points = (values: (number | null)[], now = Date.now()) => {
+  const end = Math.floor(now / step) * step;
   return values.map((latency, i) => ({ time: new Date(end - (values.length - 1 - i) * step).toISOString(), total: 2,
     latencyMs: latency ?? 0, uptimePct: latency === null ? 0 : 100 }));
 };
 
 test('an outage makes its monitor the hero: no response, since when, a labelled band, and one batch request per refresh', async ({ page }) => {
+  // 시각이 보이는 것은 오늘 시작했거나 어제 자정 직전에 시작했을 때다. 실행하는 때에 따라 글자가 바뀌지 않게 시계를 고정한다.
+  await page.clock.setFixedTime(NOW);
   const state = await uptimeFixture(page);
-  const startedAt = new Date(Date.now() - 6 * 60_000).toISOString();
+  const startedAt = new Date(NOW - 6 * 60_000).toISOString();
   state.monitors = [
     monitor('http-monitor', { uptime90d: 99.9, status: 'unhealthy', activeIncident: { source: 'uptime', targetName: 'Public API', targetPath: '/servers/server-1/monitors/http-monitor', startedAt, durationSec: 360, active: true } }),
     monitor('tcp-monitor', { name: 'Database', type: 'tcp', uptime90d: 99.5 }),
   ];
-  state.responses.set('GET /metrics/history', { 'http-monitor': points([200, 210, 220, 230, null, null, null]), 'tcp-monitor': points([90, 95, 100, 92, 94, 96, 98]) });
+  state.responses.set('GET /metrics/history', { 'http-monitor': points([200, 210, 220, 230, null, null, null], NOW), 'tcp-monitor': points([90, 95, 100, 92, 94, 96, 98], NOW) });
   await page.goto('./');
   const card = hero(page);
   await expect(card.getByRole('heading', { name: 'Public API 체크 응답 시간' })).toBeVisible();
   await expect(card.locator('[data-hero-value]')).toHaveText('응답 없음');
-  await expect(card).toContainText(/\d{2}:\d{2}부터 6분째, 장애 직전 230\s?ms/);
+  await expect(card).toContainText(/어제 23:57부터 6분째, 장애 직전 230\s?ms/);
   await expect(card.locator('[data-chart-label]').filter({ hasText: /^장애$/ })).toBeVisible();
   // 선 끝 이름표: 주인공과 비교 선(다른 모니터)
   await expect(card.locator('[data-chart-label]').filter({ hasText: 'Database' })).toBeVisible();
