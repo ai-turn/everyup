@@ -64,7 +64,14 @@ func TestRecoveryNamesItsOutage(t *testing.T) {
 	var sent []Notification
 	e := NewServiceRuleEvaluator(NewManager())
 	e.dispatch = func(n Notification, _ []string) { sent = append(sent, n) }
-	check := func(ok bool) { e.Evaluate(time.Now(), monitor, monitor, 0, 1, ok, nil, "") }
+	check := func(ok bool) {
+		e.Evaluate(time.Now(), monitor, monitor, 0, 1, ok, nil, "")
+		// Checks are seconds apart. Here two can fall in one tick of a coarse clock (Windows), and the
+		// second alert then starts at the very moment the outage ended.
+		for at := time.Now().Round(0); !time.Now().Round(0).After(at); {
+			time.Sleep(time.Millisecond)
+		}
+	}
 	incidents := database.NewIncidentRepository()
 
 	check(false)
