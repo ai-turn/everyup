@@ -90,7 +90,7 @@ describe('timelineText', () => {
   const at = new Date().toISOString();
   it('words each kind of event', () => {
     expect(timelineText({ at, kind: 'start', message: 'HTTP 503' })).toEqual({ title: '장애 시작', detail: 'HTTP 503', tone: 'error' });
-    expect(timelineText({ at, kind: 'start', message: '메모리 84.6%' }, 'warn')).toEqual({ title: '기준 초과 시작', detail: '메모리 84.6%', tone: 'warn' });
+    expect(timelineText({ at, kind: 'start', message: '메모리 84.6%' }, 'warn')).toEqual({ title: '확인 필요 시작', detail: '메모리 84.6%', tone: 'warn' });
     expect(timelineText({ at, kind: 'alert', rule: '결제 API 장애', channels: ['Slack #ops', 'Telegram 운영방'] }).detail)
       .toBe("Slack #ops, Telegram 운영방 · 규칙 ‘결제 API 장애’");
     expect(timelineText({ at, kind: 'repeat', note: '반복 2/6', channels: ['Slack #ops'], failed: ['Telegram 운영방'] }))

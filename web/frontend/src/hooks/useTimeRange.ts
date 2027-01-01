@@ -40,6 +40,7 @@ export function useTimeRange(fallback: GlobalTimeRange = DEFAULT_RANGE) {
 
 /**
  * 기간을 따르는 화면의 자동 갱신. 지난 시간을 보는 동안은 꺼져 있고, 켜면 최근으로 돌아온다.
+ * `statusRefresh`는 지난 시간에도 지금을 말하는 머리말과 탭의 상태를 갱신할지다.
  * `applies`가 거짓이면(기간이 없는 탭) 주소에 지난 시간이 남아 있어도 지금을 보는 화면이다.
  */
 export function useRangeRefresh(applies = true) {
@@ -47,5 +48,5 @@ export function useRangeRefresh(applies = true) {
   const past = inAddress && applies;
   const [enabled, setEnabled] = useState(true);
   const setAutoRefresh = (next: boolean) => { if (next && past) goRecent(); setEnabled(next); };
-  return { past, autoRefresh: enabled && !past, setAutoRefresh };
+  return { past, autoRefresh: enabled && !past, statusRefresh: enabled, setAutoRefresh };
 }

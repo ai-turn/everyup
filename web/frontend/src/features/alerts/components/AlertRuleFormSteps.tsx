@@ -232,7 +232,8 @@ function MetricChoices({ category, metric, onChange }: { category: Exclude<RuleC
 }
 
 export function TargetStep(props: StepProps & { names: TargetNames; onCategoryChange: (c: RuleCategory) => void; onMetricChange: (m: RuleMetric) => void }) {
-    const { form, values, onCategoryChange, onMetricChange } = props;
+    const { form, values, revalidate, names, onCategoryChange, onMetricChange } = props;
+    const target = { form, values, revalidate, names };
     const { errors } = form.formState;
     const category = values.ruleCategory;
     const isMetric = category === 'metric';
@@ -266,12 +267,12 @@ export function TargetStep(props: StepProps & { names: TargetNames; onCategoryCh
                     required={targetRequired}
                     error={errors.serviceKey?.message}
                 >
-                    {values.metric === 'db_attention' ? <DatabaseTargetSelect {...props} id="rule-target" /> : isServiceCategory(category) ? <ServiceTargetSelect {...props} id="rule-target" /> : <ResourceTargetSelect {...props} id="rule-target" />}
+                    {values.metric === 'db_attention' ? <DatabaseTargetSelect {...target} id="rule-target" /> : isServiceCategory(category) ? <ServiceTargetSelect {...target} id="rule-target" /> : <ResourceTargetSelect {...target} id="rule-target" />}
                 </Field>
 
                 {isMetric ? (
                     <Field htmlFor="rule-metric" label="메트릭 이름" required error={errors.metricName?.message} hint={!values.serviceKey && !values.serviceId ? '대상을 선택하면 수집된 메트릭이 목록에 표시됩니다' : null}>
-                        <MetricNameInput {...props} id="rule-metric" />
+                        <MetricNameInput form={form} values={values} revalidate={revalidate} id="rule-metric" />
                     </Field>
                 ) : (
                     <Field label="지표">
@@ -359,8 +360,8 @@ function DurationField({ form, values }: StepProps) {
 }
 
 /** 연산자·임계값은 늘 보인다. */
-export function ConditionStep(props: StepProps & { onApplyRecommended: () => void }) {
-    const { form, values, onApplyRecommended } = props;
+export function ConditionStep({ onApplyRecommended, ...props }: StepProps & { onApplyRecommended: () => void }) {
+    const { form, values } = props;
     const { errors } = form.formState;
     const category = values.ruleCategory;
     // 견줄 값이 없는 지표는 시간·횟수 하나만 정한다. 알리지 않는 경우는 고를 수 없으므로 문장으로 말한다.

@@ -65,7 +65,7 @@ function ContainerDetail({ serverId, serviceKey }: { serverId: string; serviceKe
   const tab: DetailTab = selectedTab === 'logs' || selectedTab === 'requests' || selectedTab === 'traces' || selectedTab === 'metrics' || selectedTab === 'infra'
     ? selectedTab
     : 'uptime';
-  const { past, autoRefresh, setAutoRefresh } = useRangeRefresh();
+  const { past, autoRefresh, statusRefresh, setAutoRefresh } = useRangeRefresh();
 
   const fetchService = useCallback(() => {
     if (pending.current) return pending.current;
@@ -99,7 +99,8 @@ function ContainerDetail({ serverId, serviceKey }: { serverId: string; serviceKe
     setRefreshKey((prev) => prev + 1);
   }, [fetchService]);
 
-  const { refresh } = useAutoRefresh(handleRefresh, 30_000, autoRefresh);
+  // 머리말의 상태는 지난 시간을 봐도 지금의 것이다. 그 시간의 그래프와 목록은 다시 부르지 않는다.
+  useAutoRefresh(past ? fetchService : handleRefresh, 30_000, statusRefresh);
   useMergedServerRedirect(serverId, !loading && !found && !loadError);
 
   // 불러오는 중·실패·없음은 서버 화면(ServerDetailPage)과 같은 모양이다: 자리 표시, 다시 시도, 목록으로 가는 안내. 화면 전체가 안내라 제목은 h1이다.
@@ -132,7 +133,7 @@ function ContainerDetail({ serverId, serviceKey }: { serverId: string; serviceKe
       back={back}
       serviceKey={serviceKey!}
       refreshKey={refreshKey}
-      onRefresh={refresh}
+      onRefresh={handleRefresh}
       refreshing={refreshing}
       updatedAt={updatedAt}
       refreshFailed={Boolean(loadError)}

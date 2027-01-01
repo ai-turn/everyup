@@ -1,11 +1,11 @@
 import type { ChartIncident } from '../../components/charts/incidentSpans';
 import { readRange } from '../../components/common/timeRange';
 import { incidentRange, rangeIncluding } from '../../features/incidents/incidentRange';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
-import { CircleAlert, LoaderCircle } from 'lucide-react';
-import { ButtonLink, DetailMeta, EmptyState, LoadErrorBanner, PageHeader, StatusLight, TimeRangePicker, withRange, type GlobalTimeRange } from '../../components/common';
+import { CircleAlert, Hourglass, LoaderCircle } from 'lucide-react';
+import { ButtonLink, DetailMeta, EmptyState, LoadErrorBanner, PageHeader, Section, StatusLight, TimeRangePicker, withRange, type GlobalTimeRange } from '../../components/common';
 import { STATUS_TEXT } from '../../components/common/statusTone';
 import { serverPath } from '../../features/servers/serverPaths';
 import { IncidentCompareRow } from '../../features/incidents/IncidentCompareRow';
@@ -15,8 +15,11 @@ import { IncidentTimeline } from '../../features/incidents/IncidentTimeline';
 import { AgentServiceRequestTrends, DirectServiceRequestTrends } from '../../features/api-requests/ServiceRequestTrends';
 import { ApiErrorGroupTable } from '../../features/api-requests/ApiErrorGroupTable';
 import { ALL_REQUESTS_HASH, useRequestWindow } from '../../features/api-requests/useRequestQuery';
+import { DatabaseTrendCards, TrendCardsSkeleton } from '../../features/databases/DatabaseTrendCards';
+import { loadHistory } from '../../features/databases/databaseTrends';
 import { InfraTrends } from '../../features/infrastructure/components/InfraTrends';
 import { MonitorResponseTimeChart } from '../../features/uptime/components/MonitorResponseTimeChart';
+import { staleClass, useHeldQuery } from '../../hooks/useHeldQuery';
 import { useInfraMetrics } from '../../hooks/useInfra';
 import { useBreadcrumb } from '../../contexts/BreadcrumbContext';
 import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
@@ -141,7 +144,7 @@ function IncidentAckView({ id, ack }: { id: string; ack: boolean }) {
         </>}
       />
       {/* 알림 링크로 온 사람이 이 화면에서 언제부터 어떻게 나빠졌는지 본다: 모니터 상세와 같은 순서(이번 장애의 기록 → 추세)와 같은 컴포넌트다.
-          업타임 장애는 응답 시간(장애 구간 띠)이고 끝났으면 그 앞에 장애 전후 비교가 있다. 자원 규칙 위반은 그 호스트의 인프라 추세, API 요청 규칙은 그 앱의 요청 추이와 오류 유형이다.
+          업타임 장애는 응답 시간(장애 구간 띠)이고 끝났으면 그 앞에 장애 전후 비교가 있다. 자원 규칙 위반은 그 호스트의 인프라 추세, API 요청 규칙은 그 앱의 요청 추이와 오류 유형, DB 규칙은 그 DB의 그래프 셋이다.
           Docker Collector 전체가 대상인 API 요청 규칙은 앱이 하나가 아니라 기록만 둔다. */}
       <Body incident={incident}>
         {incident.kind === 'outage'
@@ -154,6 +157,10 @@ function IncidentAckView({ id, ack }: { id: string; ack: boolean }) {
             id: incident.id, name: incident.targetName, startedAt: incident.startedAt, endedAt: incident.resolvedAt,
             label: breachLabel(incident.metric), tone: startTone === 'warn' ? 'attn' : 'crit',
           }} />}
+        {isDatabase(incident.targetPath) && <DatabaseTrends id={incident.targetId} range={chartRange} incident={{
+          id: incident.id, name: incident.targetName, startedAt: incident.startedAt, endedAt: incident.resolvedAt,
+          label: breachLabel(incident.metric), tone: startTone === 'warn' ? 'attn' : 'crit',
+        }} />}
         {source && <RequestEvidence source={source} path={incident.targetPath} range={chartRange} incident={{
           id: incident.id, name: incident.targetName, startedAt: incident.startedAt, endedAt: incident.resolvedAt,
           label: breachLabel(incident.metric), tone: startTone === 'warn' ? 'attn' : 'crit',
@@ -182,10 +189,12 @@ function EndedOutageBody({ incident, children }: { incident: IncidentView; child
   </IncidentBody>;
 }
 
+const isDatabase = (path: string) => path.includes('/databases?');
+
 function targetLabel({ kind, targetPath }: IncidentView): string {
   if (kind === 'outage') return '모니터 보기';
   if (targetPath.startsWith('/infrastructure/')) return '인프라 보기';
-  if (targetPath.includes('/databases?')) return 'DB 보기';
+  if (isDatabase(targetPath)) return 'DB 보기';
   return targetPath.startsWith('/servers/') ? 'API 요청 보기' : '앱 보기'; // Docker Collector 전체가 대상이면 서버의 API 요청 탭이다
 }
 
@@ -211,6 +220,27 @@ function RequestEvidence({ source, path, range, incident }: { source: TraceTarge
       onShowAll={({ method, path: pathTemplate, statusCode, message = '' }) => navigate(`${withRange(path, range)}&${new URLSearchParams({ method, pathTemplate, status: String(statusCode), errorMessage: message })}${ALL_REQUESTS_HASH}`)} />
     {traceId && <TracePanel traceId={traceId} target={source} range={range} onClose={() => setTraceId(null)} />}
   </>;
+}
+
+/** DB 규칙 위반의 추이: DB 탭과 같은 그래프 셋에 위반한 때의 띠. 그사이 연결을 해제한 DB는 그릴 값이 없어 구역을 두지 않는다. */
+function DatabaseTrends({ id, range, incident }: { id: string; range: GlobalTimeRange; incident: ChartIncident }) {
+  const load = useCallback(async () => {
+    const history = loadHistory(id, range);
+    history.catch(() => undefined); // 지운 DB면 아래에서 기다리지 않는다
+    const db = (await api.getDatabases() ?? []).find((item) => item.id === id);
+    return db ? { db, history: await history } : { db };
+  }, [id, range]);
+  const { data, stale, error, retry, retrying } = useHeldQuery(load, id, range);
+  if (data && !data.db) return null;
+  return (
+    <Section title="DB 추이" actions={<TimeRangePicker value={range} long />}>
+      {error ? <LoadErrorBanner inline title="DB 추이를 불러오지 못했습니다" message={error} onRetry={retry} retrying={retrying} />
+        : !data?.db ? <div role="status"><span className="sr-only">DB 추이를 불러오는 중…</span><TrendCardsSkeleton /></div>
+          : <div aria-busy={stale} className={staleClass(stale)}>
+            {data.history.points.length === 0 ? <EmptyState compact icon={Hourglass} title="이 기간에 받은 값이 없습니다" /> : <DatabaseTrendCards db={data.db} history={data.history} incident={incident} />}
+          </div>}
+    </Section>
+  );
 }
 
 function HostTrends({ hostId, disk, serverId, range, incident }: {

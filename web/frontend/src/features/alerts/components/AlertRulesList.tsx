@@ -9,6 +9,7 @@ import { ViewerLock } from '../../../components/common/ViewerLock';
 import { AdminOnly, useIsAdmin } from '../../../contexts/AuthContext';
 import type { AlertRule, NotificationChannel } from '../../../services/api';
 import { categoryLabel, compactTrigger, evaluationSummary, ruleCategory, SYSTEM_RULE_HINT, type TargetNames } from '../ruleDisplay';
+import { DotBreaks } from '../../../components/common/DotBreaks';
 import { RuleTargetLink } from './RuleTargetName';
 import { ChannelAvatars } from './ChannelAvatars';
 import { SeverityBadge } from './SeverityBadge';
@@ -114,7 +115,7 @@ export function RulesCards({ rules, channels, channelsFailed, names, sortKey, so
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{rules.map(rule => <article key={rule.id} data-layout-card aria-label={rule.name} className="min-w-0 surface-card p-5">
         {/* 이름은 이 카드의 주인공이라 자르지 않고 줄을 바꾼다. 꺼진 규칙은 흐린 이름과 토글이 말한다(내용에 opacity를 걸지 않는다). */}
         <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 className={`wrap-anywhere type-card-title ${rule.isEnabled ? 'text-text' : 'text-text-muted'}`}>{rule.name}{rule.isSystem && <SystemRuleLock />}</h2><p className={`${CELL_SECONDARY} text-text-muted`}>{categoryLabel(ruleCategory(rule))}</p></div><div className="flex shrink-0 items-center gap-3"><SeverityBadge severity={rule.severity} /><RuleToggle rule={rule} actions={actions} /></div></div>
-        <p className="mt-4 wrap-anywhere type-body text-text"><RuleTargetLink rule={rule} names={names} /></p><Tooltip content={evaluationSummary(rule)} focusable><p className="mt-2 wrap-anywhere type-body text-text-muted">{compactTrigger(rule)}</p></Tooltip>
+        <p className="mt-4 wrap-anywhere type-body text-text"><RuleTargetLink rule={rule} names={names} /></p><Tooltip content={evaluationSummary(rule)} focusable><p className="mt-2 wrap-anywhere type-body text-text-muted"><DotBreaks text={compactTrigger(rule)} /></p></Tooltip>
         <div className="mt-3 space-y-label"><ChannelAvatars rule={rule} channels={channels} failed={channelsFailed} /><p className="type-caption"><RuleFiring rule={rule} inline /></p></div>
         <AdminOnly><div className="mt-4 flex items-center justify-end gap-2"><RuleActions rule={rule} actions={actions} /></div></AdminOnly>
       </article>)}</div>}
@@ -192,12 +193,12 @@ function RuleRow({ rule, channels, channelsFailed, names, actions, isAdmin }: { 
         {/* 대상은 분류라 칩이 아니라 맨 텍스트다(§5.3 칩은 상태 전용). 잘렸을 때만 힌트가 생기고 키보드로도 열린다(Tooltip overflow). */}
         {/* 대상은 그 규칙이 보는 차트로 가는 링크다(alertTargetPath). 알림 → 대시보드 길이 없었다(2026-12-20). */}
         <RuleTargetLink rule={rule} names={names} stacked overflow className="block max-w-full truncate type-control text-text" />
-        <p className={`${FOLD_ABOVE['@3xl']} ${CELL_SECONDARY} wrap-anywhere text-text-muted`}>{compactTrigger(rule)}</p>
+        <p className={`${FOLD_ABOVE['@3xl']} ${CELL_SECONDARY} wrap-anywhere text-text-muted`}><DotBreaks text={compactTrigger(rule)} /></p>
       </td>
       <td className={`${HIDE_BELOW['@3xl']} px-4 cell align-middle type-control`}>
         {/* 조건은 자르지 않는다. 툴팁은 잘린 글을 되돌리는 것이 아니라 평가 방식을 덧붙인다. */}
         <Tooltip content={evaluationSummary(rule)} focusable><p className="wrap-anywhere text-text">
-          {compactTrigger(rule)}
+          <DotBreaks text={compactTrigger(rule)} />
         </p></Tooltip>
       </td>
       <td className={`${HIDE_BELOW['@4xl']} px-4 cell align-middle`}>

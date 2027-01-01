@@ -117,6 +117,7 @@ size stay for 13 months as hourly averages and maximums.
 ### Blocked queries {#blocked}
 
 A blocked query is waiting for a lock that another session holds. While queries are blocked, the blocking session and the waiting queries are at the top of the tab.
+**지금 막힌 쿼리** (Blocked now) stays there while you look at a past time.
 
 - **커밋하지 않은 트랜잭션** (Uncommitted transaction) means the query has finished, but its lock remains because nothing was committed or rolled back.
 - **세션 종료 명령 복사** (Copy command to end session) copies the SQL that ends that session. EveryUp does not run it. Ending a session rolls back its transaction.
