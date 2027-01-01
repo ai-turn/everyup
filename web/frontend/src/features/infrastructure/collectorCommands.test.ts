@@ -49,6 +49,10 @@ describe('collector commands', () => {
     expect(connectDatabaseCommand('https://m.example.com/', { id: 'db-1', kind: 'postgresql' })).toBe(`${run} db 'db-1' 'postgresql'`);
     expect(connectDatabaseCommand('https://m.example.com', { id: 'db-1', kind: 'redis', address: '10.0.0.5:6379' })).toBe(`${run} db 'db-1' 'redis' '10.0.0.5:6379'`);
     expect(removeDatabaseCommand('https://m.example.com', { id: 'db-1', kind: 'redis' })).toBe(`${run} remove-db 'db-1'`);
+    const windows = "[Net.ServicePointManager]::SecurityProtocol = 'Tls12'; & ([scriptblock]::Create((irm 'https://m.example.com/api/v1/collector/install.ps1'))) -Url 'https://m.example.com'";
+    expect(connectDatabaseCommand('https://m.example.com/', { id: 'db-1', kind: 'sqlserver', os: 'windows' })).toBe(`${windows} -Database 'db-1' -Kind 'sqlserver'`);
+    expect(connectDatabaseCommand('https://m.example.com', { id: 'db-1', kind: 'mysql', address: '10.0.0.5', os: 'windows' })).toBe(`${windows} -Database 'db-1' -Kind 'mysql' -Address '10.0.0.5'`);
+    expect(removeDatabaseCommand('https://m.example.com', { id: 'db-1', kind: 'mysql', os: 'windows' })).toBe(`${windows} -Database 'db-1' -Remove`);
     const inContainer = { id: 'db-1', kind: 'mysql', container: 'shop:db' }, docker = run.replace('collector/install.sh', 'agents/database.sh');
     expect(connectDatabaseCommand('https://m.example.com', inContainer)).toBe(`${docker} db 'db-1' 'mysql' 'shop:db'`);
     expect(removeDatabaseCommand('https://m.example.com', inContainer)).toBe(`${docker} remove-db 'db-1' 'mysql' 'shop:db'`);

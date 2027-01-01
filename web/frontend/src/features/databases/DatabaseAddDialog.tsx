@@ -14,8 +14,9 @@ import { useSetupStatus } from '../services/useSetupStatus';
 import { serverPath } from '../servers/serverPaths';
 import type { ServerRow } from '../servers/serverStatus';
 import { SetupDialog } from '../telemetry/components/SetupDialog';
+import type { LogOs } from '../telemetry/serverLogs';
 import { DatabaseCommandSteps } from './DatabaseCommand';
-import { ADD_DATABASE, CONNECTABLE, KIND_NAME, addressError, connectable, containerName, kindText } from './databaseValues';
+import { ADD_DATABASE, CONNECTABLE, KIND_NAME, addressError, connectable, containerName, kindText, osOf } from './databaseValues';
 
 /** 서버 하나의 DB 수(handlers/databases.go maxServerDatabases). */
 const MOST = 20;
@@ -34,6 +35,7 @@ export function DatabaseAddDialog({ row, existing, onClose, onCreated, onOpen }:
   const [busy, setBusy] = useState(false);
   const keyGuard = useUncopiedKeyGuard(false);
   const address = useConnectionAddress();
+  const [os, setOs] = useState<LogOs>('linux');
   const { data: status, error } = useSetupStatus<DatabaseStatus>(db ? `/databases/${db.id}` : null);
   // 추가를 누른 버튼은 명령으로 바뀌며 사라진다. 다음에 할 일(복사)로 포커스를 옮긴다.
   const created = db !== existing;
@@ -58,13 +60,13 @@ export function DatabaseAddDialog({ row, existing, onClose, onCreated, onOpen }:
       {db ? <>
         <div className="modal-body space-y-group p-6">
           {!existing && <FormStep n={1} title="연결할 DB"><p className="type-label text-text">{db.name}{(db.container || db.address) && <span className="ml-2 type-caption text-text-muted">{db.container ? `${containerName(db.container)} 컨테이너` : db.address}</span>}</p></FormStep>}
-          <DatabaseCommandSteps db={db} serverName={server.name} status={status} error={error} address={address} first={existing ? 1 : 2} />
+          <DatabaseCommandSteps db={db} os={osOf(db, os)} onOs={setOs} serverName={server.name} status={status} error={error} address={address} first={existing ? 1 : 2} />
         </div>
         <div className={footer}>
           {close}
           {status?.status === 'collecting' && !existing ? <Button type="button" onClick={onOpen}>DB 보기</Button>
             : <CopyButton title="연결 명령 복사" className={COPY_ACTION_MAIN} autoFocus disabled={!address.valid} disabledReason="연결 주소를 먼저 입력하세요"
-                onCopy={() => copyOrWarn(connectDatabaseCommand(address.baseUrl, db))}>연결 명령 복사</CopyButton>}
+                onCopy={() => copyOrWarn(connectDatabaseCommand(address.baseUrl, { ...db, os: osOf(db, os) }))}>연결 명령 복사</CopyButton>}
         </div>
       </> : blocked ? <>
         <div className="modal-body p-6">{blocked}</div>
@@ -134,7 +136,7 @@ function ChooseDatabase({ serverId, serverName, infrastructure, busy, onSubmit, 
   return (
     <form onSubmit={submit} noValidate>
       <div className="modal-body p-6">
-        <FormStep n={1} title="연결할 DB" subtitle="Linux 서버에서 연결할 수 있습니다.">
+        <FormStep n={1} title="연결할 DB">
           {failed && <LoadErrorBanner inline title="이 서버의 DB를 찾지 못했습니다" message="아래에서 직접 선택하세요." />}
           <fieldset>
             <legend className="sr-only">연결할 DB</legend>

@@ -123,8 +123,10 @@ const added: DatabaseStatus[] = [], removed = new Set<string>(), renamed = new M
 /** 서버에서 찾았고 아직 추가하지 않은 DB(mocks/versions.ts의 프로그램과 같다). */
 const FOUND: Record<string, FoundDatabase[]> = {
   server_mock_edge_host_01: [{ kind: 'redis', name: 'Redis', version: '7.0.15' }],
+  server_mock_batch_host_01: [{ kind: 'sqlserver', name: 'SQL Server', version: '16.0.4215.2' }],
   agent_demo_03: [{ kind: 'redis', name: 'redis', version: '7.4.7', container: 'redis' }],
 };
+const osOf = (serverId: string) => serverId === 'server_mock_batch_host_01' ? 'windows' : 'linux';
 
 function write(id: string | undefined, method: string, body: unknown): Database | null {
   const input = JSON.parse(typeof body === 'string' ? body : '{}') as Partial<Database>;
@@ -133,7 +135,7 @@ function write(id: string | undefined, method: string, body: unknown): Database 
     const kind = input.kind ?? 'postgresql', serverId = input.serverId ?? '';
     const same = added.filter((db) => db.serverId === serverId && db.kind === kind).length;
     const db: DatabaseStatus = { id: `db_mock_added_${added.length + 1}`, serverId, kind, name: same ? `${KIND_NAME[kind]} ${same + 1}` : KIND_NAME[kind], ...(input.address && { address: input.address }), ...(input.container && { container: input.container }),
-      status: 'waiting', createdAt: now, updatedAt: now, missing: [], attention: [] };
+      os: osOf(serverId), status: 'waiting', createdAt: now, updatedAt: now, missing: [], attention: [] };
     added.push(db);
     return db;
   }
@@ -149,7 +151,7 @@ function statusOf(db: DemoDatabase, story: boolean): DatabaseStatus {
   delete values.evictedKeys;
   const weekAgo = now - 7 * DAY;
   return {
-    id: db.id, serverId: ORDERS_DB.serverId, kind: db.kind, name: renamed.get(db.id) ?? db.name, version: db.version, status: 'collecting', lastSeenAt: iso(at), createdAt: iso(loadedAt - 40 * DAY), updatedAt: iso(loadedAt - 40 * DAY),
+    id: db.id, serverId: ORDERS_DB.serverId, os: 'linux', kind: db.kind, name: renamed.get(db.id) ?? db.name, version: db.version, status: 'collecting', lastSeenAt: iso(at), createdAt: iso(loadedAt - 40 * DAY), updatedAt: iso(loadedAt - 40 * DAY),
     now: values, missing: db.missing,
     ...(values.sizeBytes !== undefined && { sizeGrowth: { bytes: values.sizeBytes - db.rest(weekAgo, story, { rate: 1, ms: 1, read: 1 }).sizeBytes!, since: iso(weekAgo) } }),
     attention: story && db.kind === 'postgresql' ? [{ reason: 'blocked', value: Math.round((now - BLOCK_AT) / 1000), limit: 30, count: 2, since: iso(BLOCK_AT) }] : [],

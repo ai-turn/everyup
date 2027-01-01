@@ -44,7 +44,7 @@ function Test-Installer([string] $Name, [scriptblock] $Arrange, [scriptblock] $A
     New-Item -ItemType Directory $installDir | Out-Null
     try {
         . $Arrange
-        try { Install-Collector } catch { $state.Output += "Error: $($_.Exception.Message)" }
+        try { if (-not $Database) { Install-Collector } elseif ($Remove) { Disconnect-Database } else { Connect-Database } } catch { $state.Output += "Error: $($_.Exception.Message)" }
         foreach ($check in & $Assert) {
             if (-not $check) { $script:failed++; [Console]::WriteLine("FAIL $Name`n$($state.Output)`n$($state.Service.PathName)"); break }
         }
@@ -149,6 +149,98 @@ foreach ($case in @(
         @{ Logs = @{}; Says = 'at least one' })) {
     $case.Logs.App = 'app-1'
     Test-Installer $case.Says {} { -not $state.Calls; $state.Output -match $case.Says } -Logs $case.Logs
+}
+# Databases. The stand-ins are a trial that answers with $state.Trial, and a SQL Server that lets its administrator in.
+function Use-Database {
+    Set-Running $own
+    $dbFile = Join-Path $installDir 'everyup-db-db-1.yaml'
+    Write-ProtectedFile (Join-Path $installDir 'everyup.yaml') "      Authorization: `"Bearer key_1`"`n"
+    $state.Works = { param($Config) $true }; $state.Error = 'password authentication failed'; $state.Sql = @(); $state.Login = 0; $state.Answers = @()
+    $state.Instances = @([pscustomobject] @{ Name = 'MSSQLSERVER'; Service = 'MSSQLSERVER'; Id = 'MSSQL16.MSSQLSERVER' }); $state.Port = 1433
+    function Start-Sleep { }
+    function Get-SystemAccount { 'NT AUTHORITY\SYSTEM' }
+    function Invoke-WebRequest($Uri, $Headers) { $state.Asked = "$Uri $($Headers.Authorization)" }
+    function Remove-Trial { }
+    function Start-Trial($Config) {
+        $state.Trial = $Config
+        $values = @($databases.Values | ForEach-Object { $_.First; $_.Second } | ForEach-Object { "     -> Name: $_`nValue: $(if ($state.Off) { 0 } else { 1 })" })
+        $state.TrialOutput = $(if (& $state.Works $Config) { $values -join "`n" } else { "2027-01-01T00:00:00Z`terror`tscraper`t{`"error`": `"$($state.Error)`"}" })
+    }
+    function Read-Trial { $state.TrialOutput }
+    function Test-DatabasePort($Db) { $Db.Version = '8.4.3'; -not $state.Down }
+    function Read-Answer($Question) { $state.Output += "$Question`n"; if (-not $state.Answers.Count) { throw 'no more answers' }; $answer = $state.Answers[0]; $state.Answers = @($state.Answers | Select-Object -Skip 1); $answer }
+    function Get-SqlInstance { $state.Instances }
+    function Get-SqlListener { if ($state.Port) { [pscustomobject] @{ LocalAddress = '0.0.0.0'; LocalPort = $state.Port } } }
+    function Invoke-SqlAsMe($Db, $Sql) { if ($state.NoAdministrator) { throw 'Login failed' }; $state.Sql += $Sql; if ($Sql -match '^DECLARE') { 16; $state.Login; $state.Login } }
+}
+$sql = @{ Database = 'db-1'; Kind = 'sqlserver' }
+Test-Installer 'a database before the server is connected' { . Use-Database; Remove-Item (Join-Path $installDir 'everyup.yaml') } { -not $state.Calls; $state.Output -match 'Run its install command first' } -Logs $sql
+Test-Installer 'SQL Server on this server' { . Use-Database } {
+    $state.Output -match 'Done\.'
+    $state.Asked -eq 'http://everyup:3001/api/v1/otlp/databases/db-1/v1/metrics Bearer key_1'
+    $text = [IO.File]::ReadAllText($dbFile)
+    $text.Contains("datasource: 'sqlserver://127.0.0.1:1433?protocol=tcp&")
+    $text.Contains('processors: [filter/everyup-db-db-1]') -and $state.Trial.Contains('processors: [filter/everyup-db-db-1]')   # not this computer's own counters
+    $text.Contains('# account: windows login') -and $text.Contains('# instance: MSSQLSERVER') -and $text.Contains('Bearer key_1') -and $text.Contains('level: none') -eq $false
+    $state.Sql -contains 'CREATE LOGIN [NT AUTHORITY\SYSTEM] FROM WINDOWS' -and $state.Sql -contains 'GRANT VIEW SERVER PERFORMANCE STATE TO [NT AUTHORITY\SYSTEM]'
+    $state.Service.PathName.Contains("--config=`"$dbFile`"") -and $state.Service.PathName.Contains($own)
+    $state.Login = 1
+    Connect-Database
+    [IO.File]::ReadAllText($dbFile) -eq $text
+    $state.Sql = @()
+    Disconnect-Database
+    "$($state.Sql)" -eq 'DROP LOGIN [NT AUTHORITY\SYSTEM];'
+    -not (Test-Path $dbFile) -and $state.Service.PathName.EndsWith($own)
+} -Logs $sql
+Test-Installer 'a login that was there is not ours' { . Use-Database; $state.Login = 1 } { [IO.File]::ReadAllText($dbFile).Contains('# account: none'); -not ($state.Sql -match '^(CREATE|GRANT)') } -Logs $sql
+Test-Installer 'the login goes when the Collector refuses' { . Use-Database; $before = $state.Service.PathName; $state.Reject = $true } {
+    $state.Sql[-1] -eq 'DROP LOGIN [NT AUTHORITY\SYSTEM];'
+    -not (Test-Path $dbFile) -and $state.Service.PathName -eq $before -and $state.Output -match 'line 3: bad'
+} -Logs $sql
+Test-Installer 'SQL Server without TCP' { . Use-Database; $state.Port = 0; $state.Instances[0].Name = 'SQLEXPRESS'; $state.Instances[0].Service = 'MSSQL$SQLEXPRESS' } {
+    -not $state.Calls -and -not $state.Sql
+    $state.Output -match "ComputerManagement16 .*InstanceName='SQLEXPRESS'" -and $state.Output.Contains("Restart-Service 'MSSQL`$SQLEXPRESS' -Force")
+} -Logs $sql
+Test-Installer 'one of several instances' {
+    . Use-Database; $state.Port = 50123; $state.Answers = @('3', '2')
+    $state.Instances += [pscustomobject] @{ Name = 'SHOP'; Service = 'MSSQL$SHOP'; Id = 'MSSQL15.SHOP' }
+} { $text = [IO.File]::ReadAllText($dbFile); $text.Contains('# instance: SHOP') -and $text.Contains('127.0.0.1:50123'); $state.Output -match 'on port 50123 now'; Connect-Database; [IO.File]::ReadAllText($dbFile) -eq $text } -Logs $sql
+Test-Installer 'no administrator of SQL Server' { . Use-Database; $state.NoAdministrator = $true; $state.Answers = @(''); $state.Error = 'Login failed for user'; $state.Tries = 0; $state.Works = { $state.Tries++; $state.Tries -gt 1 } } {
+    $state.Output -match "CREATE LOGIN \[NT AUTHORITY\\SYSTEM\] FROM WINDOWS" -and $state.Output -match 'Done\.'
+    [IO.File]::ReadAllText($dbFile).Contains('# account: windows hand')
+} -Logs $sql
+Test-Installer 'no administrator, but the Collector may read already' { . Use-Database; $state.NoAdministrator = $true } {
+    $state.Output -match 'Done\.' -and $state.Output -notmatch 'CREATE LOGIN'
+    [IO.File]::ReadAllText($dbFile).Contains('# account: none')
+} -Logs $sql
+Test-Installer 'SQL Server that encrypts every connection' { . Use-Database; $state.Error = 'TLS Handshake failed: cannot read handshake packet: read tcp: wsarecv: An established connection was aborted'; $state.Works = { param($Config) $Config.Contains('trustservercertificate=true') } } {
+    $state.Output -match 'Done\.' -and $state.Output -notmatch 'Note:'
+} -Logs $sql
+Test-Installer 'SQL Server whose encryption does not work either' { . Use-Database; $state.Error = 'TLS Handshake failed: cannot read handshake packet: EOF'; $state.Works = { $false } } {
+    $state.Output -match 'encrypted connection could not be set up' -and $state.Output -notmatch 'Done\.'
+} -Logs $sql
+Test-Installer 'MySQL, and its password leaves the command history' {
+    . Use-Database; $state.Answers = @('', ''); $state.Tries = 0; $state.Works = { $state.Tries++; $state.Tries -gt 1 }
+    function New-DatabasePassword { 'made-password' }
+    [IO.File]::WriteAllLines($state.History, [string[]] @('dir', "CREATE USER x IDENTIFIED BY 'made-password'"))
+} {
+    $state.Output -match "CREATE USER IF NOT EXISTS 'everyup_db1'@'%' IDENTIFIED BY 'made-password'" -and $state.Output -match 'did not accept' -and $state.Output -match 'Done\.'
+    [IO.File]::ReadAllText($dbFile).Contains("username: 'everyup_db1'")
+    ([IO.File]::ReadAllLines($state.History) -join ',') -eq 'dir'
+    Connect-Database   # asks nothing
+    $state.Output -notmatch 'no more answers'
+} -Logs @{ Database = 'db-1'; Kind = 'mysql' }
+Test-Installer 'PostgreSQL on another server, with a certificate nobody here knows' {
+    . Use-Database; $state.Answers = @(''); $state.Error = 'x509: certificate signed by unknown authority'; $state.Works = { param($Config) $Config.Contains('sslmode=require') }
+} { $state.Output -match 'cannot check the certificate' -and $state.Output -match 'Done\.'; [IO.File]::ReadAllText($dbFile).Contains("endpoint: 'db.internal:5433'") } -Logs @{ Database = 'db-1'; Kind = 'postgresql'; Address = 'db.internal:5433' }
+Test-Installer 'Azure SQL Database' { . Use-Database; $state.Answers = @('shop', '') } {
+    $text = [IO.File]::ReadAllText($dbFile)
+    $text.Contains('encrypt=true&trustservercertificate=false&database=shop') -and -not $text.Contains('secondary_lag')
+    $state.Output -match 'MS_ServerStateReader' -and $state.Output -match 'maximum number of connections is missing'
+} -Logs @{ Database = 'db-1'; Kind = 'sqlserver'; Address = 'shop.database.windows.net' }
+foreach ($case in @{ Says = 'cannot connect this kind'; Kind = 'oracle' }, @{ Says = 'must be a host'; Kind = 'mysql'; Address = "a'b" }, @{ Says = 'not a number'; Kind = 'mysql'; Address = 'db:port' }, @{ Says = 'Nothing answers'; Kind = 'mysql'; Address = '10.0.0.9' }) {
+    $wrong = @{ Database = 'db-1'; Kind = $case.Kind; Address = $case.Address }
+    Test-Installer "database: $($case.Says)" { . Use-Database; $state.Down = $true } { -not $state.Calls; $state.Output -match $case.Says; -not (Test-Path $dbFile) } -Logs $wrong
 }
 # Windows paths and code pages: PowerShell on Linux, where CI also runs this, has neither.
 if ($env:OS -eq 'Windows_NT') {

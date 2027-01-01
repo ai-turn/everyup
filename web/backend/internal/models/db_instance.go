@@ -15,7 +15,9 @@ type DBInstance struct {
 	// Address is where the server's collector connects to; "" is the server itself.
 	Address string `json:"address,omitempty"`
 	// Container is the key of the container it runs in, when it was added from one.
-	Container string    `json:"container,omitempty"`
+	Container string `json:"container,omitempty"`
+	// OS is the system of the server that asks the database, windows or linux, for the command to show. "": not known.
+	OS        string    `json:"os,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
 }

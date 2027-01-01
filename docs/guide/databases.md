@@ -2,32 +2,32 @@
 
 DB가 언제부터 느려졌고 어느 쿼리 때문인지 한 화면에서 찾습니다. 서버를 열고 **DB** 탭을 누르세요.
 
-Linux 서버에서 접속할 수 있는 MySQL, MariaDB, PostgreSQL, Redis를 연결할 수 있습니다. 서버에 직접 설치한 DB와, 그 서버에서
-접속할 수 있는 다른 서버나 클라우드의 DB가 대상입니다. [컨테이너로 실행하는 DB](#container)는 포트를 밖에 열지 않았어도 연결할 수
-있고, SQL Server도 연결할 수 있습니다.
+Linux나 Windows 서버에서 접속할 수 있는 MySQL, MariaDB, PostgreSQL, SQL Server, Redis를 연결할 수 있습니다. 서버에 직접 설치한
+DB와, 그 서버에서 접속할 수 있는 다른 서버나 클라우드의 DB가 대상입니다. [컨테이너로 실행하는 DB](#container)는
+포트를 밖에 열지 않았어도 연결할 수 있습니다.
 
 ![DB 탭. 위쪽에 막힌 쿼리 2개와 막고 있는 쿼리가 보이고, 그 아래 초당 쿼리, 평균 응답 시간, 접속 수 그래프와 시간을 많이 쓴 쿼리 목록이 이어집니다.](/images/guide/databases-light.webp){.only-light width=969 height=1060}
 ![DB 탭. 위쪽에 막힌 쿼리 2개와 막고 있는 쿼리가 보이고, 그 아래 초당 쿼리, 평균 응답 시간, 접속 수 그래프와 시간을 많이 쓴 쿼리 목록이 이어집니다.](/images/guide/databases-dark.webp){.only-dark width=969 height=1060}
 
 ## 연결하기 {#connect}
 
-DB의 값은 서버의 OpenTelemetry Collector가 읽어서 보냅니다. 먼저 그 서버의 [인프라를 연결](./monitoring-setup#linux-server)하세요.
+DB의 값은 서버의 OpenTelemetry Collector가 읽어서 보냅니다. 먼저 그 서버의 인프라를 연결하세요([Linux](./monitoring-setup#linux-server), [Windows](./monitoring-setup#windows-server)).
 컨테이너의 DB는 Docker Collector가 읽으므로 인프라를 연결하지 않아도 됩니다.
 
 1. 서버의 **DB** 탭에서 **DB 추가**를 누릅니다.
 2. 연결할 DB를 선택합니다. 서버에서 찾은 DB가 먼저 나옵니다. **다른 서버나 클라우드의 DB**는 종류와 `10.0.0.5:5432` 같은 주소를 입력합니다.
-3. **추가**를 누르고, 표시된 명령을 서버의 터미널에서 실행합니다. 10~20초 걸립니다.
+3. **추가**를 누르고, 표시된 명령을 서버의 터미널에서 실행합니다. Windows에서는 PowerShell을 관리자 권한으로 여세요. 10~20초 걸립니다.
 
 명령이 끝나고 30초 안에 창의 상태가 **수집 중**으로 바뀝니다. MySQL과 MariaDB의 쿼리 목록은 2~3분 뒤부터 표시됩니다.
 
 명령은 상태만 읽는 계정을 만들고 접속을 확인합니다. DB의 설정을 바꾸거나 DB를 다시 시작하지 않습니다. 접속하지 못하면 원인을
 알려 주고 아무것도 바꾸지 않습니다. 다시 실행해도 됩니다. 창을 닫았다면 **연결 명령 보기**에서 명령을 다시 볼 수 있습니다.
 
-서버 하나에 DB를 20개까지 추가할 수 있습니다. Collector의 메모리 사용량은 DB 하나에 4~10MB 늘어납니다.
+서버 하나에 DB를 20개까지 추가할 수 있습니다. Collector의 메모리 사용량은 DB 하나에 4~13MB 늘어나고, SQL Server를 처음 추가할 때는 30~40MB 늘어납니다.
 
 ### 계정과 권한 {#account}
 
-서버에 설치한 DB의 계정은 명령이 직접 만듭니다. 다른 서버의 DB이거나 관리자로 자동 로그인할 수 없으면, 명령이 실행할 SQL을 보여 주고
+서버에 설치한 DB의 계정은 명령이 직접 만듭니다. 다른 서버의 DB, Windows에 설치한 MySQL, MariaDB, PostgreSQL, 관리자로 자동 로그인할 수 없는 DB에서는 명령이 실행할 SQL을 보여 주고
 기다립니다. 그 SQL을 DB에서 관리자로 실행한 뒤 계속하세요.
 
 | DB | 만드는 계정 | 권한 |
@@ -35,11 +35,23 @@ DB의 값은 서버의 OpenTelemetry Collector가 읽어서 보냅니다. 먼저
 | MySQL | `everyup@localhost` | `PROCESS`, `REPLICATION CLIENT`, `performance_schema`의 `SELECT` |
 | MariaDB | `everyup@localhost` | 위와 같음. 10.5부터는 `REPLICATION CLIENT` 대신 `SLAVE MONITOR` |
 | PostgreSQL | `otelcol-contrib`(비밀번호 없는 소켓 로그인). 소켓 로그인을 쓰지 않으면 `everyup` | `pg_monitor` |
+| SQL Server | Windows에 설치한 SQL Server는 `NT AUTHORITY\SYSTEM`(Collector의 Windows 계정, 비밀번호 없음) | 2022부터 `VIEW SERVER PERFORMANCE STATE`, 2019까지 `VIEW SERVER STATE` |
 | Redis | 비밀번호가 없는 Redis에는 만들지 않음 | `+info +ping` |
 
 - 다른 서버의 DB에는 `everyup_1a2b3c4d`처럼 DB마다 다른 이름으로 만듭니다.
 - 읽기 전용 복제 서버에는 계정을 만들 수 없습니다. SQL을 원본에서 실행하면 복제 서버에도 생깁니다.
 - 어느 계정도 앱의 테이블이나 Redis의 키를 읽을 수 없습니다. MySQL, MariaDB, PostgreSQL의 계정은 동시에 20개까지만 접속할 수 있습니다.
+
+### SQL Server {#sql-server}
+
+- **TCP 연결이 필요합니다.** Express와 Developer 에디션은 TCP가 꺼진 채 설치됩니다. 꺼져 있으면 명령이 켜는 방법과 SQL Server를 다시
+  시작하는 명령을 보여 주고, 아무것도 바꾸지 않고 멈춥니다. 앱의 연결이 잠시 끊겨도 되는 시간에 실행한 뒤 연결 명령을 다시 실행하세요.
+- **한 서버에 인스턴스가 여러 개이면** 명령이 목록을 보여 주고 고르게 합니다. 인스턴스마다 DB를 하나씩 추가하세요.
+- 포트를 고정하지 않은 인스턴스는 다시 시작할 때 포트가 바뀔 수 있습니다. 값이 오지 않으면 연결 명령을 다시 실행하세요.
+- 다른 서버의 SQL Server에는 비밀번호로 로그인하는 계정을 만듭니다. SQL Server가 `SQL Server 및 Windows 인증 모드`여야 합니다.
+
+**Azure SQL Database**는 데이터베이스마다 하나씩 추가합니다. 명령이 데이터베이스의 이름을 묻습니다. 계정을 서버 역할 `##MS_ServerStateReader##`에
+넣으며, 최대 접속 수는 Azure가 알려 주지 않아 표시되지 않습니다.
 
 ### 컨테이너로 실행하는 DB {#container}
 
@@ -47,7 +59,7 @@ Docker Collector가 있는 서버에서는 MySQL, MariaDB, PostgreSQL, SQL Serve
 나옵니다. 선택한 뒤 표시된 명령을 그 컨테이너가 실행 중인 서버에서 실행하세요. 명령은 컨테이너에 설정된 관리자 비밀번호로 계정을
 만듭니다. 비밀번호를 찾을 수 없으면 실행할 SQL을 보여 주고 기다립니다.
 
-- **계정**: `everyup_1a2b3c4d`처럼 DB마다 다른 이름으로 만듭니다. 권한은 [위의 표](#account)와 같고, SQL Server에는 `VIEW SERVER STATE`(2022부터 `VIEW SERVER PERFORMANCE STATE`)를 줍니다.
+- **계정**: `everyup_1a2b3c4d`처럼 DB마다 다른 이름으로 만듭니다. 권한은 [위의 표](#account)와 같습니다.
 - **Redis**: Redis가 새 계정을 저장할 수 없으면 계정을 만들지 않고 Redis의 비밀번호를 사용합니다. `INFO`와 `PING`만 실행합니다.
 - **네트워크**: Docker Collector가 그 컨테이너의 Docker 네트워크에 들어갑니다. 컨테이너가 멈추거나 연결을 해제하면 나옵니다. 컨테이너를 다시 만들어도 이름이 같으면 이어서 수집합니다.
 - **비밀번호**: 서버에 있는 Docker Collector의 볼륨에만 저장됩니다.

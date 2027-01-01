@@ -11,11 +11,16 @@
 # once. With -App and -Signals alone it changes what that app sends. With -ServiceName or -PoolName and -Remove it
 # undoes the connection.
 #
+# With -Database '<db-id>' and -Kind it adds a database to the Collector that is already here: the SQL Server, MySQL,
+# MariaDB or PostgreSQL on this server, or with -Address '<host>[:<port>]' one that this server reaches. It never changes
+# the database's settings or restarts it. With -Database and -Remove it undoes that.
+#
 # It runs as a script block, so no execution policy applies. Running the command again gives the same result.
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Pasted into a console')]
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'The functions below read them')]
 param([string] $Url, [string] $ApiKey, [string] $App, [string[]] $LogFile, [string[]] $EventLog, [string] $Encoding = 'utf-8',
-    [string] $ServiceName, [string] $PoolName, [string] $Language, [string] $AppName, [string] $Signals, [switch] $Remove)
+    [string] $ServiceName, [string] $PoolName, [string] $Language, [string] $AppName, [string] $Signals, [switch] $Remove,
+    [string] $Database, [string] $Kind, [string] $Address)
 
 $ErrorActionPreference = 'Stop'
 # Invoke-WebRequest in Windows PowerShell 5.1 is many times slower while it draws its progress bar.
@@ -37,7 +42,7 @@ $exampleChecksum = '94ae5edd50f1a08ab26817d72bbc5d0879b6b42184a47e8e5e7549f3b82b
 $service = 'otelcol-contrib'
 $installDir = "$env:ProgramFiles\OpenTelemetry Collector"
 $mergeLists = '--feature-gates=confmap.enableMergeAppendOption'
-$fileName = if ($App) { "everyup-logs-$App.yaml" } else { 'everyup.yaml' }
+$fileName = if ($App) { "everyup-logs-$App.yaml" } elseif ($Database) { "everyup-db-$Database.yaml" } else { 'everyup.yaml' }
 
 function Test-Administrator {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -45,12 +50,12 @@ function Test-Administrator {
 }
 
 # PSReadLine 2 keeps lines with the word ApiKey out of its history file. The versions before it save every line.
-function Clear-KeyFromHistory {
+function Clear-FromHistory([string] $Secret) {
     if (-not (Get-Command Get-PSReadLineOption -ErrorAction SilentlyContinue)) { return }
     $path = (Get-PSReadLineOption).HistorySavePath
     if (-not $path -or -not (Test-Path -LiteralPath $path)) { return }
     $lines = [IO.File]::ReadAllLines($path)
-    $kept = @($lines | Where-Object { -not $_.Contains($ApiKey) })
+    $kept = @($lines | Where-Object { -not $_.Contains($Secret) })
     if ($kept.Count -lt $lines.Count) { [IO.File]::WriteAllLines($path, [string[]] $kept) }
 }
 
@@ -118,8 +123,7 @@ function Write-ProtectedFile([string] $Path, [string] $Text) {
 }
 
 # How far each log was read, and lines EveryUp has not accepted yet. They are log text: closed to other accounts too.
-function Initialize-StateDirectory {
-    $directory = Join-Path $installDir 'everyup-state'
+function Initialize-StateDirectory([string] $directory = (Join-Path $installDir 'everyup-state')) {
     New-Item -ItemType Directory -Force -Path $directory | Out-Null
     $acl = New-Object Security.AccessControl.DirectorySecurity
     $acl.SetSecurityDescriptorSddlForm('O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)')
@@ -439,10 +443,26 @@ function Install-VersionList {
 Everything else works. Run this command again to retry." }
 }
 
+# Runs the service with every file of EveryUp that is there now, next to the server's own options.
+function Start-NewConfig([string[]] $Others) {
+    $package = Get-CollectorPackage | Where-Object Name -eq $service
+    $exe = (Split-CommandLine (Get-CollectorService).PathName).Exe
+    $files = Get-ChildItem -Path (Join-Path $installDir 'everyup*.yaml') | Sort-Object Name | ForEach-Object { "--config=`"$($_.FullName)`"" }
+    # The list of extensions is the one thing the Collector replaces instead of merging.
+    if ($App -and $Others -and $Others -notcontains $mergeLists) { $Others += $mergeLists }
+    $options = (@($Others) + @($files)) -join ' '
+    $problem = Get-ConfigError $exe $options
+    if ($problem) { throw "The Collector$(if ($package) { " ($($package.Version))" }) rejected the configuration, so it was not applied. EveryUp uses version $version.`n$problem" }
+
+    Edit-CollectorService "`"$exe`" $options" 'Automatic'
+    $since = Get-Date
+    if (-not (Test-CollectorStart)) { throw "The Collector did not stay running, so the change was not applied.`n$(Get-StartError $since)" }
+}
+
 function Install-Collector {
     if ($Url -notmatch '^https?://[][A-Za-z0-9._~:/%-]+$') { throw "The EveryUp address must start with http:// or https:// and have no special characters: $Url" }
     if ($ApiKey -notmatch '^[A-Za-z0-9._-]+$') { throw 'The API key is missing. Copy the whole command from EveryUp and paste it again.' }
-    Clear-KeyFromHistory
+    Clear-FromHistory $ApiKey
     if (-not (Test-Administrator)) { throw 'Right-click Windows PowerShell, choose "Run as administrator", and paste the command again. Nothing was changed.' }
     $architecture = Get-Architecture
     if ($App) { Test-LogSource }
@@ -471,17 +491,7 @@ function Install-Collector {
             else { Install-CollectorPackage $architecture }
         }
 
-        $exe = (Split-CommandLine (Get-CollectorService).PathName).Exe
-        $files = Get-ChildItem -Path (Join-Path $installDir 'everyup*.yaml') | Sort-Object Name | ForEach-Object { "--config=`"$($_.FullName)`"" }
-        # The list of extensions is the one thing the Collector replaces instead of merging.
-        if ($App -and $others -and $others -notcontains $mergeLists) { $others += $mergeLists }
-        $options = (@($others) + @($files)) -join ' '
-        $problem = Get-ConfigError $exe $options
-        if ($problem) { throw "The Collector$(if ($package) { " ($((Get-CollectorPackage | Where-Object Name -eq $service).Version))" }) rejected the configuration, so it was not applied. EveryUp uses version $version.`n$problem" }
-
-        Edit-CollectorService "`"$exe`" $options" 'Automatic'
-        $since = Get-Date
-        if (-not (Test-CollectorStart)) { throw "The Collector did not stay running, so the change was not applied.`n$(Get-StartError $since)" }
+        Start-NewConfig $others
         $done = $true
     }
     # Runs on Ctrl+C too: a half-made change never stays.
@@ -1251,7 +1261,7 @@ function Connect-App {
     if (-not ($Signals -split ',' | Where-Object { $_ -in 'traces', 'logs', 'metrics' })) { throw 'Copy the whole command from EveryUp and paste it again.' }
     if ($Url -notmatch '^https?://[][A-Za-z0-9._~:/%-]+$') { throw "The EveryUp address must start with http:// or https:// and have no special characters: $Url" }
     if ($ApiKey -notmatch '^[A-Za-z0-9._-]*$') { throw 'Copy the whole command from EveryUp and paste it again.' }
-    if ($ApiKey) { Clear-KeyFromHistory }
+    if ($ApiKey) { Clear-FromHistory $ApiKey }
     if (-not $target.Name) {
         $connected = @(Get-ConnectedTarget)
         if (-not $connected) { throw 'No service or application pool on this server was connected to this app with an EveryUp command. Run this on the server where the app runs. If you set the environment variables yourself, choose the terminal in EveryUp.' }
@@ -1296,5 +1306,916 @@ function Connect-App {
     if ($target.Sites.Count -gt 1) { Write-Host "Every site of this pool sends its data to the same app: $(($target.Sites | ForEach-Object Name) -join ', ')" }
 }
 
+# ---- Databases ----
+#
+# One file per database, everyup-db-<id>.yaml, for the Collector that is already here, as in collector_install.sh. What
+# is asked of a database is the same text in both scripts (TestDatabasesAreAskedTheSameOnWindows); why is written there.
+
+$databases = @{
+    mysql      = @{ Label = 'MySQL'; Port = 3306; Receiver = 'mysql'; Metrics = 'mysql'; First = 'mysql.uptime'; Second = 'db.query_stats' }
+    mariadb    = @{ Label = 'MariaDB'; Port = 3306; Receiver = 'mysql'; Metrics = 'mysql'; First = 'mysql.uptime'; Second = 'db.query_stats' }
+    postgresql = @{ Label = 'PostgreSQL'; Port = 5432; Receiver = 'postgresql'; Metrics = 'postgresql'; First = 'postgresql.backends'; Second = 'db.query_stats' }
+    sqlserver  = @{ Label = 'SQL Server'; Port = 1433; Receiver = 'sql_server'; Metrics = 'sqlserver'; First = 'sqlserver.user.connection.count'; Second = 'db.uptime' }
+    redis      = @{ Label = 'Redis'; Port = 6379; Receiver = 'redis'; Metrics = 'redis'; First = 'redis.uptime'; Second = 'redis.uptime' }
+}
+$notEncrypted = 'The database does not offer encryption, so the connection is not encrypted.'
+
+# The addresses of the database: what the Collector connects to, and where it listens.
+function Resolve-DatabaseAddress($Db, [string] $Text) {
+    if ($Text -notmatch '^[A-Za-z0-9._:\[\]-]*$') { throw "The database address must be a host, or a host and a port: $Text" }
+    $Db.Port = [string] $databases[$Db.Kind].Port
+    if ($Text -match '^\[(.+)\](?::(.*))?$' -or $Text -match '^([^:]*):([^:]*)$') { $Db.HostName = $Matches[1]; if ($null -ne $Matches[2]) { $Db.Port = $Matches[2] } }
+    else { $Db.HostName = $Text }
+    if ($Db.Port -notmatch '^\d{1,5}$') { throw "The port of the database address is not a number: $Text" }
+    $Db.Local = $Db.HostName -match '^(|localhost|127\..*|::1)$'
+    if ($Db.Local) { $Db.HostName = '127.0.0.1' }
+    $Db.Endpoint = $(if ($Db.HostName.Contains(':')) { "[$($Db.HostName)]:$($Db.Port)" } else { "$($Db.HostName):$($Db.Port)" })
+    # A connection to Azure SQL Database sees one database only.
+    $Db.Azure = $Db.Kind -eq 'sqlserver' -and $Db.HostName -match '\.database\.(windows\.net|.*azure\..*|.*cloudapi\..*)$'
+}
+
+# Whether EveryUp takes this database's data with this server's key. Otherwise the Collector would send for nothing.
+function Test-DatabaseId {
+    try {
+        $null = Invoke-WebRequest -UseBasicParsing -Uri "$Url/api/v1/otlp/databases/$Database/v1/metrics" -Method Post -ContentType 'application/x-protobuf' -Headers @{ Authorization = "Bearer $ApiKey" } -TimeoutSec 20
+        return
+    }
+    catch { $failure = $_ }
+    switch ([int] $failure.Exception.Response.StatusCode) {
+        0 { throw "Could not reach ${Url}: $($failure.Exception.Message)" }
+        401 { throw "EveryUp does not accept this server's API key any more. Run the server's install command again, then this one." }
+        403 { throw "This database was added to another server in EveryUp, or deleted. Copy the command from this server's DB tab." }
+        default { throw "$Url does not take databases (HTTP $_). Check the address and the version of EveryUp." }
+    }
+}
+
+# Opens a connection without logging in, and returns whether something answers, and what it says to $Text.
+function Read-Greeting($Db, [string] $Text) {
+    $client = New-Object Net.Sockets.TcpClient
+    try {
+        if (-not $client.ConnectAsync($Db.HostName, [int] $Db.Port).Wait(5000)) { return }
+        $stream = $client.GetStream()
+        $stream.ReadTimeout = 2000
+        if ($Text) { $bytes = [Text.Encoding]::ASCII.GetBytes($Text); $stream.Write($bytes, 0, $bytes.Length) }
+        $buffer = New-Object byte[] 512
+        $count = try { $stream.Read($buffer, 0, 512) } catch { 0 }
+        [pscustomobject] @{ Text = [Text.Encoding]::ASCII.GetString($buffer, 0, $count) }
+    }
+    catch { Write-Verbose $_.Exception.Message }
+    finally { $client.Dispose() }
+}
+
+# MySQL and MariaDB greet first, with their version.
+function Test-DatabasePort($Db) {
+    $mysql = $Db.Kind -in 'mysql', 'mariadb'
+    $greeting = Read-Greeting $Db
+    if ($mysql -and $greeting.Text -match '(?:5\.5\.5-)?(\d+\.\d+\.\d+)[0-9A-Za-z.+~-]*') {
+        $Db.Version = $Matches[1]
+        $Db.Kind = $(if ($Matches[0] -match 'MariaDB') { 'mariadb' } else { 'mysql' })
+    }
+    [bool] $greeting
+}
+
+function Test-VersionFrom($Db, [string] $From) { -not $Db.Version -or [version] $Db.Version -ge [version] $From }
+
+# ---- What is asked of a database
+
+$mysqlValues = 'connections_max:db.connections.max size:db.size:By deadlocks:db.deadlocks disk_read:db.disk.read:By replicas:db.replicas query_stats:db.query_stats memory_limit:db.memory.limit:By'
+$postgresqlValues = 'uptime:db.uptime:s active:db.connections.active longest:db.transaction.longest:s blocked:db.blocked replicas:db.replicas query_stats:db.query_stats'
+$sqlserverValues = 'connections_max:db.connections.max uptime:db.uptime:s size:db.size:By disk_read:db.disk.read:By'
+$blockColumns = 'waiting_session waiting_user waiting_client waiting_app waiting_database waiting_query waited_seconds blocking_session blocking_user blocking_client blocking_app blocking_database blocking_query blocking_idle blocking_seconds object lock_mode'
+
+function Get-MysqlSql($Db) {
+    $tables = 'information_schema.INNODB_TABLESPACES'; $status = 'performance_schema.global_status'
+    $deadlocks = "SELECT count FROM information_schema.INNODB_METRICS WHERE name = 'lock_deadlocks'"
+    $replicas = "SELECT COUNT(*) FROM performance_schema.threads WHERE processlist_command LIKE 'Binlog Dump%'"
+    if ($Db.Kind -eq 'mariadb') {
+        $tables = 'information_schema.INNODB_SYS_TABLESPACES'; $status = 'information_schema.GLOBAL_STATUS'
+        $deadlocks = "SELECT variable_value FROM information_schema.GLOBAL_STATUS WHERE variable_name = 'Innodb_deadlocks'"
+        $replicas = "SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE command LIKE 'Binlog Dump%'"
+    }
+    elseif (-not (Test-VersionFrom $Db '8.0')) { $tables = 'information_schema.INNODB_SYS_TABLESPACES' }
+    @"
+SELECT SUBSTRING_INDEX(VERSION(), '-', 1) AS version, CAST(@@max_connections AS SIGNED) AS connections_max,
+ CAST(COALESCE((SELECT SUM(file_size) FROM $tables WHERE name LIKE '%/%'), -1) AS SIGNED) AS size,
+ CAST(COALESCE(($deadlocks), -1) AS SIGNED) AS deadlocks,
+ CAST(COALESCE((SELECT variable_value FROM $status WHERE variable_name = 'Innodb_data_read'), -1) AS SIGNED) AS disk_read,
+ CAST(COALESCE(($replicas), -1) AS SIGNED) AS replicas, CAST(@@performance_schema AS SIGNED) AS query_stats,
+ CAST(@@innodb_buffer_pool_size AS SIGNED) AS memory_limit
+"@
+}
+
+$replicationSql = @'
+SELECT CAST(MIN(running) AS SIGNED) AS running FROM (
+ SELECT service_state = 'ON' AS running FROM performance_schema.replication_connection_status WHERE channel_name NOT LIKE 'group_replication%'
+ UNION ALL SELECT service_state = 'ON' FROM performance_schema.replication_applier_status WHERE channel_name NOT LIKE 'group_replication%'
+) parts HAVING running IS NOT NULL
+'@
+
+function Get-PostgresqlSql($Db) {
+    $stats = [int] $Db.Stats
+    @"
+SELECT extract(epoch FROM now() - pg_postmaster_start_time())::bigint AS uptime,
+ count(*) FILTER (WHERE state = 'active' AND backend_type = 'client backend') AS active,
+ coalesce(max(extract(epoch FROM now() - xact_start)) FILTER (WHERE backend_type = 'client backend'), 0)::bigint AS longest,
+ count(*) FILTER (WHERE wait_event_type = 'Lock') AS blocked,
+ (SELECT count(*) FROM pg_stat_replication) AS replicas, $stats AS query_stats
+FROM pg_stat_activity WHERE pid <> pg_backend_pid()
+"@
+}
+
+$sqlserverSql = @'
+SELECT CAST(CASE WHEN SERVERPROPERTY('EngineEdition') = 5 THEN -1
+  ELSE COALESCE((SELECT NULLIF(CAST(value_in_use AS int), 0) FROM sys.configurations WHERE name = 'user connections'), @@MAX_CONNECTIONS) END AS bigint) AS connections_max,
+ (SELECT DATEDIFF(SECOND, sqlserver_start_time, GETDATE()) FROM sys.dm_os_sys_info) AS uptime, size, disk_read
+FROM (SELECT COALESCE(SUM(CASE WHEN COALESCE(DB_NAME(database_id), '') NOT IN ('master', 'tempdb', 'model', 'msdb') THEN size_on_disk_bytes END), 0) AS size,
+ COALESCE(SUM(num_of_bytes_read), 0) AS disk_read FROM sys.dm_io_virtual_file_stats(NULL, NULL)) files
+'@
+
+$mysqlBlocksSql = @'
+SELECT STRAIGHT_JOIN CAST(r.trx_mysql_thread_id AS CHAR) AS waiting_session, COALESCE(rt.processlist_user, '') AS waiting_user,
+ COALESCE(rt.processlist_host, '') AS waiting_client, '' AS waiting_app, COALESCE(rt.processlist_db, '') AS waiting_database,
+ COALESCE(rs.digest_text, '') AS waiting_query, CAST(COALESCE(TIMESTAMPDIFF(SECOND, r.trx_wait_started, NOW()), 0) AS CHAR) AS waited_seconds,
+ CAST(b.trx_mysql_thread_id AS CHAR) AS blocking_session, COALESCE(bt.processlist_user, '') AS blocking_user,
+ COALESCE(bt.processlist_host, '') AS blocking_client, '' AS blocking_app, COALESCE(bt.processlist_db, '') AS blocking_database,
+ COALESCE(bs.digest_text, '') AS blocking_query, IF(bt.processlist_command = 'Sleep', '1', '0') AS blocking_idle,
+ CAST(TIMESTAMPDIFF(SECOND, b.trx_started, NOW()) AS CHAR) AS blocking_seconds, COALESCE(l.object_name, '') AS object, COALESCE(l.lock_mode, '') AS lock_mode
+FROM performance_schema.data_lock_waits w
+ JOIN information_schema.INNODB_TRX r ON r.trx_id = w.requesting_engine_transaction_id
+ JOIN information_schema.INNODB_TRX b ON b.trx_id = w.blocking_engine_transaction_id
+ LEFT JOIN performance_schema.data_locks l ON l.engine_lock_id = w.requesting_engine_lock_id
+ LEFT JOIN performance_schema.threads rt ON rt.processlist_id = r.trx_mysql_thread_id
+ LEFT JOIN performance_schema.threads bt ON bt.processlist_id = b.trx_mysql_thread_id
+ LEFT JOIN performance_schema.events_statements_current rs ON rs.thread_id = rt.thread_id AND COALESCE(rs.nesting_event_type, '') <> 'STATEMENT'
+ LEFT JOIN performance_schema.events_statements_current bs ON bs.thread_id = bt.thread_id AND COALESCE(bs.nesting_event_type, '') <> 'STATEMENT'
+LIMIT 200
+'@
+
+function Get-OldMysqlBlocksSql($Db) {
+    $waiting = $blocking = 'NULL'
+    if ($Db.Kind -eq 'mariadb') {
+        $values = @'
+(?s)/[*].*?[*]/|(--|#)[^\n]*|''([^''\\\\]|''''|\\\\.)*''?|"([^"\\\\]|\\\\.)*"?|(?<![\\w`])[0-9][\\w.]*
+'@
+        $waiting = "REGEXP_REPLACE(r.trx_query, '$values', '?')"; $blocking = "REGEXP_REPLACE(b.trx_query, '$values', '?')"
+    }
+    function client([string] $Side) { "IF(LOCATE(':', $Side.host) > 0, LEFT($Side.host, CHAR_LENGTH($Side.host) - 1 - CHAR_LENGTH(SUBSTRING_INDEX($Side.host, ':', -1))), COALESCE($Side.host, ''))" }
+    @"
+SELECT CAST(r.trx_mysql_thread_id AS CHAR) AS waiting_session, COALESCE(rp.user, '') AS waiting_user,
+ $(client rp) AS waiting_client, '' AS waiting_app, COALESCE(rp.db, '') AS waiting_database,
+ COALESCE(rs.digest_text, $waiting, '') AS waiting_query, CAST(COALESCE(TIMESTAMPDIFF(SECOND, r.trx_wait_started, NOW()), 0) AS CHAR) AS waited_seconds,
+ CAST(b.trx_mysql_thread_id AS CHAR) AS blocking_session, COALESCE(bp.user, '') AS blocking_user,
+ $(client bp) AS blocking_client, '' AS blocking_app, COALESCE(bp.db, '') AS blocking_database,
+ COALESCE(bs.digest_text, $blocking, '') AS blocking_query, IF(bp.command = 'Sleep', '1', '0') AS blocking_idle,
+ CAST(TIMESTAMPDIFF(SECOND, b.trx_started, NOW()) AS CHAR) AS blocking_seconds, COALESCE(l.lock_table, '') AS object, COALESCE(l.lock_mode, '') AS lock_mode
+FROM information_schema.INNODB_LOCK_WAITS w
+ JOIN information_schema.INNODB_TRX r ON r.trx_id = w.requesting_trx_id
+ JOIN information_schema.INNODB_TRX b ON b.trx_id = w.blocking_trx_id
+ LEFT JOIN information_schema.INNODB_LOCKS l ON l.lock_id = w.requested_lock_id
+ LEFT JOIN information_schema.PROCESSLIST rp ON rp.id = r.trx_mysql_thread_id
+ LEFT JOIN information_schema.PROCESSLIST bp ON bp.id = b.trx_mysql_thread_id
+ LEFT JOIN performance_schema.threads rt ON rt.processlist_id = r.trx_mysql_thread_id
+ LEFT JOIN performance_schema.threads bt ON bt.processlist_id = b.trx_mysql_thread_id
+ LEFT JOIN performance_schema.events_statements_current rs ON rs.thread_id = rt.thread_id AND COALESCE(rs.nesting_event_type, '') <> 'STATEMENT'
+ LEFT JOIN performance_schema.events_statements_current bs ON bs.thread_id = bt.thread_id AND COALESCE(bs.nesting_event_type, '') <> 'STATEMENT'
+LIMIT 200
+"@
+}
+
+function Get-PostgresqlBlocksSql {
+    $values = @'
+/\*([^*]|\*+[^*/])*\*+/|--[^\n]*|\m[eE]''(\\.|[^''\\])*''?|''([^'']|'''')*''?|\$\$([^$]|\$[^$])*\$\$|\$[A-Za-z_]\w*\$.*|(?<![\w$.])[0-9][\w.]*
+'@
+    function text([string] $Side) { "coalesce(regexp_replace($Side.query, '$values', '?', 'g'), '')" }
+    @"
+SELECT w.pid::text AS waiting_session, coalesce(w.usename, '') AS waiting_user, coalesce(host(w.client_addr), '') AS waiting_client,
+ coalesce(w.application_name, '') AS waiting_app, coalesce(w.datname, '') AS waiting_database, $(text w) AS waiting_query,
+ coalesce(extract(epoch FROM now() - coalesce((to_jsonb(l) ->> 'waitstart')::timestamptz, w.query_start)), 0)::bigint::text AS waited_seconds,
+ w.blocker::text AS blocking_session, coalesce(b.usename, '') AS blocking_user, coalesce(host(b.client_addr), '') AS blocking_client,
+ coalesce(b.application_name, '') AS blocking_app, coalesce(b.datname, '') AS blocking_database, $(text b) AS blocking_query,
+ CASE WHEN b.state LIKE 'idle in transaction%' THEN '1' ELSE '0' END AS blocking_idle,
+ coalesce(extract(epoch FROM now() - b.xact_start), 0)::bigint::text AS blocking_seconds, '' AS object, coalesce(l.mode, '') AS lock_mode
+FROM (SELECT *, unnest(pg_blocking_pids(pid)) AS blocker FROM pg_stat_activity WHERE wait_event_type = 'Lock') w
+ LEFT JOIN pg_stat_activity b ON b.pid = w.blocker
+ LEFT JOIN LATERAL (SELECT * FROM pg_locks WHERE pg_locks.pid = w.pid AND NOT granted LIMIT 1) l ON true
+LIMIT 200
+"@
+}
+
+$sqlserverBlocksSql = @'
+SET NOCOUNT ON; SET DEADLOCK_PRIORITY LOW; SET LOCK_TIMEOUT 5000;
+DECLARE @everyup_waits TABLE (waiter int, blocker int, seconds bigint, mode nvarchar(60));
+DECLARE @everyup_sessions TABLE (id int PRIMARY KEY, idle bit, quoted bit, seconds int, login nvarchar(128), app nvarchar(128), db nvarchar(128), client nvarchar(48), raw nvarchar(max), query nvarchar(max));
+INSERT INTO @everyup_waits SELECT TOP (100) session_id, blocking_session_id, wait_time / 1000, REPLACE(wait_type, 'LCK_M_', '') FROM sys.dm_exec_requests
+ WHERE blocking_session_id > 0 AND blocking_session_id <> session_id AND wait_type LIKE 'LCK%' ORDER BY wait_time DESC;
+INSERT INTO @everyup_sessions (id, idle, quoted, seconds, login, app, db, client, raw)
+SELECT s.session_id, CASE WHEN r.session_id IS NULL THEN 1 ELSE 0 END, s.quoted_identifier,
+ (SELECT MAX(DATEDIFF(SECOND, a.transaction_begin_time, GETDATE())) FROM sys.dm_tran_session_transactions t JOIN sys.dm_tran_active_transactions a ON a.transaction_id = t.transaction_id WHERE t.session_id = s.session_id),
+ s.login_name, s.program_name, DB_NAME(COALESCE(r.database_id, s.database_id)), NULLIF(c.client_net_address, '<local machine>'),
+ LEFT(CASE WHEN r.session_id IS NULL THEN q.text ELSE SUBSTRING(q.text, r.statement_start_offset / 2 + 1, CASE WHEN r.statement_end_offset <= 0 THEN 8000 ELSE (r.statement_end_offset - r.statement_start_offset) / 2 + 1 END) END, 8000)
+FROM sys.dm_exec_sessions s
+ OUTER APPLY (SELECT TOP (1) * FROM sys.dm_exec_requests WHERE session_id = s.session_id ORDER BY blocking_session_id DESC) r
+ OUTER APPLY (SELECT TOP (1) client_net_address, most_recent_sql_handle FROM sys.dm_exec_connections WHERE session_id = s.session_id ORDER BY CASE WHEN most_recent_sql_handle IS NULL THEN 1 ELSE 0 END, last_read DESC) c
+ OUTER APPLY sys.dm_exec_sql_text(COALESCE(r.sql_handle, c.most_recent_sql_handle)) q
+WHERE s.session_id IN (SELECT waiter FROM @everyup_waits UNION SELECT blocker FROM @everyup_waits);
+DECLARE @raw nvarchar(max), @rest nvarchar(max), @out nvarchar(max), @quoted bit, @at int, @end int, @depth int, @this nchar(1), @next nchar(1), @before nchar(1), @close nchar(1), @until datetime = DATEADD(SECOND, 3, GETDATE());
+WHILE GETDATE() < @until
+BEGIN
+ SET @raw = NULL;
+ SELECT TOP (1) @raw = raw, @quoted = quoted FROM @everyup_sessions WHERE query IS NULL AND raw IS NOT NULL;
+ IF @raw IS NULL BREAK;
+ SELECT @rest = @raw, @out = N'', @before = N' ', @depth = 1, @end = 1;
+ IF @rest LIKE N'(@%'
+ BEGIN
+  WHILE @depth > 0
+  BEGIN
+   SET @at = PATINDEX(N'%[()]%', SUBSTRING(@rest, @end + 1, 8000));
+   IF @at = 0 BREAK;
+   SET @end = @end + @at;
+   SET @depth = @depth + CASE SUBSTRING(@rest, @end, 1) WHEN N'(' THEN 1 ELSE -1 END;
+  END;
+  IF @depth = 0 SET @rest = SUBSTRING(@rest, @end + 1, 8000);
+ END;
+ WHILE DATALENGTH(@rest) > 0
+ BEGIN
+  SET @at = PATINDEX(N'%[''"/0-9[-]%' COLLATE Latin1_General_BIN, @rest COLLATE Latin1_General_BIN);
+  IF @at = 0 BEGIN SET @out = @out + @rest; BREAK; END;
+  IF @at > 1 SET @before = SUBSTRING(@rest, @at - 1, 1);
+  SELECT @out = @out + LEFT(@rest, @at - 1), @this = SUBSTRING(@rest, @at, 1), @next = SUBSTRING(@rest, @at + 1, 1), @end = @at;
+  IF @this IN (N'''', N'"', N'[')
+  BEGIN
+   SET @close = CASE @this WHEN N'[' THEN N']' ELSE @this END;
+   SET @end = CHARINDEX(@close, @rest, @at + 1);
+   WHILE @end > 0 AND SUBSTRING(@rest, @end + 1, 1) = @close SET @end = CHARINDEX(@close, @rest, @end + 2);
+   IF @end = 0 SELECT @out = @out + N'?', @end = 8000;
+   ELSE SET @out = @out + CASE WHEN @this = N'[' OR @this = N'"' AND @quoted = 1 THEN SUBSTRING(@rest, @at, @end - @at + 1) ELSE N'?' END;
+  END
+  ELSE IF @this = N'/' AND @next = N'*'
+  BEGIN
+   SET @end = CHARINDEX(N'*/', @rest, @at + 2) + 1;
+   IF @end = 1 OR CHARINDEX(N'/*', SUBSTRING(@rest, @at + 2, @end - @at - 2)) > 0 SET @end = 8000;
+   SET @out = @out + N' ';
+  END
+  ELSE IF @this = N'-' AND @next = N'-'
+  BEGIN
+   SET @end = CHARINDEX(NCHAR(10), @rest, @at);
+   IF @end = 0 SET @end = 8000;
+   SET @out = @out + N' ';
+  END
+  ELSE IF @this LIKE N'[0-9]'
+  BEGIN
+   SET @end = PATINDEX(N'%[^0-9A-Za-z_.]%' COLLATE Latin1_General_BIN, SUBSTRING(@rest, @at, 8000) COLLATE Latin1_General_BIN) + @at - 2;
+   IF @end < @at SET @end = 8000;
+   SET @out = @out + CASE WHEN @before LIKE N'[0-9A-Za-z_@#]' COLLATE Latin1_General_BIN OR UNICODE(@before) > 127 THEN SUBSTRING(@rest, @at, @end - @at + 1) ELSE N'?' END;
+  END
+  ELSE SET @out = @out + @this;
+  SELECT @before = SUBSTRING(@rest, @end, 1), @rest = SUBSTRING(@rest, @end + 1, 8000);
+ END;
+ UPDATE @everyup_sessions SET query = LEFT(@out, 4000) WHERE raw = @raw AND quoted = @quoted;
+END;
+SELECT CAST(w.waiter AS varchar(11)) AS waiting_session, COALESCE(a.login, '') AS waiting_user, COALESCE(a.client, '') AS waiting_client, COALESCE(a.app, '') AS waiting_app,
+ COALESCE(a.db, '') AS waiting_database, COALESCE(a.query, '') AS waiting_query, CAST(w.seconds AS varchar(20)) AS waited_seconds,
+ CAST(w.blocker AS varchar(11)) AS blocking_session, COALESCE(b.login, '') AS blocking_user, COALESCE(b.client, '') AS blocking_client, COALESCE(b.app, '') AS blocking_app,
+ COALESCE(b.db, '') AS blocking_database, COALESCE(b.query, '') AS blocking_query, CAST(COALESCE(b.idle, 0) AS char(1)) AS blocking_idle,
+ CAST(COALESCE(b.seconds, 0) AS varchar(11)) AS blocking_seconds, '' AS object, w.mode AS lock_mode
+FROM @everyup_waits w LEFT JOIN @everyup_sessions a ON a.id = w.waiter LEFT JOIN @everyup_sessions b ON b.id = w.blocker
+'@
+
+# ---- The Collector's configuration
+
+function Format-Sql([string] $Sql) { "      - sql: $(ConvertTo-YamlString ($Sql -replace '\r?\n', ' '))`n" }
+
+# One question with the values it measures: pairs of column and metric, with the unit.
+function Format-SqlMetric([string] $Sql, [string] $Values, [string] $Attributes) {
+    $text = (Format-Sql $Sql) + "        metrics:`n"
+    foreach ($value in $Values -split ' ') {
+        $column, $metric, $unit = $value -split ':'
+        $text += "          - {metric_name: $metric, value_column: $column$(if ($unit) { ", unit: $unit" })$(if ($Attributes) { ", attribute_columns: [$Attributes]" })}`n"
+        $Attributes = ''
+    }
+    $text
+}
+
+function Format-ReceiverMetric($Db, [string] $On, [string] $Off) {
+    $prefix = $databases[$Db.Kind].Metrics
+    "    metrics:`n" + (($On -split ' ' | ForEach-Object { "      $prefix.${_}: {enabled: true}`n" }) -join '') + (($Off -split ' ' | ForEach-Object { "      $prefix.${_}: {enabled: false}`n" }) -join '')
+}
+
+function Get-DatabaseConfig($Db, [switch] $Trial) {
+    $id = "everyup-db-$Database"
+    $receiver = "$($databases[$Db.Kind].Receiver)/$id"
+    # PostgreSQL's receiver does not check the certificate unless it is told to.
+    $tls = switch ($Db.Tls) {
+        'verify' { @{ Receiver = '{insecure: false, insecure_skip_verify: false}'; Mysql = '&tls=true'; Postgresql = 'verify-full'; Sqlserver = 'encrypt=true&trustservercertificate=false' } }
+        'unchecked' { @{ Receiver = '{insecure: false, insecure_skip_verify: true}'; Mysql = '&tls=skip-verify'; Postgresql = 'require'; Sqlserver = 'encrypt=true&trustservercertificate=true' } }
+        default { @{ Receiver = '{insecure: true}'; Mysql = ''; Postgresql = 'disable'; Sqlserver = 'encrypt=disable' } }
+    }
+    $settings = @(
+        "   endpoint: $(ConvertTo-YamlString $Db.Endpoint)"
+        "   username: $(ConvertTo-YamlString $Db.User)"
+        "   password: $(ConvertTo-YamlString $Db.Password)"
+    )
+    $text = "# Written by the EveryUp install command. Running the command again replaces this file.`n# account: $($Db.Account)`n"
+    if ($Db.Instance) { $text += "# instance: $($Db.Instance)`n" }
+    if ($Db.Kind -eq 'sqlserver') {
+        # Only this form says how to encrypt. TCP is named because a receiver that cannot use a protocol stops the Collector.
+        # Without a user, Windows tells SQL Server which account the Collector runs as.
+        $address, $name = $Db.Endpoint -split '/', 2
+        $login = if ($Db.User) { "$($Db.User):$($Db.Password)@" }
+        $source = ConvertTo-YamlString "sqlserver://$login${address}?protocol=tcp&app+name=EveryUp&dial+timeout=10&$($tls.Sqlserver)$(if ($name) { "&database=$([Uri]::EscapeDataString($name))" })"
+        $text += (($settings | ForEach-Object { "#$_`n" }) -join '') + "receivers:`n  ${receiver}:`n    datasource: $source`n    collection_interval: 30s`n"
+    }
+    else { $text += "receivers:`n  ${receiver}:`n" + (($settings | ForEach-Object { " $_`n" }) -join '') + "    transport: tcp`n    tls: $($tls.Receiver)`n    collection_interval: 30s`n" }
+    $questions = ''
+    switch ($Db.Kind) {
+        { $_ -in 'mysql', 'mariadb' } {
+            $ownReplication = $Db.Kind -eq 'mysql' -and $Db.Version -and (Test-VersionFrom $Db '8.0.22')
+            $text += Format-ReceiverMetric $Db "query.count query.execution.time innodb.transaction.active.duration.max innodb.row_lock.wait.count$(if (-not $ownReplication) { ' replica.time_behind_source replica.thread.running' })" 'buffer_pool.data_pages buffer_pool.page_flushes buffer_pool.pages double_writes handlers index.io.wait.count index.io.wait.time locks log_operations mysqlx_connections opened_resources operations page_operations prepared_statements row_locks row_operations sorts table.io.wait.count table.io.wait.time tmp_resources'
+            $text += @"
+    resource_attributes: {db.system.name: {enabled: true}}
+    events: {db.server.top_query: {enabled: true}}
+    top_query_collection: {collection_interval: 60s, top_query_count: 50}
+
+"@
+            $driver = 'mysql'
+            $source = ConvertTo-YamlString "$($Db.User):$($Db.Password)@tcp($($Db.Endpoint))/?timeout=10s$($tls.Mysql)"
+            $questions = Format-SqlMetric (Get-MysqlSql $Db) $mysqlValues 'version'
+            if ($ownReplication) { $questions += (Format-SqlMetric $replicationSql 'running:db.replication.running') + (Format-SqlMetric 'SHOW REPLICA STATUS' 'Seconds_Behind_Source:db.replication.lag:s') }
+            $blocks = if ($Db.Kind -eq 'mysql' -and (Test-VersionFrom $Db '8.0')) { $mysqlBlocksSql } else { Get-OldMysqlBlocksSql $Db }
+        }
+        'postgresql' {
+            $text += Format-ReceiverMetric $Db "blks_hit blks_read deadlocks wal.delay$(if ($Db.Stats) { ' query.execution.time' })" 'bgwriter.buffers.allocated bgwriter.buffers.writes bgwriter.checkpoint.count bgwriter.duration bgwriter.maxwritten blocks_read commits database.count index.scans index.size operations replication.data_delay rollbacks rows table.count table.size table.vacuum.count wal.age wal.lag'
+            # An EXPLAIN of each query would leave errors in the database's log, and its result is not stored.
+            $text += @"
+    resource_attributes: {db.system.version: {enabled: true}}
+    events: $(if ($Db.Stats) { '{db.server.top_query: {enabled: true}}' } else { '{}' })
+    top_query_collection: {collection_interval: 60s, top_n_query: 50, max_explain_each_interval: 0}
+
+"@
+            $driver = 'postgres'
+            $source = ConvertTo-YamlString "host='$($Db.HostName)' port=$($Db.Port) user='$($Db.User)' password='$($Db.Password)' dbname=postgres sslmode=$($tls.Postgresql) connect_timeout=10"
+            $questions = Format-SqlMetric (Get-PostgresqlSql $Db) $postgresqlValues
+            if ($Db.Stats) { $questions += Format-SqlMetric 'SELECT coalesce(sum(calls), 0)::bigint AS calls FROM pg_stat_statements(false)' 'calls:db.queries' }
+            $blocks = Get-PostgresqlBlocksSql
+        }
+        'sqlserver' {
+            $text += Format-ReceiverMetric $Db "batch.request.rate deadlock.rate memory.usage processes.blocked transaction.longest_running_time$(if (-not $Db.Azure) { ' availability_group.database_replica.secondary_lag' })" 'batch.sql_compilation.rate batch.sql_recompilation.rate lock.wait.rate lock.wait_time.avg page.checkpoint.flush.rate page.lazy_write.rate page.life_expectancy page.operation.rate page.split.rate transaction.rate transaction.write.rate transaction_log.flush.data.rate transaction_log.flush.rate transaction_log.flush.wait.rate transaction_log.growth.count transaction_log.shrink.count transaction_log.usage'
+            $text += @"
+    resource_attributes: {db.system.version: {enabled: true}}
+    events: {db.server.top_query: {enabled: true}}
+    top_query_collection: {collection_interval: 60s, top_query_count: 50}
+
+"@
+            $driver = 'sqlserver'
+            $questions = Format-SqlMetric $sqlserverSql $sqlserverValues
+            $blocks = $sqlserverBlocksSql
+        }
+        'redis' { $text += Format-ReceiverMetric $Db 'cmd.usec cmd.calls maxmemory' 'clients.max_input_buffer clients.max_output_buffer commands connections.received connections.rejected cpu.time db.avg_ttl db.expires latest_fork memory.fragmentation_ratio memory.lua memory.peak memory.rss net.input net.output rdb.changes_since_last_save replication.backlog_first_byte_offset replication.offset' }
+    }
+    $receivers = $receiver
+    $filters = ''
+    if ($questions) {
+        $receivers += ", sql_query/$id"
+        $text += @"
+  sql_query/${id}:
+    driver: $driver
+    datasource: $source
+    collection_interval: 30s
+    timeout: 10s
+    max_open_conn: 1
+    queries:
+
+"@ + $questions + (Format-Sql $blocks) + @"
+        logs: [{body_column: waiting_session, attribute_columns: [$($blockColumns -replace ' ', ', ')]}]
+processors:
+  transform/${id}:
+    error_mode: ignore
+    log_statements:
+      - delete_key(log.attributes, "mysql.query_plan")
+      - delete_key(log.attributes, "postgresql.query_plan")
+      - delete_key(log.attributes, "sqlserver.query_plan")
+
+"@
+        # On Windows this receiver adds the performance counters of the SQL Server on this computer, whichever one it
+        # was told to ask, and even when that one does not answer. Only what it asked for has the address.
+        if ($Db.Kind -eq 'sqlserver') {
+            $filters = "`n      processors: [filter/$id]"
+            $text += @"
+  filter/${id}:
+    error_mode: ignore
+    metric_conditions: ['resource.attributes["service.instance.id"] != nil and resource.attributes["server.address"] == nil']
+
+"@
+        }
+    }
+    if ($Trial) { $exporter = 'debug'; $text += "exporters:`n  debug: {verbosity: detailed, sampling_initial: 100000}`n" }
+    else {
+        $exporter = "otlp_http/$id"
+        $text += @"
+exporters:
+  ${exporter}:
+    endpoint: "$Url/api/v1/otlp/databases/$Database"
+    headers:
+      Authorization: "Bearer $ApiKey"
+
+"@
+    }
+    $text += @"
+service:
+  pipelines:
+    metrics/${id}:
+      receivers: [$receivers]$filters
+      exporters: [$exporter]
+
+"@
+    if ($questions) {
+        $text += @"
+    logs/${id}:
+      receivers: [$receivers]
+      processors: [transform/$id]
+      exporters: [$exporter]
+
+"@
+    }
+    if ($Trial) { $text += "  telemetry:`n    metrics:`n      level: none`n" }
+    $text -replace "`r"
+}
+
+# ---- Connecting
+
+$trialTask = 'EveryUp database trial'
+function Get-TrialFolder { Join-Path $installDir 'everyup-trial' }
+
+function Remove-Trial {
+    if (Get-ScheduledTask -TaskName $trialTask -ErrorAction SilentlyContinue) {
+        Stop-ScheduledTask -TaskName $trialTask -ErrorAction SilentlyContinue
+        Unregister-ScheduledTask -TaskName $trialTask -Confirm:$false -ErrorAction SilentlyContinue
+    }
+    $folder = Get-TrialFolder
+    Get-CimInstance Win32_Process -Filter "Name='$service.exe'" | Where-Object { "$($_.CommandLine)".Contains($folder) } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    for ($i = 0; $i -lt 10 -and (Test-Path -LiteralPath $folder); $i++) {
+        Remove-Item -Recurse -Force -LiteralPath $folder -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $folder) { Start-Sleep -Milliseconds 500 }
+    }
+}
+
+# Starts a second Collector with this configuration as SYSTEM, which the service runs as, and returns its output so far
+# each time it is called.
+function Start-Trial([string] $Config) {
+    Remove-Trial
+    $folder = Get-TrialFolder
+    Initialize-StateDirectory $folder | Out-Null
+    Write-ProtectedFile "$folder\trial.yaml" $Config
+    $exe = (Split-CommandLine (Get-CollectorService).PathName).Exe
+    $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\cmd.exe" -Argument "/d /s /c `"`"$exe`" `"--config=$folder\trial.yaml`" > `"$folder\output.txt`" 2>&1`""
+    $system = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest
+    $limits = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 1)
+    $null = Register-ScheduledTask -TaskName $trialTask -Action $action -Principal $system -Settings $limits -Force
+    Start-ScheduledTask -TaskName $trialTask
+}
+
+function Read-Trial {
+    $path = "$(Get-TrialFolder)\output.txt"
+    if (-not (Test-Path -LiteralPath $path)) { return '' }
+    $stream = New-Object IO.FileStream $path, 'Open', 'Read', 'ReadWrite, Delete'
+    try { (New-Object IO.StreamReader $stream).ReadToEnd() } finally { $stream.Dispose() }
+}
+
+# The errors in the database's words. EXPLAIN is what the account is not allowed on purpose.
+function Get-TrialError($Db) {
+    $found = foreach ($line in $Db.Output -split '\r?\n') {
+        if ($line -notmatch "`t(error|warn|fatal)`t|^Error: |^[0-9/]+ .* error" -or $line -match 'explain|version could not be detected') { continue }
+        $text = if ($line -match '"error": "((?:[^"\\]|\\.)*)"') { $Matches[1] } elseif ($line -match '^Error: (.*)') { $Matches[1] } elseif ($line -match 'finished with error: (.*)') { $Matches[1] } else { continue }
+        $text = $text.Replace('\"', '"') -replace '^scraper: ' -replace '^getTopQuery failed getting log rows: ' -replace '; Error .*'
+        $text.Substring(0, [Math]::Min(300, $text.Length))
+    }
+    @($found | Sort-Object -Unique)
+}
+
+function Get-TrialValue($Db, [string] $Name) { if ($Db.Output -match "Name: $([regex]::Escape($Name))\r?\n(?:.*\n){0,12}?Value: (\S+)") { $Matches[1] } }
+
+# Runs the Collector for some seconds with exactly the settings that are about to be used. Nothing is sent.
+function Test-Database($Db) {
+    $first, $second = $databases[$Db.Kind].First, $databases[$Db.Kind].Second
+    try {
+        Start-Trial (Get-DatabaseConfig $Db -Trial)
+        for ($waited = 0; $waited -lt 30; $waited++) {
+            Start-Sleep 1
+            $Db.Output = Read-Trial
+            if ($Db.Output -match "Name: $([regex]::Escape($first))\r?\n" -and $Db.Output -match "Name: $([regex]::Escape($second))\r?\n") { break }
+            if ($waited -ge 6 -and (Get-TrialError $Db)) { break }
+        }
+        # The other values of the same round.
+        Start-Sleep 1
+        $Db.Output = Read-Trial
+    }
+    finally { Remove-Trial }
+    $Db.Output -match "Name: $([regex]::Escape($first))\r?\n"
+}
+
+# Why it did not work: password, encryption, permission or address.
+function Set-Reason($Db) {
+    $errors = @(Get-TrialError $Db)
+    $who = if ($Db.User) { "the user $($Db.User) with " }
+    $Db.Reason, $text = switch -Regex ($errors -join "`n") {
+        'Access denied for user|password authentication failed|WRONGPASS|NOAUTH|invalid password|invalid username-password|no password is set|does not exist|Login failed|Cannot open database' {
+            'password'; if ($Db.WindowsLogin) { "SQL Server does not let $($Db.WindowsLogin) log in, which the Collector runs as." } else { "The database did not accept ${who}this password." }; break
+        }
+        'no pg_hba\.conf entry|is not allowed to connect|is blocked because' { 'refused'; "The database does not let this server log in. Allow $($Db.User) from this server's address (PostgreSQL: pg_hba.conf)."; break }
+        'x509|certificate' { 'certificate'; 'The certificate of the database could not be checked.'; break }
+        'does not support TLS|SSL is not enabled|server does not support encryption|does not look like a TLS handshake|cannot read handshake packet|EOF|connection reset|forcibly closed' { 'plain'; 'The encrypted connection could not be set up.'; break }
+        'no such host|server misbehaving' { 'address'; "There is no server with the name $($Db.HostName)."; break }
+        'connection refused|actively refused|unable to open tcp connection|timeout|deadline exceeded|no route|unreachable|bad connection' { 'address'; "Nothing answers at $($Db.Endpoint). Check that the database is running, and the address, port and firewall."; break }
+        'denied|NOPERM|privilege|permission' { 'permission'; 'The account lacks a permission.'; break }
+        default { 'other'; 'The connection did not work.' }
+    }
+    $Db.Text = (@($text) + @($errors | Select-Object -First 3 | ForEach-Object { "  $_" })) -join "`n"
+}
+
+# With encryption and a checked certificate if the database has it, otherwise with less, and says so.
+function Connect-WithEncryption($Db) {
+    $Db.Tls = 'verify'
+    $Db.Note = ''
+    if ($Db.Local) { $Db.Tls = 'off' }
+    # Redis without encryption does not answer the start of an encrypted connection at all, but this it does.
+    elseif ($Db.Kind -eq 'redis' -and (Read-Greeting $Db "PING`r`n").Text -cmatch '^(\+PONG|-[A-Z]+ )') { $Db.Tls = 'off'; $Db.Note = $notEncrypted }
+    while (-not (Test-Database $Db)) {
+        Set-Reason $Db
+        switch ("$($Db.Reason) $($Db.Tls)") {
+            'certificate verify' {
+                $Db.Note = 'The connection is encrypted, but this server cannot check the certificate of the database. To have it checked, add the certificate authority of the database to the trusted root certificates of this server and run this command again.'
+                $Db.Tls = 'unchecked'
+            }
+            # A SQL Server that encrypts every connection hangs up. On this server, the certificate it made itself is fine.
+            { $_ -in 'certificate off', 'plain off' -and $Db.Kind -eq 'sqlserver' -and $Db.Local } { $Db.Tls = 'unchecked'; break }
+            { $_ -in 'plain verify', 'plain unchecked' -and -not $Db.Local } { $Db.Note = $notEncrypted; $Db.Tls = 'off' }
+            default { return $false }
+        }
+    }
+    $true
+}
+
+function Read-Answer([string] $Question, [switch] $Hidden) {
+    $answer = try { Read-Host $Question -AsSecureString:$Hidden } catch [Management.Automation.PSInvalidOperationException] { Write-Verbose $_.Exception.Message }
+    # Nobody is there to answer.
+    if ($null -eq $answer) { throw 'This database needs an answer. Run the command in a PowerShell window. Nothing was changed.' }
+    if ($Hidden) { (New-Object Net.NetworkCredential '', $answer).Password } else { $answer }
+}
+
+# It has what a password policy may ask for, and nothing that SQL, YAML or a connection string reads differently.
+function New-DatabasePassword {
+    $bytes = New-Object byte[] 18
+    $random = [Security.Cryptography.RandomNumberGenerator]::Create()
+    $random.GetBytes($bytes)
+    $random.Dispose()
+    (($bytes | ForEach-Object { $_.ToString('x2') }) -join '') + 'Aa1-'
+}
+
+# ---- SQL Server on this server
+
+function Get-SqlInstance {
+    $root = 'HKLM:\SOFTWARE\Microsoft\Microsoft SQL Server'
+    $names = Get-Item -LiteralPath "$root\Instance Names\SQL" -ErrorAction SilentlyContinue
+    if (-not $names) { return }
+    foreach ($name in $names.GetValueNames() | Sort-Object) {
+        $id = [string] $names.GetValue($name)
+        [pscustomobject] @{ Name = $name; Id = $id; Service = $(if ($name -eq 'MSSQLSERVER') { $name } else { "MSSQL`$$name" }); Registry = "$root\$id\MSSQLServer\SuperSocketNetLib" }
+    }
+}
+
+# What the running instance listens to, without the port for administrators only. Nothing while TCP is off.
+function Get-SqlListener($Instance) {
+    $id = (Get-CimInstance Win32_Service -Filter "Name='$($Instance.Service)'").ProcessId
+    if (-not $id) { throw "$($Instance.Service) is not running. Start it (Start-Service '$($Instance.Service)') and run this command again. Nothing was changed." }
+    $admin = (Get-ItemProperty -LiteralPath "$($Instance.Registry)\AdminConnection\Tcp" -ErrorAction SilentlyContinue).TcpDynamicPorts
+    $listeners = @(Get-NetTCPConnection -State Listen -OwningProcess $id -ErrorAction SilentlyContinue | Where-Object { "$($_.LocalPort)" -ne $admin })
+    # Every address, then this server's own, then another one. Other ports are those of mirroring and availability groups.
+    $settings = @(Get-ChildItem -LiteralPath "$($Instance.Registry)\Tcp" -ErrorAction SilentlyContinue | ForEach-Object { $_.GetValue('TcpPort'); $_.GetValue('TcpDynamicPorts') }) -split '[, ]+'
+    $listeners | Where-Object { "$($_.LocalPort)" -in $settings } | Sort-Object { switch -Regex ($_.LocalAddress) { '^0\.0\.0\.0$' { 0 } '^::$' { 1 } '^127\.|^::1$' { 2 } default { 3 } } }, LocalPort | Select-Object -First 1
+}
+
+function Select-SqlInstance($Db, [string] $Known) {
+    $all = @(Get-SqlInstance)
+    if (-not $all) { throw 'This server has no SQL Server. If it is on another server, enter its address in EveryUp. Nothing was changed.' }
+    $taken = @(Get-OtherDatabase | Where-Object { $_ -match '(?m)^# instance: (.+?)\r?$' } | ForEach-Object { $Matches[1] })
+    $free = @($all | Where-Object Name -notin $taken)
+    if (-not $free) { throw "Every SQL Server of this server is connected to EveryUp already: $($taken -join ', '). Nothing was changed." }
+    $instance = $free | Where-Object Name -eq $Known
+    if (-not $instance -and $free.Count -eq 1) { $instance = $free[0] }
+    if (-not $instance) {
+        Write-Host 'This server has more than one SQL Server:'
+        for ($i = 0; $i -lt $free.Count; $i++) { Write-Host "  $($i + 1). $($free[$i].Name)$(if ($free[$i].Name -eq 'MSSQLSERVER') { ' (the default instance)' })" }
+        do { $answer = Read-Answer "Which one is this? (1-$($free.Count))" } until ($answer -match '^\d{1,2}$' -and [int] $answer -ge 1 -and [int] $answer -le $free.Count)
+        $instance = $free[[int] $answer - 1]
+    }
+    $listener = Get-SqlListener $instance
+    if (-not $listener) {
+        $major = [regex]::Match($instance.Id, '^MSSQL(\d+)').Groups[1].Value
+        throw @"
+$($instance.Name) does not accept TCP connections, which the Collector needs. SQL Server Express and Developer are installed this way.
+
+1. Turn TCP on:
+
+   Get-CimInstance -Namespace root\Microsoft\SqlServer\ComputerManagement$major -ClassName ServerNetworkProtocol -Filter "InstanceName='$($instance.Name)' AND ProtocolName='Tcp'" | Invoke-CimMethod -MethodName SetEnable
+
+   (Or in SQL Server Configuration Manager: SQL Server Network Configuration > Protocols for $($instance.Name) > TCP/IP > Enable)
+
+2. Restart SQL Server, at a time when its apps can lose their connections for a moment:
+
+   Restart-Service '$($instance.Service)' -Force
+
+3. Run this command again.
+
+Nothing was changed.
+"@
+    }
+    $Db.Instance = $instance.Name
+    $Db.Port = [string] $listener.LocalPort
+    $Db.HostName = switch -Regex ($listener.LocalAddress) { '^(0\.0\.0\.0|::)$' { '127.0.0.1' } default { $_ -replace '%.*' } }
+    $Db.Endpoint = $(if ($Db.HostName.Contains(':')) { "[$($Db.HostName)]:$($Db.Port)" } else { "$($Db.HostName):$($Db.Port)" })
+}
+
+# Runs SQL as the person at this console. Returns the first row.
+function Invoke-SqlAsMe($Db, [string] $Sql) {
+    $server = $Db.Endpoint -replace ':(\d+)$', ',$1' -replace '[\[\]]'
+    $connection = New-Object Data.SqlClient.SqlConnection "Server=tcp:$server;Integrated Security=true;TrustServerCertificate=true;Connect Timeout=10;Application Name=EveryUp"
+    try {
+        $connection.Open()
+        $command = $connection.CreateCommand()
+        $command.CommandText = $Sql
+        $reader = $command.ExecuteReader()
+        if ($reader.Read()) { @(for ($i = 0; $i -lt $reader.FieldCount; $i++) { $reader.GetValue($i) }) }
+    }
+    finally { $connection.Dispose() }
+}
+
+# The Collector logs in as the Windows account of its service, so there is no password. Returns whether the account is ready.
+function Initialize-WindowsLogin($Db) {
+    $login = $Db.WindowsLogin
+    try {
+        $version, $exists, $granted = Invoke-SqlAsMe $Db @"
+DECLARE @major int = CAST(PARSENAME(CAST(SERVERPROPERTY('ProductVersion') AS nvarchar(20)), 4) AS int);
+SELECT @major, CASE WHEN SUSER_ID(N'$login') IS NULL THEN 0 ELSE 1 END, (SELECT COUNT(*) FROM sys.server_permissions
+ WHERE grantee_principal_id = SUSER_ID(N'$login') AND state IN ('G', 'W') AND (permission_name IN ('VIEW SERVER STATE', 'CONTROL SERVER') OR @major >= 16 AND permission_name = 'VIEW SERVER PERFORMANCE STATE'))
+"@
+        $permission = if ($version -ge 16) { 'VIEW SERVER PERFORMANCE STATE' } else { 'VIEW SERVER STATE' }
+        if (-not $exists) {
+            $null = Invoke-SqlAsMe $Db "CREATE LOGIN [$login] FROM WINDOWS"
+            $Db.Account = $Db.Created = 'windows login'
+        }
+        if (-not $granted) {
+            $null = Invoke-SqlAsMe $Db "GRANT $permission TO [$login]"
+            if (-not $Db.Created) { $Db.Account = $Db.Created = "windows permission $permission" }
+            Write-Host "Allowed $login, which the Collector runs as, to read the statistics of SQL Server. It cannot read the data of your apps."
+        }
+        $true
+    }
+    catch { Write-Verbose $_.Exception.Message; $false }
+}
+
+function Get-AccountUndoSql($Db, [string] $Account) {
+    if ($Account -eq 'windows login') { "DROP LOGIN [$($Db.WindowsLogin)];" }
+    elseif ($Account -match '^windows permission (.+)$') { "REVOKE $($Matches[1]) TO [$($Db.WindowsLogin)];" }
+}
+
+function Get-SystemAccount { (New-Object Security.Principal.SecurityIdentifier 'S-1-5-18').Translate([Security.Principal.NTAccount]).Value }
+
+# ---- The account by hand: shows what to run, and goes on when it works.
+
+function Get-AccountSql($Db) {
+    $user = $Db.User; $password = $Db.Password
+    $administrator = "Run this in $($databases[$Db.Kind].Label) as an administrator"
+    switch ($Db.Kind) {
+        { $_ -in 'mysql', 'mariadb' } {
+            $role = if ($Db.Kind -eq 'mariadb' -and (Test-VersionFrom $Db '10.5')) { 'PROCESS, SLAVE MONITOR' } else { 'PROCESS, REPLICATION CLIENT' }
+            @"
+$administrator. If this is a read-only replica, run it on its source:
+
+CREATE USER IF NOT EXISTS '$user'@'%' IDENTIFIED BY '$password';
+ALTER USER '$user'@'%' IDENTIFIED BY '$password' WITH MAX_USER_CONNECTIONS 20;
+GRANT $role ON *.* TO '$user'@'%';
+GRANT SELECT ON performance_schema.* TO '$user'@'%';
+"@
+        }
+        'postgresql' {
+            @"
+$administrator, in the database postgres. If this is a standby, run it on its primary.
+
+-- It is fine if this says that the role already exists.
+CREATE ROLE $user LOGIN CONNECTION LIMIT 20;
+ALTER ROLE $user PASSWORD '$password';
+GRANT pg_monitor TO $user;
+CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
+"@
+        }
+        'sqlserver' {
+            $name = if ($Db.WindowsLogin) { $Db.WindowsLogin } else { $user }
+            $create = if ($Db.WindowsLogin) { "IF SUSER_ID('$name') IS NULL CREATE LOGIN [$name] FROM WINDOWS;" } else { "IF SUSER_ID('$name') IS NULL CREATE LOGIN [$name] WITH PASSWORD = '$password';`nELSE ALTER LOGIN [$name] WITH PASSWORD = '$password';" }
+            if ($Db.Azure) {
+                @"
+Run this in SQL Server as the server's administrator, in the database master:
+
+$create
+ALTER SERVER ROLE [##MS_ServerStateReader##] ADD MEMBER [$name];
+
+Then this in the database $(($Db.Endpoint -split '/', 2)[1]):
+
+IF USER_ID('$name') IS NULL CREATE USER [$name] FOR LOGIN [$name];
+"@
+                return
+            }
+            @"
+${administrator}:
+
+$create
+DECLARE @grant nvarchar(200) = 'GRANT VIEW SERVER ' + CASE WHEN CAST(PARSENAME(CAST(SERVERPROPERTY('ProductVersion') AS nvarchar(20)), 4) AS int) >= 16 THEN 'PERFORMANCE ' ELSE '' END + 'STATE TO [$name]';
+EXEC (@grant);
+"@
+            if (-not $Db.WindowsLogin) { "`nIt has to allow logins with a password (SQL Server and Windows Authentication mode)." }
+        }
+        'redis' {
+            @"
+Redis asks for a password. Run this in redis-cli, which makes an account that can only read statistics:
+
+ACL SETUSER $user reset on >$password +info +ping
+ACL SAVE        (or CONFIG REWRITE, if Redis has no ACL file)
+
+If Redis is older than 6, or the cloud service has no such accounts, type its password below instead.
+"@
+        }
+    }
+}
+
+function Connect-ByHand($Db) {
+    $own = "everyup_$($Database.Replace('-', '').ToLower().PadRight(8).Substring(0, 8).Trim())"
+    $Db.Account = 'hand'
+    if ($Db.WindowsLogin) { $Db.Account = 'windows hand'; $Db.User = $Db.Password = '' } else { $Db.User = $own }
+    if (-not (Test-DatabasePort $Db)) { throw "Nothing answers at $($Db.Endpoint). Check that $($databases[$Db.Kind].Label) is running, and the address, port and firewall. Nothing was changed." }
+    Write-Host "`n$((Get-AccountSql $Db) -join "`n")`n"
+    $made = $Db.Password
+    while ($true) {
+        if ($Db.Kind -eq 'redis') {
+            $answer = Read-Answer 'Press Enter when it is done, or type the password of Redis' -Hidden
+            $Db.User = $own; $Db.Password = $made
+            if ($answer) { $Db.User = ''; $Db.Password = $answer }
+        }
+        else { [void] (Read-Answer 'Press Enter when it is done (Ctrl+C to stop)') }
+        Write-Host 'Checking the connection...'
+        if (Connect-WithEncryption $Db) { return }
+        Write-Host $Db.Text
+    }
+}
+
+# The files of the other databases.
+function Get-OtherDatabase {
+    Get-ChildItem -Path (Join-Path $installDir 'everyup-db-*.yaml') -ErrorAction SilentlyContinue | Where-Object Name -ne "everyup-db-$Database.yaml" | ForEach-Object { [IO.File]::ReadAllText($_.FullName) }
+}
+
+function Read-Setting([string] $Text, [string] $Name) { if ($Text -match "(?m)^[# ]   ${Name}: '(.*)'\r?`$") { $Matches[1].Replace("''", "'").Replace('$$', '$') } }
+
+function Test-DatabaseCommand {
+    if ($Url -notmatch '^https?://[][A-Za-z0-9._~:/%-]+$') { throw "The EveryUp address must start with http:// or https:// and have no special characters: $Url" }
+    if ($Database -notmatch '^[A-Za-z0-9-]+$') { throw "The database ID has characters that are not allowed: $Database" }
+    if (-not (Test-Administrator)) { throw 'Right-click Windows PowerShell, choose "Run as administrator", and paste the command again. Nothing was changed.' }
+    [void] (Get-Architecture)
+}
+
+# The one exception to "nothing was changed" is an account, which goes away with the rest when something fails.
+function Connect-Database {
+    Test-DatabaseCommand
+    if (-not $databases[$Kind]) { throw "EveryUp cannot connect this kind of database here: $Kind. Use mysql, mariadb, postgresql, sqlserver or redis." }
+    $previous = Save-Collector
+    $main = $previous.Files[(Join-Path $installDir 'everyup.yaml')]
+    if (-not $previous.Service -or $main -notmatch '(?m)^ *Authorization: "Bearer (.+)"\r?$') {
+        throw "This server does not send its own status to EveryUp yet. Run its install command first (the server's Infrastructure tab in EveryUp), then this one. Nothing was changed."
+    }
+    $ApiKey = $Matches[1]
+    $db = @{ Kind = $Kind; Stats = $true; User = ''; Password = ''; Account = 'none' }
+    Resolve-DatabaseAddress $db $Address
+    Test-DatabaseId
+
+    # A second run keeps the password: the configuration that is there goes on working if this run fails.
+    $known = [string] $previous.Files[(Join-Path $installDir $fileName)]
+    $knownEndpoint = Read-Setting $known 'endpoint'
+    $knownAccount = if ($known -match '(?m)^# account: (.+?)\r?$') { $Matches[1] }
+    $made = Read-Setting $known 'password'
+    if (-not $made) { $made = New-DatabasePassword }
+    if ($db.Azure) {
+        $name = if ("$knownEndpoint".StartsWith("$($db.Endpoint)/")) { ($knownEndpoint -split '/', 2)[1] } else { Read-Answer 'Azure SQL Database shows one database at a time. Name of the database' }
+        if ($name -notmatch '^[A-Za-z0-9._ -]+$') { throw 'The name of the database must have only letters, digits, spaces and . _ -. Nothing was changed.' }
+        $db.Endpoint += "/$name"
+    }
+    if ($db.Kind -eq 'sqlserver' -and $db.Local) {
+        if (-not $Address) { Select-SqlInstance $db $(if ($known -match '(?m)^# instance: (.+?)\r?$') { $Matches[1] }) }
+        if ($previous.Service.StartName -in $null, '', 'LocalSystem') { $db.WindowsLogin = Get-SystemAccount }
+    }
+    $label = $databases[$db.Kind].Label
+    foreach ($other in Get-OtherDatabase) {
+        if ((Read-Setting $other 'endpoint') -eq $db.Endpoint) { throw "This database is connected to EveryUp already, as $([regex]::Match($other, '/everyup-db-([A-Za-z0-9-]+):').Groups[1].Value). Nothing was changed." }
+    }
+
+    $done = $false
+    try {
+        Write-Host "Connecting to $label$(if ($db.Instance) { " ($($db.Instance), port $($db.Port))" })..."
+        $connected = $false
+        if ($db.WindowsLogin) {
+            if (Initialize-WindowsLogin $db) {
+                # What an earlier run was allowed is taken back when the database is disconnected.
+                if (-not $db.Created -and $knownAccount -like 'windows *') { $db.Account = $knownAccount }
+                if (-not (Connect-WithEncryption $db)) { throw "$($db.Text)`nNothing was changed." }
+                $connected = $true
+            }
+            # SQL Server lets SYSTEM read its statistics unless an administrator took that away.
+            else {
+                if ($knownAccount -like 'windows *') { $db.Account = $knownAccount }
+                $connected = Connect-WithEncryption $db
+            }
+        }
+        elseif ($db.Kind -eq 'redis') {
+            # Redis without a password needs no account.
+            $connected = Connect-WithEncryption $db
+            if (-not $connected -and $db.Reason -ne 'password') { throw "$($db.Text)`nNothing was changed." }
+        }
+        if (-not $connected) { [void] (Test-DatabasePort $db); $label = $databases[$db.Kind].Label }
+        if (-not $connected -and $knownEndpoint -eq $db.Endpoint) {
+            $db.Account = $knownAccount
+            $db.User = Read-Setting $known 'username'
+            $db.Password = Read-Setting $known 'password'
+            $connected = Connect-WithEncryption $db
+            if (-not $connected) { Write-Host $db.Text }
+        }
+        if (-not $connected) { $db.Password = $made; Connect-ByHand $db }
+
+        # What is missing, and how to get it.
+        if ($db.Kind -eq 'postgresql' -and (Get-TrialError $db) -match 'pg_stat_statements') {
+            $db.Stats = $false
+            if (-not (Connect-WithEncryption $db)) { throw "$($db.Text)`nNothing was changed." }
+        }
+        Write-Host "Connected$(if ($db.Version) { " to $label $($db.Version)" })."
+        if ($db.Note) { Write-Host "Note: $($db.Note)" }
+        if (-not $db.Stats) {
+            Write-Host 'Note: pg_stat_statements is off, so queries, queries per second and the response time are missing. To turn it on, add it to shared_preload_libraries in postgresql.conf, restart PostgreSQL, run CREATE EXTENSION pg_stat_statements in the database postgres, and run this command again.'
+        }
+        elseif ((Get-TrialValue $db 'db.query_stats') -eq '0') {
+            Write-Host "Note: performance_schema is off, so slow queries and the response time are missing. To turn it on, put performance_schema=ON under [mysqld] in the configuration of $label and restart it. This command does not have to run again."
+        }
+        if ($db.Azure) { Write-Host 'Note: the maximum number of connections is missing, because Azure SQL Database does not tell it. Other databases of the same server need a command of their own.' }
+        $lacking = @(Get-TrialError $db) -match 'denied|privilege|permission|NOPERM' | Select-Object -First 3
+        if ($lacking) { Write-Host "Note: some values are missing because the account lacks a permission:`n$(($lacking | ForEach-Object { "  $_" }) -join "`n")" }
+
+        $written = $true
+        Write-ProtectedFile (Join-Path $installDir $fileName) (Get-DatabaseConfig $db)
+        Start-NewConfig @(Select-OtherOption (Split-CommandLine $previous.Service.PathName).Options)
+        $done = $true
+    }
+    # Runs on Ctrl+C too: a half-made change never stays.
+    finally {
+        if (-not $done) {
+            Remove-Trial
+            if ($db.Created) { try { [void] (Invoke-SqlAsMe $db (Get-AccountUndoSql $db $db.Created)) } catch { Write-Host "Could not take back what SQL Server was told. Run this in it: $(Get-AccountUndoSql $db $db.Created)" } }
+            if ($written) { Restore-Collector $previous }
+        }
+        if ($db.Password) { Clear-FromHistory $db.Password }
+    }
+    Write-Host ''
+    Write-Host "Done. The status of $label goes to $Url and keeps doing so after a restart. The database was not restarted."
+    if ($db.Instance -and $db.Instance -ne 'MSSQLSERVER') { Write-Host "$($db.Instance) answers on port $($db.Port) now. If that changes, run this command again." }
+    Write-Host "To disconnect it: & ([scriptblock]::Create((irm '$Url/api/v1/collector/install.ps1'))) -Url '$Url' -Database '$Database' -Remove"
+}
+
+function Disconnect-Database {
+    Test-DatabaseCommand
+    $previous = Save-Collector
+    $file = Join-Path $installDir $fileName
+    $text = [string] $previous.Files[$file]
+    if (-not $text) { throw "No database with this ID is connected on this server: $Database. Nothing was changed." }
+    $done = $false
+    try {
+        Remove-Item -LiteralPath $file
+        Start-NewConfig @(Select-OtherOption (Split-CommandLine $previous.Service.PathName).Options)
+        $done = $true
+    }
+    finally { if (-not $done) { Restore-Collector $previous } }
+    Write-Host 'Done. This database is no longer collected.'
+
+    $account = if ($text -match '(?m)^# account: (.+?)\r?$') { $Matches[1] }
+    $user = Read-Setting $text 'username'
+    $db = @{ Endpoint = Read-Setting $text 'endpoint'; WindowsLogin = Get-SystemAccount }
+    $undo = Get-AccountUndoSql $db $account
+    if ($undo) {
+        try { [void] (Invoke-SqlAsMe $db $undo); Write-Host "What EveryUp was allowed in SQL Server was taken back." }
+        catch { Write-Host "SQL Server still has what EveryUp was allowed, because you could not log in as an administrator. Run this in it: $undo" }
+    }
+    elseif ($account -eq 'windows hand') { Write-Host "If nothing else needs it, take back what you allowed in SQL Server: REVOKE VIEW SERVER STATE TO [$($db.WindowsLogin)]; (2022 and later: VIEW SERVER PERFORMANCE STATE)" }
+    elseif ($account -eq 'hand' -and $user) {
+        switch -Regex ($text) {
+            '(?m)^  mysql/' { Write-Host "Delete the account in the database: DROP USER '$user'@'%';" }
+            '(?m)^  postgresql/' { Write-Host "Delete the account in the database: DROP ROLE $user;" }
+            '(?m)^  sql_server/' { Write-Host "Delete the account in the database: DROP LOGIN [$user];" }
+            '(?m)^  redis/' { Write-Host "Delete the account in Redis: ACL DELUSER $user" }
+        }
+    }
+}
+
 # No exit: the command runs inside the console it was pasted into.
-try { if ($ServiceName -or $PoolName -or $Signals) { Connect-App } else { Install-Collector } } catch { Write-Host "Error: $($_.Exception.Message)" -ForegroundColor Red }
+try { if ($Database) { if ($Remove) { Disconnect-Database } else { Connect-Database } } elseif ($ServiceName -or $PoolName -or $Signals) { Connect-App } else { Install-Collector } } catch { Write-Host "Error: $($_.Exception.Message)" -ForegroundColor Red }

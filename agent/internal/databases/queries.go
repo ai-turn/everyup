@@ -76,16 +76,20 @@ FROM pg_stat_activity WHERE pid <> pg_backend_pid()`, on),
 		}
 		return out
 	case sqlserverKind:
-		return []measure{{`SELECT CAST(SERVERPROPERTY('ProductVersion') AS varchar(40)) AS version, @@MAX_CONNECTIONS AS connections_max,
- DATEDIFF(SECOND, sqlserver_start_time, SYSDATETIME()) AS uptime FROM sys.dm_os_sys_info`,
-			values("connections_max:db.connections.max uptime:db.uptime:s")}}
+		// Azure SQL Database, which the server's command reads too, does not say how many connections it allows.
+		return []measure{{`SELECT CAST(CASE WHEN SERVERPROPERTY('EngineEdition') = 5 THEN -1
+  ELSE COALESCE((SELECT NULLIF(CAST(value_in_use AS int), 0) FROM sys.configurations WHERE name = 'user connections'), @@MAX_CONNECTIONS) END AS bigint) AS connections_max,
+ (SELECT DATEDIFF(SECOND, sqlserver_start_time, GETDATE()) FROM sys.dm_os_sys_info) AS uptime, size, disk_read
+FROM (SELECT COALESCE(SUM(CASE WHEN COALESCE(DB_NAME(database_id), '') NOT IN ('master', 'tempdb', 'model', 'msdb') THEN size_on_disk_bytes END), 0) AS size,
+ COALESCE(SUM(num_of_bytes_read), 0) AS disk_read FROM sys.dm_io_virtual_file_stats(NULL, NULL)) files`,
+			values("connections_max:db.connections.max uptime:db.uptime:s size:db.size:By disk_read:db.disk.read:By")}}
 	}
 	return nil
 }
 
 // blocks asks for the sessions that wait for a lock with the one right before them, a row each. The receivers'
-// own list has every running session instead, which grows with the connections. Except for SQL Server, which
-// has no means to do it, the values are replaced in the database; SQL Server's are replaced here (see block).
+// own list has every running session instead, which grows with the connections. The values are replaced in the
+// database.
 func blocks(kind, version string) string {
 	switch {
 	case kind == mysqlKind && atLeast(version, 8, 0):
@@ -167,26 +171,84 @@ FROM (SELECT *, unnest(pg_blocking_pids(pid)) AS blocker FROM pg_stat_activity W
  LEFT JOIN LATERAL (SELECT * FROM pg_locks WHERE pg_locks.pid = w.pid AND NOT granted LIMIT 1) l ON true
 LIMIT 200`
 
-// A blocker that waits for its client has no request any more; its connection still knows the last statement.
-const sqlserverBlocks = `SELECT TOP 200 CAST(r.session_id AS varchar(20)) AS waiting_session, COALESCE(ws.login_name, '') AS waiting_user,
- COALESCE(wc.client_net_address, '') AS waiting_client, COALESCE(ws.program_name, '') AS waiting_app, COALESCE(DB_NAME(r.database_id), '') AS waiting_database,
- COALESCE(SUBSTRING(wt.text, r.statement_start_offset / 2 + 1, (CASE r.statement_end_offset WHEN -1 THEN DATALENGTH(wt.text) ELSE r.statement_end_offset END - r.statement_start_offset) / 2 + 1), '') AS waiting_query,
- CAST(r.wait_time / 1000 AS varchar(20)) AS waited_seconds,
- CAST(r.blocking_session_id AS varchar(20)) AS blocking_session, COALESCE(bs.login_name, '') AS blocking_user,
- COALESCE(bc.client_net_address, '') AS blocking_client, COALESCE(bs.program_name, '') AS blocking_app, COALESCE(DB_NAME(bs.database_id), '') AS blocking_database,
- COALESCE(bt.text, '') AS blocking_query, CASE WHEN br.session_id IS NULL THEN '1' ELSE '0' END AS blocking_idle,
- CAST(COALESCE(DATEDIFF(SECOND, tx.started, GETDATE()), 0) AS varchar(20)) AS blocking_seconds, '' AS object, REPLACE(r.wait_type, 'LCK_M_', '') AS lock_mode
-FROM sys.dm_exec_requests r
- JOIN sys.dm_exec_sessions ws ON ws.session_id = r.session_id
- LEFT JOIN sys.dm_exec_sessions bs ON bs.session_id = r.blocking_session_id
- LEFT JOIN sys.dm_exec_requests br ON br.session_id = r.blocking_session_id
- OUTER APPLY (SELECT TOP 1 * FROM sys.dm_exec_connections c WHERE c.session_id = r.session_id) wc
- OUTER APPLY (SELECT TOP 1 * FROM sys.dm_exec_connections c WHERE c.session_id = r.blocking_session_id) bc
- OUTER APPLY sys.dm_exec_sql_text(r.sql_handle) wt
- OUTER APPLY sys.dm_exec_sql_text(COALESCE(br.sql_handle, bc.most_recent_sql_handle)) bt
- OUTER APPLY (SELECT MIN(a.transaction_begin_time) AS started FROM sys.dm_tran_session_transactions t
-  JOIN sys.dm_tran_active_transactions a ON a.transaction_id = t.transaction_id WHERE t.session_id = r.blocking_session_id) tx
-WHERE r.blocking_session_id > 0 AND r.blocking_session_id <> r.session_id AND r.wait_type LIKE 'LCK%'`
+// SQL Server has no regular expressions, so a loop goes from one quote, comment or number to the next. What it
+// cannot follow to its end it drops. Web leaves out the statistics of statements with @everyup_ in them.
+const sqlserverBlocks = `SET NOCOUNT ON; SET DEADLOCK_PRIORITY LOW; SET LOCK_TIMEOUT 5000;
+DECLARE @everyup_waits TABLE (waiter int, blocker int, seconds bigint, mode nvarchar(60));
+DECLARE @everyup_sessions TABLE (id int PRIMARY KEY, idle bit, quoted bit, seconds int, login nvarchar(128), app nvarchar(128), db nvarchar(128), client nvarchar(48), raw nvarchar(max), query nvarchar(max));
+INSERT INTO @everyup_waits SELECT TOP (100) session_id, blocking_session_id, wait_time / 1000, REPLACE(wait_type, 'LCK_M_', '') FROM sys.dm_exec_requests
+ WHERE blocking_session_id > 0 AND blocking_session_id <> session_id AND wait_type LIKE 'LCK%' ORDER BY wait_time DESC;
+INSERT INTO @everyup_sessions (id, idle, quoted, seconds, login, app, db, client, raw)
+SELECT s.session_id, CASE WHEN r.session_id IS NULL THEN 1 ELSE 0 END, s.quoted_identifier,
+ (SELECT MAX(DATEDIFF(SECOND, a.transaction_begin_time, GETDATE())) FROM sys.dm_tran_session_transactions t JOIN sys.dm_tran_active_transactions a ON a.transaction_id = t.transaction_id WHERE t.session_id = s.session_id),
+ s.login_name, s.program_name, DB_NAME(COALESCE(r.database_id, s.database_id)), NULLIF(c.client_net_address, '<local machine>'),
+ LEFT(CASE WHEN r.session_id IS NULL THEN q.text ELSE SUBSTRING(q.text, r.statement_start_offset / 2 + 1, CASE WHEN r.statement_end_offset <= 0 THEN 8000 ELSE (r.statement_end_offset - r.statement_start_offset) / 2 + 1 END) END, 8000)
+FROM sys.dm_exec_sessions s
+ OUTER APPLY (SELECT TOP (1) * FROM sys.dm_exec_requests WHERE session_id = s.session_id ORDER BY blocking_session_id DESC) r
+ OUTER APPLY (SELECT TOP (1) client_net_address, most_recent_sql_handle FROM sys.dm_exec_connections WHERE session_id = s.session_id ORDER BY CASE WHEN most_recent_sql_handle IS NULL THEN 1 ELSE 0 END, last_read DESC) c
+ OUTER APPLY sys.dm_exec_sql_text(COALESCE(r.sql_handle, c.most_recent_sql_handle)) q
+WHERE s.session_id IN (SELECT waiter FROM @everyup_waits UNION SELECT blocker FROM @everyup_waits);
+DECLARE @raw nvarchar(max), @rest nvarchar(max), @out nvarchar(max), @quoted bit, @at int, @end int, @depth int, @this nchar(1), @next nchar(1), @before nchar(1), @close nchar(1), @until datetime = DATEADD(SECOND, 3, GETDATE());
+WHILE GETDATE() < @until
+BEGIN
+ SET @raw = NULL;
+ SELECT TOP (1) @raw = raw, @quoted = quoted FROM @everyup_sessions WHERE query IS NULL AND raw IS NOT NULL;
+ IF @raw IS NULL BREAK;
+ SELECT @rest = @raw, @out = N'', @before = N' ', @depth = 1, @end = 1;
+ IF @rest LIKE N'(@%'
+ BEGIN
+  WHILE @depth > 0
+  BEGIN
+   SET @at = PATINDEX(N'%[()]%', SUBSTRING(@rest, @end + 1, 8000));
+   IF @at = 0 BREAK;
+   SET @end = @end + @at;
+   SET @depth = @depth + CASE SUBSTRING(@rest, @end, 1) WHEN N'(' THEN 1 ELSE -1 END;
+  END;
+  IF @depth = 0 SET @rest = SUBSTRING(@rest, @end + 1, 8000);
+ END;
+ WHILE DATALENGTH(@rest) > 0
+ BEGIN
+  SET @at = PATINDEX(N'%[''"/0-9[-]%' COLLATE Latin1_General_BIN, @rest COLLATE Latin1_General_BIN);
+  IF @at = 0 BEGIN SET @out = @out + @rest; BREAK; END;
+  IF @at > 1 SET @before = SUBSTRING(@rest, @at - 1, 1);
+  SELECT @out = @out + LEFT(@rest, @at - 1), @this = SUBSTRING(@rest, @at, 1), @next = SUBSTRING(@rest, @at + 1, 1), @end = @at;
+  IF @this IN (N'''', N'"', N'[')
+  BEGIN
+   SET @close = CASE @this WHEN N'[' THEN N']' ELSE @this END;
+   SET @end = CHARINDEX(@close, @rest, @at + 1);
+   WHILE @end > 0 AND SUBSTRING(@rest, @end + 1, 1) = @close SET @end = CHARINDEX(@close, @rest, @end + 2);
+   IF @end = 0 SELECT @out = @out + N'?', @end = 8000;
+   ELSE SET @out = @out + CASE WHEN @this = N'[' OR @this = N'"' AND @quoted = 1 THEN SUBSTRING(@rest, @at, @end - @at + 1) ELSE N'?' END;
+  END
+  ELSE IF @this = N'/' AND @next = N'*'
+  BEGIN
+   SET @end = CHARINDEX(N'*/', @rest, @at + 2) + 1;
+   IF @end = 1 OR CHARINDEX(N'/*', SUBSTRING(@rest, @at + 2, @end - @at - 2)) > 0 SET @end = 8000;
+   SET @out = @out + N' ';
+  END
+  ELSE IF @this = N'-' AND @next = N'-'
+  BEGIN
+   SET @end = CHARINDEX(NCHAR(10), @rest, @at);
+   IF @end = 0 SET @end = 8000;
+   SET @out = @out + N' ';
+  END
+  ELSE IF @this LIKE N'[0-9]'
+  BEGIN
+   SET @end = PATINDEX(N'%[^0-9A-Za-z_.]%' COLLATE Latin1_General_BIN, SUBSTRING(@rest, @at, 8000) COLLATE Latin1_General_BIN) + @at - 2;
+   IF @end < @at SET @end = 8000;
+   SET @out = @out + CASE WHEN @before LIKE N'[0-9A-Za-z_@#]' COLLATE Latin1_General_BIN OR UNICODE(@before) > 127 THEN SUBSTRING(@rest, @at, @end - @at + 1) ELSE N'?' END;
+  END
+  ELSE SET @out = @out + @this;
+  SELECT @before = SUBSTRING(@rest, @end, 1), @rest = SUBSTRING(@rest, @end + 1, 8000);
+ END;
+ UPDATE @everyup_sessions SET query = LEFT(@out, 4000) WHERE raw = @raw AND quoted = @quoted;
+END;
+SELECT CAST(w.waiter AS varchar(11)) AS waiting_session, COALESCE(a.login, '') AS waiting_user, COALESCE(a.client, '') AS waiting_client, COALESCE(a.app, '') AS waiting_app,
+ COALESCE(a.db, '') AS waiting_database, COALESCE(a.query, '') AS waiting_query, CAST(w.seconds AS varchar(20)) AS waited_seconds,
+ CAST(w.blocker AS varchar(11)) AS blocking_session, COALESCE(b.login, '') AS blocking_user, COALESCE(b.client, '') AS blocking_client, COALESCE(b.app, '') AS blocking_app,
+ COALESCE(b.db, '') AS blocking_database, COALESCE(b.query, '') AS blocking_query, CAST(COALESCE(b.idle, 0) AS char(1)) AS blocking_idle,
+ CAST(COALESCE(b.seconds, 0) AS varchar(11)) AS blocking_seconds, '' AS object, w.mode AS lock_mode
+FROM @everyup_waits w LEFT JOIN @everyup_sessions a ON a.id = w.waiter LEFT JOIN @everyup_sessions b ON b.id = w.blocker`
 
 // atLeast reports whether a version such as "8.0.36" is major.minor or newer. An unknown one counts as new.
 func atLeast(version string, major, minor int) bool {

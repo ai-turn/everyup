@@ -101,6 +101,15 @@ func productOfPackage(name string) *product {
 	return nil
 }
 
+// Product is the program of a line on the 버전 screen, which names some by their package: "MySQL" for
+// "mysql-server-8.0" and "MySQL Server 8.4". Any other name stays as it is.
+func Product(name string) string {
+	if p := productOfPackage(name); p != nil {
+		return p.name
+	}
+	return name
+}
+
 func (p *product) searchTerms() string { return strings.TrimSpace(p.name + " " + p.alias) }
 
 // programVersion takes off what images and runtimes put around the number: "v2.8.4", "go1.25.6",

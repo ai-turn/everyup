@@ -15,7 +15,7 @@
 # outside with eBPF, and its journal (logs). The service is not changed or restarted. "remove <systemd service>"
 # ends that.
 #
-# With "db <db-id> <mysql|mariadb|postgresql|redis> [<host>[:<port>]]" it adds a database to the Collector that is
+# With "db <db-id> <mysql|mariadb|postgresql|sqlserver|redis> [<host>[:<port>]]" it adds a database to the Collector that is
 # already here: the one on this server, or one that this server reaches. It makes an account that reads statistics
 # and never changes the database's settings or restarts it. "remove-db <db-id>" ends that.
 #
@@ -1464,6 +1464,7 @@ db_label() {
     mysql) echo MySQL ;;
     mariadb) echo MariaDB ;;
     postgresql) echo PostgreSQL ;;
+    sqlserver) echo "SQL Server" ;;
     redis) echo Redis ;;
   esac
 }
@@ -1473,8 +1474,9 @@ read_db_address() {
   case "$db_kind" in
     mysql | mariadb) db_port=3306 ;;
     postgresql) db_port=5432 ;;
+    sqlserver) db_port=1433 ;;
     redis) db_port=6379 ;;
-    *) die "EveryUp cannot connect this kind of database here: $db_kind. Use mysql, mariadb, postgresql or redis." ;;
+    *) die "EveryUp cannot connect this kind of database here: $db_kind. Use mysql, mariadb, postgresql, sqlserver or redis." ;;
   esac
   case "$1" in *[!]A-Za-z0-9._:[-]*) die "The database address must be a host, or a host and a port: $1" ;; esac
   case "$1" in
@@ -1490,6 +1492,8 @@ read_db_address() {
   db_endpoint=$db_host:$db_port
   case "$db_host" in *:*) db_endpoint="[$db_host]:$db_port" ;; esac
   db_transport=tcp
+  # A connection to Azure SQL Database sees one database only.
+  case "$db_kind $(printf '%s' "$db_host" | tr '[:upper:]' '[:lower:]')" in sqlserver\ *.database.windows.net | sqlserver\ *.database.*.azure.* | sqlserver\ *.database.*cloudapi.*) db_azure=true ;; *) db_azure=false ;; esac
 }
 
 # Whether EveryUp takes this database's data with this server's key. Otherwise the Collector would send for nothing.
@@ -1507,7 +1511,7 @@ check_db_id() {
 
 # Opens a connection without logging in. MySQL and MariaDB greet first, with their version.
 greet_db() {
-  greeted=$(curl -s --max-time 3 -o "$work/greeting" -w '%{time_connect}' "telnet://$db_endpoint" </dev/null) || true
+  greeted=$(curl -s --max-time 3 -o "$work/greeting" -w '%{time_connect}' "telnet://${db_endpoint%%/*}" </dev/null) || true
   case "$greeted" in *[1-9]*) ;; *) return 1 ;; esac
   case "$db_kind" in mysql | mariadb)
     read_db_version "$(tr -c '[:alnum:].+~-' '\n' <"$work/greeting" 2>/dev/null | grep -m 1 -E '[0-9]+\.[0-9]+\.[0-9]+')" ;;
@@ -1530,6 +1534,7 @@ db_at_least() { [ "$(printf '%s\n%s\n' "$1" "${db_version:-99}" | sort -V | head
 
 mysql_values="connections_max:db.connections.max size:db.size:By deadlocks:db.deadlocks disk_read:db.disk.read:By replicas:db.replicas query_stats:db.query_stats memory_limit:db.memory.limit:By"
 postgresql_values="uptime:db.uptime:s active:db.connections.active longest:db.transaction.longest:s blocked:db.blocked replicas:db.replicas query_stats:db.query_stats"
+sqlserver_values="connections_max:db.connections.max uptime:db.uptime:s size:db.size:By disk_read:db.disk.read:By"
 
 mysql_sql() {
   tables=information_schema.INNODB_TABLESPACES status=performance_schema.global_status
@@ -1564,13 +1569,27 @@ SQL
 }
 
 postgresql_sql() {
+  stats=0
+  if [ "$db_stats" = true ]; then stats=1; fi
   cat <<SQL
 SELECT extract(epoch FROM now() - pg_postmaster_start_time())::bigint AS uptime,
  count(*) FILTER (WHERE state = 'active' AND backend_type = 'client backend') AS active,
  coalesce(max(extract(epoch FROM now() - xact_start)) FILTER (WHERE backend_type = 'client backend'), 0)::bigint AS longest,
  count(*) FILTER (WHERE wait_event_type = 'Lock') AS blocked,
- (SELECT count(*) FROM pg_stat_replication) AS replicas, $([ "$db_stats" = true ] && echo 1 || echo 0) AS query_stats
+ (SELECT count(*) FROM pg_stat_replication) AS replicas, $stats AS query_stats
 FROM pg_stat_activity WHERE pid <> pg_backend_pid()
+SQL
+}
+
+# The size on disk comes with the permission that everything else needs. Azure SQL Database limits the connections by
+# what was bought, and does not say to how many.
+sqlserver_sql() {
+  cat <<'SQL'
+SELECT CAST(CASE WHEN SERVERPROPERTY('EngineEdition') = 5 THEN -1
+  ELSE COALESCE((SELECT NULLIF(CAST(value_in_use AS int), 0) FROM sys.configurations WHERE name = 'user connections'), @@MAX_CONNECTIONS) END AS bigint) AS connections_max,
+ (SELECT DATEDIFF(SECOND, sqlserver_start_time, GETDATE()) FROM sys.dm_os_sys_info) AS uptime, size, disk_read
+FROM (SELECT COALESCE(SUM(CASE WHEN COALESCE(DB_NAME(database_id), '') NOT IN ('master', 'tempdb', 'model', 'msdb') THEN size_on_disk_bytes END), 0) AS size,
+ COALESCE(SUM(num_of_bytes_read), 0) AS disk_read FROM sys.dm_io_virtual_file_stats(NULL, NULL)) files
 SQL
 }
 
@@ -1657,14 +1676,98 @@ LIMIT 200
 SQL
 }
 
+# SQL Server has no regular expressions, so a loop goes from one quote, comment or number to the next. What it cannot
+# follow to its end, a text that was cut off or a comment in a comment, it drops to the end. Web leaves out the
+# statistics of statements with @everyup_ in them.
+sqlserver_blocks_sql() {
+  cat <<'SQL'
+SET NOCOUNT ON; SET DEADLOCK_PRIORITY LOW; SET LOCK_TIMEOUT 5000;
+DECLARE @everyup_waits TABLE (waiter int, blocker int, seconds bigint, mode nvarchar(60));
+DECLARE @everyup_sessions TABLE (id int PRIMARY KEY, idle bit, quoted bit, seconds int, login nvarchar(128), app nvarchar(128), db nvarchar(128), client nvarchar(48), raw nvarchar(max), query nvarchar(max));
+INSERT INTO @everyup_waits SELECT TOP (100) session_id, blocking_session_id, wait_time / 1000, REPLACE(wait_type, 'LCK_M_', '') FROM sys.dm_exec_requests
+ WHERE blocking_session_id > 0 AND blocking_session_id <> session_id AND wait_type LIKE 'LCK%' ORDER BY wait_time DESC;
+INSERT INTO @everyup_sessions (id, idle, quoted, seconds, login, app, db, client, raw)
+SELECT s.session_id, CASE WHEN r.session_id IS NULL THEN 1 ELSE 0 END, s.quoted_identifier,
+ (SELECT MAX(DATEDIFF(SECOND, a.transaction_begin_time, GETDATE())) FROM sys.dm_tran_session_transactions t JOIN sys.dm_tran_active_transactions a ON a.transaction_id = t.transaction_id WHERE t.session_id = s.session_id),
+ s.login_name, s.program_name, DB_NAME(COALESCE(r.database_id, s.database_id)), NULLIF(c.client_net_address, '<local machine>'),
+ LEFT(CASE WHEN r.session_id IS NULL THEN q.text ELSE SUBSTRING(q.text, r.statement_start_offset / 2 + 1, CASE WHEN r.statement_end_offset <= 0 THEN 8000 ELSE (r.statement_end_offset - r.statement_start_offset) / 2 + 1 END) END, 8000)
+FROM sys.dm_exec_sessions s
+ OUTER APPLY (SELECT TOP (1) * FROM sys.dm_exec_requests WHERE session_id = s.session_id ORDER BY blocking_session_id DESC) r
+ OUTER APPLY (SELECT TOP (1) client_net_address, most_recent_sql_handle FROM sys.dm_exec_connections WHERE session_id = s.session_id ORDER BY CASE WHEN most_recent_sql_handle IS NULL THEN 1 ELSE 0 END, last_read DESC) c
+ OUTER APPLY sys.dm_exec_sql_text(COALESCE(r.sql_handle, c.most_recent_sql_handle)) q
+WHERE s.session_id IN (SELECT waiter FROM @everyup_waits UNION SELECT blocker FROM @everyup_waits);
+DECLARE @raw nvarchar(max), @rest nvarchar(max), @out nvarchar(max), @quoted bit, @at int, @end int, @depth int, @this nchar(1), @next nchar(1), @before nchar(1), @close nchar(1), @until datetime = DATEADD(SECOND, 3, GETDATE());
+WHILE GETDATE() < @until
+BEGIN
+ SET @raw = NULL;
+ SELECT TOP (1) @raw = raw, @quoted = quoted FROM @everyup_sessions WHERE query IS NULL AND raw IS NOT NULL;
+ IF @raw IS NULL BREAK;
+ SELECT @rest = @raw, @out = N'', @before = N' ', @depth = 1, @end = 1;
+ IF @rest LIKE N'(@%'
+ BEGIN
+  WHILE @depth > 0
+  BEGIN
+   SET @at = PATINDEX(N'%[()]%', SUBSTRING(@rest, @end + 1, 8000));
+   IF @at = 0 BREAK;
+   SET @end = @end + @at;
+   SET @depth = @depth + CASE SUBSTRING(@rest, @end, 1) WHEN N'(' THEN 1 ELSE -1 END;
+  END;
+  IF @depth = 0 SET @rest = SUBSTRING(@rest, @end + 1, 8000);
+ END;
+ WHILE DATALENGTH(@rest) > 0
+ BEGIN
+  SET @at = PATINDEX(N'%[''"/0-9[-]%' COLLATE Latin1_General_BIN, @rest COLLATE Latin1_General_BIN);
+  IF @at = 0 BEGIN SET @out = @out + @rest; BREAK; END;
+  IF @at > 1 SET @before = SUBSTRING(@rest, @at - 1, 1);
+  SELECT @out = @out + LEFT(@rest, @at - 1), @this = SUBSTRING(@rest, @at, 1), @next = SUBSTRING(@rest, @at + 1, 1), @end = @at;
+  IF @this IN (N'''', N'"', N'[')
+  BEGIN
+   SET @close = CASE @this WHEN N'[' THEN N']' ELSE @this END;
+   SET @end = CHARINDEX(@close, @rest, @at + 1);
+   WHILE @end > 0 AND SUBSTRING(@rest, @end + 1, 1) = @close SET @end = CHARINDEX(@close, @rest, @end + 2);
+   IF @end = 0 SELECT @out = @out + N'?', @end = 8000;
+   ELSE SET @out = @out + CASE WHEN @this = N'[' OR @this = N'"' AND @quoted = 1 THEN SUBSTRING(@rest, @at, @end - @at + 1) ELSE N'?' END;
+  END
+  ELSE IF @this = N'/' AND @next = N'*'
+  BEGIN
+   SET @end = CHARINDEX(N'*/', @rest, @at + 2) + 1;
+   IF @end = 1 OR CHARINDEX(N'/*', SUBSTRING(@rest, @at + 2, @end - @at - 2)) > 0 SET @end = 8000;
+   SET @out = @out + N' ';
+  END
+  ELSE IF @this = N'-' AND @next = N'-'
+  BEGIN
+   SET @end = CHARINDEX(NCHAR(10), @rest, @at);
+   IF @end = 0 SET @end = 8000;
+   SET @out = @out + N' ';
+  END
+  ELSE IF @this LIKE N'[0-9]'
+  BEGIN
+   SET @end = PATINDEX(N'%[^0-9A-Za-z_.]%' COLLATE Latin1_General_BIN, SUBSTRING(@rest, @at, 8000) COLLATE Latin1_General_BIN) + @at - 2;
+   IF @end < @at SET @end = 8000;
+   SET @out = @out + CASE WHEN @before LIKE N'[0-9A-Za-z_@#]' COLLATE Latin1_General_BIN OR UNICODE(@before) > 127 THEN SUBSTRING(@rest, @at, @end - @at + 1) ELSE N'?' END;
+  END
+  ELSE SET @out = @out + @this;
+  SELECT @before = SUBSTRING(@rest, @end, 1), @rest = SUBSTRING(@rest, @end + 1, 8000);
+ END;
+ UPDATE @everyup_sessions SET query = LEFT(@out, 4000) WHERE raw = @raw AND quoted = @quoted;
+END;
+SELECT CAST(w.waiter AS varchar(11)) AS waiting_session, COALESCE(a.login, '') AS waiting_user, COALESCE(a.client, '') AS waiting_client, COALESCE(a.app, '') AS waiting_app,
+ COALESCE(a.db, '') AS waiting_database, COALESCE(a.query, '') AS waiting_query, CAST(w.seconds AS varchar(20)) AS waited_seconds,
+ CAST(w.blocker AS varchar(11)) AS blocking_session, COALESCE(b.login, '') AS blocking_user, COALESCE(b.client, '') AS blocking_client, COALESCE(b.app, '') AS blocking_app,
+ COALESCE(b.db, '') AS blocking_database, COALESCE(b.query, '') AS blocking_query, CAST(COALESCE(b.idle, 0) AS char(1)) AS blocking_idle,
+ CAST(COALESCE(b.seconds, 0) AS varchar(11)) AS blocking_seconds, '' AS object, w.mode AS lock_mode
+FROM @everyup_waits w LEFT JOIN @everyup_sessions a ON a.id = w.waiter LEFT JOIN @everyup_sessions b ON b.id = w.blocker
+SQL
+}
+
 # ---- The Collector's configuration
 
 yaml_list() { echo "$*" | sed 's/ /, /g'; }
 
 receiver_metrics() {
   echo "    metrics:"
-  for metric in $1; do echo "      $db_receiver.$metric: {enabled: true}"; done
-  for metric in $2; do echo "      $db_receiver.$metric: {enabled: false}"; done
+  for metric in $1; do echo "      $db_metrics.$metric: {enabled: true}"; done
+  for metric in $2; do echo "      $db_metrics.$metric: {enabled: false}"; done
 }
 
 # The sum of the values that SQL of our own measures: pairs of column and metric, with the unit.
@@ -1689,13 +1792,29 @@ sql_logs() {
 write_db() {
   # PostgreSQL's receiver does not check the certificate unless it is told to.
   case "$db_tls" in
-    verify) tls='{insecure: false, insecure_skip_verify: false}' mysql_tls='&tls=true' ssl=verify-full ;;
-    unchecked) tls='{insecure: false, insecure_skip_verify: true}' mysql_tls='&tls=skip-verify' ssl=require ;;
-    *) tls='{insecure: true}' mysql_tls='' ssl=disable ;;
+    verify) tls='{insecure: false, insecure_skip_verify: false}' mysql_tls='&tls=true' ssl=verify-full mssql_tls='encrypt=true&trustservercertificate=false' ;;
+    unchecked) tls='{insecure: false, insecure_skip_verify: true}' mysql_tls='&tls=skip-verify' ssl=require mssql_tls='encrypt=true&trustservercertificate=true' ;;
+    *) tls='{insecure: true}' mysql_tls='' ssl=disable mssql_tls='encrypt=disable' ;;
   esac
   cat <<YAML
 # Written by the EveryUp install command. Running the command again replaces this file.
 # account: $db_account
+YAML
+  if [ "$db_kind" = sqlserver ]; then
+    # Only this form says how to encrypt. TCP is named because a receiver that cannot use a protocol stops the Collector.
+    source="sqlserver://$db_user:$db_password@${db_endpoint%%/*}?protocol=tcp&app+name=EveryUp&dial+timeout=10&$mssql_tls"
+    if [ "$db_azure" = true ]; then source="$source&database=$(printf '%s' "${db_endpoint#*/}" | sed 's/ /%20/g')"; fi
+    cat <<YAML
+#   endpoint: $(yaml_string "$db_endpoint")
+#   username: $(yaml_string "$db_user")
+#   password: $(yaml_string "$db_password")
+receivers:
+  $db_receiver/everyup-db-$db:
+    datasource: $(yaml_string "$source")
+    collection_interval: 30s
+YAML
+  else
+    cat <<YAML
 receivers:
   $db_receiver/everyup-db-$db:
     endpoint: $(yaml_string "$db_endpoint")
@@ -1705,6 +1824,7 @@ receivers:
     tls: $tls
     collection_interval: 30s
 YAML
+  fi
   receivers=$db_receiver/everyup-db-$db
   case "$db_kind" in
     mysql | mariadb)
@@ -1741,6 +1861,21 @@ YAML
 YAML
       sql=$(postgresql_sql) values=$postgresql_values attributes= blocks=$(postgresql_blocks_sql)
       ;;
+    sqlserver)
+      wanted="batch.request.rate deadlock.rate memory.usage processes.blocked transaction.longest_running_time"
+      if [ "$db_azure" = false ]; then wanted="$wanted availability_group.database_replica.secondary_lag"; fi
+      receiver_metrics "$wanted" \
+        "batch.sql_compilation.rate batch.sql_recompilation.rate lock.wait.rate lock.wait_time.avg page.checkpoint.flush.rate page.lazy_write.rate page.life_expectancy page.operation.rate page.split.rate transaction.rate transaction.write.rate transaction_log.flush.data.rate transaction_log.flush.rate transaction_log.flush.wait.rate transaction_log.growth.count transaction_log.shrink.count transaction_log.usage"
+      cat <<YAML
+    resource_attributes: {db.system.version: {enabled: true}}
+    events: {db.server.top_query: {enabled: true}}
+    top_query_collection: {collection_interval: 60s, top_query_count: 50}
+  sql_query/everyup-db-$db:
+    driver: sqlserver
+    datasource: $(yaml_string "$source")
+YAML
+      sql=$(sqlserver_sql) values=$sqlserver_values attributes= blocks=$(sqlserver_blocks_sql)
+      ;;
     redis)
       receiver_metrics "cmd.usec cmd.calls maxmemory" \
         "clients.max_input_buffer clients.max_output_buffer commands connections.received connections.rejected cpu.time db.avg_ttl db.expires latest_fork memory.fragmentation_ratio memory.lua memory.peak memory.rss net.input net.output rdb.changes_since_last_save replication.backlog_first_byte_offset replication.offset"
@@ -1772,6 +1907,7 @@ processors:
       - set(resource.attributes["everyup.run"], "run \${env:INVOCATION_ID}")
       - delete_key(log.attributes, "mysql.query_plan")
       - delete_key(log.attributes, "postgresql.query_plan")
+      - delete_key(log.attributes, "sqlserver.query_plan")
 YAML
   fi
   echo exporters:
@@ -1814,9 +1950,10 @@ try_db() {
   (others='' && write_db debug) >"$trial"
   protect "$trial"
   # A receiver and, except for Redis, SQL of our own.
-  first=$db_receiver.uptime second=db.query_stats
+  first=$db_metrics.uptime second=db.query_stats
   case "$db_kind" in
     postgresql) first=postgresql.backends ;;
+    sqlserver) first=sqlserver.user.connection.count second=db.uptime ;;
     redis) second=redis.uptime ;;
   esac
   : >"$work/trial"
@@ -1850,15 +1987,15 @@ trial_value() { grep -A 12 "Name: $1\$" "$work/trial" | sed -n 's/^Value: //p' |
 explain_db() {
   errors=$(trial_errors)
   case "$errors" in
-    *"Access denied for user"* | *"password authentication failed"* | *WRONGPASS* | *NOAUTH* | *"invalid password"* | *"invalid username-password"* | *"no password is set"* | *"does not exist"*)
+    *"Access denied for user"* | *"password authentication failed"* | *WRONGPASS* | *NOAUTH* | *"invalid password"* | *"invalid username-password"* | *"no password is set"* | *"does not exist"* | *"Login failed"* | *"Cannot open database"*)
       reason=password text="The database did not accept ${db_user:+the user $db_user with }this password." ;;
     *"no pg_hba.conf entry"* | *"is not allowed to connect"* | *"is blocked because"*)
       reason=refused text="The database does not let this server log in. Allow $db_user from this server's address (PostgreSQL: pg_hba.conf)." ;;
     *x509* | *certificate*) reason=certificate text="The certificate of the database could not be checked." ;;
-    *"does not support TLS"* | *"SSL is not enabled"* | *"does not look like a TLS handshake"* | *EOF* | *"connection reset"*)
+    *"does not support TLS"* | *"SSL is not enabled"* | *"server does not support encryption"* | *"does not look like a TLS handshake"* | *"cannot read handshake packet"* | *EOF* | *"connection reset"*)
       reason=plain text="The encrypted connection could not be set up." ;;
     *"no such host"* | *"server misbehaving"*) reason=address text="There is no server with the name $db_host." ;;
-    *"connection refused"* | *timeout* | *"deadline exceeded"* | *"no route"* | *unreachable* | *"no such file"* | *"bad connection"*)
+    *"connection refused"* | *"unable to open tcp connection"* | *timeout* | *"deadline exceeded"* | *"no route"* | *unreachable* | *"no such file"* | *"bad connection"*)
       reason=address text="Nothing answers at $db_endpoint. Check that the database is running, and the address, port and firewall." ;;
     *denied* | *NOPERM* | *privilege* | *permission*) reason=permission text="The account lacks a permission." ;;
     *) reason=other text="The connection did not work." ;;
@@ -1886,7 +2023,13 @@ connect_db() {
         note_tls="The connection is encrypted, but this server cannot check the certificate of the database. To have it checked, add the certificate authority of the database to this server's list and run this command again."
         db_tls=unchecked
         ;;
+      # A SQL Server that encrypts every connection hangs up. On this server, the certificate it made itself is fine.
+      "certificate off" | "plain off")
+        if [ "$db_kind" != sqlserver ] || [ "$db_local" != true ]; then return 1; fi
+        db_tls=unchecked
+        ;;
       "plain verify" | "plain unchecked")
+        if [ "$db_local" = true ]; then return 1; fi
         note_tls=$not_encrypted
         db_tls=off
         ;;
@@ -1923,6 +2066,36 @@ ALTER USER '$db_user'@'$1' IDENTIFIED BY '$db_password' WITH MAX_USER_CONNECTION
 GRANT $role ON *.* TO '$db_user'@'$1';
 GRANT SELECT ON performance_schema.* TO '$db_user'@'$1';
 SQL
+}
+
+# Since 2022 the permission is a part of the old one. Managed Instance keeps the old name, and says that it is version 12.
+sqlserver_account_sql() {
+  if [ "$db_azure" = true ]; then
+    say "Run this in SQL Server as the server's administrator, in the database master:"
+  else
+    say "Run this in SQL Server as an administrator:"
+  fi
+  cat <<SQL
+
+IF SUSER_ID('$db_user') IS NULL CREATE LOGIN [$db_user] WITH PASSWORD = '$db_password';
+ELSE ALTER LOGIN [$db_user] WITH PASSWORD = '$db_password';
+SQL
+  if [ "$db_azure" = true ]; then
+    cat <<SQL
+ALTER SERVER ROLE [##MS_ServerStateReader##] ADD MEMBER [$db_user];
+
+Then this in the database ${db_endpoint#*/}:
+
+IF USER_ID('$db_user') IS NULL CREATE USER [$db_user] FOR LOGIN [$db_user];
+SQL
+  else
+    cat <<SQL
+DECLARE @grant nvarchar(200) = 'GRANT VIEW SERVER ' + CASE WHEN CAST(PARSENAME(CAST(SERVERPROPERTY('ProductVersion') AS nvarchar(20)), 4) AS int) >= 16 THEN 'PERFORMANCE ' ELSE '' END + 'STATE TO [$db_user]';
+EXEC (@grant);
+
+It has to allow logins with a password (SQL Server and Windows Authentication mode).
+SQL
+  fi
 }
 
 as_mysql_admin() {
@@ -2023,6 +2196,9 @@ GRANT pg_monitor TO $db_user;
 CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
 SQL
         ;;
+      sqlserver)
+        sqlserver_account_sql
+        ;;
       redis)
         say "Redis asks for a password. Run this in redis-cli, which makes an account that can only read statistics:"
         say ""
@@ -2059,17 +2235,31 @@ prepare_db() {
   db_version='' db_stats=true db_replication=receiver db_user='' note_tls='' db_account=none
   read_db_address "$2"
   check_db_id
-  db_receiver=$db_kind
-  if [ "$db_kind" = mariadb ]; then db_receiver=mysql; fi
+  db_receiver=$db_kind db_metrics=$db_kind
+  case "$db_kind" in
+    mariadb) db_receiver=mysql db_metrics=mysql ;;
+    sqlserver) db_receiver=sql_server ;;
+  esac
 
   # A second run keeps the password: the configuration that is there goes on working if this run fails.
   db_password='' known_user='' known_endpoint='' known_account=''
   if [ -f "$target" ]; then
-    setting() { sed -n "s/^    $1: '\(.*\)'\$/\1/p" "$target" | head -n 1 | sed "s/''/'/g; s/\\$\\$/\$/g"; }
+    setting() { sed -n "s/^[# ]   $1: '\(.*\)'\$/\1/p" "$target" | head -n 1 | sed "s/''/'/g; s/\\$\\$/\$/g"; }
     db_password=$(setting password) known_user=$(setting username) known_endpoint=$(setting endpoint)
     known_account=$(sed -n 's/^# account: //p' "$target")
   fi
   if [ -z "$db_password" ]; then db_password=$(new_password) known_endpoint=''; fi
+  if [ "$db_azure" = true ]; then
+    db_name=
+    case "$known_endpoint" in "$db_endpoint"/*) db_name=${known_endpoint#*/} ;; esac
+    if [ -z "$db_name" ]; then
+      (: </dev/tty) 2>/dev/null || die "Azure SQL Database needs the name of the database. Run the command in a terminal. Nothing was changed."
+      ask "Azure SQL Database shows one database at a time. Name of the database: "
+      db_name=$answer
+    fi
+    case "$db_name" in '' | *[!A-Za-z0-9._\ -]*) die "The name of the database must have only letters, digits, spaces and . _ -. Nothing was changed." ;; esac
+    db_endpoint=$db_endpoint/$db_name
+  fi
 
   say "Connecting to $(db_label)..."
   connected=false
@@ -2091,7 +2281,7 @@ Nothing was changed."; fi
   if [ "$connected" = false ]; then greet_db || true; fi
   if [ "$db_kind" = mysql ] && db_at_least 8.0.22; then db_replication=sql; fi
   for other in "$conf_dir"/everyup-db-*.yaml; do
-    if [ -f "$other" ] && [ "$other" != "$target" ] && grep -qxF "    endpoint: $(yaml_string "$db_endpoint")" "$other"; then
+    if [ -f "$other" ] && [ "$other" != "$target" ] && grep -qxF -e "    endpoint: $(yaml_string "$db_endpoint")" -e "#   endpoint: $(yaml_string "$db_endpoint")" "$other"; then
       die "This database is connected to EveryUp already, as $(basename "$other" .yaml | sed 's/^everyup-db-//'). Nothing was changed."
     fi
   done
@@ -2117,6 +2307,9 @@ Nothing was changed."
     say "Note: pg_stat_statements is off, so queries, queries per second and the response time are missing. To turn it on, add it to shared_preload_libraries in postgresql.conf, restart PostgreSQL, run CREATE EXTENSION pg_stat_statements in the database postgres, and run this command again."
   elif [ "$(trial_value db.query_stats)" = 0 ]; then
     say "Note: performance_schema is off, so slow queries and the response time are missing. To turn it on, put performance_schema=ON under [mysqld] in the configuration of $(db_label) and restart it. This command does not have to run again."
+  fi
+  if [ "$db_kind" = sqlserver ] && [ "$(trial_value db.connections.max)" = -1 ]; then
+    say "Note: the maximum number of connections is missing, because Azure SQL Database does not tell it. Other databases of the same server need a command of their own."
   fi
   lacking=$(trial_errors | grep -iE 'denied|privilege|permission|NOPERM' | head -n 3)
   if [ -n "$lacking" ]; then
@@ -2151,8 +2344,8 @@ disconnect_db() {
   [ -f "$target" ] || die "No database with this ID is connected on this server: $db. Nothing was changed."
   db_account=$(sed -n 's/^# account: //p' "$target")
   db_port=$(sed -n "s/^    endpoint: '.*:\([0-9]*\)'\$/\1/p" "$target" | head -n 1)
-  account=$(sed -n "s/^    username: '\(.*\)'\$/\1/p" "$target" | head -n 1)
-  kind=$(sed -n 's/^  \([a-z]*\)\/everyup-db-.*:$/\1/p' "$target" | head -n 1)
+  account=$(sed -n "s/^[# ]   username: '\(.*\)'\$/\1/p" "$target" | head -n 1)
+  kind=$(sed -n 's/^  \([a-z_]*\)\/everyup-db-.*:$/\1/p' "$target" | head -n 1)
   save_previous
   changed=true
   rm -f "$target"
@@ -2176,6 +2369,7 @@ disconnect_db() {
       case "$kind" in
         mysql) say "Delete the account in the database: DROP USER '$account'@'%';" ;;
         postgresql) say "Delete the account in the database: DROP ROLE $account;" ;;
+        sql_server) say "Delete the account in the database: DROP LOGIN [$account];" ;;
         redis) if [ -n "$account" ]; then say "Delete the account in Redis: ACL DELUSER $account"; fi ;;
       esac
       ;;
@@ -2194,7 +2388,7 @@ finish() {
 }
 
 main() {
-  usage="Usage: install.sh <everyup-url> [logs <app-id> <file or systemd service>... | app <app-id> <language> <systemd service> <app name> <data types> | signals <app-id> <data types> | auto <app-id> <systemd service> <app name> <data types> | remove <systemd service> | db <db-id> <mysql|mariadb|postgresql|redis> [<host>[:<port>]] | remove-db <db-id>]"
+  usage="Usage: install.sh <everyup-url> [logs <app-id> <file or systemd service>... | app <app-id> <language> <systemd service> <app name> <data types> | signals <app-id> <data types> | auto <app-id> <systemd service> <app name> <data types> | remove <systemd service> | db <db-id> <mysql|mariadb|postgresql|sqlserver|redis> [<host>[:<port>]] | remove-db <db-id>]"
   [ "$#" -ge 1 ] || die "$usage"
   base_url=${1%/}
   if [ "$#" -gt 1 ]; then

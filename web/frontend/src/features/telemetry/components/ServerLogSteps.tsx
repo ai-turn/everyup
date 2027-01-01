@@ -8,12 +8,11 @@ import { ConnectionAddressField } from '../../services/components/ConnectionAddr
 import { useConnectionAddress } from '../../services/useConnectionAddress';
 import { objectParticle } from '../../incidents/ackText';
 import { envText } from '../appSetups';
-import { LOG_ENCODINGS, LOG_KINDS, SERVER_LOG_RECEIPTS, logNames, logNamesError, type LogKind, type LogOs } from '../serverLogs';
+import { LOG_ENCODINGS, LOG_KINDS, OS_OPTIONS, SERVER_LOG_RECEIPTS, logNames, logNamesError, type LogKind, type LogOs } from '../serverLogs';
 import { signalList } from '../signals';
 import { AppReceipts } from './AppReceipts';
 import { EnvBlock } from './AppSetupSteps';
 
-const OS_OPTIONS = [{ value: 'linux', label: 'Linux' }, { value: 'windows', label: 'Windows' }] as const;
 const MULTIPLE = '여러 개면 한 줄에 하나씩 입력하세요.';
 const WILDCARD = `${MULTIPLE} 날마다 새 파일이 생기면 날짜 자리에 *를 쓰세요.`;
 
