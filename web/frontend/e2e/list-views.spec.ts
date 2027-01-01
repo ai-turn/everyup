@@ -102,7 +102,7 @@ test('notification cards preserve the current page and filter without fetching a
 
 // URL(?q=)에 입력값을 직접 묶으면 react-router transition이 값을 한 박자 늦게 돌려줘 한글 조합이 깨졌다(ㄱ겨결결ㅈ제제).
 // 옛 메트릭 목록의 검색은 서버 목록의 검색이, 옛 업타임 목록의 검색은 서버 업타임 탭의 모니터 검색이 대신한다.
-for (const [route, name] of [['servers/server_mock_edge_host_01/uptime', '모니터 검색'], ['servers', '서버, 앱, 모니터 검색']] as const) {
+for (const [route, name] of [['servers/server_mock_edge_host_01/uptime', '모니터 검색'], ['servers', '서버, 앱, DB, 모니터 검색']] as const) {
   test(`${route} search keeps Korean IME composition and fast typing, mirrored to ?q=`, async ({ page }) => {
     await page.goto(`./${route}`);
     const input = page.getByRole('textbox', { name, exact: true });

@@ -3,11 +3,11 @@ import { SERVER_CAPABILITIES, type ServerCapability } from './serverPaths';
 import { capabilityUnverified, type ServerMetric, type ServerRow } from './serverStatus';
 
 /**
- * 직접 연결한 대상이 있다: 업타임 모니터, 앱, OpenTelemetry Collector 인프라(Docker Collector의 호스트 메트릭은 빼고).
+ * 직접 연결한 대상이 있다: 업타임 모니터, 앱, DB, OpenTelemetry Collector 인프라(Docker Collector의 호스트 메트릭은 빼고).
  * 서버 목록의 `직접 연결` 필터와 이름 아래 연결 줄이 같은 집합을 가리킨다.
  */
 export const hasDirectTargets = ({ targets }: ServerRow) =>
-  targets.monitors.length > 0 || targets.apps.length > 0 || Boolean(targets.infrastructure && targets.infrastructure.adapter !== 'everyup-agent');
+  targets.monitors.length > 0 || targets.apps.length > 0 || targets.databases.length > 0 || Boolean(targets.infrastructure && targets.infrastructure.adapter !== 'everyup-agent');
 
 const noTargets = (row: ServerRow) => row.dockerUnknown ? '연결 정보 확인 불가' : '연결한 대상 없음';
 

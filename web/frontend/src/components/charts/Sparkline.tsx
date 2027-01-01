@@ -14,7 +14,7 @@ export interface SparkTrend {
   base?: { value: number; label: string };
 }
 
-export type SparklineProps = { values: (number | null)[]; small?: boolean; attention?: boolean; trend?: undefined } | { trend: SparkTrend; values?: undefined };
+export type SparklineProps = { values: (number | null)[]; small?: boolean; attention?: boolean; /** 세로축의 끝. 없으면 가장 큰 값이다. */ yMax?: number; trend?: undefined } | { trend: SparkTrend; values?: undefined };
 
 /** 추세 자리의 높이. 불러오는 중과 그릴 것이 없을 때도 같은 자리를 비워 둔다. */
 export const TREND_HEIGHT = 'h-16';
@@ -39,11 +39,11 @@ const CELL = { width: 96, height: 32, right: 3, y: 4 };
 const SMALL = { width: 80, height: 24, right: 3, y: 3 };
 
 /** 표 칸의 추세선. 행마다 하나씩 200개까지 놓이므로 recharts를 쓰지 않는다: 표를 펼칠 때 1초 동안 화면이 멈췄다. */
-function ValueLine({ values, small = false, attention = false }: { values: (number | null)[]; small?: boolean; attention?: boolean }) {
+function ValueLine({ values, small = false, attention = false, yMax = 0 }: { values: (number | null)[]; small?: boolean; attention?: boolean; yMax?: number }) {
   const { color: usual, width } = tierStyle(2);
   const color = attention ? 'var(--attn)' : usual;
   const cell = small ? SMALL : CELL;
-  const max = Math.max(...values.map((value) => value ?? 0)) || 1;
+  const max = Math.max(yMax, ...values.map((value) => value ?? 0)) || 1;
   const x = (i: number) => i / Math.max(1, values.length - 1) * (cell.width - cell.right);
   const y = (value: number) => cell.height - cell.y - value / max * (cell.height - 2 * cell.y);
   const line = values.map((value, i) => value === null ? '' : `${i > 0 && values[i - 1] !== null ? 'L' : 'M'}${x(i).toFixed(1)} ${y(value).toFixed(1)}`).join('');

@@ -2,14 +2,14 @@ import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { SCRIM_PANEL_DIALOG, backdropDismiss } from '../../hooks/useOverlay';
 import { useModalDialog } from '../../hooks/useModalDialog';
-import { api, type AgentServiceFlat, type ConnectedAgent, type ObservedService, type Server, type UptimeMonitor } from '../../services/api';
+import { api, type AgentServiceFlat, type ConnectedAgent, type DatabaseStatus, type ObservedService, type Server, type UptimeMonitor } from '../../services/api';
 import { ContainerName } from '../common/ContainerName';
 import { StatusShape } from '../common/StatusShape';
 import { SELECTED_CELL } from '../common/selectedCell';
 import { NAV_SECTIONS } from './navSections';
-import { ALL_LOGS_PATH, appPath, monitorPath, serverPath } from '../../features/servers/serverPaths';
+import { ALL_LOGS_PATH, appPath, databasePath, monitorPath, serverPath } from '../../features/servers/serverPaths';
 import { containerPath } from '../../features/docker/dockerPaths';
-import { Activity, AppWindow, ScrollText, Search, ServerIcon, type LucideIcon } from 'lucide-react';
+import { Activity, AppWindow, Database, ScrollText, Search, ServerIcon, type LucideIcon } from 'lucide-react';
 
 // Fired by the sidebar search button; ⌘K/Ctrl+K toggles directly.
 export const OPEN_PALETTE_EVENT = 'everyup:command-palette';
@@ -41,6 +41,7 @@ export function CommandPalette() {
   const [servers, setServers] = useState<Server[]>([]);
   const [monitors, setMonitors] = useState<UptimeMonitor[]>([]);
   const [apps, setApps] = useState<ObservedService[]>([]);
+  const [databases, setDatabases] = useState<DatabaseStatus[]>([]);
   const [dataStatus, setDataStatus] = useState<'idle' | 'loading' | 'error'>('idle');
   // 다시 시도: 바뀌면 아래 effect가 목록을 다시 받는다.
   const [attempt, setAttempt] = useState(0);
@@ -86,15 +87,16 @@ export function CommandPalette() {
       setDataStatus('loading');
       // 하나가 실패해도 불러온 대상은 검색할 수 있게 한다.
       // Docker 호스트도 서버다(ADR 0012): 서버 목록은 Docker 서버를 함께 받는다. Docker Collector 목록은 컨테이너의 서버를 찾는 데 쓴다.
-      const lists = [api.getAgents(), api.getAllAgentServicesFlat(), api.getServers({ includeDocker: true }), api.getUptimeMonitors(), api.getObservedServices()] as const;
+      const lists = [api.getAgents(), api.getAllAgentServicesFlat(), api.getServers({ includeDocker: true }), api.getUptimeMonitors(), api.getObservedServices(), api.getDatabases()] as const;
       void Promise.allSettled(lists)
         .then((results) => {
-          const [agts, svcs, srvs, mons, obs] = results;
+          const [agts, svcs, srvs, mons, obs, dbs] = results;
           if (agts.status === 'fulfilled') setAgents(agts.value ?? []);
           if (svcs.status === 'fulfilled') setServices(svcs.value ?? []);
           if (srvs.status === 'fulfilled') setServers(srvs.value ?? []);
           if (mons.status === 'fulfilled') setMonitors(mons.value ?? []);
           if (obs.status === 'fulfilled') setApps(obs.value ?? []);
+          if (dbs.status === 'fulfilled') setDatabases(dbs.value ?? []);
           setDataStatus(results.every((result) => result.status === 'fulfilled') ? 'idle' : 'error');
         });
     }, 0);
@@ -122,13 +124,16 @@ export function CommandPalette() {
     ...apps.flatMap((app) => app.serverId ? [{
       id: `app-${app.id}`, icon: AppWindow, label: app.name, meta: ownerOf(app.serverId, '앱'), to: appPath(app.serverId, app.id),
     }] : []),
+    ...databases.map((db) => ({
+      id: `db-${db.id}`, icon: Database, label: db.name, meta: ownerOf(db.serverId, 'DB'), to: databasePath(db.serverId, db.id),
+    })),
     ...services.map((s) => {
       // 컨테이너도 서버의 대상이다(모니터, 앱과 같은 `<서버>의 …`).
       const serverId = serverOfCollector(s.agentId);
       return { id: `svc-${s.agentId}-${s.key}`, label: s.name, container: true, meta: ownerOf(serverId, '컨테이너'), to: containerPath(serverId, s.key), healthy: s.healthy };
     }),
     ];
-  }, [agents, apps, monitors, servers, services]);
+  }, [agents, apps, databases, monitors, servers, services]);
 
   const filtered = useMemo(() => {
     if (!query) return items;
@@ -202,7 +207,7 @@ export function CommandPalette() {
           aria-autocomplete="list"
           aria-controls={filtered.length > 0 ? 'command-palette-results' : undefined}
           aria-activedescendant={active ? optionId(active) : undefined}
-          placeholder="서버, 앱, 모니터, 메뉴 검색…"
+          placeholder="서버, 앱, DB, 모니터, 메뉴 검색…"
           className="min-w-0 flex-1 bg-transparent py-3.5 type-control max-sm:text-base text-text outline-none placeholder:text-text-faint"
         />
         {/* 결과 수를 화면에도 보인다. 낭독은 바닥 줄의 상태가 맡는다. 휴대폰에서는 결과가 7줄쯤만 보여 나머지가 있는지 알 수 없었다. */}

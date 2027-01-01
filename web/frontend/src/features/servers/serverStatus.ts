@@ -1,6 +1,6 @@
 import { COLLECTION_STATUS_LABEL } from '../../components/common/collectionStatus';
 import type { StatusTone } from '../../components/common/statusTone';
-import type { AgentServiceFlat, ApiRequestCount, ConnectedAgent, InfrastructureResource, LogServiceSummary, ObservedService, ObservedServiceMetricName, Server, UptimeMonitor } from '../../services/api';
+import type { AgentServiceFlat, ApiRequestCount, ConnectedAgent, DatabaseStatus, InfrastructureResource, LogServiceSummary, ObservedService, ObservedServiceMetricName, Server, UptimeMonitor } from '../../services/api';
 import { formatDateTime, formatDuration } from '../../utils/incidentFormat';
 import { isCollectorFresh } from '../../utils/operationalStatus';
 import { ATTENTION_ERROR_RATE, errorRateText, judgeRecent } from '../api-requests/requestInsights';
@@ -9,8 +9,9 @@ import { metricTitle } from '../metrics/metricPresentation';
 import { environmentState } from '../services/environmentState';
 import { containerPath } from '../docker/dockerPaths';
 import { containerOutage } from '../docker/containerValues';
+import { databaseState } from '../databases/databaseValues';
 import { uptimeState, UPTIME_STATE_LIGHT } from '../uptime/uptimeState';
-import { SERVER_CAPABILITIES, appPath, monitorPath, serverPath, type ServerCapability } from './serverPaths';
+import { SERVER_CAPABILITIES, appPath, databasePath, monitorPath, serverPath, type ServerCapability } from './serverPaths';
 import type { ForgetTarget } from './useServers';
 
 // 서버 목록, 서버 개요, 개요 화면이 같은 판정을 쓴다. 따로 계산하면 목록은 "정상"인데 개요는 "장애"인 대상이 생긴다.
@@ -86,11 +87,13 @@ export interface ServerTargets {
   docker?: ConnectedAgent;
   /** Docker Collector가 발견한 컨테이너(Docker 서비스). Docker Collector가 없으면 비어 있다. */
   containers: AgentServiceFlat[];
+  /** 이 서버에 등록한 DB. 주소가 다른 서버인 DB도 값을 보내는 서버에 속한다. */
+  databases: DatabaseStatus[];
 }
 
 /** 문제가 있는 대상 하나. 서버 목록의 원인 문구와 같은 판정과 문구다. */
 export interface TargetIssue {
-  kind: 'monitor' | 'infrastructure' | 'app' | 'container' | 'docker';
+  kind: 'monitor' | 'infrastructure' | 'app' | 'container' | 'docker' | 'database';
   id: string;
   name: string;
   state: 'error' | 'warn';
@@ -119,6 +122,10 @@ export interface ServerRow {
   capabilities: Record<ServerCapability, StatusTone | null>;
   /** 컨테이너 탭의 상태. Docker Collector가 없으면 null(탭이 없다). */
   containers: StatusTone | null;
+  /** DB 탭의 상태. 등록한 DB가 없으면 null이다. */
+  databases: StatusTone | null;
+  /** DB 목록을 한 번도 불러오지 못해 있는지 모른다. */
+  databasesUnknown: boolean;
   /** 컨테이너 목록을 불러오지 못했다. 컨테이너 0개나 `발견한 컨테이너 없음`이 아니라 확인 불가다(§2.8). */
   containersUnknown: boolean;
   /** 마지막으로 불러온 컨테이너 목록. 지금 목록을 불러오지 못했을 때 로그·요청·메트릭이 어느 컨테이너의 것인지 말하는 데만 쓰고, 상태 판정에는 쓰지 않는다. */
@@ -230,7 +237,7 @@ export const worst = (states: StatusTone[]): StatusTone | null =>
   states.reduce<StatusTone | null>((current, state) => current === null || SEVERITY[state] < SEVERITY[current] ? state : current, null);
 
 export const hasTargets = (targets: ServerTargets) =>
-  targets.monitors.length > 0 || targets.apps.length > 0 || Boolean(targets.infrastructure) || Boolean(targets.docker);
+  targets.monitors.length > 0 || targets.apps.length > 0 || targets.databases.length > 0 || Boolean(targets.infrastructure) || Boolean(targets.docker);
 
 /**
  * Docker Collector가 이 기능을 모은다(프로필이 비어 있으면 모든 기능을 모은다, 설정 가이드와 같은 판정). 탭의 상태와 낭독 개수,
@@ -255,14 +262,14 @@ export function sameHostPairs(rows: ServerRow[]): { docker: ServerRow; direct: S
     .map((other) => ({ docker, direct: other })));
 }
 
-export interface TargetCounts { monitors: number; apps: number; infrastructure: number }
+export interface TargetCounts { monitors: number; apps: number; infrastructure: number; databases: number }
 
 export const countTargets = (targets: ServerTargets): TargetCounts =>
-  ({ monitors: targets.monitors.length, apps: targets.apps.length, infrastructure: targets.infrastructure ? 1 : 0 });
+  ({ monitors: targets.monitors.length, apps: targets.apps.length, infrastructure: targets.infrastructure ? 1 : 0, databases: targets.databases.length });
 
 /** 종류별 개수를 문구로. 0개인 종류는 뺀다. */
 export const targetCountLabels = (counts: TargetCounts): string[] =>
-  ([['업타임 모니터', counts.monitors], ['앱', counts.apps], ['인프라', counts.infrastructure]] as const)
+  ([['업타임 모니터', counts.monitors], ['앱', counts.apps], ['인프라', counts.infrastructure], ['DB', counts.databases]] as const)
     .filter(([, count]) => count > 0).map(([label, count]) => `${label} ${count}개`);
 
 // 앱 페이지의 첫 탭은 API 요청 > 로그 > 메트릭 순서로 고른다(증상 먼저, DESIGN.md §4.7).
@@ -303,6 +310,8 @@ export function buildServerRows(input: {
   monitors: UptimeMonitor[] | null;        // null은 조회 실패
   apps: ObservedService[] | null;
   infrastructure: InfrastructureResource[] | null;
+  /** null은 조회 실패, 없으면 이 화면이 쓰지 않는 값이다. */
+  databases?: DatabaseStatus[] | null;
   /** Docker 환경 목록. 서버에는 serverId가 같은 것이 붙는다. 없으면 이 화면이 Docker 서버를 쓰지 않는다. */
   agents?: ConnectedAgent[] | null;
   /** Docker 서비스(컨테이너) 목록. null은 조회 실패: 컨테이너 상태를 판정하지 않는다. */
@@ -316,7 +325,7 @@ export function buildServerRows(input: {
   /** 앱과 컨테이너의 최근 10분 요청 수와 오류 수(API 오류율 판정용). null은 조회 실패: 오류율을 빼고 판정한다. */
   requestCounts?: ApiRequestCount[] | null;
   /** 다시 불러오다 실패해서 이전에 성공한 목록을 준 종류 */
-  stale?: { monitors?: boolean; apps?: boolean; infrastructure?: boolean };
+  stale?: { monitors?: boolean; apps?: boolean; infrastructure?: boolean; databases?: boolean };
 }): ServerRow[] {
   // 지금 불러온 목록이 있는 종류. 이전 목록은 대상을 보여 주는 데만 쓰고 상태를 정하는 데는 쓰지 않는다.
   const known = {
@@ -347,6 +356,7 @@ export function buildServerRows(input: {
     const docker = input.agents?.find((agent) => agent.serverId === server.id);
     // 이 서버에 Docker Collector가 있는지는 Collector 목록만 안다.
     const dockerUnknown = input.agents === null;
+    const databases = input.databases?.filter((db) => db.serverId === server.id) ?? [];
     const containers = docker ? input.services?.filter((service) => service.agentId === docker.id) ?? [] : [];
     // Docker Collector 자체의 상태: 설치 전은 대기, 보고가 끊기면 확인 필요(environmentState, 목록·머리말과 같은 판정).
     const dockerState = docker ? environmentState(docker) : undefined;
@@ -396,6 +406,11 @@ export function buildServerRows(input: {
         const result = infrastructureState(resource);
         return { kind: 'infrastructure' as const, id: resource.id, name: resource.name, state: result.state, detail: result.detail, text: withThreshold(result.detail, result.threshold), to: serverPath(server.id, 'infrastructure'), observedAt: resource.lastSeenAt, threshold: result.threshold };
       }) : []),
+      // 쿼리가 막히거나 접속이 찬 DB. 알림은 보내지 않고 여기서만 말한다.
+      ...(input.stale?.databases ? [] : databases).map((db) => {
+        const { state, detail } = databaseState(db);
+        return { kind: 'database' as const, id: db.id, name: db.name, state, detail, text: `${db.name} ${detail}`, to: databasePath(server.id, db.id), observedAt: db.lastSeenAt };
+      }),
       // 수집 중인 Docker Collector도 후보다(정상): Docker Collector만 있는 서버가 '연결한 대상 없음'이 되지 않게.
       ...(docker ? [{
         kind: 'docker' as const, id: docker.id, name: docker.name, state: dockerTone!,
@@ -434,6 +449,7 @@ export function buildServerRows(input: {
     const unverified = [
       ...(!input.monitors || (!known.monitors && monitors.length > 0) ? ['업타임'] : []),
       ...(!input.infrastructure || (!known.infrastructure && infrastructure) ? ['인프라'] : []),
+      ...(input.databases === null || (input.stale?.databases && databases.length > 0) ? ['DB'] : []),
       // 컨테이너 목록을 불러오지 못하면 컨테이너가 정상이라고 하지 않는다.
       ...(dockerUnknown ? ['Docker Collector'] : docker && input.services === null ? ['컨테이너'] : []),
       ...(!input.apps ? ['앱'] : known.apps ? [] : SERVER_CAPABILITIES
@@ -466,7 +482,7 @@ export function buildServerRows(input: {
 
     return {
       server,
-      targets: { monitors, apps, infrastructure, docker, containers },
+      targets: { monitors, apps, infrastructure, docker, containers, databases },
       state,
       cause: culprit && { text: culprit.text, to: culprit.to, container: 'kind' in culprit && culprit.kind === 'container' ? culprit.name : undefined },
       // 장애 → 확인 필요 순, 같은 상태 안에서는 대상 종류 순(sort는 안정 정렬): 개요 원인 칸이 장애 까닭부터 읽힌다.
@@ -480,6 +496,8 @@ export function buildServerRows(input: {
         metrics: worst([...appsWith('metrics').map((app) => (breachedOf(app).length > 0 ? 'warn' : appState(app).state)), ...(dockerCollectsHere('metrics') ? [dockerTone === 'healthy' && metricsDocker ? 'warn' : dockerTone!] : [])]),
       },
       containers: docker ? (input.services ? worst([dockerTone!, ...containers.map(containerTone)]) : dockerTone) : dockerUnknown ? 'idle' : null,
+      databases: input.stale?.databases ? (databases.length > 0 ? 'idle' : null) : worst(databases.map((db) => databaseState(db).state)),
+      databasesUnknown: input.databases === null,
       containersUnknown: dockerUnknown || (Boolean(docker) && input.services === null),
       knownContainers: docker ? (input.services ?? input.lastServices ?? []).filter((service) => service.agentId === docker.id) : [],
       dockerUnknown,
@@ -525,7 +543,7 @@ export const capabilityUnverified = (row: ServerRow, capability: ServerCapabilit
 // 서버 목록 검색(ServersPage). 서버 이름이 아니라 소속 대상이 일치하면 그 대상의 이름을 돌려준다.
 export function matchServerTargets(row: ServerRow, query: string, catalog: ObservedServiceMetricName[]): string[] | null {
   if (!query || row.server.name.toLowerCase().includes(query)) return [];
-  const { monitors, apps, infrastructure, containers } = row.targets;
+  const { monitors, apps, infrastructure, containers, databases } = row.targets;
   const metrics = catalog.flatMap((metric) => {
     const app = apps.find((candidate) => candidate.id === metric.serviceId);
     const title = metricTitle(metric);
@@ -536,6 +554,7 @@ export function matchServerTargets(row: ServerRow, query: string, catalog: Obser
     ...apps.filter((app) => app.name.toLowerCase().includes(query)).map((app) => app.name),
     ...(infrastructure?.name.toLowerCase().includes(query) ? [infrastructure.name] : []),
     ...containers.filter((container) => container.name.toLowerCase().includes(query)).map((container) => container.name),
+    ...databases.filter((db) => db.name.toLowerCase().includes(query)).map((db) => db.name),
     ...new Set(metrics),
   ];
   return names.length ? names : null;

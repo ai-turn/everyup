@@ -9,6 +9,7 @@ import { usersApi } from './users';
 import { versionsApi } from './versions';
 import { apiTokensApi } from './apiTokens';
 import { incidentsApi } from './incidents';
+import { databasesApi } from './databases';
 
 /**
  * 중앙 API 클라이언트 싱글톤.
@@ -29,7 +30,11 @@ export const api = {
   ...usersApi,
   ...apiTokensApi,
   ...incidentsApi,
+  ...databasesApi,
 };
+export type {
+  DatabaseAttention, DatabaseBlock, DatabaseKind, DatabasePoint, DatabaseQueries, DatabaseQuery, DatabaseQuerySort, DatabaseBlocker, DatabaseSession, DatabaseWaiter, DatabaseStatus, DatabaseTrends, DatabaseValues,
+} from './databases';
 export type { Acknowledgement, IncidentCompare, IncidentCounts, IncidentEvent, IncidentSourceChange, IncidentUsageChange, IncidentView, RepeatState } from './incidents';
 
 // Re-export all types — 기존 import 경로 유지

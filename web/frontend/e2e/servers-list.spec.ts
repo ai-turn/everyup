@@ -50,22 +50,22 @@ test('search finds servers by their targets and keeps the query in the address',
   await page.goto('./servers');
   await expect(dataRows(page).first()).toBeVisible();
   // 모니터 Orders PostgreSQL의 주소에만 있는 값이다. 같은 서버의 앱 이름에는 없다.
-  await page.getByRole('textbox', { name: '서버, 앱, 모니터 검색' }).fill('orders-db');
+  await page.getByRole('textbox', { name: '서버, 앱, DB, 모니터 검색' }).fill('orders-db.example');
   await expect(dataRows(page)).toHaveCount(1);
   await expect(dataRows(page).first()).toContainText('batch-host-01');
   await expect(dataRows(page).first()).toContainText('Orders PostgreSQL');
-  await expect(page).toHaveURL(/[?&]q=orders-db/);
+  await expect(page).toHaveURL(/[?&]q=orders-db.example/);
 
-  await page.getByRole('textbox', { name: '서버, 앱, 모니터 검색' }).fill('no-such-target');
+  await page.getByRole('textbox', { name: '서버, 앱, DB, 모니터 검색' }).fill('no-such-target');
   await expect(page.getByText("검색어 'no-such-target'에 맞는 서버가 없습니다")).toBeVisible();
   await page.getByRole('button', { name: '필터 해제', exact: true }).click();
   await expect(dataRows(page)).toHaveCount(13);
 });
 
 test('the search box follows the address when it changes from outside', async ({ page }) => {
-  await page.goto('./servers?q=orders-db');
-  const search = page.getByRole('textbox', { name: '서버, 앱, 모니터 검색' });
-  await expect(search).toHaveValue('orders-db');
+  await page.goto('./servers?q=orders-db.example');
+  const search = page.getByRole('textbox', { name: '서버, 앱, DB, 모니터 검색' });
+  await expect(search).toHaveValue('orders-db.example');
   await expect(dataRows(page)).toHaveCount(1);
   // 같은 화면에서 q가 없는 주소로 이동한다(뒤로 가기·링크와 같은 경로).
   await page.evaluate(() => {
@@ -130,7 +130,7 @@ test('the connection filter splits Docker servers from directly connected ones',
   await expect(rowOf(page, 'edge-host-01')).toBeVisible();
   // 대상이 없는 서버는 어느 연결 방식도 아니다.
   await expect(rowOf(page, 'staging-empty')).toHaveCount(0);
-  await page.getByRole('textbox', { name: '서버, 앱, 모니터 검색' }).fill('no-such-target');
+  await page.getByRole('textbox', { name: '서버, 앱, DB, 모니터 검색' }).fill('no-such-target');
   await page.getByRole('button', { name: '필터 해제', exact: true }).click();
   await expect(page).not.toHaveURL(/connection=/);
   await expect(dataRows(page)).toHaveCount(13);

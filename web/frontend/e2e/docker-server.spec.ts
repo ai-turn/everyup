@@ -8,7 +8,7 @@ test.describe('docker server', () => {
     const grid = page.getByRole('table', { name: '서버 목록' });
     const row = grid.getByRole('row').filter({ has: page.getByRole('link', { name: 'prod-server', exact: true }) });
     await expect(row.getByText(/컨테이너 \d+개/)).toBeVisible();
-    await page.getByRole('textbox', { name: '서버, 앱, 모니터 검색' }).fill('payment-worker');
+    await page.getByRole('textbox', { name: '서버, 앱, DB, 모니터 검색' }).fill('payment-worker');
     await expect(grid.getByRole('link', { name: 'prod-server', exact: true })).toBeVisible();
   });
 

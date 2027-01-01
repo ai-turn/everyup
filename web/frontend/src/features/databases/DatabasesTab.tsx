@@ -1,0 +1,110 @@
+import { useCallback, useState, type ReactNode } from 'react';
+import { Hourglass } from 'lucide-react';
+import { DetailMeta, EmptyState, LoadErrorBanner, Select, Stat, StatusLight, type GlobalTimeRange } from '../../components/common';
+import { ChartSkeleton } from '../../components/charts';
+import { isPast, readRange, writeRange } from '../../components/common/timeRange';
+import type { DatabaseStatus } from '../../services/api';
+import { staleClass, useHeldQuery } from '../../hooks/useHeldQuery';
+import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
+import { useTimeRange } from '../../hooks/useTimeRange';
+import { formatDateTime, formatDuration } from '../../utils/incidentFormat';
+import { ScopeBar } from '../servers/components/ServerAppTab';
+import type { ServerRow } from '../servers/serverStatus';
+import { BlockedHistory, BlockedQueriesCard } from './BlockedQueries';
+import { DatabaseQueryTable } from './DatabaseQueryTable';
+import { DatabaseStateCards } from './DatabaseStateCards';
+import { DatabaseTrendCards } from './DatabaseTrendCards';
+import { loadHistory } from './databaseTrends';
+import { byDatabaseState, databaseState, kindText } from './databaseValues';
+
+/** 머리말의 상태. 무엇이 문제인지는 바로 아래 카드와 그래프가 말하므로 여기서는 낱말만 쓴다. 연결이 끊긴 것만은 여기서 이유를 말한다. */
+function stateLabel(db: DatabaseStatus): string {
+  const { state, detail } = databaseState(db);
+  return state === 'warn' && db.status !== 'stopped' ? '확인 필요' : detail;
+}
+
+/** 서버 상세의 `DB` 탭. 언제부터 느려졌고 어느 쿼리 때문인지를 한 화면에서 찾는다(DESIGN.md §4.7). 종류마다 같은 틀에 그 DB가 주는 값만 넣는다. */
+export function DatabasesTab({ row, refreshKey, onRetry }: { row: ServerRow; refreshKey: number; onRetry: () => void }) {
+  const [params, setParams] = useLiveSearchParams();
+  const { range } = useTimeRange();
+  const items = [...row.targets.databases].sort(byDatabaseState);
+  // 처음에는 확인이 필요한 DB를 연다. 보는 동안 상태가 바뀌어도 보던 DB가 바뀌지 않는다.
+  const [firstId] = useState(() => items[0]?.id);
+  const db = items.find(({ id }) => id === params.get('db')) ?? items.find(({ id }) => id === firstId) ?? items[0];
+  if (!db) return <LoadErrorBanner inline title="DB를 불러오지 못했습니다" onRetry={onRetry} />;
+
+  // 정렬은 이어 가고 펼친 쿼리는 앞 DB의 것이라 버린다.
+  const select = (id: string) => setParams((current) => {
+    const sort = current.get('sort');
+    return writeRange(new URLSearchParams({ db: id, ...(sort && { sort }) }), readRange(current));
+  });
+  const uptime = db.now?.uptimeSeconds;
+  const bar = (
+    <ScopeBar action={null} meta={<>
+      <StatusLight tone={databaseState(db).state} label={stateLabel(db)} />
+      <span className="type-caption tabular-nums text-text-muted">{kindText(db)}{uptime !== undefined && ` · 실행 시간 ${formatDuration(uptime >= 86_400 ? Math.floor(uptime / 86_400) * 86_400 : uptime)}`}</span>
+    </>}>
+      {items.length > 1 ? (
+        <Select aria-label="DB" value={db.id} onChange={(event) => select(event.target.value)} wrapperClassName="w-full sm:w-56" className="font-medium">
+          {items.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+        </Select>
+      ) : <span className="min-w-0 wrap-anywhere font-medium text-text">{db.name}</span>}
+    </ScopeBar>
+  );
+  return (
+    <div className="space-y-section">
+      {db.status === 'waiting'
+        ? <div className="space-y-heading">{bar}<EmptyState icon={Hourglass} title="첫 값을 기다리는 중입니다" description="연결 명령을 실행하면 1분 안에 값이 표시됩니다." headingLevel="h2" /></div>
+        : <DatabaseBody key={db.id} db={db} bar={bar} range={range} refreshKey={refreshKey} />}
+      <DetailMeta collapsed collapseLabel="연결 정보" fields={[
+        { label: '주소', value: db.address || '이 서버' },
+        { label: '값을 보내는 서버', value: row.server.name },
+        { label: '마지막 수신', value: db.lastSeenAt ? formatDateTime(db.lastSeenAt) : '아직 없음' },
+      ]} />
+    </div>
+  );
+}
+
+function DatabaseBody({ db, bar, range, refreshKey }: { db: DatabaseStatus; bar: ReactNode; range: GlobalTimeRange; refreshKey: number }) {
+  const load = useCallback(() => loadHistory(db.id, range), [db.id, range]);
+  const { data, stale, error, retry, retrying } = useHeldQuery(load, db.id, range, refreshKey);
+  const past = data !== null && isPast(data.range);
+  const empty = data !== null && data.points.length === 0 && (past || !db.now);
+  const blocks = data?.blocks ?? [];
+  const faded = staleClass(stale);
+  return <>
+    <div className="space-y-heading">
+      {bar}
+      {error && <LoadErrorBanner inline={!data} title={data ? '최신 그래프를 불러오지 못했습니다' : '그래프를 불러오지 못했습니다'} message={data ? '이전에 불러온 정보입니다.' : error} onRetry={retry} retrying={retrying} />}
+      {data?.blocks === null && <LoadErrorBanner inline title="막힌 쿼리를 불러오지 못했습니다" onRetry={retry} retrying={retrying} />}
+      {!data ? !error && <LoadingCards blocked={!isPast(range) && db.attention.some(({ reason }) => reason === 'blocked')} /> : (
+        <div aria-busy={stale} className={`space-y-heading ${faded}`}>
+          {!past && <BlockedQueriesCard kind={db.kind} blocks={blocks} />}
+          {empty ? <EmptyState compact icon={Hourglass} title="이 기간에 받은 값이 없습니다" headingLevel="h2" /> : <DatabaseTrendCards db={db} history={data} />}
+        </div>
+      )}
+    </div>
+    {!empty && !db.missing.some(({ value, reason }) => value === 'queries' && reason !== 'notReceived') && <DatabaseQueryTable db={db} range={range} refreshKey={refreshKey} />}
+    {data && !empty && <div className={`space-y-section ${faded}`}>
+      <BlockedHistory blocks={blocks} past={past} />
+      <DatabaseStateCards db={db} history={data} />
+    </div>}
+  </>;
+}
+
+/** 불러오는 동안의 자리. 카드 높이가 실제와 같아 아래의 쿼리 표가 밀리지 않는다. */
+function LoadingCards({ blocked }: { blocked: boolean }) {
+  return (
+    <div role="status" className="space-y-heading">
+      <span className="sr-only">DB의 값을 불러오는 중…</span>
+      {blocked && <div aria-hidden="true" className="h-52 surface-card" />}
+      <div aria-hidden="true" className="grid grid-cols-1 gap-tile lg:grid-cols-3">
+        {[0, 1, 2].map((index) => (
+          <div key={index} className="flex min-w-0 flex-col gap-heading surface-card p-4 sm:p-5">
+            <Stat label={'\u00a0'} value={'\u00a0'} detail={<span className="flex min-h-4.5" />} /><ChartSkeleton height={148} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

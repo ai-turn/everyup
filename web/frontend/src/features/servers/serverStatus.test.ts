@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from 'vitest';
-import type { AgentServiceFlat, ApiRequestCount, ConnectedAgent, InfrastructureResource, LogServiceSummary, ObservedService, ObservedServiceMetricName, Server, UptimeMonitor } from '../../services/api';
+import type { AgentServiceFlat, ApiRequestCount, ConnectedAgent, DatabaseStatus, InfrastructureResource, LogServiceSummary, ObservedService, ObservedServiceMetricName, Server, UptimeMonitor } from '../../services/api';
 import { appCapabilityState, buildServerRows, capabilityLabel, capabilityUnverified, hasTargets, infrastructurePanelStatus, matchServerTargets, mergeRules, type ServerRow } from './serverStatus';
 
 // 서버·Docker 통합 1단계(ADR 0012): Docker 환경은 같은 ID의 서버다. 화면은 2단계에서 바뀌고, 여기서는 데이터를 묶는 규칙만 본다.
@@ -335,4 +335,25 @@ test('the error log column counts containers with their server, so the servers a
   expect(rowOf(buildServerRows({ ...base, logSummaries: [] }), 'agent_1')).toMatchObject({ errorLogs: undefined, unavailable: [] });
   expect(each(buildServerRows({ ...base, logSummaries: null }), (row) => row.unavailable)).toEqual([['errorLogs'], ['errorLogs'], []]);
   expect(rowOf(buildServerRows({ ...base, agents: null, logSummaries: summaries }), 'agent_1').errorLogs).toBe(8);
+});
+
+describe('databases', () => {
+  const db = (changes: Partial<DatabaseStatus> = {}): DatabaseStatus => ({
+    id: 'orders', serverId: 'srv-1', name: 'orders-db', kind: 'postgresql', address: '', status: 'collecting', lastSeenAt: at, createdAt: at, updatedAt: at, attention: [], missing: [], ...changes,
+  });
+  const row = (databases: DatabaseStatus[] | null, stale = false) =>
+    buildServerRows({ servers: [direct], monitors: [], apps: [], infrastructure: [], databases, stale: { databases: stale } })[0];
+
+  it('makes the server need a look and links to that database', () => {
+    const blocked = row([db({ id: 'cache', name: 'cache' }), db({ attention: [{ reason: 'blocked', count: 3 }] })]);
+    expect(blocked).toMatchObject({ state: 'warn', databases: 'warn', cause: { text: expect.stringContaining('orders-db'), to: '/servers/srv-1/databases?db=orders' } });
+    expect(row([db()])).toMatchObject({ state: 'healthy', databases: 'healthy', cause: undefined });
+  });
+
+  it('does not judge a database from a list that failed to load', () => {
+    expect(row(null)).toMatchObject({ databasesUnknown: true, databases: null });
+    const stale = row([db({ attention: [{ reason: 'blocked', count: 3 }] })], true);
+    expect(stale.state).not.toBe('warn');
+    expect(stale.databases).toBe('idle');
+  });
 });

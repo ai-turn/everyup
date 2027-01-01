@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, type AgentServiceFlat, type ApiRequestCount, type ConnectedAgent, type InfrastructureResource, type LogServiceSummary, type ObservedService, type ObservedServiceMetricName, type UptimeMonitor } from '../../services/api';
+import { api, type AgentServiceFlat, type ApiRequestCount, type ConnectedAgent, type DatabaseStatus, type InfrastructureResource, type LogServiceSummary, type ObservedService, type ObservedServiceMetricName, type UptimeMonitor } from '../../services/api';
 
 /** 이보다 빨리 끝나는 다시 불러오기는 진행 중으로 보이지 않는다(30초마다 버튼이 깜빡이지 않게). */
 const BUSY_AFTER_MS = 300;
@@ -29,11 +29,12 @@ export type ForgetTarget = {
   (kind: 'monitors', id: string, next?: UptimeMonitor): void;
   (kind: 'apps', id: string, next?: ObservedService): void;
   (kind: 'infrastructure', id: string, next?: InfrastructureResource): void;
+  (kind: 'databases', id: string, next?: DatabaseStatus): void;
 };
 
 type BuildInput = Parameters<typeof buildServerRows>[0];
 
-interface LastLists { monitors: UptimeMonitor[] | null; apps: ObservedService[] | null; infrastructure: InfrastructureResource[] | null }
+interface LastLists { monitors: UptimeMonitor[] | null; apps: ObservedService[] | null; infrastructure: InfrastructureResource[] | null; databases: DatabaseStatus[] | null }
 
 // 서버 목록은 새 집계 API 없이 기존 목록 응답을 serverId로 묶어서 만든다.
 export function useServers({ logSummary = true, includeDocker = false }: {
@@ -62,7 +63,7 @@ export function useServers({ logSummary = true, includeDocker = false }: {
   /** 모든 앱의 메트릭 목록(마지막으로 불러온 것). 서버 목록의 검색이 메트릭 이름도 찾는다. */
   metricCatalog: ObservedServiceMetricName[];
   /**
-   * 서버 목록과 대상 목록(모니터, 앱, 인프라)을 마지막으로 성공해서 불러온 시각. 그중 하나라도 실패하면 바뀌지 않는다.
+   * 서버 목록과 대상 목록(모니터, 앱, 인프라, DB)을 마지막으로 성공해서 불러온 시각. 그중 하나라도 실패하면 바뀌지 않는다.
    * 로그 요약과 메트릭 목록은 이전 결과를 보여 주지 않으므로(실패하면 "불러오지 못함") 판정에서 뺀다.
    */
   updatedAt: Date | null;
@@ -95,7 +96,7 @@ export function useServers({ logSummary = true, includeDocker = false }: {
   // 끝나지 않은 가장 최근 요청을 시작한 시각. 없으면 null.
   const pendingSince = useRef<number | null>(null);
   // 종류마다 마지막으로 성공한 목록. 다시 불러오다 실패한 동안에만 쓴다(성공하면 새 목록으로 바뀐다).
-  const last = useRef<LastLists>({ monitors: null, apps: null, infrastructure: null });
+  const last = useRef<LastLists>({ monitors: null, apps: null, infrastructure: null, databases: null });
   // 마지막으로 성공한 요청 수. 조회가 한 번 실패할 때마다 서버 상태가 확인 필요와 정상을 오가지 않게 그대로 쓴다.
   const lastCounts = useRef<ApiRequestCount[] | null>(null);
   // 같은 까닭으로 메트릭 목록과, 이름을 보이는 데만 쓰는 컨테이너 목록도 남긴다.
@@ -130,19 +131,20 @@ export function useServers({ logSummary = true, includeDocker = false }: {
       logSummary ? api.getLogSummary() : Promise.resolve(undefined), api.getObservedServiceMetricCatalog(),
       includeDocker ? api.getAgents() : Promise.resolve(undefined),
       includeDocker ? api.getAllAgentServicesFlat() : Promise.resolve(undefined),
-      api.getRequestCounts(recentWindow()),
-    ]).then(([servers, monitors, apps, infrastructure, logSummaries, metricCatalog, agents, services, requestCounts]) => {
+      api.getRequestCounts(recentWindow()), api.getDatabases(),
+    ]).then(([servers, monitors, apps, infrastructure, logSummaries, metricCatalog, agents, services, requestCounts, databases]) => {
       cancel(busyTimer);
       cancel(abandonTimer);
       if (id !== latest.current) return;
       pendingSince.current = null;
       setLoading(false);
       setBusy(false);
-      const fresh = { monitors: settled(monitors), apps: settled(apps), infrastructure: settled(infrastructure) };
+      const fresh = { monitors: settled(monitors), apps: settled(apps), infrastructure: settled(infrastructure), databases: settled(databases) };
       const lists: LastLists = {
         monitors: fresh.monitors ?? last.current.monitors,
         apps: fresh.apps ?? last.current.apps,
         infrastructure: fresh.infrastructure ?? last.current.infrastructure,
+        databases: fresh.databases ?? last.current.databases,
       };
       last.current = lists;
       lastCounts.current = settled(requestCounts) ?? lastCounts.current;
@@ -154,7 +156,7 @@ export function useServers({ logSummary = true, includeDocker = false }: {
       if (servers.status === 'rejected') setError(getErrorMessage(servers.reason));
       else { setError(null); setLoaded(true); }
       // 서버 목록이 처음부터 실패해도 함께 실패한 대상 목록을 알린다(행을 만들지 못해도 "불러오지 못한 영역"에 빠지지 않게).
-      const failures = ([[monitors, '업타임', lists.monitors], [apps, '앱', lists.apps], [infrastructure, '인프라', lists.infrastructure],
+      const failures = ([[monitors, '업타임', lists.monitors], [apps, '앱', lists.apps], [infrastructure, '인프라', lists.infrastructure], [databases, 'DB', lists.databases],
         [logSummaries, '로그 요약', null], [metricCatalog, '메트릭 임계값', lastCatalog.current], [requestCounts, 'API 오류율', lastCounts.current], [agents, 'Docker Collector', lastBuild.current?.agents ?? null], [services, '컨테이너', null]] as const)
         .filter(([result]) => result.status === 'rejected').map(([, label, list]) => ({ label, stale: list !== null }));
       setFailed(failures);
@@ -166,11 +168,11 @@ export function useServers({ logSummary = true, includeDocker = false }: {
         // 컨테이너 목록은 이전 것을 쓰지 않는다: 장애를 정상으로 보이게 할 수 있다(null이면 확인 불가).
         services: includeDocker ? settled(services as PromiseSettledResult<AgentServiceFlat[] | null>) : undefined,
         lastServices: lastServices.current,
-        stale: { monitors: !fresh.monitors, apps: !fresh.apps, infrastructure: !fresh.infrastructure },
+        stale: { monitors: !fresh.monitors, apps: !fresh.apps, infrastructure: !fresh.infrastructure, databases: !fresh.databases },
       };
       setRows(buildServerRows(lastBuild.current));
       if (metricCatalog.status === 'fulfilled') setMetricCatalog(metricCatalog.value ?? []);
-      if ([servers, monitors, apps, infrastructure].every((result) => result.status === 'fulfilled')) setUpdatedAt(new Date());
+      if ([servers, monitors, apps, infrastructure, databases].every((result) => result.status === 'fulfilled')) setUpdatedAt(new Date());
     // 더 늦게 시작한 요청에 밀렸으면 그 요청이 반영될 때까지 기다린다. 기다리는 쪽(생성 뒤의 이동 등)이 옛 행을 보지 않게.
     }).then(() => (id === latest.current ? undefined : inFlight.current ?? undefined));
     inFlight.current = done;
@@ -196,7 +198,7 @@ export function useServers({ logSummary = true, includeDocker = false }: {
   const forget = useCallback((kind: keyof LastLists, id: string, next?: { id: string }) => {
     // 응답이 그 대상이 아니면(빈 응답 등) 바꾸지 않고 뺀다.
     const replacement = next && !Array.isArray(next) && next.id === id ? [next] : [];
-    const replace = (list: { id: string }[] | null) => list?.flatMap((item) => (item.id !== id ? [item] : replacement)) ?? null;
+    const replace = (list: { id: string }[] | null | undefined) => list?.flatMap((item) => (item.id !== id ? [item] : replacement)) ?? null;
     // 종류마다 같은 모양의 목록이라 키로 바꾼다(ForgetTarget의 오버로드가 kind와 next의 짝을 강제한다).
     last.current = { ...last.current, [kind]: replace(last.current[kind]) } as LastLists;
     if (lastBuild.current) {
