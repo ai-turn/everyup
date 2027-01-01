@@ -6,17 +6,16 @@ import { formatDateTime } from '../../../utils/incidentFormat';
 import { useHeldToken } from '../../../hooks/useHeldToken';
 import { useLiveSearchParams } from '../../../hooks/useLiveSearchParams';
 import { useTimeRange } from '../../../hooks/useTimeRange';
-import { readRange, writeRange } from '../../../components/common/timeRange';
+import { readRange, withRange, writeRange } from '../../../components/common/timeRange';
 import { useDirectServicePanel } from '../../telemetry/useDirectServicePanel';
 import { CONNECT_APP, connectName, connectSubject } from '../../connections/connectCopy';
 import { DockerLogsSection, DockerRequestsSection } from '../../docker/DockerDataSections';
-import { LogRangeControl } from '../../logs/logRangeControl';
 import { ServerMetrics } from '../../metrics/ServerMetrics';
 import { AppTabPanel } from '../app/AppTabPanel';
 import { DEFAULT_APP_TAB } from '../app/appTabs';
 import { appPath } from '../serverPaths';
 import { appPanelStatus, capabilityTargets, dockerCollects, withoutErrorRate, type PanelStatus, type ServerCapabilityTabProps } from '../serverStatus';
-import { ConnectPrompt, TabAction } from './ConnectPrompt';
+import { ConnectPrompt } from './ConnectPrompt';
 import { Plus } from 'lucide-react';
 import { AdminOnly } from '../../../contexts/AuthContext';
 import { useBreakpoint } from '../../../hooks/useMediaQuery';
@@ -43,7 +42,7 @@ export interface AppScopeItem { app: ObservedService; status: PanelStatus; order
  * 로그·API 요청은 한 앱의 데이터를, 메트릭은 앱·컨테이너 전체의 차트를 보인다(DESIGN.md §4.7). 앱이 없으면 연결 안내, 있으면 범위 줄
  * (`AppScopeBar`, 메트릭은 대상 선택기를 넣은 `ScopeBar`) 아래에 데이터를 바로 보인다. 고른 대상은 주소의 `?app=`(메트릭은 `?container=`도)이다.
  */
-export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSlot, capability, refreshToken, onConnectApp }: ServerCapabilityTabProps & {
+export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, capability, refreshToken, onConnectApp }: ServerCapabilityTabProps & {
   capability: AppCapability;
   /** `앱 연결` 대화 상자를 연다. 창은 서버 화면에 하나다(ServerDetailPage). */
   onConnectApp: () => void;
@@ -59,7 +58,9 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
   // 주소의 앱이 이 탭에 없으면(옮겼거나 이 데이터를 보내지 않는 앱) 맨 위 앱이다.
   const [firstId] = useState(() => items[0]?.app.id);
   const selected = items.find(({ app }) => app.id === searchParams.get('app')) ?? items.find(({ app }) => app.id === firstId) ?? items[0];
-  const { range } = useTimeRange();
+  // 로그는 하루를 먼저 본다(오류 건수와 자주 발생한 오류를 세는 기간). 나머지는 공통 기본 기간이다.
+  const fallback = capability === 'logs' ? '24h' : undefined;
+  const { range } = useTimeRange(fallback);
 
   // 앱을 바꾸면 앞 앱의 필터와 쪽 번호는 버리고 기간만 남긴다.
   const selectApp = (id: string) => setSearchParams((current) => writeRange(new URLSearchParams({ app: id }), readRange(current)));
@@ -67,14 +68,13 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
   const connectButton = (variant?: 'secondary', collapseLabel = false) => <AdminOnly><Button variant={variant} collapseLabel={collapseLabel} onClick={onConnectApp}><Plus />{CONNECT_APP}</Button></AdminOnly>;
   // 휴대폰의 앱 범위 줄에서는 연결을 더보기에 둔다. 기간 옆의 `+` 아이콘만으로는 무엇을 더하는지 알 수 없었다(2026-12-18 점검).
   const wide = useBreakpoint('sm');
-  const logsRangeInFilters = wide && capability === 'logs';
-  const scopeAction = wide ? (logsRangeInFilters ? null : connectButton('secondary', true)) : <OverflowMenu items={[{ label: CONNECT_APP, icon: Plus, onSelect: onConnectApp }]} />;
+  const scopeAction = wide ? connectButton('secondary', true) : <OverflowMenu items={[{ label: CONNECT_APP, icon: Plus, onSelect: onConnectApp }]} />;
   // Docker Collector가 컨테이너의 로그·요청·메트릭을 모으면 그것도 이 탭의 본문이다(ADR 0012). 앱 데이터 아래에 둔다.
   // 탭의 상태·낭독 개수와 같은 판정(dockerCollects)이라, 탭은 수집 중인데 본문은 `연결하세요`인 일이 없다.
   const docker = dockerCollects(row.targets, capability) ? row.targets.docker : undefined;
   const onRetryContainers = row.containersUnknown ? onRetry : undefined;
   const dockerSection = docker && (capability === 'logs'
-    ? <DockerLogsSection onRetryContainers={onRetryContainers} serverId={serverId} agentId={docker.id} containers={row.knownContainers} refreshKey={refreshToken} />
+    ? <DockerLogsSection onRetryContainers={onRetryContainers} serverId={serverId} agentId={docker.id} containers={row.knownContainers} refreshKey={refreshToken} range={range} sayRetention={!selected} />
     : capability === 'api'
       ? <DockerRequestsSection agentId={docker.id} serverId={serverId} containers={row.knownContainers} refreshKey={refreshToken} range={range} />
       : null);
@@ -88,50 +88,42 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, actionSl
         bar={(picker) => <ScopeBar action={scopeAction}>{picker}</ScopeBar>} />;
     }
     if (!selected) {
-      // Docker 요청만 있으면 앱이 있을 때와 같은 범위 줄(대상 · 기간 · 연결)을 차트 위에 둔다. 카드 안에 기간을 두면 탭을 오갈 때 기간·합계·연결 버튼이 자리를 옮겼다.
-      if (dockerSection && capability === 'api') {
+      // Docker 데이터만 있으면 앱이 있을 때와 같은 범위 줄(대상 · 기간 · 연결)을 위에 둔다. 카드 안에 기간을 두면 탭을 오갈 때 기간·합계·연결 버튼이 자리를 옮겼다.
+      if (dockerSection) {
         return (
           <div className="space-y-heading">
-            <ScopeBar action={scopeAction}><span className="text-text">모든 컨테이너</span></ScopeBar>
+            <ScopeBar fallback={fallback} action={scopeAction}><span className="text-text">모든 컨테이너</span></ScopeBar>
             {dockerSection}
           </div>
         );
       }
-      if (dockerSection) return dockerSection;
       return <ConnectPrompt target={capability} title={`아직 연결한 ${connectSubject(capability)} 없습니다`} description={EMPTY_DESCRIPTION[capability]}>{connectButton()}</ConnectPrompt>;
     }
     return (
       <div className="space-y-section">
         <div className={capability === 'logs' ? 'space-y-group' : 'space-y-heading'}>
           <AppScopeBar serverId={serverId} capability={capability} items={items} selected={selected} onSelect={selectApp}
-            showRange={!logsRangeInFilters} action={scopeAction} />
-          <LogRangeControl.Provider value={logsRangeInFilters}>
-            <AppScopeData key={selected.app.id} app={selected.app} capability={capability} range={range} refreshToken={refreshToken}
-              traceId={searchParams.get('traceId') ?? undefined} onChanged={onChanged} monitors={row.targets.monitors} />
-          </LogRangeControl.Provider>
+            fallback={fallback} action={scopeAction} />
+          <AppScopeData key={selected.app.id} app={selected.app} capability={capability} range={range} refreshToken={refreshToken}
+            traceId={searchParams.get('traceId') ?? undefined} onChanged={onChanged} monitors={row.targets.monitors} />
         </div>
         {dockerSection}
       </div>
     );
   };
 
-  return (
-    <>
-      {content()}
-      {!unknown && !(stale && !selected) && capability === 'logs' && (selected ? wide : docker) && <TabAction slot={actionSlot}>{connectButton('secondary')}</TabAction>}
-    </>
-  );
+  return content();
 }
 
 /**
  * 범위 줄의 틀: 왼쪽에 대상(선택기·이름)과 그 상태(meta), 오른쪽에 기간과 연결 조작. 로그·API 요청·메트릭 탭이 같이 쓴다.
  * 휴대폰에서는 대상과 기간·조작이 44px 한 줄이고, 상태는 그 아래 줄이다. 대상·상태·기간이 한 줄씩이면 첫 로그가 첫 화면 밖으로 밀렸다(2026-12-18 점검).
  */
-export function ScopeBar({ children, meta, showRange = true, action }: {
+export function ScopeBar({ children, meta, fallback, action }: {
   children: ReactNode;
   meta?: ReactNode;
-  /** 넓은 화면의 로그 탭은 기간을 필터 줄에 두므로 여기에는 없다. */
-  showRange?: boolean;
+  /** 주소에 시간이 없을 때의 기간. */
+  fallback?: GlobalTimeRange;
   action: ReactNode;
 }) {
   return (
@@ -140,7 +132,7 @@ export function ScopeBar({ children, meta, showRange = true, action }: {
       <div className="flex min-w-0 max-w-full items-center type-body max-sm:min-w-28 max-sm:flex-1">{children}</div>
       {meta && <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 type-body max-sm:order-last max-sm:w-full">{meta}</div>}
       <div className="ml-auto flex min-w-0 max-w-full items-center justify-end gap-2">
-        {showRange && <TimeRangePicker />}
+        <TimeRangePicker value={fallback} />
         {action}
       </div>
     </div>
@@ -151,19 +143,21 @@ export function ScopeBar({ children, meta, showRange = true, action }: {
  * 앱 범위 줄: 앱이 둘 이상이면 앱 선택(하나면 앱 이름), 고른 앱의 수집 상태와 마지막 수신, 오른쪽에 기간과 연결 버튼.
  * 로그·API 요청 탭이 쓴다. 앱 이름(둘 이상이면 `앱 정보`)은 그 앱의 페이지(연결 정보, 알림 규칙, 옮기기)로 간다.
  */
-export function AppScopeBar({ serverId, capability, items, selected, onSelect, showRange, action }: {
+export function AppScopeBar({ serverId, capability, items, selected, onSelect, fallback, action }: {
   serverId: string;
   capability: AppCapability;
   items: AppScopeItem[];
   selected: AppScopeItem;
   onSelect: (id: string) => void;
-  showRange: boolean;
+  fallback?: GlobalTimeRange;
   action: ReactNode;
 }) {
   const { app, status } = selected;
-  const page = appPath(serverId, app.id, DEFAULT_APP_TAB[capability]);
+  const picked = readRange(useLiveSearchParams()[0]);
+  const own = appPath(serverId, app.id, DEFAULT_APP_TAB[capability]);
+  const page = picked ? withRange(own, picked) : own;
   return (
-    <ScopeBar showRange={showRange} action={action} meta={<>
+    <ScopeBar fallback={fallback} action={action} meta={<>
       {/* 수신만 확인한 `수집 중`은 모양 없는 글자다(PanelStatus.receiving). */}
       {status.receiving ? <span className="type-caption text-text">{status.label}</span> : <StatusLight tone={status.tone} label={status.label} />}
       {!status.stale && app.lastSeenAt && <span className="tabular-nums text-text-muted">마지막 수신 {formatDateTime(app.lastSeenAt)}</span>}

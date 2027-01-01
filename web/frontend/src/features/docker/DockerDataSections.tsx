@@ -1,17 +1,18 @@
 import type { ChartIncident } from '../../components/charts/incidentSpans';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useTimeRange } from '../../hooks/useTimeRange';
 import { ButtonLink, ContainerName, DetailMeta, EmptyState, ListSkeleton, ListViewToggle, LoadErrorBanner, NoValue, ResourceTable, ResourceTableSkeleton, Section, StatusLight, TimeRangePicker, Tooltip, withRange, type GlobalTimeRange } from '../../components/common';
 import { staleClass, useHeldQuery } from '../../hooks/useHeldQuery';
 import { useInfraMetrics } from '../../hooks/useInfra';
 import { useListView } from '../../hooks/useListView';
-import { api, type AgentServiceFlat, type ApiRequestStatusSummary, type InfrastructureResource, type LogPattern, type LogServiceSummary } from '../../services/api';
+import { useRetentionNote } from '../../hooks/useRetentionNote';
+import { windowOf } from '../../components/common/timeRange';
+import { api, type AgentServiceFlat, type ApiRequestStatusSummary, type InfrastructureResource } from '../../services/api';
 import { formatDateTime, withUnit } from '../../utils/incidentFormat';
 import { alertRulesPath } from '../alerts/alertTarget';
 import { causeSeries, type PanelStatus } from '../servers/serverStatus';
 import { InfraCauseLink } from '../infrastructure/components/InfraCauseLink';
-import { getErrorMessage } from '../../utils/errors';
 import { AgentServiceRequestTrends } from '../api-requests/ServiceRequestTrends';
 import { ATTENTION_ERROR_RATE, errorRateText, fewRequestsText } from '../api-requests/requestInsights';
 import { useRequestWindow } from '../api-requests/useRequestQuery';
@@ -53,31 +54,31 @@ export function DockerHostInfra({ resource, status, refreshKey, incidents, conta
   );
 }
 
-/** 컨테이너 로그의 24시간 요약과 반복 패턴. 패턴은 보조 정보라 그것만 실패하면 요약은 그대로 그린다. */
-export function DockerLogsSection({ serverId, agentId, containers, refreshKey, onRetryContainers }: {
-  serverId: string; agentId: string; containers: AgentServiceFlat[]; refreshKey: number;
+const NO_SPAN = [Infinity, Infinity] as const;
+
+/** 고른 시간의 컨테이너 로그 요약과 반복 패턴. 패턴은 보조 정보라 그것만 실패하면 요약은 그대로 그린다. */
+export function DockerLogsSection({ serverId, agentId, containers, refreshKey, range, sayRetention, onRetryContainers }: {
+  serverId: string; agentId: string; containers: AgentServiceFlat[]; refreshKey: number; range: GlobalTimeRange;
+  /** 보관 기간보다 오래된 시간이면 이유를 말한다. 위에 앱의 로그가 있으면 그쪽이 말한다. */
+  sayRetention: boolean;
   /** 컨테이너 목록을 불러오지 못했을 때만 준다. 이전 목록도 없으면 로그가 없다고 하지 않고 다시 시도를 보인다. */
   onRetryContainers?: () => void;
 }) {
   const { view, setView, returnTo } = useListView();
-  const [data, setData] = useState<{ summaries: LogServiceSummary[]; patterns: LogPattern[] | null } | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let alive = true;
-    Promise.all([api.getLogSummary(serverId), api.getLogPatterns({ agentId, limit: 50 }).catch(() => null)])
-      .then(([summaries, patterns]) => { if (alive) { setData({ summaries: summaries ?? [], patterns: patterns ?? null }); setError(null); } },
-        (cause: unknown) => { if (alive) setError(getErrorMessage(cause)); });
-    return () => { alive = false; };
-  }, [serverId, agentId, refreshKey, attempt]);
-  const retry = () => { setError(null); setAttempt((n) => n + 1); };
+  const load = useCallback(async () => {
+    const [summaries, patterns] = await Promise.all([api.getLogSummary(serverId, range), api.getLogPatterns({ agentId, limit: 50, range }).catch(() => null)]);
+    return { summaries: summaries ?? [], patterns: patterns ?? null, range, span: windowOf(range) };
+  }, [serverId, agentId, range]);
+  const { data, stale, error, retry, retrying } = useHeldQuery(load, `${serverId}/${agentId}`, range, refreshKey);
+  const first = data && Math.min(...data.summaries.flatMap(({ buckets }) => buckets.map(({ time }) => Date.parse(time))));
+  const retention = useRetentionNote('logs', data?.span ?? NO_SPAN, first !== null && Number.isFinite(first) ? first : undefined);
   const overview = useMemo(() => data && withLogSummaries(
     containers.map((service) => ({
       key: logScopeKey({ agentId, serviceName: service.name }),
       name: service.name,
       container: true,
       subtitle: service.runtime ?? service.checkType,
-      to: `${containerPath(serverId, service.key)}?tab=logs&range=24h`,
+      to: withRange(`${containerPath(serverId, service.key)}?tab=logs`, data.range),
     })),
     data.summaries,
     data.patterns ?? [],
@@ -85,15 +86,16 @@ export function DockerLogsSection({ serverId, agentId, containers, refreshKey, o
   // 컨테이너가 없으면(설치 전) 열 이름만 남은 표 대신 기다리는 것을 말한다.
   if (containers.length === 0 && onRetryContainers) return <LoadErrorBanner inline title="컨테이너 목록을 불러오지 못했습니다" onRetry={onRetryContainers} />;
   if (containers.length === 0) return <EmptyState icon={ScrollText} title="아직 수집된 컨테이너 로그가 없습니다" description="Docker Collector가 컨테이너를 감지하면 로그가 여기에 표시됩니다." headingLevel="h2" />;
-  if (!overview) {
-    if (error) return <LoadErrorBanner inline title="컨테이너 로그 요약을 불러오지 못했습니다" message={error} onRetry={retry} />;
+  if (!data || !overview) {
+    if (error) return <LoadErrorBanner inline title="컨테이너 로그 요약을 불러오지 못했습니다" message={error} onRetry={retry} retrying={retrying} />;
     return <ListSkeleton label="컨테이너 로그 요약" view={view} />;
   }
   return (
     <div className="space-y-heading">
-      {error && <LoadErrorBanner role="status" title="컨테이너 로그 요약을 새로 불러오지 못했습니다" message={`이전에 불러온 정보입니다. ${error}`} onRetry={retry} />}
-      <LogServiceOverview rows={overview.rows} patterns={data?.patterns === null ? null : overview.patterns} span={overview.span} view={view} returnTo={returnTo}
-        title="컨테이너 로그" noun="컨테이너" meta={`컨테이너 ${overview.rows.length}개`} onRetryPatterns={retry} viewToggle={<ListViewToggle view={view} onChange={setView} />} />
+      {error && <LoadErrorBanner role="status" title="컨테이너 로그 요약을 새로 불러오지 못했습니다" message={`이전에 불러온 정보입니다. ${error}`} onRetry={retry} retrying={retrying} />}
+      <div aria-busy={stale} className={staleClass(stale)}><LogServiceOverview rows={overview.rows} patterns={data.patterns === null ? null : overview.patterns} range={data.range} span={data.span} view={view} returnTo={returnTo}
+        description={sayRetention ? retention?.text : undefined}
+        title="컨테이너 로그" noun="컨테이너" meta={`컨테이너 ${overview.rows.length}개`} onRetryPatterns={retry} viewToggle={<ListViewToggle view={view} onChange={setView} />} /></div>
     </div>
   );
 }

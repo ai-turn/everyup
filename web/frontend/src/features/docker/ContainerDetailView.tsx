@@ -5,7 +5,6 @@ import { LogIngestLevels } from '../logs/components/LogIngestLevels';
 import { RESTART_ATTENTION } from './ContainerRestarts';
 import { DockerUptimeStatus } from '../uptime/components/DockerUptimeStatus';
 import type { AgentServiceFlat, ConnectedAgent, InfrastructureResource } from '../../services/api';
-import { containerUsesRange } from './dockerPaths';
 import { ContainerTabs, type DetailTab } from './ContainerTabs';
 import { LogRangeControl } from '../logs/logRangeControl';
 import { useBreakpoint } from '../../hooks/useMediaQuery';
@@ -62,7 +61,8 @@ export function ContainerDetailView(props: ContainerDetailViewProps) {
   const wide = useBreakpoint('sm');
   const logsRangeInFilters = wide && props.tab === 'logs';
   const { service, agent, serverId, serviceKey } = props;
-  const rangeUnused = !containerUsesRange(props.tab, service);
+  // 응답 시간 차트가 없는 개요는 지금의 값뿐이라 기간을 고르지 않는다. 지난 시간으로 열었으면 카드와 로그가 그 시간을 따른다.
+  const rangeUnused = props.tab === 'uptime' && service.checkType === 'docker' && !props.past;
   const agentId = agent.id;
   // 모든 탭이 같은 기간을 쓴다. 기간은 주소(`?range=`)에 있다: 앱 상세·서버 탭과 같고, 메트릭 상세 대화 상자의 기간 선택이 주소를 바꾸면 차트도 따라간다.
   const { range } = useTimeRange();

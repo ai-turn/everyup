@@ -6,7 +6,6 @@ import { useRangeRefresh } from '../../hooks/useTimeRange';
 import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
 import { api, type AgentServiceFlat, type ConnectedAgent, type InfrastructureResource } from '../../services/api';
 import { ContainerDetailView } from '../../features/docker/ContainerDetailView';
-import { containerUsesRange } from '../../features/docker/dockerPaths';
 import type { DetailTab } from '../../features/docker/ContainerTabs';
 import { listBack } from '../../features/targets/listBack';
 import { ALL_LOGS_PATH, serverPath } from '../../features/servers/serverPaths';
@@ -66,7 +65,7 @@ function ContainerDetail({ serverId, serviceKey }: { serverId: string; serviceKe
   const tab: DetailTab = selectedTab === 'logs' || selectedTab === 'requests' || selectedTab === 'traces' || selectedTab === 'metrics' || selectedTab === 'infra'
     ? selectedTab
     : 'uptime';
-  const { past, autoRefresh, setAutoRefresh } = useRangeRefresh(containerUsesRange(tab, found?.service));
+  const { past, autoRefresh, setAutoRefresh } = useRangeRefresh();
 
   const fetchService = useCallback(() => {
     if (pending.current) return pending.current;

@@ -82,3 +82,42 @@ test('a press picks one interval and a drag zooms', async ({ page }) => {
   await expect(page).toHaveURL(/from=/);
   await expect(page).not.toHaveURL(/[?&]at=/);
 });
+
+test('the time picked on a CPU chart leads through the containers to that container\'s logs', async ({ page }) => {
+  const DOCKER = './servers/agent_demo_01';
+  await page.goto(`${DOCKER}/infrastructure`);
+  await expect(plot(page)).toBeVisible();
+  await drag(page);
+  await page.mouse.up();
+  await expect(page).toHaveURL(/from=[^&]+Z&to=[^&]+Z/);
+  const picked = new URL(page.url()).searchParams;
+  const sameTime = () => expect.poll(() => { const now = new URL(page.url()).searchParams; return [now.get('from'), now.get('to')]; }).toEqual([picked.get('from'), picked.get('to')]);
+
+  // 컨테이너 탭: CPU와 메모리는 그 시간의 평균이고 평균이 높은 순이다.
+  await page.getByRole('link', { name: 'CPU 컨테이너별로 보기' }).click();
+  await expect(page).toHaveURL(/\/containers\?sort=cpu&from=/);
+  await sameTime();
+  await expect(page.getByText(/CPU와 메모리는 .+의 평균/)).toBeVisible();
+  const rows = page.getByRole('table', { name: '컨테이너 표' }).locator('tbody tr');
+  await expect(rows.first().getByText(/^최대 [\d.]+%$/).filter({ visible: true })).toBeVisible();
+
+  // 컨테이너: 개요의 카드와 로그가 그 시간의 것이고, 로그 탭도 같은 시간이다.
+  await rows.first().getByRole('link').first().click();
+  await expect(page).toHaveURL(/\/containers\/[^/?]+\?from=/);
+  await sameTime();
+  await expect(page.getByRole('heading', { name: '고른 시간의 로그' })).toBeVisible();
+  await expect(page.getByText('값은 고른 시간의 평균이고, 선은 추이입니다')).toBeVisible();
+  await page.getByRole('tab', { name: '로그', exact: true }).click();
+  await expect(page).toHaveURL(/tab=logs/);
+  await sameTime();
+
+  // 서버의 로그 탭에서 행을 눌러도 같은 시간이고, `지금 값 보기`는 지금으로 돌아간다.
+  await page.goto(`${DOCKER}/logs?${picked}`);
+  await page.getByRole('table', { name: '컨테이너 로그 표' }).locator('tbody tr').first().getByRole('link').first().click();
+  await expect(page).toHaveURL(/\/containers\/[^/?]+\?tab=logs/);
+  await sameTime();
+  await page.goto(`${DOCKER}/containers?${picked}`);
+  await page.getByRole('button', { name: '지금 값 보기' }).click();
+  await expect(page).not.toHaveURL(/from=/);
+  await expect(page.getByText(/CPU와 메모리는/)).toHaveCount(0);
+});

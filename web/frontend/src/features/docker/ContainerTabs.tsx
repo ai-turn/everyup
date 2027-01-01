@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { NowBlock, Section, Tabs, tabId, tabPanelId, type GlobalTimeRange, type TabItem } from '../../components/common';
+import { isPast, rangeName, rangeParams } from '../../components/common/timeRange';
+import type { RequestWindow } from '../api-requests/useRequestQuery';
 import { api, type AgentServiceFlat, type InfrastructureResource, type TimelineIncident } from '../../services/api';
 import type { RequestIncident } from '../api-requests/requestInsights';
 import { containerPath } from './dockerPaths';
@@ -47,10 +49,10 @@ const TABS: TabItem<DetailTab>[] = [
 ];
 
 /**
- * 컨테이너 개요의 `API 요청`(요청 탭 맨 위와 같은 최근 10분 띠). 요청을 받는 컨테이너에만 둔다: 지금이나 지난주 같은 10분에 요청이 있었으면
+ * 컨테이너 개요의 `API 요청`(요청 탭 맨 위와 같은 띠: 최근 10분, 지난 시간을 보면 그 시간). 요청을 받는 컨테이너에만 둔다: 지금이나 지난주 같은 10분에 요청이 있었으면
  * 받는 것으로 본다(DB·캐시 컨테이너에 `요청 없음` 구역을 두지 않는다). 조회에 실패하면 실패를 보인다.
  */
-function ContainerRequests({ service, recent, onOpen }: { service: AgentServiceFlat; recent: ReturnType<typeof useRecentRequests>; onOpen: () => void }) {
+function ContainerRequests({ service, recent, period, onOpen }: { service: AgentServiceFlat; recent: ReturnType<typeof useRecentRequests>; period?: string; onOpen: () => void }) {
   // ponytail: 받는지는 최근 10분과 지난주 같은 10분으로만 본다. 드물게 받는 컨테이너는 빠질 수 있다(수집 프로필에 요청 여부가 생기면 그것으로).
   const { result } = recent;
   // 불러오는 동안은 언어 런타임이 있는 컨테이너(앱)에만 자리를 둔다. 자리가 없으면 요청이 온 뒤 아래 차트가 190px 밀렸다.
@@ -58,7 +60,7 @@ function ContainerRequests({ service, recent, onOpen }: { service: AgentServiceF
   return (
     <Section label="API 요청" title="API 요청"
       actions={<button type="button" onClick={onOpen} className="inline-flex min-h-11 cursor-pointer items-center type-caption text-text-muted link-underline sm:min-h-0">API 요청 보기</button>}>
-      <RecentRequestCells {...recent} />
+      <RecentRequestCells {...recent} period={period} />
     </Section>
   );
 }
@@ -75,14 +77,14 @@ function UptimeContent({ service, serverId, agentId, serviceKey, refreshKey, ran
     <NowBlock now={[
       <ContainerIncidentCard key="incident" service={service} incidents={incidents} />,
       <AgentUptimeOverview key="uptime" agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} />,
-      <ContainerUsageCards key="usage" service={service} serverId={serverId} refreshKey={refreshKey} />,
+      <ContainerUsageCards key="usage" service={service} serverId={serverId} refreshKey={refreshKey} range={range} />,
     ]}>
       <div className="flex flex-col gap-section">
-        <ContainerRequests service={service} recent={recent} onOpen={() => onOpenTab('requests')} />
+        <ContainerRequests service={service} recent={recent} period={isPast(range) ? rangeName(range) : undefined} onOpen={() => onOpenTab('requests')} />
         {/* 컨테이너 상태만 확인하는 체크는 응답 시간을 재지 않는다. */}
         {service.checkType !== 'docker' && <AgentResponseTimeChart agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} incidents={outages} />}
         <div className="grid gap-x-10 gap-y-section xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <RecentContainerLogs agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} onOpenLogs={() => onOpenTab('logs')} />
+          <RecentContainerLogs agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} onOpenLogs={() => onOpenTab('logs')} />
           <AgentFailureHistory agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} incidents={down ? incidents : []} />
         </div>
       </div>
@@ -135,9 +137,10 @@ export function ContainerTabs({ initialTab = 'uptime', tab, onTabChange, ...prop
     if (tab === undefined) setUncontrolledTab(nextTab);
   };
   const idPrefix = `service-${props.serviceKey}`;
-  const { agentId, serviceKey, refreshKey } = props;
+  const { agentId, serviceKey, refreshKey, range } = props;
   const fetches = useMemo(() => [agentSummary(agentId, serviceKey)], [agentId, serviceKey]);
-  const recent = useRecentRequests(fetches, refreshKey);
+  const past = useMemo(() => isPast(range) ? { ...rangeParams(range) as RequestWindow, name: rangeName(range) } : undefined, [range]);
+  const recent = useRecentRequests(fetches, refreshKey, past);
   const tone = containerTone(props.service);
   const host = props.host && infrastructureState(props.host);
   const tabs = TABS.map(tab => ({ ...tab, ...(

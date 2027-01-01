@@ -42,6 +42,7 @@ export function memoryBasis(bytes: number, limit: number | undefined, total: num
 
 export const UPDATE_COLLECTOR = 'Docker Collector를 업데이트하면 CPU와 메모리가 표시됩니다';
 export const NO_RECENT_USAGE = '최근 10분 동안 받은 값이 없습니다';
+export const NO_PAST_USAGE = '이 시간에 받은 값이 없습니다';
 
 /** 최근 10분 안에 받은 마지막 값. 멈춘 컨테이너의 옛 값을 지금 값으로 쓰지 않는다. */
 export const latest = (samples: ContainerServiceUsage['cpu'], now = Date.now()) => {
