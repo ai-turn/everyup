@@ -64,6 +64,11 @@ type agentServicesRequest struct {
 	ObservedAt   time.Time               `json:"observedAt"`
 	Services     []models.AgentService   `json:"services"`
 	Capabilities models.CapabilityReport `json:"capabilities"`
+	// Databases are those in containers that the Collector reads. Problem is "" while it can.
+	Databases []struct {
+		ID      string `json:"id"`
+		Problem string `json:"problem"`
+	} `json:"databases"`
 }
 
 type agentEventsRequest struct {
@@ -198,7 +203,18 @@ func (h *AgentHandler) SyncServices(c *fiber.Ctx) error {
 			go h.serviceEvaluator.EvaluateAgent(agentID, svc.Key, svc.Name, svc.Healthy, svc.LastStatus, 0, svc.LastError)
 		}
 	}
-	return c.SendStatus(fiber.StatusNoContent)
+	problems := map[string]string{}
+	for _, d := range req.Databases {
+		if d.Problem != "" && !slices.Contains(models.DBProblems, d.Problem) {
+			d.Problem = "other"
+		}
+		problems[strings.Clone(d.ID)] = strings.Clone(d.Problem)
+	}
+	ids, err := database.NewDBInstanceRepository().SyncCollector(agentID, problems)
+	if err != nil {
+		return internalError(c, ErrCodeDatabase, err)
+	}
+	return c.JSON(fiber.Map{"databases": ids}) // null: nothing is known of its server, so it forgets nothing
 }
 
 func (h *AgentHandler) SyncEvents(c *fiber.Ctx) error {

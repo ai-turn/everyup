@@ -49,6 +49,13 @@ type ServiceSnapshotRequest struct {
 	ObservedAt   time.Time           `json:"observedAt"`
 	Services     []ServiceSnapshot   `json:"services"`
 	Capabilities capabilities.Report `json:"capabilities"`
+	Databases    []Database          `json:"databases,omitempty"`
+}
+
+// Database is one that the Collector reads. Problem is why it cannot, or "".
+type Database struct {
+	ID      string `json:"id"`
+	Problem string `json:"problem"`
 }
 
 type ServiceSnapshot struct {
@@ -175,11 +182,22 @@ func (c *Client) SendMetrics(ctx context.Context, req MetricsRequest) error {
 	return c.post(ctx, fmt.Sprintf("/api/v1/agents/%s/metrics", url.PathEscape(req.AgentID)), req, nil)
 }
 
-func (c *Client) SendServices(ctx context.Context, req ServiceSnapshotRequest) error {
+// SendServices returns the databases that Web has for this server. It is nil when Web did not say.
+func (c *Client) SendServices(ctx context.Context, req ServiceSnapshotRequest) ([]string, error) {
 	if req.AgentID == "" {
-		return fmt.Errorf("agentId is required")
+		return nil, fmt.Errorf("agentId is required")
 	}
-	return c.post(ctx, fmt.Sprintf("/api/v1/agents/%s/services", url.PathEscape(req.AgentID)), req, nil)
+	var out struct {
+		Databases []string `json:"databases"`
+	}
+	err := c.post(ctx, fmt.Sprintf("/api/v1/agents/%s/services", url.PathEscape(req.AgentID)), req, &out)
+	return out.Databases, err
+}
+
+// SendDatabase sends what was read of a database to the address of its own.
+func (c *Client) SendDatabase(ctx context.Context, id, signal string, data []byte) error {
+	_, err := c.postRaw(ctx, fmt.Sprintf("/api/v1/otlp/databases/%s/v1/%s", url.PathEscape(id), signal), "application/x-protobuf", data)
+	return err
 }
 
 // SendInventory sends the versions of everything installed (see the inventory package). Web stores a changed

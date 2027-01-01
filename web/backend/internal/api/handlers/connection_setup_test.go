@@ -70,7 +70,7 @@ func TestExistingCollectorProfileAndFreshSetupStatus(t *testing.T) {
 			t.Fatal(err)
 		}
 		response.Body.Close()
-		if response.StatusCode != 204 {
+		if response.StatusCode >= 300 {
 			t.Fatalf("sync failed: %d", response.StatusCode)
 		}
 	}

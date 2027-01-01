@@ -3,7 +3,8 @@
 DB가 언제부터 느려졌고 어느 쿼리 때문인지 한 화면에서 찾습니다. 서버를 열고 **DB** 탭을 누르세요.
 
 Linux 서버에서 접속할 수 있는 MySQL, MariaDB, PostgreSQL, Redis를 연결할 수 있습니다. 서버에 직접 설치한 DB와, 그 서버에서
-접속할 수 있는 다른 서버나 클라우드의 DB가 대상입니다.
+접속할 수 있는 다른 서버나 클라우드의 DB가 대상입니다. [컨테이너로 실행하는 DB](#container)는 포트를 밖에 열지 않았어도 연결할 수
+있고, SQL Server도 연결할 수 있습니다.
 
 ![DB 탭. 위쪽에 막힌 쿼리 2개와 막고 있는 쿼리가 보이고, 그 아래 초당 쿼리, 평균 응답 시간, 접속 수 그래프와 시간을 많이 쓴 쿼리 목록이 이어집니다.](/images/guide/databases-light.webp){.only-light width=969 height=1060}
 ![DB 탭. 위쪽에 막힌 쿼리 2개와 막고 있는 쿼리가 보이고, 그 아래 초당 쿼리, 평균 응답 시간, 접속 수 그래프와 시간을 많이 쓴 쿼리 목록이 이어집니다.](/images/guide/databases-dark.webp){.only-dark width=969 height=1060}
@@ -11,6 +12,7 @@ Linux 서버에서 접속할 수 있는 MySQL, MariaDB, PostgreSQL, Redis를 연
 ## 연결하기 {#connect}
 
 DB의 값은 서버의 OpenTelemetry Collector가 읽어서 보냅니다. 먼저 그 서버의 [인프라를 연결](./monitoring-setup#linux-server)하세요.
+컨테이너의 DB는 Docker Collector가 읽으므로 인프라를 연결하지 않아도 됩니다.
 
 1. 서버의 **DB** 탭에서 **DB 추가**를 누릅니다.
 2. 연결할 DB를 선택합니다. 서버에서 찾은 DB가 먼저 나옵니다. **다른 서버나 클라우드의 DB**는 종류와 `10.0.0.5:5432` 같은 주소를 입력합니다.
@@ -39,6 +41,21 @@ DB의 값은 서버의 OpenTelemetry Collector가 읽어서 보냅니다. 먼저
 - 읽기 전용 복제 서버에는 계정을 만들 수 없습니다. SQL을 원본에서 실행하면 복제 서버에도 생깁니다.
 - 어느 계정도 앱의 테이블이나 Redis의 키를 읽을 수 없습니다. MySQL, MariaDB, PostgreSQL의 계정은 동시에 20개까지만 접속할 수 있습니다.
 
+### 컨테이너로 실행하는 DB {#container}
+
+Docker Collector가 있는 서버에서는 MySQL, MariaDB, PostgreSQL, SQL Server, Redis 컨테이너가 **DB 추가** 목록에 `shop/db 컨테이너`처럼
+나옵니다. 선택한 뒤 표시된 명령을 그 컨테이너가 실행 중인 서버에서 실행하세요. 명령은 컨테이너에 설정된 관리자 비밀번호로 계정을
+만듭니다. 비밀번호를 찾을 수 없으면 실행할 SQL을 보여 주고 기다립니다.
+
+- **계정**: `everyup_1a2b3c4d`처럼 DB마다 다른 이름으로 만듭니다. 권한은 [위의 표](#account)와 같고, SQL Server에는 `VIEW SERVER STATE`(2022부터 `VIEW SERVER PERFORMANCE STATE`)를 줍니다.
+- **Redis**: Redis가 새 계정을 저장할 수 없으면 계정을 만들지 않고 Redis의 비밀번호를 사용합니다. `INFO`와 `PING`만 실행합니다.
+- **네트워크**: Docker Collector가 그 컨테이너의 Docker 네트워크에 들어갑니다. 컨테이너가 멈추거나 연결을 해제하면 나옵니다. 컨테이너를 다시 만들어도 이름이 같으면 이어서 수집합니다.
+- **비밀번호**: 서버에 있는 Docker Collector의 볼륨에만 저장됩니다.
+- **메모리**: DB를 3개 연결하면 Docker Collector의 메모리 사용량이 약 4MB 늘어납니다.
+
+`docker compose down`을 실행했을 때 네트워크를 지우지 못했다는 안내가 나오면 한 번 더 실행하세요. Docker 소켓 프록시를 사용한다면
+[네트워크에 들어가는 방법](https://github.com/ai-turn/everyup/blob/main/agent/docs/docker-socket-proxy.md#databases-in-containers)을 먼저 정하세요.
+
 ### DB에서 켜야 하는 설정 {#settings}
 
 꺼져 있으면 아래 값만 빠지고 나머지는 그대로 수집됩니다. 켜려면 DB를 다시 시작해야 합니다.
@@ -55,6 +72,8 @@ DB의 값은 서버의 OpenTelemetry Collector가 읽어서 보냅니다. 먼저
 shared_preload_libraries = 'pg_stat_statements'
 ```
 
+컨테이너에서는 `compose.yaml`의 서비스에 `command: postgres -c shared_preload_libraries=pg_stat_statements`를 적습니다.
+
 PostgreSQL을 다시 시작한 뒤 **연결 명령 보기**의 명령을 한 번 더 실행하면 확장을 만듭니다. 계정을 SQL로 직접 만들었다면 `postgres`
 데이터베이스에서 `CREATE EXTENSION pg_stat_statements;`도 실행하세요.
 
@@ -64,6 +83,8 @@ PostgreSQL을 다시 시작한 뒤 **연결 명령 보기**의 명령을 한 번
 [mysqld]
 performance_schema=ON
 ```
+
+컨테이너에서는 `compose.yaml`의 서비스에 `command: --performance-schema=ON`을 적습니다.
 
 ### 서버 밖으로 나가는 것 {#data}
 
@@ -113,7 +134,7 @@ EveryUp은 DB에 접속하지 않습니다. 서버의 Collector가 읽은 값만
 | 막힌 쿼리 | 30초 넘게 기다리는 쿼리가 있음 |
 | 복제 지연 | 60초 이상 |
 | 복제가 중단됨 | 복제 서버가 원본을 따라가지 않음 |
-| DB에 연결할 수 없음 | 서버의 다른 값은 오는데 이 DB의 값만 오지 않음. DB가 실행 중인지, 계정과 주소가 바뀌지 않았는지 확인하세요 |
+| DB에 연결할 수 없음 | 서버의 다른 값은 오는데 이 DB의 값만 오지 않음. DB가 실행 중인지, 계정과 주소가 바뀌지 않았는지 확인하세요. 컨테이너의 DB는 옆에 이유도 표시합니다 |
 | 수집기가 응답하지 않음 | 서버의 Collector가 아무것도 보내지 않음. 서버와 Collector가 실행 중인지 확인하세요 |
 
 이 상태를 알림으로 받으려면 **알림 › 알림 규칙**에서 꺼져 있는 **DB 확인 필요** 규칙을 켜세요. [자세히](./notifications#db-attention)

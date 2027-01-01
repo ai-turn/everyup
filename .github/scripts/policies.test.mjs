@@ -10,6 +10,7 @@ test('each area runs only its own jobs', () => {
   assert.deepEqual(jobsFor(['docs/guide/introduction.md']), { ...none, docs: true });
   assert.deepEqual(jobsFor(['web/backend/internal/api/routes.go']), { ...none, backend: true });
   assert.deepEqual(jobsFor(['agent/internal/collector/docker.go']), { ...none, agent: true });
+  assert.deepEqual(jobsFor(['web/backend/internal/api/handlers/collector_install.sh']), { ...none, backend: true, agent: true });
   assert.deepEqual(jobsFor(['web/frontend/src/App.tsx', 'web/frontend/e2e/servers.spec.ts']), { ...none, frontend: true });
   assert.deepEqual(jobsFor(['README.md', 'plans/x.md', 'CONTEXT.md']), none);
   assert.deepEqual(jobsFor([]), none);

@@ -3,7 +3,7 @@
 Find when a database became slow and which query caused it, on one screen. Open a server and select the **DB** tab.
 
 You can connect MySQL, MariaDB, PostgreSQL and Redis that a Linux server can reach: a database installed on that server, or one on another
-server or in the cloud.
+server or in the cloud. A [database in a container](#container) can be connected without publishing its port, and there SQL Server works too.
 
 ![The DB tab. Two blocked queries and the query that blocks them are at the top, followed by charts for queries per second, average response time and connections, and the list of queries that used the most time.](/images/guide/databases-light.webp){.only-light width=969 height=1060}
 ![The DB tab. Two blocked queries and the query that blocks them are at the top, followed by charts for queries per second, average response time and connections, and the list of queries that used the most time.](/images/guide/databases-dark.webp){.only-dark width=969 height=1060}
@@ -11,6 +11,7 @@ server or in the cloud.
 ## Connect a database {#connect}
 
 The OpenTelemetry Collector on the server reads the values and sends them. [Connect the server's infrastructure](./monitoring-setup#linux-server) first.
+A database in a container is read by the Docker Collector, so it does not need this.
 
 1. On the server's **DB** tab, select **DB 추가** (Add DB).
 2. Choose the database. The ones found on the server come first. For **다른 서버나 클라우드의 DB** (DB on another server or in the cloud), pick the kind and enter an address such as `10.0.0.5:5432`.
@@ -39,6 +40,21 @@ as an administrator, it prints the SQL to run and waits. Run that SQL as an admi
 - A read-only replica cannot create accounts. Run the SQL on the primary and the account reaches the replica.
 - None of these accounts can read your application's tables or Redis keys. The MySQL, MariaDB and PostgreSQL accounts are limited to 20 connections at a time.
 
+### Databases in containers {#container}
+
+On a server with the Docker Collector, MySQL, MariaDB, PostgreSQL, SQL Server and Redis containers appear in the **DB 추가** list, for example
+as `shop/db 컨테이너` (container). Choose one and run the command shown on the server where the container runs. The command creates the account
+with the administrator password set on the container. If it cannot find one, it prints the SQL to run and waits.
+
+- **Account**: each database gets its own name, such as `everyup_1a2b3c4d`. The permissions are those in [the table above](#account); SQL Server gets `VIEW SERVER STATE`, or `VIEW SERVER PERFORMANCE STATE` from 2022.
+- **Redis**: if Redis cannot save a new account, the command creates none and uses the password of Redis. Only `INFO` and `PING` are run.
+- **Network**: the Docker Collector joins the container's Docker network. It leaves when the container stops or you disconnect the database. If the container is created again under the same name, collection continues.
+- **Password**: it is stored only in the Docker Collector's volume on the server.
+- **Memory**: with three databases connected, the Docker Collector uses about 4 MB more.
+
+If `docker compose down` reports that it could not remove the network, run it once more. If you use a Docker socket proxy, first choose
+[how the Collector joins the network](https://github.com/ai-turn/everyup/blob/main/agent/docs/docker-socket-proxy.md#databases-in-containers).
+
 ### Settings to turn on in the database {#settings}
 
 When a setting is off, only the values below are missing and everything else is still collected. Turning it on requires a database restart.
@@ -55,6 +71,8 @@ When a setting is off, only the values below are missing and everything else is 
 shared_preload_libraries = 'pg_stat_statements'
 ```
 
+In a container, set `command: postgres -c shared_preload_libraries=pg_stat_statements` on the service in `compose.yaml`.
+
 Restart PostgreSQL and run the command from **연결 명령 보기** once more; it creates the extension. If you created the account with SQL
 yourself, also run `CREATE EXTENSION pg_stat_statements;` in the `postgres` database.
 
@@ -64,6 +82,8 @@ yourself, also run `CREATE EXTENSION pg_stat_statements;` in the `postgres` data
 [mysqld]
 performance_schema=ON
 ```
+
+In a container, set `command: --performance-schema=ON` on the service in `compose.yaml`.
 
 ### What leaves the server {#data}
 
@@ -113,7 +133,7 @@ Any of these sets the database and its server to **확인 필요** (Needs attent
 | 막힌 쿼리 (Blocked queries) | A query has waited for more than 30 seconds |
 | 복제 지연 (Replication lag) | 60 seconds or more |
 | 복제가 중단됨 (Replication stopped) | The replica no longer follows the primary |
-| DB에 연결할 수 없음 (Cannot connect to DB) | Other values from the server arrive, but not this database's. Check that the database is running and that its account and address have not changed |
+| DB에 연결할 수 없음 (Cannot connect to DB) | Other values from the server arrive, but not this database's. Check that the database is running and that its account and address have not changed. For a database in a container, the reason is shown next to it |
 | 수집기가 응답하지 않음 (Collector not responding) | The Collector on the server sends nothing. Check that the server and the Collector are running |
 
 To be alerted, turn on the **DB 확인 필요** (DB needs attention) rule under **알림 › 알림 규칙** (Alerts › Alert rules). It is off by default. [Details](./notifications#db-attention)

@@ -15,6 +15,7 @@ import (
 
 	"github.com/aiturn/everyup/agent/internal/agent"
 	"github.com/aiturn/everyup/agent/internal/config"
+	"github.com/aiturn/everyup/agent/internal/databases"
 	"github.com/aiturn/everyup/agent/internal/telemetrygateway"
 )
 
@@ -39,6 +40,9 @@ func main() {
 	cfg, err := config.LoadFromEnv()
 	if err != nil {
 		log.Fatalf("failed to load config: %v", err)
+	}
+	if len(os.Args) > 1 && os.Args[1] == "database" {
+		os.Exit(databases.Command(cfg.DataDir, os.Args[2:], os.Stdin, os.Stdout))
 	}
 	if len(os.Args) > 1 {
 		if len(os.Args) != 3 || os.Args[1] != "gateway-token" {

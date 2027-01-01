@@ -44,9 +44,14 @@ type DBAttention struct {
 	Limit  float64    `json:"limit,omitempty"`
 	Count  int        `json:"count,omitempty"`
 	Since  *time.Time `json:"since,omitempty"`
+	// Problem is why an unreachable database in a container cannot be read, as its Docker Collector says.
+	Problem string `json:"problem,omitempty"`
 	// Blocker is the user of the session that blocks the longest wait, for the alert.
 	Blocker string `json:"-"`
 }
+
+// The problems a Docker Collector reports (agent/internal/databases). It never sends the database's own words.
+var DBProblems = []string{"password", "unreachable", "permission", "stopped", "network", "networkDenied", "other"}
 
 // Why a value is missing.
 const (

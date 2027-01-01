@@ -6,6 +6,7 @@ import { useIsAdmin } from '../../contexts/AuthContext';
 import { api, type DatabaseStatus } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
 import { formatDateTime } from '../../utils/incidentFormat';
+import { containerName } from './databaseValues';
 
 /** DB의 연결 정보(접힘). 이름 변경은 그 자리에서, 연결 해제는 실행할 명령을 보이는 창에서 한다. 읽기 전용 계정에는 조작이 없다. */
 export function DatabaseConnection({ db, serverName, names, onRenamed, onShowCommand, onDisconnect }: {
@@ -19,7 +20,7 @@ export function DatabaseConnection({ db, serverName, names, onRenamed, onShowCom
     <DetailMeta collapsed collapseLabel="연결 정보" fields={[
       { label: '이름', value: editing ? <RenameField db={db} names={names} onRenamed={onRenamed} onClose={() => setEditing(false)} />
         : <>{db.name}{admin && <Button variant="ghost" autoFocus={editing === false} className="shrink-0" onClick={() => setEditing(true)}><Pencil />변경</Button>}</> },
-      { label: '주소', value: db.address || '이 서버' },
+      { label: '주소', value: db.container ? `${containerName(db.container)} 컨테이너` : db.address || '이 서버' },
       { label: '값을 보내는 서버', value: serverName },
       { label: '마지막 수신', value: db.lastSeenAt ? formatDateTime(db.lastSeenAt) : '아직 없음' },
       ...(admin ? [{ label: '연결', value: <span className="flex flex-wrap gap-2">

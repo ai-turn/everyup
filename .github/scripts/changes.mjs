@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 // Which Verify jobs a diff needs. Anything else (README, plans/, root markdown) runs nothing.
 const RULES = {
   backend: /^web\/backend\//,
-  agent: /^agent\//,
+  // The Docker Collector asks databases the same as the server command, which its tests compare.
+  agent: /^(agent\/|web\/backend\/internal\/api\/handlers\/collector_install\.sh$)/,
   frontend: /^web\/frontend\//, // lint, typecheck, unit tests, and e2e
   docs: /^docs\//,
   // Image smoke tests catch packaging breakage, which comes from the Dockerfile, the build context,

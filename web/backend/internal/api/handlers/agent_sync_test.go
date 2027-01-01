@@ -68,7 +68,7 @@ func TestAgentSyncAcceptsAnotherTimeZone(t *testing.T) {
 	started := now.Add(-3 * time.Hour)
 	send := func(path string, body map[string]any) {
 		t.Helper()
-		if resp, res := ts.doRequest(t, "POST", "/api/v1/agents/"+agentID+path, body, key...); resp.StatusCode != 204 {
+		if resp, res := ts.doRequest(t, "POST", "/api/v1/agents/"+agentID+path, body, key...); resp.StatusCode >= 300 {
 			t.Errorf("POST %s: %d %+v", path, resp.StatusCode, res.Error)
 		}
 	}

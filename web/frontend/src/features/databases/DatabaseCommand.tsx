@@ -8,7 +8,7 @@ import { FormStep } from '../alerts/components/FormLayout';
 import { ConnectionAddressField } from '../services/components/ConnectionAddressField';
 import { useWaitedLong } from '../services/useWaitedLong';
 import { useConnectionAddress } from '../services/useConnectionAddress';
-import { KIND_NAME } from './databaseValues';
+import { KIND_NAME, attentionText, containerName } from './databaseValues';
 
 type Address = ReturnType<typeof useConnectionAddress>;
 /** 연결 주소를 정해 두지 않았거나 확인할 수 없을 때만 묻는다. 정해 두었으면 명령에 이미 들어 있다. */
@@ -20,11 +20,13 @@ export function DatabaseCommandSteps({ db, serverName, status, error, address, f
   db: Database; serverName: string; status: DatabaseStatus | null; error: string; address: Address; first?: number;
 }) {
   const late = useWaitedLong();
+  const unreachable = status?.status !== 'collecting' && status?.attention.find(({ problem }) => problem);
   return <>
     <FormStep n={first} title="연결 명령">
       <AddressField address={address} />
       <p className="type-body text-text-muted">
         {serverName}에서 한 번 실행하세요. 상태만 읽는 계정을 만들고 연결을 확인합니다. DB를 다시 시작하지 않고, 비밀번호는 EveryUp으로 보내지 않습니다.
+        {db.container && ` Docker Collector가 ${containerName(db.container)} 컨테이너의 네트워크에 연결되므로 포트를 열지 않아도 됩니다.`}
         {' '}{db.address ? '실행하면 계정을 만들 SQL을 보여 주고 기다립니다.' : '10~20초 걸립니다.'}
       </p>
       {address.valid && <SecretBox copyable={false} value={connectDatabaseCommand(address.baseUrl, db)} label="연결 명령" toastMessage="연결 명령을 복사했습니다" />}
@@ -33,13 +35,16 @@ export function DatabaseCommandSteps({ db, serverName, status, error, address, f
       <div role="status" className="space-y-label">
         {status?.status === 'collecting' ? <StatusLight tone="healthy" label="수집 중" />
           : <StatusLight tone="idle" label={status?.status === 'stopped' ? '값을 기다리는 중' : '첫 값을 기다리는 중'} />}
+        {unreachable && <p className="type-body text-text">{attentionText(unreachable)}</p>}
         {error && <p className="type-body text-text-muted">수신 상태를 확인하지 못했습니다. 5초마다 다시 확인합니다.</p>}
         {late && status?.status !== 'collecting' && <div className="space-y-intra type-body text-text">
           <p>2분이 지나도 값이 오지 않으면 아래 내용을 확인하세요.</p>
           <ol className="list-decimal space-y-intra pl-5">
             <li>연결 명령이 끝나고 Done.이 표시됐나요?</li>
-            <li>{serverName}에서 {KIND_NAME[db.kind]}에 접속할 수 있나요?</li>
-            <li>{serverName}의 인프라가 수집 중인가요?</li>
+            {db.container ? <li>{containerName(db.container)} 컨테이너와 Docker Collector가 실행 중인가요?</li> : <>
+              <li>{serverName}에서 {KIND_NAME[db.kind]}에 접속할 수 있나요?</li>
+              <li>{serverName}의 인프라가 수집 중인가요?</li>
+            </>}
           </ol>
         </div>}
       </div>
@@ -47,7 +52,7 @@ export function DatabaseCommandSteps({ db, serverName, status, error, address, f
   </>;
 }
 
-/** 연결 해제. 서버의 명령을 먼저 실행해야 한다: 화면에서만 지우면 수집기가 계속 보내고 만든 계정도 DB에 남는다. */
+/** 연결 해제. 서버의 명령을 먼저 실행해야 한다: 화면에서만 지우면 수집기가 계속 보내고 만든 계정도 DB에 남는다. 컨테이너의 DB는 Docker Collector가 스스로 멈추고 계정만 남는다. */
 export function DatabaseDisconnectDialog({ db, serverName, onClose, onDeleted }: { db: DatabaseStatus; serverName: string; onClose: () => void; onDeleted: () => void }) {
   const address = useConnectionAddress();
   const [processing, setProcessing] = useState(false);
@@ -66,9 +71,9 @@ export function DatabaseDisconnectDialog({ db, serverName, onClose, onDeleted }:
     <ConfirmDialog isOpen onClose={onClose} onConfirm={() => void remove()} isProcessing={processing} title={`${db.name} 연결을 해제할까요?`} confirmLabel="연결 해제"
       message={<div className="space-y-heading">
         <div className="space-y-label">
-          <p>먼저 {serverName}에서 아래 명령을 실행하세요. {db.address ? '수집을 멈추고, 만든 계정을 지울 SQL을 보여 줍니다.' : '수집을 멈추고, 연결할 때 만든 계정을 지웁니다.'}</p>
+          <p>먼저 {serverName}에서 아래 명령을 실행하세요. {db.container ? '연결할 때 만든 계정을 지웁니다. 실행하지 않으면 수집은 멈추지만 계정이 DB에 남습니다.' : db.address ? '수집을 멈추고, 만든 계정을 지울 SQL을 보여 줍니다.' : '수집을 멈추고, 연결할 때 만든 계정을 지웁니다.'}</p>
           <AddressField address={address} />
-          {address.valid && <SecretBox value={removeDatabaseCommand(address.baseUrl, db.id)} label="해제 명령" toastMessage="해제 명령을 복사했습니다" />}
+          {address.valid && <SecretBox value={removeDatabaseCommand(address.baseUrl, db)} label="해제 명령" toastMessage="해제 명령을 복사했습니다" />}
         </div>
         <p>그다음 연결 해제를 누르면 저장된 기록과 이 DB만 대상으로 하는 알림 규칙도 삭제됩니다. 되돌릴 수 없습니다.</p>
       </div>} />

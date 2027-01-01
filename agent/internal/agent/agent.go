@@ -15,6 +15,7 @@ import (
 	"github.com/aiturn/everyup/agent/internal/capabilities"
 	"github.com/aiturn/everyup/agent/internal/checks"
 	"github.com/aiturn/everyup/agent/internal/config"
+	"github.com/aiturn/everyup/agent/internal/databases"
 	"github.com/aiturn/everyup/agent/internal/discovery"
 	"github.com/aiturn/everyup/agent/internal/hostmetrics"
 	"github.com/aiturn/everyup/agent/internal/otelconfig"
@@ -43,6 +44,8 @@ type Agent struct {
 	traced          *tracedServices
 	// usage keeps the last container counters; only the web sync goroutine touches it.
 	usage usageSampler
+	// databases is nil without Docker or Web.
+	databases *databases.Manager
 
 	mu          sync.RWMutex
 	saveMu      sync.Mutex
@@ -160,6 +163,10 @@ func New(cfg config.Config) (*Agent, error) {
 		runtimes:        make(map[string]string),
 	}
 
+	if docker != nil && web != nil && web.Enabled() {
+		agent.databases = databases.NewManager(docker, web, cfg.WebBaseURL, cfg.DataDir)
+	}
+
 	return agent, nil
 }
 
@@ -176,6 +183,9 @@ func (a *Agent) Run(ctx context.Context) error {
 	a.syncInstrumentationVolume()
 
 	a.auditEvent("agent_started", a.cfg.ServiceName, "", fmt.Sprintf("Docker collector %s is running.", a.cfg.AgentName), nil)
+	if a.databases != nil {
+		go a.databases.Run(ctx)
+	}
 	a.startWebSync(ctx)
 	gatewayErrors := a.startTelemetryGateway(ctx)
 	a.startHeartbeat(ctx)
@@ -400,13 +410,18 @@ func (a *Agent) flushWebServices(ctx context.Context) {
 		})
 	}
 
-	err := a.web.SendServices(ctx, webclient.ServiceSnapshotRequest{
+	var problems []webclient.Database
+	if a.databases != nil {
+		problems = a.databases.Problems()
+	}
+	connected, err := a.web.SendServices(ctx, webclient.ServiceSnapshotRequest{
 		ConfigHash:   a.cfg.ConfigHash,
 		AgentID:      a.webAgentID,
 		AgentName:    snapshot.AgentName,
 		ObservedAt:   snapshot.Now,
 		Services:     services,
 		Capabilities: report,
+		Databases:    problems,
 	})
 	if err != nil {
 		log.Printf("EveryUp Web service sync failed: %v", err)
@@ -416,6 +431,9 @@ func (a *Agent) flushWebServices(ctx context.Context) {
 		return
 	}
 	log.Printf("synced %d services to EveryUp Web", len(services))
+	if a.databases != nil && connected != nil {
+		a.databases.Keep(connected)
+	}
 }
 
 func (a *Agent) flushWebMetrics(ctx context.Context) {

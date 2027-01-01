@@ -25,7 +25,7 @@ import { ADD_DATABASE, byDatabaseState, connectable, databaseState, kindText } f
 /** 머리말의 상태. 무엇이 문제인지는 바로 아래 카드와 그래프가 말하므로 여기서는 낱말만 쓴다. 연결이 끊긴 것만은 여기서 이유를 말한다. */
 function stateLabel(db: DatabaseStatus): string {
   const { state, detail } = databaseState(db);
-  return state === 'warn' && db.status !== 'stopped' ? '확인 필요' : detail;
+  return state === 'warn' && db.status === 'collecting' ? '확인 필요' : detail;
 }
 
 /** 서버 상세의 `DB` 탭. 언제부터 느려졌고 어느 쿼리 때문인지를 한 화면에서 찾는다(DESIGN.md §4.7). 종류마다 같은 틀에 그 DB가 주는 값만 넣는다. */

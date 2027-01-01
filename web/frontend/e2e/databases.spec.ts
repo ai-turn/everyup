@@ -45,3 +45,15 @@ test('adds the first DB of a server and keeps the dialog open on its command', a
   await dialog.getByRole('button', { name: '닫기' }).last().click();
   await expect(page.getByRole('heading', { name: '첫 값을 기다리는 중입니다' })).toBeVisible();
 });
+
+test('adds a DB in a container with the command for its Docker Collector', async ({ page }) => {
+  await page.goto('./servers/agent_demo_03/databases');
+  await page.getByRole('button', { name: 'DB 추가' }).click();
+  const dialog = page.getByRole('dialog', { name: 'DB 추가' });
+  await expect(dialog.getByRole('radio', { name: /redis 컨테이너/ })).toBeChecked();
+  await dialog.getByRole('button', { name: '추가', exact: true }).click();
+  await expect(dialog.getByText(/agents\/database\.sh.* db 'db_mock_added_1' 'redis' 'redis'/)).toBeVisible();
+  await dialog.getByRole('button', { name: '닫기' }).last().click();
+  await page.getByText('연결 정보').click();
+  await expect(page.getByText('redis 컨테이너', { exact: true })).toBeVisible();
+});
