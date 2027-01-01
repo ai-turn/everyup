@@ -92,3 +92,18 @@ test('a last-week label moves above bars taller than last week', () => {
   const covered = bars.some(([x, v]) => (x + 0.5) * 30 > left && (x - 0.5) * 30 < left + width && top + LABEL_H > 120 - (v ?? 0) * 12);
   expect(covered).toBe(false);
 });
+
+test('the average and the maximum share one end, and the threshold label moves to the other', () => {
+  // 1년 CPU: 기준선(70)이 최대 선 바로 위라 오른쪽 끝에서 `최대`와 겹친다.
+  const wave = (base: number): Point[] => Array.from({ length: 101 }, (_, i) => [i / 10, base + (i % 2 ? 0.4 : -0.4)]);
+  const [avg, max] = [wave(3), wave(6)];
+  const { ends, lines } = placeLabels({
+    ...frame, width: 500, height: 180, curves: [avg, max], lines: [{ id: 'base', y: 7, text: '확인 필요 70%', tone: 'attn' }],
+    ends: [{ id: 'avg', text: '평균', points: avg, side: 'below' }, { id: 'max', text: '최대', points: max, side: 'above' }],
+  });
+  const py = (v: number) => 180 - (v / 10) * 180;
+  expect(ends.map((box) => box.left + box.width)).toEqual([500, 500]);
+  expect(ends[0].top).toBeGreaterThan(py(2.6));
+  expect(ends[1].top + LABEL_H).toBeLessThan(py(6.4));
+  expect(lines[0].left).toBe(0);
+});

@@ -301,12 +301,12 @@ export function ChartTooltip({
         {labelFormatter ? labelFormatter(label) : typeof label === 'number' ? formatTimeLabel(label) : label}
       </p>
       {/* 항목은 label(위 시각)·indicator(견본)·name·value 네 부분이다(DESIGN.md §7 차트 값 상자). 견본은 14px 칸에 가운데 두어 이름의 시작이 맞고,
-          견본이 없는 합계 줄(indicator 'none')은 칸 없이 왼쪽 끝에서 시작해 그 아래 분류의 머리로 읽힌다. */}
+          항목이 하나면 가를 것이 없어 견본을 두지 않는다. 견본이 없는 합계 줄(indicator 'none')은 칸 없이 왼쪽 끝에서 시작해 그 아래 분류의 머리로 읽힌다. */}
       <div className="space-y-intra">
         {rows.map((item) => (
           <div key={String(item.dataKey ?? item.name)} className={`flex items-center justify-between ${compact ? 'gap-3' : 'gap-5'} ${item.divider ? 'border-t border-border pt-1.5' : ''}`}>
             <span className="inline-flex min-w-0 items-center gap-2 text-text-muted">
-              {indicatorOf(item) !== 'none' && <span className="inline-flex w-3.5 shrink-0 justify-center"><SeriesSwatch {...item} /></span>}
+              {rows.length > 1 && indicatorOf(item) !== 'none' && <span className="inline-flex w-3.5 shrink-0 justify-center"><SeriesSwatch {...item} /></span>}
               <span className="min-w-0 truncate">{item.name}</span>
             </span>
             <span className="shrink-0 whitespace-nowrap tabular-nums text-text">

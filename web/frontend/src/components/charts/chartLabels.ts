@@ -14,7 +14,8 @@ export interface SpanLabel { id: string; x1: number; x2?: number; text: string; 
  * 선 하나의 이름표(지난주, 수신·송신) — 선 끝(안 되면 시작)에 단다. `swatch`는 글자 앞에 그 선의 색·파선을 그린 견본이다:
  * 120px 작은 차트에서는 이름표가 다른 선 옆에 놓이기도 해서, 선 모양으로 짝을 맞춘다. 끝 값은 `text`에 붙인다(`수신 3.20`).
  */
-export interface EndLabel { id: string; text: string; points: Point[]; tone?: LabelTone; swatch?: { color: string; dash?: string }; collapsedCount?: number }
+export interface EndLabel { id: string; text: string; points: Point[]; tone?: LabelTone; swatch?: { color: string; dash?: string }; collapsedCount?: number;
+  /** 평균과 최대처럼 짝인 두 선. 이름표를 같은 쪽 끝에 모아 하나는 선 위, 하나는 선 아래에 둔다. */ side?: 'above' | 'below' }
 export type Point = [t: number, value: number | null | undefined];
 
 export interface Box { left: number; top: number; width: number }
@@ -153,6 +154,26 @@ export function placeLabels(frame: Frame & { curves: Point[][]; areas?: Point[][
     return [item];
   });
 
+  // 짝인 두 이름표는 기준선의 이름표보다 먼저 오른쪽 끝에 놓는다. 그래서 겹치면 기준선의 이름표가 왼쪽 끝으로 간다.
+  // 글자 폭 안에서 선이 가장 높은 곳의 위, 가장 낮은 곳의 아래라 자기 선을 덮지 않는다.
+  const pairs = (frame.ends ?? []).flatMap((label) => {
+    const run = label.side ? toPixels(frame, label.points).flat() : [];
+    return run.length ? [{ label, run }] : [];
+  });
+  const pairAt = (right: boolean): Placed<EndLabel>[] => pairs.map(({ label, run }) => {
+    const w = Math.min(textWidth(label.text) + (label.swatch ? SWATCH_W : 0), width);
+    const left = Math.max(0, Math.min(width - w, right ? run[run.length - 1][0] - w : run[0][0]));
+    const ys = [yAt(run, left), yAt(run, left + w), ...run.filter(([x]) => x >= left && x <= left + w).map(([, y]) => y)].filter((y) => y !== undefined);
+    // 기준선이 글자를 지나가면 선에서 조금씩 멀어지며 피한다.
+    const boxes = [0, 6, 12, 18, 24].map((lift) => ({ left, width: w, label, top: Math.max(-(frame.overflowTop ?? 0), Math.min(height - LABEL_H,
+      label.side === 'above' ? Math.min(...ys) - LABEL_H - 3 - lift : Math.max(...ys) + 3 + lift)) }));
+    return boxes.reduce((best, box) => cost(box) < cost(best) ? box : best);
+  });
+  const total = (boxes: Box[]) => boxes.reduce((sum, box) => sum + cost(box), 0);
+  const [atEnd, atStart] = [pairAt(true), pairAt(false)];
+  const paired = total(atStart) < total(atEnd) ? atStart : atEnd;
+  placed.push(...paired);
+
   const lines = (frame.lines ?? []).map((label) => {
     const w = Math.min(textWidth(label.text), width);
     const y = py(frame, label.y);
@@ -253,7 +274,7 @@ export function placeLabels(frame: Frame & { curves: Point[][]; areas?: Point[][
 
   // 호출부는 우선순위가 높은 것부터 넘긴다. 위아래 순서와는 별개다: `미만` 규칙에서는 낮은 값이 먼저다.
   // 하나뿐인 이름표는 합칠 것이 없으므로 `그 밖 1개`로 바꾸지 않는다.
-  const endLabels = frame.ends ?? [];
+  const endLabels = (frame.ends ?? []).filter((label) => !label.side);
   const named = endLabels.filter(label => !label.collapsedCount);
   const remainder = endLabels.find(label => label.collapsedCount);
   let ends = placeEnds(endLabels);
@@ -263,5 +284,5 @@ export function placeLabels(frame: Frame & { curves: Point[][]; areas?: Point[][
     ends = placeEnds([...named.slice(0, count), summary]);
   }
 
-  return { spans, lines, ends: ends ?? [], rows: Math.max(1, ...spans.map((s) => Math.round((s.top - PAD) / (LABEL_H + PAD)) + 1)) };
+  return { spans, lines, ends: [...paired, ...(ends ?? [])], rows: Math.max(1, ...spans.map((s) => Math.round((s.top - PAD) / (LABEL_H + PAD)) + 1)) };
 }

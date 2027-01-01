@@ -246,10 +246,19 @@ export function lineDot(color: string, values: (number | null | undefined)[], { 
  * 두고 시간 스케일로 그린다. */
 const MINUTE = 60_000;
 const DAY = 1440 * MINUTE;
-const TICK_STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880, 7200, 10_080, 20_160, 43_200, 86_400].map((m) => m * MINUTE);
+const TICK_STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880, 7200, 10_080, 20_160, 43_200].map((m) => m * MINUTE);
 
-/** 현지 시각의 정시·정분에 맞춘 눈금 — 8개 이하. */
+/** 분기가 넘으면 달마다, 달을 넘으면 1일과 15일마다 눈금을 둔다. 날 수로 나누면 `3/8, 5/7, 7/6`처럼 읽기 어려운 날짜가 된다. */
+const MONTH_TICKS = 40 * DAY;
+const MONTH_ONLY_TICKS = 120 * DAY;
+
+/** 현지 시각의 정시·정분에 맞춘 눈금 — 8개 이하(달마다 두는 눈금은 13개까지). */
 export function timeTicks(from: number, to: number): number[] {
+  if (to - from > MONTH_TICKS) {
+    const first = new Date(from);
+    return Array.from({ length: 30 }, (_, i) => new Date(first.getFullYear(), first.getMonth() + Math.floor(i / 2), i % 2 ? 15 : 1).getTime())
+      .filter((t, i) => t >= from && t <= to && (i % 2 === 0 || to - from <= MONTH_ONLY_TICKS));
+  }
   const step = TICK_STEPS.find((s) => (to - from) / s <= 8) ?? TICK_STEPS[TICK_STEPS.length - 1];
   // ponytail: 시작 시각의 UTC 오프셋 하나로 정렬한다 — 범위 안에서 DST가 바뀌면 한 시간 어긋난다.
   const local = -new Date(from).getTimezoneOffset() * MINUTE;
@@ -267,6 +276,7 @@ export const formatTimeLabel = (t: number) =>
 const longWindow = ([from, to]: readonly [number, number]) => to - from > DAY;
 export const formatAxisTime = (t: number, window: readonly [number, number]) => {
   const date = new Date(t);
+  if (window[1] - window[0] > MONTH_ONLY_TICKS) return `${date.getMonth() + 1}월`;
   return longWindow(window) && date.getHours() === 0 && date.getMinutes() === 0 ? `${date.getMonth() + 1}/${date.getDate()}` : formatTimeTick(t);
 };
 export const formatTimeIn = (t: number, window: readonly [number, number]) => longWindow(window)

@@ -665,6 +665,10 @@ body {
     user-select: none;
     cursor: ew-resize;
   }
+  /* 처음 누른 자리의 세로선과 점은 띠와 겹쳐 남는다. */
+  html[data-zooming] :is(.recharts-tooltip-cursor, .recharts-active-dot, [data-time-cursor]) {
+    visibility: hidden;
+  }
 
   /* Recharts 3 accessibilityLayer가 svg를 포커스 가능하게 만들어 클릭 시
      브라우저 기본 링(Windows Chrome=검정)이 뜬다. 마우스 클릭만 숨기고

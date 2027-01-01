@@ -44,3 +44,12 @@ test('every recent failed request has a trace, and apps send the data their scre
   }
   expect(mockRouter<ObservedService[]>('/observed-services').find((row) => row.name === 'checkout-api')!.signals).toContain('traces');
 });
+
+test('the last point of a long range is the average of its interval, not the latest value', () => {
+  for (const host of ['infra_mock_edge_01', 'infra_mock_db_01']) {
+    const points = metrics(host, 'range=365d');
+    const [before, last] = points.slice(-2);
+    expect(last.max!.cpu).toBeGreaterThan(last.cpu);
+    expect(Math.abs(last.cpu - before.cpu)).toBeLessThan(10);
+  }
+});
