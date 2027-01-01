@@ -60,6 +60,7 @@ func SetupRoutes(app *fiber.App, scheduler *checker.Scheduler, collectorMgr *col
 	agentHandler := handlers.NewAgentHandler()
 	agentHandler.SetEvaluators(ruleEvaluator, serviceEvaluator)
 	api.Get("/agents/install.sh", agentHandler.InstallScript)
+	api.Get("/agents/database.sh", handlers.DatabaseScript)
 	api.Get("/agents/otel.sh", agentHandler.OTelScript)
 	api.Get("/collector/install.sh", handlers.CollectorInstallScript)
 	api.Get("/collector/install.ps1", handlers.CollectorInstallPowerShell)
