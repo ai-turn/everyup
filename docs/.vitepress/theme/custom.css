@@ -1,8 +1,21 @@
 /* 제품(web/frontend)과 같은 폰트·색. 값의 출처는 web/frontend/src/tokens.css(기본 라이트·다크 테마), 규칙은 DESIGN.md. */
 
+/* Pretendard가 오기 전에 잠깐 쓰는 글꼴. 컴퓨터에 있는 글꼴의 폭과 높이를 Pretendard에 맞춰,
+   글꼴이 바뀌어도 줄 수가 그대로이고 아래 내용이 밀리지 않는다. 새로 받는 파일은 없다.
+   size-adjust = 문서 글에서 잰 글자당 평균 폭의 비율, ascent·descent = Pretendard 값(95.21%·24.12%) ÷ size-adjust.
+   한글 글꼴에 든 라틴 글자와 공백은 폭의 비율이 달라 한글(U+3000부터)과 나눠 맞춘다. */
+@font-face { font-family: 'Pretendard Windows'; font-weight: 100 500; src: local('Segoe UI'), local('SegoeUI'); size-adjust: 101.5%; ascent-override: 93.8%; descent-override: 23.8%; line-gap-override: 0%; unicode-range: U+0-2FFF; }
+@font-face { font-family: 'Pretendard Windows'; font-weight: 501 900; src: local('Segoe UI Bold'), local('SegoeUI-Bold'); size-adjust: 98.7%; ascent-override: 96.4%; descent-override: 24.4%; line-gap-override: 0%; unicode-range: U+0-2FFF; }
+@font-face { font-family: 'Pretendard Windows'; font-weight: 100 500; src: local('Malgun Gothic'), local('MalgunGothic'); size-adjust: 86.4%; ascent-override: 110.2%; descent-override: 27.9%; line-gap-override: 0%; unicode-range: U+3000-D7FF; }
+@font-face { font-family: 'Pretendard Windows'; font-weight: 501 900; src: local('Malgun Gothic Bold'), local('MalgunGothicBold'); size-adjust: 86.4%; ascent-override: 110.2%; descent-override: 27.9%; line-gap-override: 0%; unicode-range: U+3000-D7FF; }
+@font-face { font-family: 'Pretendard Mac'; font-weight: 100 500; src: local('Helvetica Neue'), local('HelveticaNeue'); size-adjust: 99.1%; ascent-override: 96.1%; descent-override: 24.3%; line-gap-override: 0%; unicode-range: U+0-2FFF; }
+@font-face { font-family: 'Pretendard Mac'; font-weight: 501 900; src: local('Helvetica Neue Bold'), local('HelveticaNeue-Bold'); size-adjust: 97.2%; ascent-override: 98.0%; descent-override: 24.8%; line-gap-override: 0%; unicode-range: U+0-2FFF; }
+@font-face { font-family: 'Pretendard Mac'; font-weight: 100 500; src: local('Apple SD Gothic Neo Regular'), local('AppleSDGothicNeo-Regular'); ascent-override: 95.2%; descent-override: 24.1%; line-gap-override: 0%; unicode-range: U+3000-D7FF; }
+@font-face { font-family: 'Pretendard Mac'; font-weight: 501 900; src: local('Apple SD Gothic Neo Bold'), local('AppleSDGothicNeo-Bold'); ascent-override: 95.2%; descent-override: 24.1%; line-gap-override: 0%; unicode-range: U+3000-D7FF; }
+
 :root {
-  /* 제품 --font-sans와 같은 스택. Pretendard(index.ts에서 동적 서브셋을 싣는다)가 한글·라틴·숫자를 모두 그린다. */
-  --vp-font-family-base: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  /* 제품 --font-sans의 스택에 위의 두 글꼴을 더했다. Pretendard(index.ts에서 동적 서브셋을 싣는다)가 한글·라틴·숫자를 모두 그린다. */
+  --vp-font-family-base: 'Pretendard Variable', Pretendard, 'Pretendard Windows', 'Pretendard Mac', -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   /* Pretendard가 둘째인 이유: Geist Mono에는 한글이 없어,
      빠지면 `<Web 주소>`·명령 주석의 한글이 Windows에서 굴림체로 그려졌다. */
   --vp-font-family-mono: 'Geist Mono Variable', 'Pretendard Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -706,7 +719,10 @@ html:not(.dark) .only-dark {
   }
 }
 @media (min-width: 960px) {
+  /* 영어 제목은 본문 폭(1152px)보다 9px만 길어, 글꼴이 조금만 달라도 한 줄과 두 줄 사이를 오갔다.
+     영어(1161px)와 한국어(982px)의 중간에서 끊어 어떤 글꼴에서도 영어는 두 줄, 한국어는 한 줄이다 */
   .VPHero .text {
+    max-width: 67rem; /* 1072px */
     font-size: 3.5rem; /* 56px */
   }
   .VPHero .tagline {
