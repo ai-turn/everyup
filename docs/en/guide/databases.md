@@ -23,7 +23,7 @@ Within 30 seconds of the command finishing, the dialog changes to **수집 중**
 The command creates an account that can only read status, and checks that it can connect. It does not change the database's settings or restart
 it. If it cannot connect, it tells you why and changes nothing. It is safe to run again. If you closed the dialog, **연결 명령 보기** (View connect command) shows the command again.
 
-A server can have up to 20 databases. Each one adds 4 to 13 MB to the Collector's memory use, and the first SQL Server or Oracle adds 30 to 40 MB.
+A server can have up to 20 databases. Each one adds 4 to 17 MB to the Collector's memory use. The first SQL Server adds 20 to 25 MB, and the first Oracle about 30 MB.
 
 ### Account and permissions {#account}
 
