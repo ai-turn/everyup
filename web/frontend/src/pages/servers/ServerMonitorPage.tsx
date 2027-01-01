@@ -43,8 +43,8 @@ export function ServerMonitorPage() {
   const unverified = Boolean(error) || Boolean(row && (row.unknownCapabilities.includes('uptime') || row.staleCapabilities.includes('uptime')));
 
   // 자동 갱신과 새로고침은 서버 상세와 같다: 서버 데이터를 다시 불러오고, 모니터의 데이터도 새로고침 신호로 다시 불러온다.
-  const { past, autoRefresh, setAutoRefresh } = useRangeRefresh();
-  useAutoRefresh(poll, 30_000, autoRefresh);
+  const { past, autoRefresh, statusRefresh, setAutoRefresh } = useRangeRefresh();
+  useAutoRefresh(poll, 30_000, statusRefresh); // 머리말의 상태는 지난 시간을 봐도 지금의 것이다
   const [refreshToken, setRefreshToken] = useState(0);
   const changeAutoRefresh = (enabled: boolean) => {
     setAutoRefresh(enabled);

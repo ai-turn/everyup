@@ -51,14 +51,14 @@ function BlockedGroupRows({ kind, group: { block, waiting } }: { kind: DatabaseK
   );
 }
 
-/** 지금 막힌 쿼리. 막은 쪽이 먼저다: 끝내야 할 세션이 첫 줄에 있다. 막힌 것이 없으면 카드도 없다. */
+/** 지금 막힌 쿼리. 지난 시간을 보고 있어도 둔다. 막은 쪽이 먼저다: 끝내야 할 세션이 첫 줄에 있다. 막힌 것이 없으면 카드도 없다. */
 export function BlockedQueriesCard({ kind, blocks }: { kind: DatabaseKind; blocks: DatabaseBlock[] }) {
   const { groups, count, seconds, tables } = blockedNow(blocks);
   if (groups.length === 0) return null;
   return (
-    <section data-layout-card aria-label="막힌 쿼리" className="@container surface-card px-4 pt-4 pb-1 sm:px-5">
+    <section data-layout-card aria-label="지금 막힌 쿼리" className="@container surface-card px-4 pt-4 pb-1 sm:px-5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pb-3">
-        <h2 className="flex items-center gap-2 type-section-title text-text"><StatusShape tone="warn" size={10} />막힌 쿼리 {count}개</h2>
+        <h2 className="flex items-center gap-2 type-section-title text-text"><StatusShape tone="warn" size={10} />지금 막힌 쿼리 {count}개</h2>
         <span className="type-caption tabular-nums text-text-muted">{elapsedText(seconds)}째{tables.length > 0 && ` · ${tables.slice(0, 3).join(', ')} 테이블`}</span>
       </div>
       {groups.map((group) => <BlockedGroupRows key={group.block.id} kind={kind} group={group} />)}
@@ -66,11 +66,11 @@ export function BlockedQueriesCard({ kind, blocks }: { kind: DatabaseKind; block
   );
 }
 
-/** 기간 안에 있었고 지금은 풀린 것의 짧은 기록. 그래프의 띠와 같은 것이다. */
-export function BlockedHistory({ blocks, past, window }: { blocks: DatabaseBlock[]; past: boolean; window: [number, number] }) {
+/** 기간 안에 있었던 것의 짧은 기록. `current`(카드에 나온 것)는 다시 적지 않는다. */
+export function BlockedHistory({ blocks, current, window }: { blocks: DatabaseBlock[]; current: DatabaseBlock[]; window: [number, number] }) {
   const retention = useRetentionNote('databases', window);
   const [expanded, setExpanded] = useState(false);
-  const ended = blocks.filter((block) => past || !block.active);
+  const ended = blocks.filter(({ id }) => !current.some((block) => block.active && block.id === id));
   if (ended.length === 0) return null;
   const dated = hasDatedTimes(ended.map((block) => block.startedAt));
   const rest = ended.length - WAITING_SHOWN;

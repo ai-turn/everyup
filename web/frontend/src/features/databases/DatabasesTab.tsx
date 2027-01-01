@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Database, Hourglass, Plus } from 'lucide-react';
-import { Button, EmptyState, LoadErrorBanner, OverflowMenu, Select, Stat, StatusLight, type GlobalTimeRange } from '../../components/common';
-import { ChartSkeleton } from '../../components/charts';
+import { Button, EmptyState, LoadErrorBanner, OverflowMenu, Select, StatusLight, type GlobalTimeRange } from '../../components/common';
 import { isPast, readRange, writeRange } from '../../components/common/timeRange';
 import { AdminOnly, useIsAdmin } from '../../contexts/AuthContext';
 import { api, type DatabaseStatus } from '../../services/api';
@@ -18,7 +17,7 @@ import { DatabaseDisconnectDialog } from './DatabaseCommand';
 import { DatabaseConnection } from './DatabaseConnection';
 import { DatabaseQueryTable } from './DatabaseQueryTable';
 import { DatabaseStateCards } from './DatabaseStateCards';
-import { DatabaseTrendCards } from './DatabaseTrendCards';
+import { DatabaseTrendCards, TrendCardsSkeleton } from './DatabaseTrendCards';
 import { loadHistory } from './databaseTrends';
 import { ADD_DATABASE, byDatabaseState, connectable, databaseState, kindText } from './databaseValues';
 
@@ -119,43 +118,36 @@ function NoDatabases({ serverId, onAdd }: { serverId: string; onAdd: () => void 
 function DatabaseBody({ db, bar, range, refreshKey }: { db: DatabaseStatus; bar: ReactNode; range: GlobalTimeRange; refreshKey: number }) {
   const load = useCallback(() => loadHistory(db.id, range), [db.id, range]);
   const { data, stale, error, retry, retrying } = useHeldQuery(load, db.id, range, refreshKey);
+  // 지금 막힌 것은 고른 시간과 상관없이 따로 받는다. 머리말의 상태(db)를 새로 받을 때마다 함께 받으므로 둘의 갱신 주기가 같다.
+  const loadNow = useCallback(() => api.getDatabaseBlocks(db.id, '1h'), [db]);
+  const now = useHeldQuery(loadNow, db.id, 'now');
   const past = data !== null && isPast(data.range);
   const empty = data !== null && data.points.length === 0 && (past || !db.now);
-  const blocks = data?.blocks ?? [];
+  const blocks = data?.blocks ?? [], current = now.data ?? [];
+  const blocksFailed = now.error !== null || data?.blocks === null;
   const faded = staleClass(stale);
+  const ready = (data !== null || error !== null) && (now.data !== null || now.error !== null);
   return <>
     <div className="space-y-heading">
       {bar}
       {error && <LoadErrorBanner inline={!data} title={data ? '최신 그래프를 불러오지 못했습니다' : '그래프를 불러오지 못했습니다'} message={data ? '이전에 불러온 정보입니다.' : error} onRetry={retry} retrying={retrying} />}
-      {data?.blocks === null && <LoadErrorBanner inline title="막힌 쿼리를 불러오지 못했습니다" onRetry={retry} retrying={retrying} />}
-      {!data ? !error && <LoadingCards blocked={!isPast(range) && db.attention.some(({ reason }) => reason === 'blocked')} /> : (
-        <div aria-busy={stale} className={`space-y-heading ${faded}`}>
-          {!past && <BlockedQueriesCard kind={db.kind} blocks={blocks} />}
+      {blocksFailed && <LoadErrorBanner inline title="막힌 쿼리를 불러오지 못했습니다" message={now.error !== null && current.length > 0 ? '이전에 불러온 정보입니다.' : undefined} onRetry={() => { retry(); now.retry(); }} retrying={retrying || now.retrying} />}
+      {/* 카드와 그래프를 함께 보인다. 따로 나타나면 그래프가 밀린다. */}
+      {ready ? <>
+        <BlockedQueriesCard kind={db.kind} blocks={current} />
+        {data && <div aria-busy={stale} className={faded}>
           {empty ? <EmptyState compact icon={Hourglass} title="이 기간에 받은 값이 없습니다" headingLevel="h2" /> : <DatabaseTrendCards db={db} history={data} />}
-        </div>
-      )}
+        </div>}
+      </> : <div role="status" className="space-y-heading">
+        <span className="sr-only">DB의 값을 불러오는 중…</span>
+        {db.attention.some(({ reason }) => reason === 'blocked') && <div aria-hidden="true" className="h-52 surface-card" />}
+        <TrendCardsSkeleton />
+      </div>}
     </div>
     {!empty && !db.missing.some(({ value, reason }) => value === 'queries' && reason !== 'notReceived') && <DatabaseQueryTable db={db} range={range} refreshKey={refreshKey} />}
-    {data && !empty && <div className={`space-y-section ${faded}`}>
-      <BlockedHistory blocks={blocks} past={past} window={data.window} />
+    {ready && data && !empty && <div className={`space-y-section ${faded}`}>
+      <BlockedHistory blocks={blocks} current={current} window={data.window} />
       <DatabaseStateCards db={db} history={data} />
     </div>}
   </>;
-}
-
-/** 불러오는 동안의 자리. 카드 높이가 실제와 같아 아래의 쿼리 표가 밀리지 않는다. */
-function LoadingCards({ blocked }: { blocked: boolean }) {
-  return (
-    <div role="status" className="space-y-heading">
-      <span className="sr-only">DB의 값을 불러오는 중…</span>
-      {blocked && <div aria-hidden="true" className="h-52 surface-card" />}
-      <div aria-hidden="true" className="grid grid-cols-1 gap-tile lg:grid-cols-3">
-        {[0, 1, 2].map((index) => (
-          <div key={index} className="flex min-w-0 flex-col gap-heading surface-card p-4 sm:p-5">
-            <Stat label={'\u00a0'} value={'\u00a0'} detail={<span className="flex min-h-4.5" />} /><ChartSkeleton height={148} />
-          </div>
-        ))}
-      </div>
-    </div>
-  );
 }

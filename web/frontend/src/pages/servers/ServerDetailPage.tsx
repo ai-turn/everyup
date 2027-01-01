@@ -108,11 +108,12 @@ export function ServerDetailPage() {
   // 자동 갱신은 서버 수준에 하나다. 끄면 열린 패널의 주기적 갱신도 멈춘다(autoRefresh를 탭에 넘긴다).
   // 옛 업타임 목록처럼 화면 상태라 새로고침하면 다시 켜진다.
   // 개요, 컨테이너, 업타임 탭은 지난 시간을 고른 채 옮겨 와도 지금을 보인다. 컨테이너 탭의 CPU와 메모리만 그 시간의 값이고 그 까닭을 스스로 말한다.
-  const { past, autoRefresh, setAutoRefresh } = useRangeRefresh(active !== 'overview' && active !== 'containers' && active !== 'uptime');
+  const { past, autoRefresh, statusRefresh, setAutoRefresh } = useRangeRefresh(active !== 'overview' && active !== 'containers' && active !== 'uptime');
   // 자동 갱신마다 개요와 컨테이너 탭의 부가 정보(장애 이력, 이벤트, 90일 기록, 최근 오류 로그)도 다시 불러온다.
   // 기능 탭은 자기 주기로 갱신하므로(autoRefresh) 이 값을 받지 않는다.
   const [pollCount, setPollCount] = useState(0);
-  useAutoRefresh(() => { poll(); setPollCount((n) => n + 1); }, 30_000, autoRefresh);
+  // 지난 시간을 보는 동안에도 머리말과 탭의 상태는 지금의 것이라 계속 갱신한다. 그 시간의 그래프와 목록은 다시 부르지 않는다.
+  useAutoRefresh(() => { poll(); if (!past) setPollCount((n) => n + 1); }, 30_000, statusRefresh);
   // 다시 켜면 서버 데이터와 함께 열린 패널의 데이터도 바로 다시 불러온다(옛 패널의 스위치와 같다).
   const changeAutoRefresh = (enabled: boolean) => {
     setAutoRefresh(enabled);

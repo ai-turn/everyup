@@ -6,10 +6,10 @@ import { TrendingUp } from 'lucide-react';
 import { SecretBox, Stat } from '../../components/common';
 import { isPast } from '../../components/common/timeRange';
 import {
-  areaGradient, areaProps, CardTooltip, cardTooltipProps, CHART_INITIAL_DIMENSION, ChartAnnotations, ChartEmpty, ChartKeyboardReadout, ChartTooltip, formatAxisValue, formatTimeIn, formatTimeLabel,
+  areaGradient, areaProps, CardTooltip, cardTooltipProps, CHART_INITIAL_DIMENSION, ChartAnnotations, ChartEmpty, ChartKeyboardReadout, ChartSkeleton, ChartTooltip, formatAxisValue, formatTimeIn, formatTimeLabel,
   gridProps, niceTicks, plotInset, plotWindow, tierLabel, tierLine, tierStyle, timeXAxisProps, useChartKeyboard, useChartTheme, useHoverOwner, yAxisProps, type TooltipPayloadItem,
 } from '../../components/charts';
-import { incidentBands, incidentSpans } from '../../components/charts/incidentSpans';
+import { incidentBands, incidentSpans, type ChartIncident } from '../../components/charts/incidentSpans';
 import type { DatabaseStatus } from '../../services/api';
 import { formatDateTime, withUnit } from '../../utils/incidentFormat';
 import { blockIncidents } from './databaseBlocks';
@@ -67,9 +67,10 @@ function TurnOn({ reason, wide }: { reason: keyof typeof TURN_ON; wide: boolean 
 /**
  * 수치와 그래프를 한 카드에: 이름 → 지금 값 → 평소와 비교 → 축이 있는 그래프. 세 카드의 시간축과 커서가 같아, 응답 시간이 오른 때에
  * 쿼리가 늘었는지 접속이 늘었는지를 바로 견준다. 지난 시간을 보면 값은 그 시간의 평균이고 보조 줄은 최대다.
+ * `incident`: 장애 화면이 이 기간의 위반 하나를 띠로 보인다. 그때는 막힌 쿼리의 띠와 최대의 이름표를 두지 않는다(이름표가 선을 덮는다).
  * memo: 기간을 누른 순간에는 값이 그대로라, 다시 그리지 않고 새 값이 올 때 한 번만 그린다.
  */
-export const DatabaseTrendCards = memo(function DatabaseTrendCards({ db, history }: { db: DatabaseStatus; history: DatabaseHistory }) {
+export const DatabaseTrendCards = memo(function DatabaseTrendCards({ db, history, incident }: { db: DatabaseStatus; history: DatabaseHistory; incident?: ChartIncident }) {
   const owner = useHoverOwner<string>();
   const trends = trendsOf(db, history);
   const off = db.missing.find(({ reason }) => reason in TURN_ON)?.reason as keyof typeof TURN_ON | undefined;
@@ -77,14 +78,27 @@ export const DatabaseTrendCards = memo(function DatabaseTrendCards({ db, history
   const cells = off ? 3 : trends.length;
   return (
     <div className={`grid grid-cols-1 gap-tile ${cells === 1 ? '' : cells === 2 ? 'lg:grid-cols-2' : 'lg:grid-cols-3'}`}>
-      {trends.map((trend) => <TrendCard key={trend.key} db={db} trend={trend} history={history} owner={owner} />)}
+      {trends.map((trend) => <TrendCard key={trend.key} db={db} trend={trend} history={history} incident={incident} owner={owner} />)}
       {off && <TurnOn reason={off} wide={trends.length < 2} />}
     </div>
   );
 });
 
-function TrendCard({ db, trend, history, owner }: {
-  db: DatabaseStatus; trend: Trend; history: DatabaseHistory; owner: ReturnType<typeof useHoverOwner<string>>;
+/** 불러오는 동안의 자리. 카드 높이가 실제와 같아 아래가 밀리지 않는다. */
+export function TrendCardsSkeleton() {
+  return (
+    <div aria-hidden="true" className="grid grid-cols-1 gap-tile lg:grid-cols-3">
+      {[0, 1, 2].map((index) => (
+        <div key={index} className="flex min-w-0 flex-col gap-heading surface-card p-4 sm:p-5">
+          <Stat label={'\u00a0'} value={'\u00a0'} detail={<span className="flex min-h-4.5" />} /><ChartSkeleton height={PLOT} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function TrendCard({ db, trend, history, incident, owner }: {
+  db: DatabaseStatus; trend: Trend; history: DatabaseHistory; incident?: ChartIncident; owner: ReturnType<typeof useHoverOwner<string>>;
 }) {
   const theme = useChartTheme();
   const id = useId().replace(/\W/g, '');
@@ -110,9 +124,9 @@ function TrendCard({ db, trend, history, owner }: {
   const top = Math.max(0, ...rows.flatMap((row) => [row.v ?? 0, row.w ?? 0, row.max ?? 0]));
   // 접속이 한도에 한참 못 미치면 한도선을 그리지 않는다. 그리면 선이 바닥에 붙어 움직임이 보이지 않는다.
   const line = limit !== undefined && top >= limit / 5 ? limit : undefined;
-  const peak = key === 'responseMs' && !hourly ? peakRow(rows) : undefined;
+  const peak = key === 'responseMs' && !hourly && !incident ? peakRow(rows) : undefined;
   const ended = (history.blocks ?? []).filter((block) => past || !block.active);
-  const bands = incidentSpans(blockIncidents(ended), window);
+  const bands = incidentSpans(incident ? [incident] : blockIncidents(ended), window);
   const named = new Set([...bands].sort((a, b) => (b.x2 - b.x1) - (a.x2 - a.x1)).slice(0, NAMED_BANDS).map((band) => band.id));
   const ticks = niceTicks(Math.max(top, line ?? 0), 2);
   // 한도, 최대, 띠의 이름표가 선을 덮지 않게 위를 비운다.
