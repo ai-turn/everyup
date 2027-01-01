@@ -2,43 +2,57 @@
 
 Find when a database became slow and which query caused it, on one screen. Open a server and select the **DB** tab.
 
-You can connect MySQL, MariaDB, PostgreSQL and Redis that a Linux server can reach: a database installed on that server, or one on another
-server or in the cloud. A [database in a container](#container) can be connected without publishing its port, and there SQL Server works too.
+You can connect MySQL, MariaDB, PostgreSQL, SQL Server and Redis that a Linux or Windows server can reach: a database installed on that
+server, or one on another server or in the cloud. A [database in a container](#container) can
+be connected without publishing its port.
 
 ![The DB tab. Two blocked queries and the query that blocks them are at the top, followed by charts for queries per second, average response time and connections, and the list of queries that used the most time.](/images/guide/databases-light.webp){.only-light width=969 height=1060}
 ![The DB tab. Two blocked queries and the query that blocks them are at the top, followed by charts for queries per second, average response time and connections, and the list of queries that used the most time.](/images/guide/databases-dark.webp){.only-dark width=969 height=1060}
 
 ## Connect a database {#connect}
 
-The OpenTelemetry Collector on the server reads the values and sends them. [Connect the server's infrastructure](./monitoring-setup#linux-server) first.
+The OpenTelemetry Collector on the server reads the values and sends them. Connect the server's infrastructure first ([Linux](./monitoring-setup#linux-server), [Windows](./monitoring-setup#windows-server)).
 A database in a container is read by the Docker Collector, so it does not need this.
 
 1. On the server's **DB** tab, select **DB 추가** (Add DB).
 2. Choose the database. The ones found on the server come first. For **다른 서버나 클라우드의 DB** (DB on another server or in the cloud), pick the kind and enter an address such as `10.0.0.5:5432`.
-3. Select **추가** (Add) and run the command shown in a terminal on the server. It takes 10 to 20 seconds.
+3. Select **추가** (Add) and run the command shown in a terminal on the server. On Windows, open PowerShell as an administrator. It takes 10 to 20 seconds.
 
 Within 30 seconds of the command finishing, the dialog changes to **수집 중** (Collecting). The query list for MySQL and MariaDB starts 2 to 3 minutes later.
 
 The command creates an account that can only read status, and checks that it can connect. It does not change the database's settings or restart
 it. If it cannot connect, it tells you why and changes nothing. It is safe to run again. If you closed the dialog, **연결 명령 보기** (View connect command) shows the command again.
 
-A server can have up to 20 databases. Each one adds 4 to 10 MB to the Collector's memory use.
+A server can have up to 20 databases. Each one adds 4 to 13 MB to the Collector's memory use, and the first SQL Server adds 30 to 40 MB.
 
 ### Account and permissions {#account}
 
-For a database installed on the server, the command creates the account itself. For a database on another server, or when it cannot log in
-as an administrator, it prints the SQL to run and waits. Run that SQL as an administrator of the database, then continue.
+For a database installed on the server, the command creates the account itself. For a database on another server, for MySQL,
+MariaDB and PostgreSQL on Windows, or when it cannot log in as an administrator, it prints the SQL to run and waits. Run that SQL as an administrator of the database, then continue.
 
 | Database | Account | Permissions |
 | --- | --- | --- |
 | MySQL | `everyup@localhost` | `PROCESS`, `REPLICATION CLIENT`, `SELECT` on `performance_schema` |
 | MariaDB | `everyup@localhost` | The same, with `SLAVE MONITOR` instead of `REPLICATION CLIENT` from 10.5 |
 | PostgreSQL | `otelcol-contrib` (socket login without a password), or `everyup` if socket login is off | `pg_monitor` |
+| SQL Server | `NT AUTHORITY\SYSTEM` for SQL Server on a Windows server (the Collector's Windows account, without a password) | `VIEW SERVER PERFORMANCE STATE` from 2022, `VIEW SERVER STATE` up to 2019 |
 | Redis | None when Redis has no password | `+info +ping` |
 
 - On another server, each database gets its own account name, such as `everyup_1a2b3c4d`.
 - A read-only replica cannot create accounts. Run the SQL on the primary and the account reaches the replica.
 - None of these accounts can read your application's tables or Redis keys. The MySQL, MariaDB and PostgreSQL accounts are limited to 20 connections at a time.
+
+### SQL Server {#sql-server}
+
+- **It needs TCP connections.** The Express and Developer editions are installed with TCP off. If it is off, the command shows how to turn it
+  on and how to restart SQL Server, then stops without changing anything. Run those at a time when your apps can lose their connections for a
+  moment, then run the connect command again.
+- **If the server has more than one instance**, the command lists them and lets you choose. Add one database in EveryUp for each instance.
+- An instance without a fixed port can get another port when it restarts. If values stop arriving, run the connect command again.
+- For SQL Server on another server, the account logs in with a password. SQL Server must be in `SQL Server and Windows Authentication mode`.
+
+**Azure SQL Database**: add each database separately. The command asks for the name of the database. It adds the account to the server role
+`##MS_ServerStateReader##`. The maximum number of connections is not shown, because Azure does not provide it.
 
 ### Databases in containers {#container}
 
@@ -46,7 +60,7 @@ On a server with the Docker Collector, MySQL, MariaDB, PostgreSQL, SQL Server an
 as `shop/db 컨테이너` (container). Choose one and run the command shown on the server where the container runs. The command creates the account
 with the administrator password set on the container. If it cannot find one, it prints the SQL to run and waits.
 
-- **Account**: each database gets its own name, such as `everyup_1a2b3c4d`. The permissions are those in [the table above](#account); SQL Server gets `VIEW SERVER STATE`, or `VIEW SERVER PERFORMANCE STATE` from 2022.
+- **Account**: each database gets its own name, such as `everyup_1a2b3c4d`. The permissions are those in [the table above](#account).
 - **Redis**: if Redis cannot save a new account, the command creates none and uses the password of Redis. Only `INFO` and `PING` are run.
 - **Network**: the Docker Collector joins the container's Docker network. It leaves when the container stops or you disconnect the database. If the container is created again under the same name, collection continues.
 - **Password**: it is stored only in the Docker Collector's volume on the server.

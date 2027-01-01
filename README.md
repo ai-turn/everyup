@@ -74,7 +74,7 @@ docker compose up -d
 | [업타임 모니터](https://ai-turn.github.io/everyup/guide/uptime-monitors) | 웹 주소·포트·Ping 확인, 정기 작업의 하트비트 |
 | [API 요청 자동 수집](https://ai-turn.github.io/everyup/guide/ebpf-observer) | 앱 수정 없이 API 응답 시간·트레이스 수집, 지원 조건 확인 |
 | [헤더·바디 상세 수집](https://ai-turn.github.io/everyup/guide/otel-instrumentation) | OpenTelemetry로 요청/응답 헤더·바디 수집 |
-| [DB](https://ai-turn.github.io/everyup/guide/databases) | MySQL·MariaDB·PostgreSQL·Redis 연결, 느려진 원인과 막힌 쿼리 찾기 |
+| [DB](https://ai-turn.github.io/everyup/guide/databases) | MySQL·MariaDB·PostgreSQL·SQL Server·Redis 연결, 느려진 원인과 막힌 쿼리 찾기 |
 | [알림](https://ai-turn.github.io/everyup/guide/notifications) | Telegram / Discord / Slack / Webhook / 이메일 / ntfy 채널과 알림 규칙 |
 | [점검 시간](https://ai-turn.github.io/everyup/guide/maintenance-windows) | 예정된 작업 동안 알림을 끄고 업타임에서 제외 |
 | [버전](https://ai-turn.github.io/everyup/guide/versions) | 서버·컨테이너·앱에서 쓰는 프로그램의 버전 검색 |
