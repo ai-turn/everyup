@@ -27,7 +27,7 @@ test('dragging a chart zooms every chart, follows to another tab, and goes back'
   await drag(page);
   await page.mouse.up();
   await expect(page).toHaveURL(/from=[^&]+Z&to=[^&]+Z/);
-  await expect(page.getByRole('banner').getByText('지난 시간 보는 중')).toBeVisible();
+  await expect(page.getByRole('banner').getByText('지난 시간', { exact: true })).toBeVisible();
   await expect(page.getByRole('switch', { name: '자동 갱신' })).not.toBeChecked();
   const zoomed = new URL(page.url()).search;
 
@@ -62,7 +62,7 @@ test('a link to a past time opens that time, and turning on auto refresh returns
   await page.goto(`${HOST}/infrastructure?from=2026-12-05T12:30:00Z&to=2026-12-05T13:20:00Z`);
   const cpu = page.locator('section, article, div').filter({ has: page.getByRole('heading', { name: 'CPU' }) }).last();
   await expect(cpu).toBeVisible();
-  await expect(page.getByRole('banner').getByText('지난 시간 보는 중')).toBeVisible();
+  await expect(page.getByRole('banner').getByText('지난 시간', { exact: true })).toBeVisible();
   // 지금 값은 없다.
   await expect(page.locator('main').getByText('현재', { exact: true })).toHaveCount(0);
   await page.getByRole('switch', { name: '자동 갱신' }).click();
