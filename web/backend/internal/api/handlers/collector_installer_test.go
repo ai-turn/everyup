@@ -243,6 +243,139 @@ refused logs app-1; grep -q 'Usage' "$work/out"
 if grep -q '^curl' "$CALLS"; then echo "installed before checking"; exit 1; fi
 `
 
+// dbHarness covers the databases that the Collector on this server reads. The stand-ins are a MySQL that lets root in, a
+// PostgreSQL that lets the system's users in, and a Redis without a password. What they say is in $WORK.
+const dbHarness = collectorStubs + `
+stub sleep <<'S'
+exec /bin/sleep 0.1
+S
+stub curl <<'S'
+case "$*" in
+  *"2 telnet://"*) [ -z "${PLAIN:-}" ] || echo '-NOAUTH Authentication required.' ;;
+  *telnet://*) [ -z "${DOWN:-}" ] || exit 7; while [ "$1" != -o ]; do shift; done; printf 'J\0\0\0\n%s\0' "${GREETING:-8.4.3}" > "$2"; printf 0.001 ;;
+  *http_code*) cat > "$WORK/header"; printf '%s' "${ANSWER:-200}" ;;
+  *versions.sh) while [ "$1" != -o ]; do shift; done; : > "$2" ;;
+esac
+S
+stub mysql <<'S'
+[ -z "${NO_ROOT:-}" ] || exit 1
+case "$*" in
+  *VERSION*) printf '8.4.3\t3306\t/run/mysqld/mysqld.sock\n' ;;
+  *COUNT*) if [ -f "$WORK/account" ]; then echo 1; else echo 0; fi ;;
+  *) cat > "$WORK/sql"; cat "$WORK/sql" >> "$WORK/all-sql"; case "$(cat "$WORK/sql")" in *CREATE*) touch "$WORK/account" ;; *DROP*) rm -f "$WORK/account" ;; esac ;;
+esac
+S
+stub runuser <<'S'
+case "$*" in
+  *unix_socket*) echo /var/run/postgresql ;;
+  *pg_roles*) if [ -f "$WORK/role" ]; then echo 1; fi ;;
+  *pg_is_in_recovery*) echo f ;;
+  *shared_preload*) echo pg_stat_statements ;;
+  *pg_extension*) echo 1 ;;
+  "-u otelcol-contrib"*) [ -z "${NO_PEER:-}" ] ;;
+  *) cat > "$WORK/sql"; case "$(cat "$WORK/sql")" in *"CREATE ROLE"*) touch "$WORK/role" ;; *"DROP ROLE"*) rm -f "$WORK/role" ;; esac ;;
+esac
+S
+stub systemd-run <<'S'
+case "$*" in
+  *everyup-db-trial*)
+    for yaml; do :; done
+    cp "${yaml#--config=}" "$WORK/trial.yaml"
+    if [ -n "${TRIAL_ERROR:-}" ]; then printf '2027-01-01T00:00:00Z\terror\tscraper\t{"error": "%s"}\n' "$TRIAL_ERROR"; exit 1; fi
+    for name in mysql.uptime postgresql.backends redis.uptime; do printf '     -> Name: %s\nValue: 5\n' "$name"; done
+    printf '     -> Name: db.query_stats\nValue: %s\n' "${STATS:-1}" ;;
+  *) [ -z "${INVALID:-}" ] || { echo "invalid keys: nonsense"; exit 1; } ;;
+esac
+S
+yaml=$work/etc/everyup-db-db-1.yaml url=https://monitor.example.com
+command() { setsid -w sh "$work/install.sh" "$url" "$@" > "$work/out" 2>&1 < /dev/null; }
+refuse() { if command "$@"; then echo "should have failed"; exit 1; fi; }
+has() { grep -qF -- "$1" "$2" || { echo "$2 lacks: $1"; cat "$2"; exit 1; }; }
+password() { sed -n "s/^    password: '\(.*\)'$/\1/p" "$yaml"; }
+
+case="before the server is connected"; reset deb
+refuse db db-1 mysql; has 'Run its install command first' "$work/out"
+if grep -q 'not set' "$work/out"; then exit 1; fi
+install "$url"; cp -r "$work/etc" "$work/before"
+
+case="a database of another server"
+export ANSWER=403; refuse db db-1 mysql; unset ANSWER
+has 'was added to another server' "$work/out"; diff -r "$work/before" "$work/etc"
+
+case="MySQL, and its account is taken back when the Collector refuses"
+export INVALID=1; refuse db db-1 mysql; unset INVALID
+has "DROP USER IF EXISTS 'everyup'@'localhost'" "$work/sql"; diff -r "$work/before" "$work/etc"
+
+case="MySQL on this server"; : > "$CALLS"
+command db db-1 mysql
+has "endpoint: '/run/mysqld/mysqld.sock'" "$yaml"; has 'transport: unix' "$yaml"; has 'SHOW REPLICA STATUS' "$yaml"
+has 'endpoint: "https://monitor.example.com/api/v1/otlp/databases/db-1"' "$yaml"; has 'Bearer everyup_test' "$yaml"; has '# account: mysql' "$yaml"
+equal "$(options)" "\"--config=$work/etc/everyup-db-db-1.yaml $ours\""; equal "$(stat -c %a "$yaml")" 640
+has "SET SESSION sql_log_bin = 0" "$work/all-sql"
+if grep -q "everyup_test\|$(password)" "$CALLS" "$work/out"; then echo "the key or the password leaked"; exit 1; fi
+test ! -e "$work/etc/.everyup-db-trial.yaml"
+
+case="a second run, and the server's own command again"; cp "$yaml" "$work/first"
+command db db-1 mysql; cmp "$work/first" "$yaml"
+install "$url"; cmp "$work/first" "$yaml"; has everyup-db-db-1 "$work/etc/otelcol-contrib.conf"
+
+case="a run that fails keeps the connection and its account"
+export INVALID=1; refuse db db-1 mysql; unset INVALID
+cmp "$work/first" "$yaml"; test -f "$work/account"; test -f "$work/active"
+
+case="the same database twice"
+refuse db db-2 mysql 127.0.0.1; has 'connected to EveryUp already, as db-1' "$work/out"; test -f "$work/account"
+
+case="performance_schema is off"
+STATS=0 command db db-1 mysql; has 'performance_schema is off' "$work/out"
+
+case="disconnect"; : > "$CALLS"
+command remove-db db-1; test ! -e "$yaml"; equal "$(options)" "\"$ours\""; has 'DROP USER' "$work/sql"; has 'was deleted' "$work/out"
+refuse remove-db db-1; has 'No database with this ID' "$work/out"
+
+case="PostgreSQL without a password"
+command db db-1 postgresql
+has "username: 'otelcol-contrib'" "$yaml"; has "host=''/var/run/postgresql''" "$yaml"; has '# account: postgresql otelcol-contrib' "$yaml"; has pg_monitor "$work/sql"
+command remove-db db-1; has 'DROP ROLE IF EXISTS "otelcol-contrib"' "$work/sql"
+case="PostgreSQL that asks the system's users for a password"
+NO_PEER=1 command db db-1 postgresql
+has "username: 'everyup'" "$yaml"; has '# account: postgresql everyup' "$yaml"; has "ALTER ROLE everyup PASSWORD '$(password)'" "$work/sql"
+command remove-db db-1
+
+case="Redis without a password, on another server that does not encrypt"
+PLAIN=1 command db db-1 redis cache.internal
+has "endpoint: 'cache.internal:6379'" "$yaml"; has 'tls: {insecure: true}' "$yaml"; has 'not encrypted' "$work/out"
+command remove-db db-1
+case="a certificate nobody here knows"
+stub systemd-run <<'S'
+case "$*" in *everyup-db-trial*) ;; *) exit 0 ;; esac
+for yaml; do :; done
+if ! grep -q "insecure_skip_verify: true" "${yaml#--config=}"; then printf '2027-01-01T00:00:00Z\terror\tscraper\t{"error": "x509: certificate signed by unknown authority"}\n'; exit 1; fi
+printf '     -> Name: redis.uptime\nValue: 5\n'
+S
+command db db-1 redis cache.internal:6380
+has 'insecure_skip_verify: true' "$yaml"; has 'cannot check the certificate' "$work/out"
+command remove-db db-1
+
+case="a database that needs a step by hand, without a terminal"
+export NO_ROOT=1; refuse db db-1 mysql; has 'Run the command in a terminal' "$work/out"
+export DOWN=1; refuse db db-1 mysql 10.0.0.9:3307; has 'Nothing answers at 10.0.0.9:3307' "$work/out"; unset NO_ROOT DOWN
+test ! -e "$yaml"
+
+case="what is not a database or an address"
+refuse db db-1 oracle; has 'cannot connect this kind' "$work/out"
+refuse db db-1 mysql "a'b"; refuse db db-1 mysql db:port; refuse db 'a/b' mysql; refuse db db-1
+
+case="the Collector's own log"
+: > "$work/app.log"
+refused logs app-1 otelcol-contrib; has 'is not sent to EveryUp' "$work/out"
+install "$url" logs app-1 "$work/app.log"; logs_yaml=$work/etc/everyup-logs-app-1.yaml; has 'body matches' "$logs_yaml"
+cp "$logs_yaml" "$work/with"; sed -i '/^    operators:/,/body matches/d' "$logs_yaml"
+if grep -q 'body matches' "$logs_yaml"; then exit 1; fi
+command db db-1 redis cache.internal; cmp "$work/with" "$logs_yaml"
+command db db-1 redis cache.internal; cmp "$work/with" "$logs_yaml"
+`
+
 // versionsHarness runs the script that lists the server's programs, with a temporary root and real processes.
 const versionsHarness = `set -eu
 work=$(mktemp -d)
@@ -640,7 +773,7 @@ func TestCollectorInstaller(t *testing.T) {
 	if kernel, err := exec.Command(sh, "-c", "uname -s").Output(); err != nil || strings.TrimSpace(string(kernel)) != "Linux" {
 		t.Skipf("Linux shell required; this one reports %q", strings.TrimSpace(string(kernel)))
 	}
-	for name, harness := range map[string]string{"collector": collectorHarness, "app": appHarness, "auto": autoHarness, "versions": versionsHarness} {
+	for name, harness := range map[string]string{"collector": collectorHarness, "app": appHarness, "auto": autoHarness, "db": dbHarness, "versions": versionsHarness} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			script := collectorInstallScript
