@@ -3,8 +3,8 @@ import { computed } from 'vue'
 import { useData, withBase } from 'vitepress'
 import { glue } from './glue'
 
-// 무엇이 어느 서버에 설치되고 연결이 어느 방향으로 생기는지 보여 주는 배치 구성도. 홈(히어로 아래)과 소개 페이지에서 쓴다.
-// 이미지가 아니라 텍스트라서 스크린 리더가 그대로 읽고, 폭이 좁으면(컨테이너 860px 미만, 문서 본문 포함) 세로로 쌓인다.
+// 무엇이 어느 서버에 설치되고 연결이 어느 방향으로 생기는지 보여 주는 배치 구성도. 소개 페이지에서 쓴다.
+// 이미지가 아니라 텍스트라서 스크린 리더가 그대로 읽는다. 영역은 문서 본문 폭에 맞춰 세로로 쌓는다.
 // 문법은 diagram-design skill의 deployment 유형을 따른다: 서버 = 점선 영역, 설치되는 것 = 칩, 연결 = 프로토콜·포트.
 // 근거: 설치기 Compose(agent_installer.go)는 호스트 포트를 열지 않는다. eBPF Observer는 API 요청 수집을 고를 때만 설치된다.
 // 아이콘: 앱과 같은 Lucide(ISC, lucide-static 1.71.0) 24px · 선 1.75(custom.css .topology-icon). rect·circle은 path로 옮겼다.
@@ -16,9 +16,6 @@ const icons = {
   chart: ['M3 3v16a2 2 0 0 0 2 2h16', 'm19 9-5 5-4-4-3 3'],
   bell: ['M10.268 21a2 2 0 0 0 3.464 0', 'M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326'],
 }
-
-// heading: 홈에서는 구성도 위에 섹션 제목과 한 줄 설명을 둔다 (소개 페이지는 문서 제목 아래라 두지 않는다)
-defineProps<{ noCaption?: boolean; heading?: boolean }>()
 
 const { lang } = useData()
 const ko = computed(() => lang.value === 'ko')
@@ -49,8 +46,6 @@ const t = computed(() => {
         alert: '알림 발송',
         channels: '알림 채널',
         email: '이메일',
-        heading: '어떻게 연결되나요',
-        intro: 'Docker Collector는 대시보드 서버로 나가는 연결만 쓰므로, 모니터링할 서버에 포트를 새로 열지 않습니다.',
         caption:
           '모니터링할 서버마다 설치한 Collector는 수집하도록 선택한 데이터를 Web으로 보냅니다. 켜 둔 규칙의 조건을 충족하면 Web이 연결된 채널로 알림을 보냅니다.',
       }
@@ -76,8 +71,6 @@ const t = computed(() => {
         alert: 'notifications',
         channels: 'Notification channels',
         email: 'Email',
-        heading: 'How it connects',
-        intro: 'The Docker Collector only makes outbound connections to the dashboard server, so monitored servers open no new ports.',
         caption:
           'The Collector on each monitored server sends the selected data to Web. Web notifies your connected channels when enabled rule conditions are met.',
       }
@@ -87,10 +80,6 @@ const t = computed(() => {
 
 <template>
   <figure class="topology">
-    <div v-if="heading" class="home-head">
-      <h2 class="home-h2">{{ t.heading }}</h2>
-      <p class="home-lede">{{ t.intro }}</p>
-    </div>
     <div class="topology-flow">
       <div class="topology-zone">
         <p class="topology-place"><svg class="topology-icon" viewBox="0 0 24 24" aria-hidden="true"><path v-for="d in icons.server" :key="d" :d="d" /></svg>{{ t.host }}</p>
@@ -159,6 +148,6 @@ const t = computed(() => {
         </ul>
       </div>
     </div>
-    <figcaption v-if="!noCaption">{{ t.caption }}</figcaption>
+    <figcaption>{{ t.caption }}</figcaption>
   </figure>
 </template>

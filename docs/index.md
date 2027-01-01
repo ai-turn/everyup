@@ -48,21 +48,6 @@ cards:
     details: 웹 주소와 포트, Ping 응답을 주기적으로 확인합니다. 정기 작업은 하트비트로 확인합니다.
     link: /guide/uptime-monitors
     linkText: 업타임 모니터 추가하기
-  - icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 7.7c0-.6-.4-1.2-.8-1.5l-6.3-3.9a1.72 1.72 0 0 0-1.7 0l-10.3 6c-.5.2-.9.8-.9 1.4v6.6c0 .5.4 1.2.8 1.5l6.3 3.9a1.72 1.72 0 0 0 1.7 0l10.3-6c.5-.3.9-1 .9-1.5Z"/><path d="M10 21.9V14L2.1 9.1"/><path d="m10 14 11.9-6.9"/><path d="M14 19.8v-8.1"/><path d="M18 17.5V9.4"/></svg>'
-    title: 멈춘 컨테이너, 꽉 찬 디스크
-    details: Docker Collector가 컨테이너 상태와 호스트의 CPU·메모리·디스크 사용률을 수집합니다.
-    link: /guide/introduction#docker-collector
-    linkText: Docker Collector가 수집하는 데이터 보기
-  - icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>'
-    title: 느려진 API, 실패한 요청
-    details: 앱 코드를 고치지 않아도 eBPF Observer가 응답 시간과 트레이스를 수집합니다.
-    link: /guide/ebpf-observer#notes
-    linkText: API 요청 자동 수집 조건 보기
-  - icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/></svg>'
-    title: 반복되는 오류 로그
-    details: 컨테이너와 앱 로그를 수집하고, 숫자나 ID만 다른 메시지는 패턴 하나로 묶습니다.
-    link: /guide/introduction#features
-    linkText: 핵심 기능 표 보기
   - icon: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M22 8c0-2.3-.8-4.3-2-6"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/><path d="M4 2C2.8 3.7 2 5.7 2 8"/></svg>'
     title: 놓친 장애
     details: Slack·Telegram·이메일 등으로 알리고, 장애를 확인하면 반복 알림이 멈춥니다.
