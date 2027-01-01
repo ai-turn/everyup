@@ -1,14 +1,14 @@
 import { expect, test } from 'vitest';
-import type { DatabaseBlock, DatabaseSession } from '../../services/api';
-import { blockedNow, killCommand, rootBlocks } from './databaseBlocks';
+import type { DatabaseBlock, DatabaseWaiter } from '../../services/api';
+import { blockedNow, killCommand } from './databaseBlocks';
 import { formatSql, indexHint, queryTrend } from './databaseQueries';
 import { peakRow, recentPair, summaryOf, thin, trendRows, type DatabaseHistory } from './databaseTrends';
 import { attentionText, bytesText, formatRate, formatResponse, isHigh } from './databaseValues';
 
 const MB = 1024 ** 2, MINUTE = 60_000, WEEK = 7 * 86_400_000;
-const session = (id: string): DatabaseSession => ({ id, seconds: 10 });
-const block = (id: number, blocker: string, waiters: string[], rest: Partial<DatabaseBlock> = {}): DatabaseBlock => ({
-  id, startedAt: '2027-01-01T00:00:00Z', lastAt: '2027-01-01T00:03:00Z', active: true, blocker: session(blocker), waiters: waiters.map(session), waiterCount: waiters.length, seconds: 180 - id, ...rest,
+const waiter = (id: string, waitsFor?: string): DatabaseWaiter => ({ id, seconds: 10, waitsFor });
+const block = (id: number, blocker: string, waiters: DatabaseWaiter[], rest: Partial<DatabaseBlock> = {}): DatabaseBlock => ({
+  id, startedAt: '2027-01-01T00:00:00Z', lastAt: '2027-01-01T00:03:00Z', active: true, blocker: { id: blocker, idle: true }, waiters, waiterCount: waiters.length, seconds: 180 - id, ...rest,
 });
 
 test('the index hint is only for a slow lookup that reads far more than it returns', () => {
@@ -53,12 +53,10 @@ test('the edges of a query trend are divided by the time they cover', () => {
 
 test('blocked queries are grouped under the session that started it', () => {
   // 1이 2와 3을, 2가 4를 막는다. 9는 따로 막는다.
-  const blocks = [block(2, '2', ['4']), block(1, '1', ['2', '3']), block(3, '9', ['10'], { waiterCount: 25, seconds: 5 }), block(4, '7', ['8'], { active: false })];
+  const blocks = [block(3, '9', [waiter('10')], { waiterCount: 25, seconds: 5 }), block(1, '1', [waiter('2'), waiter('3'), waiter('4', '2')]), block(4, '7', [waiter('8')], { active: false })];
   const now = blockedNow(blocks);
   expect(now.groups.map(({ block: { blocker }, waiting }) => [blocker.id, waiting.map(({ id, behind }) => `${id}:${behind}`)])).toEqual([['1', ['2:1', '3:0', '4:0']], ['9', ['10:0']]]);
   expect([now.count, now.seconds]).toEqual([28, 179]);
-  // 서로 기다리면 맨 앞이 없다.
-  expect(rootBlocks([block(1, 'a', ['b']), block(2, 'b', ['a'])])).toHaveLength(2);
   expect(blockedNow([]).groups).toEqual([]);
   expect([killCommand('postgresql', '5'), killCommand('mysql', '5'), killCommand('redis', '5')]).toEqual(['SELECT pg_terminate_backend(5);', 'KILL 5;', undefined]);
 });

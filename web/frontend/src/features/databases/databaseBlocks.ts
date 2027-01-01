@@ -1,5 +1,5 @@
 import type { ChartIncident } from '../../components/charts/incidentSpans';
-import type { DatabaseBlock, DatabaseKind, DatabaseSession } from '../../services/api';
+import type { DatabaseBlock, DatabaseKind, DatabaseWaiter } from '../../services/api';
 
 /** 세션을 끝내는 명령. 종류마다 다르고, 모르는 종류에는 없다. */
 export function killCommand(kind: DatabaseKind, session: string): string | undefined {
@@ -7,42 +7,17 @@ export function killCommand(kind: DatabaseKind, session: string): string | undef
   return kind === 'mysql' || kind === 'mariadb' || kind === 'sqlserver' ? `KILL ${session};` : undefined;
 }
 
-const overlaps = (a: DatabaseBlock, b: DatabaseBlock) => a.startedAt <= b.lastAt && b.startedAt <= a.lastAt;
-/** 사슬의 맨 앞. 막은 세션이 같은 때 다른 세션을 기다리고 있으면 원인이 아니다. 서로 기다리면(교착) 모두 원인으로 둔다. */
-export function rootBlocks(blocks: DatabaseBlock[]): DatabaseBlock[] {
-  const roots = blocks.filter((block) => !blocks.some((other) => other !== block && overlaps(other, block) && other.waiters.some(({ id }) => id === block.blocker.id)));
-  return roots.length > 0 ? roots : blocks;
-}
-
 /** `behind`: 대기 중이면서 이 세션도 막고 있는 쿼리 수. */
-export interface WaitingSession extends DatabaseSession { behind: number }
+export interface WaitingSession extends DatabaseWaiter { behind: number }
 export interface BlockedGroup { block: DatabaseBlock; waiting: WaitingSession[] }
 
-/** 지금 막힌 것을 원인마다 묶는다. 사슬의 뒤쪽은 원인 아래에 이어진다. */
+/** 지금 막힌 것을 오래된 것부터. 사슬은 서버가 맨 앞의 세션 하나로 묶어 준다. */
 export function blockedNow(blocks: DatabaseBlock[]): { groups: BlockedGroup[]; count: number; seconds: number; tables: string[] } {
-  const active = blocks.filter((block) => block.active);
-  const byBlocker = new Map(active.map((block) => [block.blocker.id, block]));
-  const seen = new Set<string>();
-  const groups = rootBlocks(active).map((block) => {
-    const waiting: WaitingSession[] = [];
-    const queue = [block];
-    seen.add(block.blocker.id);
-    for (let next = queue.shift(); next; next = queue.shift()) {
-      for (const session of next.waiters) {
-        if (seen.has(session.id)) continue;
-        seen.add(session.id);
-        const behind = byBlocker.get(session.id);
-        waiting.push({ ...session, behind: behind?.waiterCount ?? 0 });
-        if (behind) queue.push(behind);
-      }
-    }
-    return { block, waiting };
-  }).sort((a, b) => b.block.seconds - a.block.seconds);
-  // 막은 세션 하나에서 20개까지만 온다. 나머지는 수로만 안다.
-  const unseen = active.reduce((sum, block) => sum + Math.max(0, block.waiterCount - block.waiters.length), 0);
+  const active = blocks.filter((block) => block.active).sort((a, b) => b.seconds - a.seconds);
   return {
-    groups, count: groups.reduce((sum, { waiting }) => sum + waiting.length, 0) + unseen,
-    seconds: Math.max(0, ...active.map((block) => block.seconds)), tables: [...new Set(active.flatMap((block) => block.table ?? []))],
+    groups: active.map((block) => ({ block, waiting: block.waiters.map((session) => ({ ...session, behind: block.waiters.filter(({ waitsFor }) => waitsFor === session.id).length })) })),
+    count: active.reduce((sum, { waiterCount }) => sum + waiterCount, 0),
+    seconds: active[0]?.seconds ?? 0, tables: [...new Set(active.flatMap((block) => block.table ?? []))],
   };
 }
 

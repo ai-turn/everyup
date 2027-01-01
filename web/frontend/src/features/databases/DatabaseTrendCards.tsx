@@ -12,7 +12,7 @@ import {
 import { incidentBands, incidentSpans } from '../../components/charts/incidentSpans';
 import type { DatabaseStatus } from '../../services/api';
 import { formatDateTime, withUnit } from '../../utils/incidentFormat';
-import { blockIncidents, rootBlocks } from './databaseBlocks';
+import { blockIncidents } from './databaseBlocks';
 import { formatCount, formatRate, formatResponse, isHigh, workNoun } from './databaseValues';
 import { lastPoint, peakRow, recentPair, summaryOf, trendRows, type DatabaseHistory, type TrendRow } from './databaseTrends';
 
@@ -111,7 +111,7 @@ function TrendCard({ db, trend, history, owner }: {
   // 접속이 한도에 한참 못 미치면 한도선을 그리지 않는다. 그리면 선이 바닥에 붙어 움직임이 보이지 않는다.
   const line = limit !== undefined && top >= limit / 5 ? limit : undefined;
   const peak = key === 'responseMs' && !hourly ? peakRow(rows) : undefined;
-  const ended = rootBlocks((history.blocks ?? []).filter((block) => past || !block.active));
+  const ended = (history.blocks ?? []).filter((block) => past || !block.active);
   const bands = incidentSpans(blockIncidents(ended), window);
   const named = new Set([...bands].sort((a, b) => (b.x2 - b.x1) - (a.x2 - a.x1)).slice(0, NAMED_BANDS).map((band) => band.id));
   const ticks = niceTicks(Math.max(top, line ?? 0), 2);

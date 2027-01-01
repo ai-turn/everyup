@@ -48,11 +48,15 @@ export interface DatabaseQuery {
 export type DatabaseQuerySort = 'time' | 'avg' | 'calls';
 export interface DatabaseQueries { stepSeconds: number; total: number; queries: DatabaseQuery[]; other?: DatabaseQuery }
 
-export interface DatabaseSession { id: string; user?: string; client?: string; app?: string; database?: string; query?: string; idle?: boolean; seconds: number }
-/** 다른 쿼리를 막은 세션 하나. 사슬이면 막은 세션마다 하나다. */
+export interface DatabaseSession { id: string; user?: string; client?: string; app?: string; database?: string; query?: string; }
+/** 사슬의 맨 앞 세션. `idle`이면 커밋하지 않은 채 쉬고 있다. */
+export interface DatabaseBlocker extends DatabaseSession { idle: boolean; transactionSeconds?: number }
+/** `waitsFor`: 사슬의 맨 앞이 아닌 다른 대기 세션을 기다릴 때 그 세션이다. */
+export interface DatabaseWaiter extends DatabaseSession { seconds: number; waitsFor?: string }
+/** 다른 쿼리를 막은 세션 하나와, 바로든 사슬로든 그것을 기다리는 세션. */
 export interface DatabaseBlock {
   id: number; startedAt: string; lastAt: string; active: boolean;
-  blocker: DatabaseSession; waiters: DatabaseSession[]; waiterCount: number; seconds: number; table?: string; lockMode?: string;
+  blocker: DatabaseBlocker; waiters: DatabaseWaiter[]; waiterCount: number; seconds: number; table?: string; lockMode?: string;
 }
 
 /** 기간의 조건. 지난주처럼 시각을 직접 정할 때는 `[시작, 끝]`이다. */

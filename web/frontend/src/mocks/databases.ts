@@ -183,9 +183,9 @@ function blocksOf([from, to]: [number, number]): DatabaseBlock[] {
   const now = Date.now(), seconds = Math.round((now - BLOCK_AT) / 1000);
   const price = 'UPDATE products SET price = $1 WHERE id = $2';
   const blocks: DatabaseBlock[] = [
-    { id: 31, startedAt: iso(BLOCK_AT), lastAt: iso(now), active: true, blocker: { id: '30812', user: 'admin', client: '10.0.2.5', database: 'shop', query: price, idle: true, seconds: seconds + 66 },
+    { id: 31, startedAt: iso(BLOCK_AT), lastAt: iso(now), active: true, blocker: { id: '30812', user: 'admin', client: '10.0.2.5', database: 'shop', query: price, idle: true, transactionSeconds: seconds + 66 },
       waiters: [waiter('30840', STOCK, seconds), waiter('30857', 'SELECT id, price FROM products WHERE id = $1 FOR UPDATE', Math.max(1, seconds - 145))], waiterCount: 2, seconds, table: 'products' },
-    { id: 27, startedAt: iso(PAST_BLOCK[0]), lastAt: iso(PAST_BLOCK[1]), active: false, blocker: { id: '30127', user: 'admin', client: '10.0.2.5', database: 'shop', query: price, idle: true, seconds: 204 },
+    { id: 27, startedAt: iso(PAST_BLOCK[0]), lastAt: iso(PAST_BLOCK[1]), active: false, blocker: { id: '30127', user: 'admin', client: '10.0.2.5', database: 'shop', query: price, idle: true, transactionSeconds: 204 },
       waiters: [waiter('30131', STOCK, 180), waiter('30138', STOCK, 122), waiter('30144', STOCK, 64)], waiterCount: 3, seconds: 180, table: 'products' },
   ];
   return blocks.filter((block) => Date.parse(block.startedAt) < to && Date.parse(block.lastAt) >= from);

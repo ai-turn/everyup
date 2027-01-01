@@ -33,7 +33,7 @@ export const api = {
   ...databasesApi,
 };
 export type {
-  DatabaseAttention, DatabaseBlock, DatabaseKind, DatabasePoint, DatabaseQueries, DatabaseQuery, DatabaseQuerySort, DatabaseSession, DatabaseStatus, DatabaseTrends, DatabaseValues,
+  DatabaseAttention, DatabaseBlock, DatabaseKind, DatabasePoint, DatabaseQueries, DatabaseQuery, DatabaseQuerySort, DatabaseBlocker, DatabaseSession, DatabaseWaiter, DatabaseStatus, DatabaseTrends, DatabaseValues,
 } from './databases';
 export type { Acknowledgement, IncidentCompare, IncidentCounts, IncidentEvent, IncidentSourceChange, IncidentUsageChange, IncidentView, RepeatState } from './incidents';
 

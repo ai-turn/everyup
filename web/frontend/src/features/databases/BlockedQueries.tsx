@@ -4,14 +4,14 @@ import { StatusShape } from '../../components/common/StatusShape';
 import type { DatabaseBlock, DatabaseKind, DatabaseSession } from '../../services/api';
 import { copyOrWarn } from '../../hooks/useClipboardCopy';
 import { formatTableTime, hasDatedTimes } from '../../utils/incidentFormat';
-import { blockedNow, killCommand, rootBlocks, type BlockedGroup } from './databaseBlocks';
+import { blockedNow, killCommand, type BlockedGroup } from './databaseBlocks';
 import { elapsedText } from './databaseValues';
 import { SqlText } from './SqlText';
 
 const WAITING_SHOWN = 5;
 const who = ({ user, client }: DatabaseSession) => [user, client].filter(Boolean).join(' · ') || '알 수 없는 사용자';
 
-function SessionRow({ session, blocking, note }: { session: DatabaseSession; blocking: boolean; note?: React.ReactNode }) {
+function SessionRow({ session, seconds, blocking = false, note }: { session: DatabaseSession; seconds?: number; blocking?: boolean; note?: React.ReactNode }) {
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-intra border-t border-border py-3 @3xl:grid-cols-[6.5rem_minmax(0,1fr)_12rem_6rem]">
       <span className={`type-label ${blocking ? 'text-attn-text' : 'text-text-muted'}`}>{blocking ? '막고 있음' : '대기 중'}</span>
@@ -21,7 +21,7 @@ function SessionRow({ session, blocking, note }: { session: DatabaseSession; blo
         <span className="block type-caption text-text @3xl:hidden">{who(session)}</span>
       </div>
       <span className="hidden min-w-0 wrap-anywhere type-caption text-text @3xl:block">{who(session)}</span>
-      <span className="text-right type-caption tabular-nums text-text">{elapsedText(session.seconds)}</span>
+      <span className="text-right type-caption tabular-nums text-text">{seconds !== undefined && elapsedText(seconds)}</span>
     </li>
   );
 }
@@ -35,13 +35,13 @@ function BlockedGroupRows({ kind, group: { block, waiting } }: { kind: DatabaseK
   return (
     <>
       <ul>
-        <SessionRow blocking session={blocker} note={<>
+        <SessionRow blocking session={blocker} seconds={blocker.transactionSeconds} note={<>
           <span>{blocker.idle && '커밋하지 않은 트랜잭션 · '}세션 {blocker.id}</span>
           {command && <CopyButton onCopy={() => copyOrWarn(command)} title="세션 종료 명령 복사" hint={command}
             className="inline-flex min-h-11 cursor-pointer items-center gap-1 text-text link-underline sm:min-h-0 [&_svg]:size-3.5">세션 종료 명령 복사</CopyButton>}
         </>} />
         {(expanded ? waiting : waiting.slice(0, WAITING_SHOWN)).map((session) => (
-          <SessionRow key={session.id} blocking={false} session={session} note={session.behind > 0 && <span>이 쿼리도 {session.behind}개를 막고 있음</span>} />
+          <SessionRow key={session.id} session={session} seconds={session.seconds} note={session.behind > 0 && <span>이 쿼리도 {session.behind}개를 막고 있음</span>} />
         ))}
       </ul>
       {rest > 0 && <ListMore expanded={expanded} onToggle={() => setExpanded((value) => !value)} label={expanded ? '접기' : `대기 중인 쿼리 ${rest}개 더 보기`} />}
@@ -68,7 +68,7 @@ export function BlockedQueriesCard({ kind, blocks }: { kind: DatabaseKind; block
 /** 기간 안에 있었고 지금은 풀린 것의 짧은 기록. 그래프의 띠와 같은 것이다. */
 export function BlockedHistory({ blocks, past }: { blocks: DatabaseBlock[]; past: boolean }) {
   const [expanded, setExpanded] = useState(false);
-  const ended = rootBlocks(blocks.filter((block) => past || !block.active));
+  const ended = blocks.filter((block) => past || !block.active);
   if (ended.length === 0) return null;
   const dated = hasDatedTimes(ended.map((block) => block.startedAt));
   const rest = ended.length - WAITING_SHOWN;
