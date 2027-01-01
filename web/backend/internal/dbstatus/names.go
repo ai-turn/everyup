@@ -99,6 +99,7 @@ type source struct {
 }
 
 // supplements are the metrics our own SQL sends (collector_install.sh) where a receiver has no such value.
+// Below 0 the database could not say it.
 var supplements = []source{
 	{metric: "db.connections.max", value: MaxConnections},
 	{metric: "db.size", value: SizeBytes},
@@ -111,6 +112,8 @@ var supplements = []source{
 	{metric: "db.connections.active", value: ActiveConnections},
 	{metric: "db.disk.read", value: DiskRead},
 	{metric: "db.replicas", value: Replicas},
+	{metric: "db.replication.lag", value: ReplicationLag, by: highest},
+	{metric: "db.replication.running", value: ReplicationRunning, by: lowest},
 	{metric: "db.query_stats", value: QueryStats},
 }
 
@@ -260,17 +263,20 @@ func KindOf(system string) string {
 	return ""
 }
 
-// VersionAttributes are the resource attributes with the database's version.
+// VersionAttributes are the attributes with the database's version: of the resource, or of a metric our own
+// SQL sends. MySQL's receiver looks the version up only when the collector starts.
 var VersionAttributes = []string{"db.system.version", "redis.version", "elasticsearch.node.version", "oracle.db.version"}
+
+const PointVersion = "version"
 
 // Read makes samples of the points of one export, and the commands of the newest.
 func Read(kind string, points []Point) (samples []Sample, ops []Operation) {
 	slices.SortStableFunc(points, func(a, b Point) int { return a.At.Compare(b.At) })
 	spec := operations[kind]
 	for _, p := range points {
-		for _, list := range [][]source{sources[kind], supplements} {
+		for i, list := range [][]source{sources[kind], supplements} {
 			for _, s := range list {
-				if s.metric != p.Name || !matches(p.Attrs, s.where) {
+				if s.metric != p.Name || !matches(p.Attrs, s.where) || i == 1 && p.Value < 0 {
 					continue
 				}
 				// Oracle's receiver stamps the parts of one round a little apart.

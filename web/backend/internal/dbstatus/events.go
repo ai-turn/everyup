@@ -13,12 +13,9 @@ import (
 	"unicode/utf8"
 )
 
-// Account is the database user our install commands make. SocketAccount is the one PostgreSQL knows us by
-// where the collector logs in without a password.
-const (
-	Account       = "everyup"
-	SocketAccount = "otelcol-contrib"
-)
+// accounts are the database users of our install commands: on the collector's own server, for one database
+// elsewhere, and where PostgreSQL knows the collector by its system user.
+var accounts = regexp.MustCompile(`(?i)^(everyup(_[0-9a-f]{8})?|otelcol-contrib)$`)
 
 // RunAttribute is a resource attribute with an id that is new each time the collector starts.
 const RunAttribute = "everyup.run"
@@ -137,7 +134,7 @@ func ReadQueries(kind string, events []Event) []QueryStat {
 
 func ours(user string) bool {
 	user, _, _ = strings.Cut(user, "@")
-	return strings.EqualFold(user, Account) || user == SocketAccount
+	return accounts.MatchString(user)
 }
 
 // Session is one side of a block.
@@ -293,8 +290,11 @@ func ReadBlocks(kind string, events []Event) []Block {
 			b := &out[i]
 			b.WaiterCount++
 			b.Waiters = append(b.Waiters, w.Waiter)
+			if w.table == "" {
+				w.table = tableOf(w.Query)
+			}
 			if w.Seconds >= b.Seconds || b.Table == "" {
-				b.Table, b.LockMode = w.table, w.mode
+				b.Table, b.LockMode = strings.TrimPrefix(quotes.Replace(w.table), w.Database+"."), w.mode // MariaDB: `shop`.`t_user`
 			}
 			b.Seconds = max(b.Seconds, w.Seconds)
 		}
@@ -304,6 +304,19 @@ func ReadBlocks(kind string, events []Event) []Block {
 		out[i].Waiters = out[i].Waiters[:min(len(out[i].Waiters), maxWaiters)]
 	}
 	return out
+}
+
+var quotes = strings.NewReplacer("`", "", `"`, "")
+
+var target = regexp.MustCompile(`(?i)\b(?:UPDATE|INTO|FROM|TABLE)\s+(?:ONLY\s+)?([^\s(),;]+)`)
+
+// tableOf is the table a query is about, for a database that cannot name what is locked: PostgreSQL knows
+// the names of a database only to a session in it.
+func tableOf(query string) string {
+	if m := target.FindStringSubmatch(query); m != nil {
+		return cut(quotes.Replace(m[1]), maxLabel)
+	}
+	return ""
 }
 
 func readSession(attrs map[string]any, side string) Session {

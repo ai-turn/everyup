@@ -15,6 +15,10 @@
 # outside with eBPF, and its journal (logs). The service is not changed or restarted. "remove <systemd service>"
 # ends that.
 #
+# With "db <db-id> <mysql|mariadb|postgresql|redis> [<host>[:<port>]]" it adds a database to the Collector that is
+# already here: the one on this server, or one that this server reaches. It makes an account that reads statistics
+# and never changes the database's settings or restarts it. "remove-db <db-id>" ends that.
+#
 # The key arrives on standard input in front of this script, never as an argument, so it does not end
 # up in sudo logs or the process list. Running the command again gives the same result.
 set -eu
@@ -66,6 +70,8 @@ cgroup_dir=/sys/fs/cgroup
 changed=false
 had_options=false
 was_active=false
+db_created=false
+db_written=false
 
 say() { printf '%s\n' "$*"; }
 die() {
@@ -80,7 +86,7 @@ check_input() {
   esac
   # Both values are written into YAML, where the Collector also expands $.
   case "$base_url" in *[!][A-Za-z0-9._~:/%-]*) die "The EveryUp address has characters that are not allowed: $base_url" ;; esac
-  case "$mode" in signals | remove) ;; *) case "${EVERYUP_API_KEY:-}" in
+  case "$mode" in signals | remove | db | remove-db) ;; *) case "${EVERYUP_API_KEY:-}" in
     '' | *[!A-Za-z0-9._-]*) die "The API key is missing. Copy the whole command from EveryUp and paste it again." ;;
   esac ;; esac
   case "$app" in *[!A-Za-z0-9-]*) die "The app ID has characters that are not allowed: $app" ;; esac
@@ -95,6 +101,8 @@ check_source() {
     [ -n "$(matching_files "$1")" ] || die "No file matches $1. Check the path. If the app has not written its log yet, start it first."
   else
     case "$1" in '' | -* | *[!A-Za-z0-9:_.@\\-]*) die "Not a full file path or a systemd service: $1" ;; esac
+    # Its lines can hold a query with its values, see leave_out_own_log.
+    case "$1" in "$service" | "$service.service") die "The log of the Collector itself is not sent to EveryUp. Read it with: journalctl -u $service" ;; esac
     systemctl cat "$1" >/dev/null 2>&1 || die "This server has no systemd service named $1. For a log file, use the full path that starts with /."
   fi
 }
@@ -312,6 +320,7 @@ write_logs() {
     include:$files
     exclude: ['**/*.gz', '**/*.xz', '**/*.bz2', '**/*.zst', '**/*.zip']
     on_truncate: read_new
+$(own_log_filter)
     # Every read that finds new lines saves the place, so this is also how often it is synced to disk.
     poll_interval: 1s
     storage: file_storage/everyup
@@ -1444,6 +1453,735 @@ restore_auto() {
   restore_previous
 }
 
+# ---- Databases ----
+#
+# One file per database, everyup-db-<id>.yaml, for the Collector that is already here. Its account can read
+# statistics and nothing of the apps' tables. The receivers send what the screens show and no more; what they lack
+# comes from SQL of our own, under the names that internal/dbstatus knows.
+
+db_label() {
+  case "$db_kind" in
+    mysql) echo MySQL ;;
+    mariadb) echo MariaDB ;;
+    postgresql) echo PostgreSQL ;;
+    redis) echo Redis ;;
+  esac
+}
+
+# Fills in db_host and db_port. Without an address it is the database on this server.
+read_db_address() {
+  case "$db_kind" in
+    mysql | mariadb) db_port=3306 ;;
+    postgresql) db_port=5432 ;;
+    redis) db_port=6379 ;;
+    *) die "EveryUp cannot connect this kind of database here: $db_kind. Use mysql, mariadb, postgresql or redis." ;;
+  esac
+  case "$1" in *[!]A-Za-z0-9._:[-]*) die "The database address must be a host, or a host and a port: $1" ;; esac
+  case "$1" in
+    \[*\]:*) db_host=${1%]:*} db_host=${db_host#[} db_port=${1##*]:} ;;
+    \[*\]) db_host=${1%]} db_host=${db_host#[} ;;
+    *:*:*) db_host=$1 ;;
+    *:*) db_host=${1%:*} db_port=${1##*:} ;;
+    *) db_host=$1 ;;
+  esac
+  case "$db_port" in '' | *[!0-9]*) die "The port of the database address is not a number: $1" ;; esac
+  db_local=false
+  case "$db_host" in '' | localhost | 127.* | ::1) db_host=127.0.0.1 db_local=true ;; esac
+  db_endpoint=$db_host:$db_port
+  case "$db_host" in *:*) db_endpoint="[$db_host]:$db_port" ;; esac
+  db_transport=tcp
+}
+
+# Whether EveryUp takes this database's data with this server's key. Otherwise the Collector would send for nothing.
+check_db_id() {
+  answer=$(printf 'header = "Authorization: Bearer %s"\n' "$EVERYUP_API_KEY" |
+    curl -sS -K - -o /dev/null -w '%{http_code}' --max-time 20 -X POST -H 'Content-Type: application/x-protobuf' \
+      "$base_url/api/v1/otlp/databases/$db/v1/metrics" 2>"$work/curl") || die "Could not reach $base_url: $(cat "$work/curl")"
+  case "$answer" in
+    200) ;;
+    401) die "EveryUp does not accept this server's API key any more. Run the server's install command again, then this one." ;;
+    403) die "This database was added to another server in EveryUp, or deleted. Copy the command from this server's DB tab." ;;
+    *) die "$base_url does not take databases (HTTP $answer). Check the address and the version of EveryUp." ;;
+  esac
+}
+
+# Opens a connection without logging in. MySQL and MariaDB greet first, with their version.
+greet_db() {
+  greeted=$(curl -s --max-time 3 -o "$work/greeting" -w '%{time_connect}' "telnet://$db_endpoint" </dev/null) || true
+  case "$greeted" in *[1-9]*) ;; *) return 1 ;; esac
+  case "$db_kind" in mysql | mariadb)
+    read_db_version "$(tr -c '[:alnum:].+~-' '\n' <"$work/greeting" 2>/dev/null | grep -m 1 -E '[0-9]+\.[0-9]+\.[0-9]+')" ;;
+  esac
+}
+
+read_db_version() {
+  case "$1" in
+    '') return ;;
+    *MariaDB*) db_kind=mariadb ;;
+    *) db_kind=mysql ;;
+  esac
+  db_version=${1#5.5.5-}
+  db_version=${db_version%%[!0-9.]*}
+}
+
+db_at_least() { [ "$(printf '%s\n%s\n' "$1" "${db_version:-99}" | sort -V | head -n 1)" = "$1" ]; }
+
+# ---- What is asked of a database. One row each, so that one connection is enough. Below 0: cannot be measured.
+
+mysql_values="connections_max:db.connections.max size:db.size:By deadlocks:db.deadlocks disk_read:db.disk.read:By replicas:db.replicas query_stats:db.query_stats memory_limit:db.memory.limit:By"
+postgresql_values="uptime:db.uptime:s active:db.connections.active longest:db.transaction.longest:s blocked:db.blocked replicas:db.replicas query_stats:db.query_stats"
+
+mysql_sql() {
+  tables=information_schema.INNODB_TABLESPACES status=performance_schema.global_status
+  deadlocks="SELECT count FROM information_schema.INNODB_METRICS WHERE name = 'lock_deadlocks'"
+  replicas="SELECT COUNT(*) FROM performance_schema.threads WHERE processlist_command LIKE 'Binlog Dump%'"
+  if [ "$db_kind" = mariadb ]; then
+    tables=information_schema.INNODB_SYS_TABLESPACES status=information_schema.GLOBAL_STATUS
+    deadlocks="SELECT variable_value FROM information_schema.GLOBAL_STATUS WHERE variable_name = 'Innodb_deadlocks'"
+    replicas="SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE command LIKE 'Binlog Dump%'"
+  elif ! db_at_least 8.0; then
+    tables=information_schema.INNODB_SYS_TABLESPACES
+  fi
+  cat <<SQL
+SELECT SUBSTRING_INDEX(VERSION(), '-', 1) AS version, CAST(@@max_connections AS SIGNED) AS connections_max,
+ CAST(COALESCE((SELECT SUM(file_size) FROM $tables WHERE name LIKE '%/%'), -1) AS SIGNED) AS size,
+ CAST(COALESCE(($deadlocks), -1) AS SIGNED) AS deadlocks,
+ CAST(COALESCE((SELECT variable_value FROM $status WHERE variable_name = 'Innodb_data_read'), -1) AS SIGNED) AS disk_read,
+ CAST(COALESCE(($replicas), -1) AS SIGNED) AS replicas, CAST(@@performance_schema AS SIGNED) AS query_stats,
+ CAST(@@innodb_buffer_pool_size AS SIGNED) AS memory_limit
+SQL
+}
+
+# The receiver looks up MySQL's version once, when it starts. If MySQL is down at that moment, it asks for the
+# replication in the words of old versions from then on. So that is asked here.
+replication_sql() {
+  cat <<'SQL'
+SELECT CAST(MIN(running) AS SIGNED) AS running FROM (
+ SELECT service_state = 'ON' AS running FROM performance_schema.replication_connection_status WHERE channel_name NOT LIKE 'group_replication%'
+ UNION ALL SELECT service_state = 'ON' FROM performance_schema.replication_applier_status WHERE channel_name NOT LIKE 'group_replication%'
+) parts HAVING running IS NOT NULL
+SQL
+}
+
+postgresql_sql() {
+  cat <<SQL
+SELECT extract(epoch FROM now() - pg_postmaster_start_time())::bigint AS uptime,
+ count(*) FILTER (WHERE state = 'active' AND backend_type = 'client backend') AS active,
+ coalesce(max(extract(epoch FROM now() - xact_start)) FILTER (WHERE backend_type = 'client backend'), 0)::bigint AS longest,
+ count(*) FILTER (WHERE wait_event_type = 'Lock') AS blocked,
+ (SELECT count(*) FROM pg_stat_replication) AS replicas, $([ "$db_stats" = true ] && echo 1 || echo 0) AS query_stats
+FROM pg_stat_activity WHERE pid <> pg_backend_pid()
+SQL
+}
+
+# The sessions that wait for a lock with the one right before them, a row each; none while nothing is blocked. The
+# receivers' own list has every running session instead, which grows with the connections. Values never leave the
+# server: the text is the database's normalized one, or has its values replaced here.
+block_columns="waiting_session waiting_user waiting_client waiting_app waiting_database waiting_query waited_seconds blocking_session blocking_user blocking_client blocking_app blocking_database blocking_query blocking_idle blocking_seconds object lock_mode"
+
+mysql_blocks_sql() {
+  cat <<'SQL'
+SELECT STRAIGHT_JOIN CAST(r.trx_mysql_thread_id AS CHAR) AS waiting_session, COALESCE(rt.processlist_user, '') AS waiting_user,
+ COALESCE(rt.processlist_host, '') AS waiting_client, '' AS waiting_app, COALESCE(rt.processlist_db, '') AS waiting_database,
+ COALESCE(rs.digest_text, '') AS waiting_query, CAST(COALESCE(TIMESTAMPDIFF(SECOND, r.trx_wait_started, NOW()), 0) AS CHAR) AS waited_seconds,
+ CAST(b.trx_mysql_thread_id AS CHAR) AS blocking_session, COALESCE(bt.processlist_user, '') AS blocking_user,
+ COALESCE(bt.processlist_host, '') AS blocking_client, '' AS blocking_app, COALESCE(bt.processlist_db, '') AS blocking_database,
+ COALESCE(bs.digest_text, '') AS blocking_query, IF(bt.processlist_command = 'Sleep', '1', '0') AS blocking_idle,
+ CAST(TIMESTAMPDIFF(SECOND, b.trx_started, NOW()) AS CHAR) AS blocking_seconds, COALESCE(l.object_name, '') AS object, COALESCE(l.lock_mode, '') AS lock_mode
+FROM performance_schema.data_lock_waits w
+ JOIN information_schema.INNODB_TRX r ON r.trx_id = w.requesting_engine_transaction_id
+ JOIN information_schema.INNODB_TRX b ON b.trx_id = w.blocking_engine_transaction_id
+ LEFT JOIN performance_schema.data_locks l ON l.engine_lock_id = w.requesting_engine_lock_id
+ LEFT JOIN performance_schema.threads rt ON rt.processlist_id = r.trx_mysql_thread_id
+ LEFT JOIN performance_schema.threads bt ON bt.processlist_id = b.trx_mysql_thread_id
+ LEFT JOIN performance_schema.events_statements_current rs ON rs.thread_id = rt.thread_id AND COALESCE(rs.nesting_event_type, '') <> 'STATEMENT'
+ LEFT JOIN performance_schema.events_statements_current bs ON bs.thread_id = bt.thread_id AND COALESCE(bs.nesting_event_type, '') <> 'STATEMENT'
+LIMIT 200
+SQL
+}
+
+# MariaDB and MySQL 5.7. Only MariaDB can replace the values itself; 5.7 has its statistics on by default.
+old_mysql_blocks_sql() {
+  waiting=NULL blocking=NULL
+  if [ "$db_kind" = mariadb ]; then
+    values=$(
+      cat <<'REGEXP'
+(?s)/[*].*?[*]/|(--|#)[^\n]*|''([^''\\\\]|''''|\\\\.)*''?|"([^"\\\\]|\\\\.)*"?|(?<![\\w`])[0-9][\\w.]*
+REGEXP
+    )
+    waiting="REGEXP_REPLACE(r.trx_query, '$values', '?')" blocking="REGEXP_REPLACE(b.trx_query, '$values', '?')"
+  fi
+  client() { echo "IF(LOCATE(':', $1.host) > 0, LEFT($1.host, CHAR_LENGTH($1.host) - 1 - CHAR_LENGTH(SUBSTRING_INDEX($1.host, ':', -1))), COALESCE($1.host, ''))"; }
+  cat <<SQL
+SELECT CAST(r.trx_mysql_thread_id AS CHAR) AS waiting_session, COALESCE(rp.user, '') AS waiting_user,
+ $(client rp) AS waiting_client, '' AS waiting_app, COALESCE(rp.db, '') AS waiting_database,
+ COALESCE(rs.digest_text, $waiting, '') AS waiting_query, CAST(COALESCE(TIMESTAMPDIFF(SECOND, r.trx_wait_started, NOW()), 0) AS CHAR) AS waited_seconds,
+ CAST(b.trx_mysql_thread_id AS CHAR) AS blocking_session, COALESCE(bp.user, '') AS blocking_user,
+ $(client bp) AS blocking_client, '' AS blocking_app, COALESCE(bp.db, '') AS blocking_database,
+ COALESCE(bs.digest_text, $blocking, '') AS blocking_query, IF(bp.command = 'Sleep', '1', '0') AS blocking_idle,
+ CAST(TIMESTAMPDIFF(SECOND, b.trx_started, NOW()) AS CHAR) AS blocking_seconds, COALESCE(l.lock_table, '') AS object, COALESCE(l.lock_mode, '') AS lock_mode
+FROM information_schema.INNODB_LOCK_WAITS w
+ JOIN information_schema.INNODB_TRX r ON r.trx_id = w.requesting_trx_id
+ JOIN information_schema.INNODB_TRX b ON b.trx_id = w.blocking_trx_id
+ LEFT JOIN information_schema.INNODB_LOCKS l ON l.lock_id = w.requested_lock_id
+ LEFT JOIN information_schema.PROCESSLIST rp ON rp.id = r.trx_mysql_thread_id
+ LEFT JOIN information_schema.PROCESSLIST bp ON bp.id = b.trx_mysql_thread_id
+ LEFT JOIN performance_schema.threads rt ON rt.processlist_id = r.trx_mysql_thread_id
+ LEFT JOIN performance_schema.threads bt ON bt.processlist_id = b.trx_mysql_thread_id
+ LEFT JOIN performance_schema.events_statements_current rs ON rs.thread_id = rt.thread_id AND COALESCE(rs.nesting_event_type, '') <> 'STATEMENT'
+ LEFT JOIN performance_schema.events_statements_current bs ON bs.thread_id = bt.thread_id AND COALESCE(bs.nesting_event_type, '') <> 'STATEMENT'
+LIMIT 200
+SQL
+}
+
+# Only the longest match counts, so a quote within a comment or a name within a text does not end it.
+postgresql_blocks_sql() {
+  values=$(
+    cat <<'REGEXP'
+/\*([^*]|\*+[^*/])*\*+/|--[^\n]*|\m[eE]''(\\.|[^''\\])*''?|''([^'']|'''')*''?|\$\$([^$]|\$[^$])*\$\$|\$[A-Za-z_]\w*\$.*|(?<![\w$.])[0-9][\w.]*
+REGEXP
+  )
+  text() { printf "coalesce(regexp_replace(%s.query, '%s', '?', 'g'), '')" "$1" "$values"; }
+  cat <<SQL
+SELECT w.pid::text AS waiting_session, coalesce(w.usename, '') AS waiting_user, coalesce(host(w.client_addr), '') AS waiting_client,
+ coalesce(w.application_name, '') AS waiting_app, coalesce(w.datname, '') AS waiting_database, $(text w) AS waiting_query,
+ coalesce(extract(epoch FROM now() - coalesce((to_jsonb(l) ->> 'waitstart')::timestamptz, w.query_start)), 0)::bigint::text AS waited_seconds,
+ w.blocker::text AS blocking_session, coalesce(b.usename, '') AS blocking_user, coalesce(host(b.client_addr), '') AS blocking_client,
+ coalesce(b.application_name, '') AS blocking_app, coalesce(b.datname, '') AS blocking_database, $(text b) AS blocking_query,
+ CASE WHEN b.state LIKE 'idle in transaction%' THEN '1' ELSE '0' END AS blocking_idle,
+ coalesce(extract(epoch FROM now() - b.xact_start), 0)::bigint::text AS blocking_seconds, '' AS object, coalesce(l.mode, '') AS lock_mode
+FROM (SELECT *, unnest(pg_blocking_pids(pid)) AS blocker FROM pg_stat_activity WHERE wait_event_type = 'Lock') w
+ LEFT JOIN pg_stat_activity b ON b.pid = w.blocker
+ LEFT JOIN LATERAL (SELECT * FROM pg_locks WHERE pg_locks.pid = w.pid AND NOT granted LIMIT 1) l ON true
+LIMIT 200
+SQL
+}
+
+# ---- The Collector's configuration
+
+yaml_list() { echo "$*" | sed 's/ /, /g'; }
+
+receiver_metrics() {
+  echo "    metrics:"
+  for metric in $1; do echo "      $db_receiver.$metric: {enabled: true}"; done
+  for metric in $2; do echo "      $db_receiver.$metric: {enabled: false}"; done
+}
+
+# The sum of the values that SQL of our own measures: pairs of column and metric, with the unit.
+sql_metrics() {
+  printf '      - sql: %s\n' "$(yaml_string "$(printf '%s' "$1" | tr '\n' ' ')")"
+  echo "        metrics:"
+  attributes=$3
+  for value in $2; do
+    column=${value%%:*} metric=${value#*:} unit=
+    case "$metric" in *:*) unit=${metric#*:} metric=${metric%%:*} ;; esac
+    echo "          - {metric_name: $metric, value_column: $column${unit:+, unit: $unit}${attributes:+, attribute_columns: [$attributes]}}"
+    attributes=
+  done
+}
+
+sql_logs() {
+  printf '      - sql: %s\n' "$(yaml_string "$(printf '%s' "$1" | tr '\n' ' ')")"
+  echo "        logs: [{body_column: waiting_session, attribute_columns: [$(yaml_list "$block_columns")]}]"
+}
+
+# Writes the whole file to standard output. $1 is the exporter.
+write_db() {
+  # PostgreSQL's receiver does not check the certificate unless it is told to.
+  case "$db_tls" in
+    verify) tls='{insecure: false, insecure_skip_verify: false}' mysql_tls='&tls=true' ssl=verify-full ;;
+    unchecked) tls='{insecure: false, insecure_skip_verify: true}' mysql_tls='&tls=skip-verify' ssl=require ;;
+    *) tls='{insecure: true}' mysql_tls='' ssl=disable ;;
+  esac
+  cat <<YAML
+# Written by the EveryUp install command. Running the command again replaces this file.
+# account: $db_account
+receivers:
+  $db_receiver/everyup-db-$db:
+    endpoint: $(yaml_string "$db_endpoint")
+    transport: $db_transport
+    username: $(yaml_string "$db_user")
+    password: $(yaml_string "$db_password")
+    tls: $tls
+    collection_interval: 30s
+YAML
+  receivers=$db_receiver/everyup-db-$db
+  case "$db_kind" in
+    mysql | mariadb)
+      wanted="query.count query.execution.time innodb.transaction.active.duration.max innodb.row_lock.wait.count"
+      if [ "$db_replication" = receiver ]; then wanted="$wanted replica.time_behind_source replica.thread.running"; fi
+      receiver_metrics "$wanted" \
+        "buffer_pool.data_pages buffer_pool.page_flushes buffer_pool.pages double_writes handlers index.io.wait.count index.io.wait.time locks log_operations mysqlx_connections opened_resources operations page_operations prepared_statements row_locks row_operations sorts table.io.wait.count table.io.wait.time tmp_resources"
+      cat <<YAML
+    resource_attributes: {db.system.name: {enabled: true}}
+    events: {db.server.top_query: {enabled: true}}
+    top_query_collection: {collection_interval: 60s, top_query_count: 50}
+  sql_query/everyup-db-$db:
+    driver: mysql
+    datasource: $(yaml_string "$db_user:$db_password@$db_transport($db_endpoint)/?timeout=10s$mysql_tls")
+YAML
+      sql=$(mysql_sql) values=$mysql_values attributes=version
+      if [ "$db_kind" = mysql ] && db_at_least 8.0; then blocks=$(mysql_blocks_sql); else blocks=$(old_mysql_blocks_sql); fi
+      ;;
+    postgresql)
+      wanted="blks_hit blks_read deadlocks wal.delay" events="{}"
+      if [ "$db_stats" = true ]; then wanted="$wanted query.execution.time" events="{db.server.top_query: {enabled: true}}"; fi
+      receiver_metrics "$wanted" \
+        "bgwriter.buffers.allocated bgwriter.buffers.writes bgwriter.checkpoint.count bgwriter.duration bgwriter.maxwritten blocks_read commits database.count index.scans index.size operations replication.data_delay rollbacks rows table.count table.size table.vacuum.count wal.age wal.lag"
+      socket=$db_host
+      if [ "$db_transport" = unix ]; then socket=/${db_endpoint%:*}; fi
+      # An EXPLAIN of each query would leave errors in the database's log, and its result is not stored.
+      cat <<YAML
+    resource_attributes: {db.system.version: {enabled: true}}
+    events: $events
+    top_query_collection: {collection_interval: 60s, top_n_query: 50, max_explain_each_interval: 0}
+  sql_query/everyup-db-$db:
+    driver: postgres
+    datasource: $(yaml_string "host='$socket' port=$db_port user='$db_user' password='$db_password' dbname=postgres sslmode=$ssl connect_timeout=10")
+YAML
+      sql=$(postgresql_sql) values=$postgresql_values attributes= blocks=$(postgresql_blocks_sql)
+      ;;
+    redis)
+      receiver_metrics "cmd.usec cmd.calls maxmemory" \
+        "clients.max_input_buffer clients.max_output_buffer commands connections.received connections.rejected cpu.time db.avg_ttl db.expires latest_fork memory.fragmentation_ratio memory.lua memory.peak memory.rss net.input net.output rdb.changes_since_last_save replication.backlog_first_byte_offset replication.offset"
+      ;;
+  esac
+  if [ "$db_kind" != redis ]; then
+    receivers="$receivers, sql_query/everyup-db-$db"
+    cat <<YAML
+    collection_interval: 30s
+    timeout: 10s
+    max_open_conn: 1
+    queries:
+YAML
+    sql_metrics "$sql" "$values" "$attributes"
+    if [ "$db_kind" = mysql ] && [ "$db_replication" = sql ]; then
+      sql_metrics "$(replication_sql)" running:db.replication.running ""
+      sql_metrics "SHOW REPLICA STATUS" Seconds_Behind_Source:db.replication.lag:s ""
+    fi
+    if [ "$db_kind" = postgresql ] && [ "$db_stats" = true ]; then
+      sql_metrics "SELECT coalesce(sum(calls), 0)::bigint AS calls FROM pg_stat_statements(false)" calls:db.queries ""
+    fi
+    sql_logs "$blocks"
+    # Web tells by the run that PostgreSQL's first statistics are those since the database started.
+    cat <<YAML
+processors:
+  transform/everyup-db-$db:
+    error_mode: ignore
+    log_statements:
+      - set(resource.attributes["everyup.run"], "run \${env:INVOCATION_ID}")
+      - delete_key(log.attributes, "mysql.query_plan")
+      - delete_key(log.attributes, "postgresql.query_plan")
+YAML
+  fi
+  echo exporters:
+  if [ "$1" = debug ]; then
+    exporter=debug
+    echo "  debug: {verbosity: detailed, sampling_initial: 100000}"
+  else
+    exporter=otlp_http/everyup-db-$db
+    cat <<YAML
+  $exporter:
+    endpoint: "$base_url/api/v1/otlp/databases/$db"
+    headers:
+      Authorization: "Bearer $EVERYUP_API_KEY"
+YAML
+  fi
+  cat <<YAML
+service:
+  pipelines:
+    metrics/everyup-db-$db:
+      receivers: [$receivers]
+      exporters: [$exporter]
+YAML
+  if [ "$db_kind" != redis ]; then
+    cat <<YAML
+    logs/everyup-db-$db:
+      receivers: [$receivers]
+      processors: [transform/everyup-db-$db]
+      exporters: [$exporter]
+YAML
+  fi
+  own_metrics_off
+}
+
+# ---- Connecting
+
+# Runs a second Collector for some seconds with exactly the settings that are about to be used, as the same user.
+# What it reads and what goes wrong is in $work/trial. Nothing is sent.
+try_db() {
+  trial=$conf_dir/.everyup-db-trial.yaml
+  (others='' && write_db debug) >"$trial"
+  protect "$trial"
+  # A receiver and, except for Redis, SQL of our own.
+  first=$db_receiver.uptime second=db.query_stats
+  case "$db_kind" in
+    postgresql) first=postgresql.backends ;;
+    redis) second=redis.uptime ;;
+  esac
+  : >"$work/trial"
+  systemd-run --quiet --collect --wait --pipe --unit=everyup-db-trial -p "User=$service" -p RuntimeMaxSec=40 \
+    /usr/bin/otelcol-contrib "--config=$trial" </dev/null 2>&1 | cat >"$work/trial" &
+  waited=0
+  while [ "$waited" -lt 25 ]; do
+    sleep 1
+    waited=$((waited + 1))
+    if grep -q "Name: $first\$" "$work/trial" && grep -q "Name: $second\$" "$work/trial"; then break; fi
+    if [ "$waited" -ge 6 ] && [ -n "$(trial_errors)" ]; then break; fi
+  done
+  # The other values of the same round.
+  sleep 1
+  systemctl stop everyup-db-trial.service 2>/dev/null || true
+  wait
+  rm -f "$trial"
+  grep -q "Name: $first\$" "$work/trial"
+}
+
+# The errors in the database's words. EXPLAIN is what the account is not allowed on purpose.
+trial_errors() {
+  grep -E '	(error|warn|fatal)	|^Error: |^[0-9/]+ .* error' "$work/trial" | grep -viE 'explain|version could not be detected' |
+    sed -n 's/.*"error": "\(\([^"\\]\|\\.\)*\)".*/\1/p; s/^Error: //p; s/^.*finished with error: //p' |
+    sed 's/\\"/"/g; s/^scraper: //; s/^getTopQuery failed getting log rows: //; s/; Error .*//' | cut -c1-300 | sort -u
+}
+
+trial_value() { grep -A 12 "Name: $1\$" "$work/trial" | sed -n 's/^Value: //p' | head -n 1; }
+
+# Why it did not work: password, encryption, permission or address.
+explain_db() {
+  errors=$(trial_errors)
+  case "$errors" in
+    *"Access denied for user"* | *"password authentication failed"* | *WRONGPASS* | *NOAUTH* | *"invalid password"* | *"invalid username-password"* | *"no password is set"* | *"does not exist"*)
+      reason=password text="The database did not accept ${db_user:+the user $db_user with }this password." ;;
+    *"no pg_hba.conf entry"* | *"is not allowed to connect"* | *"is blocked because"*)
+      reason=refused text="The database does not let this server log in. Allow $db_user from this server's address (PostgreSQL: pg_hba.conf)." ;;
+    *x509* | *certificate*) reason=certificate text="The certificate of the database could not be checked." ;;
+    *"does not support TLS"* | *"SSL is not enabled"* | *"does not look like a TLS handshake"* | *EOF* | *"connection reset"*)
+      reason=plain text="The encrypted connection could not be set up." ;;
+    *"no such host"* | *"server misbehaving"*) reason=address text="There is no server with the name $db_host." ;;
+    *"connection refused"* | *timeout* | *"deadline exceeded"* | *"no route"* | *unreachable* | *"no such file"* | *"bad connection"*)
+      reason=address text="Nothing answers at $db_endpoint. Check that the database is running, and the address, port and firewall." ;;
+    *denied* | *NOPERM* | *privilege* | *permission*) reason=permission text="The account lacks a permission." ;;
+    *) reason=other text="The connection did not work." ;;
+  esac
+  if [ -n "$errors" ]; then text="$text
+$(printf '%s\n' "$errors" | head -n 3 | sed 's/^/  /')"; fi
+}
+
+not_encrypted="The database does not offer encryption, so the connection is not encrypted."
+
+# Redis without encryption does not answer the start of an encrypted connection at all, but this it does.
+redis_in_plain() { printf 'PING\r\n' | curl -s --max-time 2 "telnet://$db_endpoint" 2>/dev/null | grep -qE '^(\+PONG|-[A-Z]+ )'; }
+
+# With encryption and a checked certificate if the database has it, otherwise with less, and says so.
+connect_db() {
+  db_tls=verify
+  if [ "$db_local" = true ]; then db_tls=off; elif [ "$db_kind" = redis ] && redis_in_plain; then
+    note_tls=$not_encrypted
+    db_tls=off
+  fi
+  while ! try_db; do
+    explain_db
+    case "$reason $db_tls" in
+      "certificate verify")
+        note_tls="The connection is encrypted, but this server cannot check the certificate of the database. To have it checked, add the certificate authority of the database to this server's list and run this command again."
+        db_tls=unchecked
+        ;;
+      "plain verify" | "plain unchecked")
+        note_tls=$not_encrypted
+        db_tls=off
+        ;;
+      *) return 1 ;;
+    esac
+  done
+}
+
+# The script itself arrives on standard input, so questions go to the terminal.
+ask() {
+  printf '%s' "$1" >/dev/tty
+  IFS= read -r answer </dev/tty || die "No answer. Nothing was changed."
+}
+
+ask_hidden() {
+  trap 'stty echo </dev/tty; exit 130' INT
+  stty -echo </dev/tty 2>/dev/null || true
+  ask "$1"
+  stty echo </dev/tty 2>/dev/null || true
+  trap 'exit 130' INT
+  printf '\n' >/dev/tty
+}
+
+# It has what a password policy may ask for, and nothing that SQL, YAML or a connection string reads differently.
+new_password() { printf '%sAa1-' "$(od -An -N 18 -tx1 /dev/urandom | tr -d ' \n')"; }
+
+# One Collector has up to 10 connections open at a time, and a second one tries out a change.
+mysql_account_sql() {
+  role="PROCESS, REPLICATION CLIENT"
+  if [ "$db_kind" = mariadb ] && db_at_least 10.5; then role="PROCESS, SLAVE MONITOR"; fi
+  cat <<SQL
+CREATE USER IF NOT EXISTS '$db_user'@'$1' IDENTIFIED BY '$db_password';
+ALTER USER '$db_user'@'$1' IDENTIFIED BY '$db_password' WITH MAX_USER_CONNECTIONS 20;
+GRANT $role ON *.* TO '$db_user'@'$1';
+GRANT SELECT ON performance_schema.* TO '$db_user'@'$1';
+SQL
+}
+
+as_mysql_admin() {
+  client=$(command -v mysql || command -v mariadb) || return 1
+  "$client" --batch --skip-column-names --connect-timeout=5 "$@"
+}
+
+as_postgres() { (cd / && runuser -u postgres -- psql -XAtq -v ON_ERROR_STOP=1 -p "$db_port" -d postgres "$@"); }
+
+# Logs in as the administrator where the database lets root in without a password, and makes the account. The account
+# is this server's own, so it is not written to the log that replicas follow.
+mysql_account() {
+  found=$(as_mysql_admin -e "SELECT VERSION(), @@port, @@socket" 2>/dev/null </dev/null) || return 1
+  [ "$(printf '%s' "$found" | cut -f 2)" = "$db_port" ] || return 1
+  read_db_version "$(printf '%s' "$found" | cut -f 1)"
+  db_endpoint=$(printf '%s' "$found" | cut -f 3) db_transport=unix db_account=mysql
+  if [ "$(as_mysql_admin -e "SELECT COUNT(*) FROM mysql.user WHERE user = 'everyup' AND host = 'localhost'" </dev/null)" = 0 ]; then db_created=true; fi
+  { echo "SET SESSION sql_log_bin = 0;" && mysql_account_sql localhost; } | as_mysql_admin 2>"$work/sql" ||
+    die "$(db_label) did not let root make the account:
+$(cat "$work/sql")"
+  say "Made the account everyup in $(db_label). It can read statistics, not the data of your apps."
+}
+
+postgresql_account() {
+  socket=$(as_postgres -c "SHOW unix_socket_directories" 2>/dev/null </dev/null) || return 1
+  socket=${socket%%,*} db_user=$service db_account="postgresql $service"
+  db_endpoint=${socket#/}:$db_port db_transport=unix
+  new_role() {
+    if [ -z "$(as_postgres -c "SELECT 1 FROM pg_roles WHERE rolname = '$db_user'" </dev/null)" ]; then
+      if [ "$(as_postgres -c "SELECT pg_is_in_recovery()" </dev/null)" = t ]; then
+        die "This PostgreSQL is a standby, which has the accounts of its primary. Run this on the primary as postgres, then this command again:
+CREATE ROLE \"$db_user\" LOGIN CONNECTION LIMIT 20;
+GRANT pg_monitor TO \"$db_user\";
+Nothing was changed."
+      fi
+      echo "CREATE ROLE \"$db_user\" LOGIN CONNECTION LIMIT 20;" | as_postgres 2>"$work/sql" || die "PostgreSQL did not let postgres make the account:
+$(cat "$work/sql")"
+      db_created=true
+    fi
+    if [ "$(as_postgres -c "SELECT pg_is_in_recovery()" </dev/null)" = f ]; then echo "SET log_statement = 'none'; SET pg_stat_statements.track = 'none'; GRANT pg_monitor TO \"$db_user\";$1" | as_postgres 2>/dev/null; fi
+  }
+  new_role ""
+  # The system tells PostgreSQL who it is, as for the postgres user. Where that is turned off, a password does.
+  if ! (cd / && runuser -u "$service" -- psql -XAtqw -h "$socket" -p "$db_port" -d postgres -c "SELECT 1") >/dev/null 2>&1 </dev/null; then
+    if [ "$db_created" = true ]; then drop_db_account; fi
+    db_created=false db_user=everyup db_account="postgresql everyup"
+    new_role "ALTER ROLE everyup PASSWORD '$db_password';"
+  fi
+  say "Made the account $db_user in PostgreSQL. It can read statistics, not the data of your apps."
+  case "$(as_postgres -c "SHOW shared_preload_libraries" </dev/null)" in *pg_stat_statements*)
+    if [ -z "$(as_postgres -c "SELECT 1 FROM pg_extension WHERE extname = 'pg_stat_statements'" </dev/null)" ]; then
+      as_postgres -c "CREATE EXTENSION pg_stat_statements" >/dev/null 2>&1 </dev/null && say "Turned on the extension pg_stat_statements in the database postgres."
+    fi ;;
+  esac
+}
+
+# Set back what was made when the connection fails after all, or when the database is disconnected.
+drop_db_account() {
+  case "$db_account" in
+    mysql) echo "SET SESSION sql_log_bin = 0; DROP USER IF EXISTS 'everyup'@'localhost';" | as_mysql_admin 2>/dev/null ;;
+    postgresql\ *) echo "DROP ROLE IF EXISTS \"${db_account#* }\";" | as_postgres 2>/dev/null ;;
+  esac
+}
+
+# shellcheck disable=SC2329 # called by finish
+restore_db() {
+  systemctl stop everyup-db-trial.service 2>/dev/null || true
+  rm -f "$conf_dir/.everyup-db-trial.yaml"
+  if [ "$db_created" = true ]; then drop_db_account || true; fi
+  if [ "$db_written" = true ]; then restore_previous; fi
+}
+
+# The account by hand: shows what to run, and goes on when it works.
+#
+# The name is this database's own. A replica gets the accounts of its source, and two servers can read the same
+# database: with one name for all, the password of the last would lock out the others.
+account_by_hand() {
+  own_user=everyup_$(printf '%s' "$db" | tr -d - | tr '[:upper:]' '[:lower:]' | cut -c1-8)
+  db_user=$own_user db_account=hand
+  greet_db || die "Nothing answers at $db_endpoint. Check that $(db_label) is running, and the address, port and firewall. Nothing was changed."
+  (: </dev/tty) 2>/dev/null || die "This database needs a step by hand. Run the command in a terminal. Nothing was changed."
+  {
+    say ""
+    case "$db_kind" in
+      mysql | mariadb)
+        say "Run this in $(db_label) as an administrator. If this is a read-only replica, run it on its source:"
+        say ""
+        mysql_account_sql "%"
+        ;;
+      postgresql)
+        say "Run this in PostgreSQL as an administrator, in the database postgres. If this is a standby, run it on its primary."
+        say ""
+        cat <<SQL
+-- It is fine if this says that the role already exists.
+CREATE ROLE $db_user LOGIN CONNECTION LIMIT 20;
+ALTER ROLE $db_user PASSWORD '$db_password';
+GRANT pg_monitor TO $db_user;
+CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
+SQL
+        ;;
+      redis)
+        say "Redis asks for a password. Run this in redis-cli, which makes an account that can only read statistics:"
+        say ""
+        say "ACL SETUSER $db_user reset on >$db_password +info +ping"
+        say "ACL SAVE        (or CONFIG REWRITE, if Redis has no ACL file)"
+        say ""
+        say "If Redis is older than 6, or the cloud service has no such accounts, type its password below instead."
+        ;;
+    esac
+    say ""
+  }
+  made=$db_password
+  while :; do
+    if [ "$db_kind" = redis ]; then
+      ask_hidden "Press Enter when it is done, or type the password of Redis: "
+      db_user=$own_user db_password=$made
+      if [ -n "$answer" ]; then db_user='' db_password=$answer; fi
+    else
+      ask "Press Enter when it is done (Ctrl+C to stop): "
+    fi
+    say "Checking the connection..."
+    if connect_db; then return; fi
+    say "$text"
+  done
+}
+
+# Everything up to the configuration of the Collector, which stays as it is when something is wrong.
+prepare_db() {
+  db=$app app='' db_kind=$1
+  target=$conf_dir/everyup-db-$db.yaml
+  [ -n "$(package_version)" ] && [ -f "$conf_dir/everyup.yaml" ] ||
+    die "This server does not send its own status to EveryUp yet. Run its install command first (the server's 인프라 (Infrastructure) tab in EveryUp), then this one. Nothing was changed."
+  EVERYUP_API_KEY=$(sed -n 's/^ *Authorization: "Bearer \(.*\)"$/\1/p' "$conf_dir/everyup.yaml" | head -n 1)
+  db_version='' db_stats=true db_replication=receiver db_user='' note_tls='' db_account=none
+  read_db_address "$2"
+  check_db_id
+  db_receiver=$db_kind
+  if [ "$db_kind" = mariadb ]; then db_receiver=mysql; fi
+
+  # A second run keeps the password: the configuration that is there goes on working if this run fails.
+  db_password='' known_user='' known_endpoint='' known_account=''
+  if [ -f "$target" ]; then
+    setting() { sed -n "s/^    $1: '\(.*\)'\$/\1/p" "$target" | head -n 1 | sed "s/''/'/g; s/\\$\\$/\$/g"; }
+    db_password=$(setting password) known_user=$(setting username) known_endpoint=$(setting endpoint)
+    known_account=$(sed -n 's/^# account: //p' "$target")
+  fi
+  if [ -z "$db_password" ]; then db_password=$(new_password) known_endpoint=''; fi
+
+  say "Connecting to $(db_label)..."
+  connected=false
+  if [ "$db_kind" = redis ]; then
+    # Redis without a password needs no account.
+    made=$db_password db_password=''
+    if connect_db; then connected=true; else
+      if [ "$reason" != password ]; then die "$text
+Nothing was changed."; fi
+      db_password=$made
+    fi
+  elif [ "$db_local" = true ]; then
+    db_user=everyup
+    case "$db_kind" in
+      mysql | mariadb) if mysql_account; then connected=account; fi ;;
+      postgresql) if postgresql_account; then connected=account; fi ;;
+    esac
+  fi
+  if [ "$connected" = false ]; then greet_db || true; fi
+  if [ "$db_kind" = mysql ] && db_at_least 8.0.22; then db_replication=sql; fi
+  for other in "$conf_dir"/everyup-db-*.yaml; do
+    if [ -f "$other" ] && [ "$other" != "$target" ] && grep -qxF "    endpoint: $(yaml_string "$db_endpoint")" "$other"; then
+      die "This database is connected to EveryUp already, as $(basename "$other" .yaml | sed 's/^everyup-db-//'). Nothing was changed."
+    fi
+  done
+  if [ "$connected" = false ] && [ "$known_endpoint" = "$db_endpoint" ]; then
+    db_user=$known_user db_account=$known_account
+    if connect_db; then connected=true; else say "$text"; fi
+  fi
+  case "$connected" in
+    account) connect_db || die "$text
+Nothing was changed." ;;
+    false) account_by_hand ;;
+  esac
+
+  # What is missing, and how to get it.
+  if [ "$db_kind" = postgresql ] && trial_errors | grep -q pg_stat_statements; then
+    db_stats=false
+    connect_db || die "$text
+Nothing was changed."
+  fi
+  say "Connected${db_version:+ to $(db_label) $db_version}."
+  if [ -n "$note_tls" ]; then say "Note: $note_tls"; fi
+  if [ "$db_stats" = false ]; then
+    say "Note: pg_stat_statements is off, so queries, queries per second and the response time are missing. To turn it on, add it to shared_preload_libraries in postgresql.conf, restart PostgreSQL, run CREATE EXTENSION pg_stat_statements in the database postgres, and run this command again."
+  elif [ "$(trial_value db.query_stats)" = 0 ]; then
+    say "Note: performance_schema is off, so slow queries and the response time are missing. To turn it on, put performance_schema=ON under [mysqld] in the configuration of $(db_label) and restart it. This command does not have to run again."
+  fi
+  lacking=$(trial_errors | grep -iE 'denied|privilege|permission|NOPERM' | head -n 3)
+  if [ -n "$lacking" ]; then
+    say "Note: some values are missing because the account lacks a permission:"
+    say "$lacking" | sed 's/^/  /'
+  fi
+}
+
+# Lines of the Collector itself can hold a query with its values, when it could not read one. Log files that the
+# system's log goes to, such as /var/log/syslog, have them too. Those that were connected before get the filter here.
+leave_out_own_log() {
+  for file in "$conf_dir"/everyup-logs-*.yaml; do
+    if [ -f "$file" ] && grep -q '^  file_log/' "$file" && ! grep -q "$service\\\\" "$file"; then
+      own_log_filter >"$work/filter"
+      sed -i "/^    on_truncate: read_new\$/r $work/filter" "$file"
+    fi
+  done
+}
+
+own_log_filter() {
+  cat <<YAML
+    operators:
+      # The Collector's own lines in the system's log: they can hold a query with its values.
+      - type: filter
+        expr: 'body matches "$service\\\\[[0-9]+\\\\]: "'
+YAML
+}
+
+disconnect_db() {
+  db=$1 app=''
+  target=$conf_dir/everyup-db-$db.yaml
+  [ -f "$target" ] || die "No database with this ID is connected on this server: $db. Nothing was changed."
+  db_account=$(sed -n 's/^# account: //p' "$target")
+  db_port=$(sed -n "s/^    endpoint: '.*:\([0-9]*\)'\$/\1/p" "$target" | head -n 1)
+  account=$(sed -n "s/^    username: '\(.*\)'\$/\1/p" "$target" | head -n 1)
+  kind=$(sed -n 's/^  \([a-z]*\)\/everyup-db-.*:$/\1/p' "$target" | head -n 1)
+  save_previous
+  changed=true
+  rm -f "$target"
+  options=$(other_options)
+  for file in "$conf_dir"/everyup*.yaml; do if [ -f "$file" ]; then options="$options --config=$file"; fi; done
+  write_options "${options# }"
+  if [ -z "$options" ]; then
+    systemctl disable --now --quiet "$service"
+  elif ! { validate && start_service; }; then
+    die "The Collector did not start without this database, so it is still connected. See: journalctl -u $service"
+  fi
+  changed=false
+  say "Done. This database is no longer collected."
+  case "$db_account" in
+    mysql | postgresql\ *)
+      if drop_db_account; then say "The account EveryUp used in the database was deleted."; else
+        say "The account EveryUp used is still in the database, because root could not log in. Delete it there: $([ "$db_account" = mysql ] && echo "DROP USER 'everyup'@'localhost';" || echo "DROP ROLE \"${db_account#* }\";")"
+      fi
+      ;;
+    hand)
+      case "$kind" in
+        mysql) say "Delete the account in the database: DROP USER '$account'@'%';" ;;
+        postgresql) say "Delete the account in the database: DROP ROLE $account;" ;;
+        redis) if [ -n "$account" ]; then say "Delete the account in Redis: ACL DELUSER $account"; fi ;;
+      esac
+      ;;
+  esac
+}
+
 # Runs on every exit, including Ctrl+C: a half-made change never stays.
 # shellcheck disable=SC2329 # called by the traps in main
 finish() {
@@ -1456,25 +2194,28 @@ finish() {
 }
 
 main() {
-  usage="Usage: install.sh <everyup-url> [logs <app-id> <file or systemd service>... | app <app-id> <language> <systemd service> <app name> <data types> | signals <app-id> <data types> | auto <app-id> <systemd service> <app name> <data types> | remove <systemd service>]"
+  usage="Usage: install.sh <everyup-url> [logs <app-id> <file or systemd service>... | app <app-id> <language> <systemd service> <app name> <data types> | signals <app-id> <data types> | auto <app-id> <systemd service> <app name> <data types> | remove <systemd service> | db <db-id> <mysql|mariadb|postgresql|redis> [<host>[:<port>]] | remove-db <db-id>]"
   [ "$#" -ge 1 ] || die "$usage"
   base_url=${1%/}
   if [ "$#" -gt 1 ]; then
     mode=$2
     case "$mode $#" in
       "logs 3") die "$usage" ;;
-      logs\ [1-9]* | "app 7" | "signals 4" | "auto 6" | "remove 3") [ -n "$3" ] || die "$usage" ;;
+      logs\ [1-9]* | "app 7" | "signals 4" | "auto 6" | "remove 3" | "db 4" | "db 5" | "remove-db 3") [ -n "$3" ] || die "$usage" ;;
       *) die "$usage" ;;
     esac
     app=$3
     target=$conf_dir/everyup-logs-$app.yaml
     folder_rules=$tmpfiles_dir/everyup-logs-$app.conf
     shift 3
-    if [ "$mode" = remove ]; then
-      set -- "$app"
-      app=
-      folder_rules=
-    fi
+    case "$mode" in
+      remove | remove-db)
+        set -- "$app"
+        app=
+        folder_rules=
+        ;;
+      db) folder_rules= ;;
+    esac
   fi
   check_input
   check_host
@@ -1505,8 +2246,19 @@ main() {
       disconnect "$@"
       return
       ;;
+    remove-db)
+      disconnect_db "$@"
+      return
+      ;;
+    db)
+      undo=restore_db
+      changed=true
+      prepare_db "$1" "${2:-}"
+      shift "$#"
+      ;;
   esac
   save_previous
+  if [ "$mode" = db ]; then db_written=true; fi
   if [ "$mode" = auto ]; then
     undo=restore_auto
     save_observer
@@ -1548,6 +2300,10 @@ main() {
     if [ "$mode" = auto ]; then write_auto; fi
     # The list of extensions is the one thing the Collector replaces instead of merging.
     case " $others " in "  " | *" $merge_lists "*) ;; *) options="$others $merge_lists" ;; esac
+  elif [ "$mode" = db ]; then
+    leave_out_own_log
+    write_db send >"$target"
+    protect "$target"
   else
     write_infrastructure
   fi
@@ -1569,7 +2325,7 @@ main() {
     wait_for_observer
   fi
   changed=false
-  if [ -z "$app" ]; then send_versions; fi
+  if [ "$mode" = infrastructure ]; then send_versions; fi
 
   say ""
   if [ "$mode" = auto ]; then
@@ -1580,6 +2336,10 @@ main() {
     say "Done. $name now sends its ${ports:+requests (port $ports)}${ports:+${1:+ and }}${1:+logs} to $base_url and keeps doing so after a reboot. The app was not restarted."
     if [ -n "$ports" ]; then say "If the app moves to another port, run this command again."; fi
     say "To disconnect it: curl -fsSL '$base_url/api/v1/collector/install.sh' | sudo sh -s -- '$base_url' remove '$name'"
+    return
+  elif [ "$mode" = db ]; then
+    say "Done. The status of $(db_label) goes to $base_url and keeps doing so after a reboot. The database was not restarted."
+    say "To disconnect it: curl -fsSL '$base_url/api/v1/collector/install.sh' | sudo sh -s -- '$base_url' remove-db '$db'"
     return
   elif [ -n "$app" ]; then
     say "Done. New log lines go to $base_url and keep doing so after a reboot."

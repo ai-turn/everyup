@@ -80,3 +80,62 @@ func TestDBQueriesOverTimeAndBeyondTheLimits(t *testing.T) {
 		}
 	}
 }
+
+// The four values that stay for 13 months are counted before the samples go, and go with the database.
+func TestDBHoursOutliveTheSamples(t *testing.T) {
+	if err := Connect(t.TempDir() + "/test.db"); err != nil {
+		t.Fatal(err)
+	}
+	defer Close()
+	ctx, day := context.Background(), time.Now().AddDate(0, 0, -20).Truncate(24*time.Hour)
+	if _, err := DB.Exec(`INSERT INTO servers (id, name, created_at, updated_at) VALUES ('s', 's', ?, ?)`, day, day); err != nil {
+		t.Fatal(err)
+	}
+	r := NewDBInstanceRepository()
+	if err := r.Create(&models.DBInstance{ID: "d", ServerID: "s", Kind: dbstatus.PostgreSQL, Name: "d", CreatedAt: day, UpdatedAt: day}); err != nil {
+		t.Fatal(err)
+	}
+	// An hour with 1 query a second of 10 ms, then one with 3 a second of 2 ms, and twice the connections.
+	var samples []dbstatus.Sample
+	queries, ms := 1000.0, 5000.0
+	for minute := 0; minute < 120; minute++ {
+		s := dbstatus.Sample{At: day.Add(time.Duration(minute) * time.Minute)}
+		q, m, connections, size := queries, ms, 10.0, 1e6
+		rate, each := 60.0, 10.0
+		if minute >= 60 {
+			rate, each, connections = 180, 2, 20
+		}
+		queries, ms = queries+rate, ms+rate*each
+		s.V[dbstatus.Queries], s.V[dbstatus.ExecMs], s.V[dbstatus.Connections], s.V[dbstatus.SizeBytes] = &q, &m, &connections, &size
+		samples = append(samples, s)
+	}
+	if err := Transaction(func(tx *sql.Tx) error { return storeDBSamples(tx, 1, samples) }); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.DeleteBefore(ctx, time.Now().AddDate(0, 0, -14)); err != nil {
+		t.Fatal(err)
+	}
+	if points, err := r.Trends("d", day, day.Add(3*time.Hour), time.Minute); err != nil || len(points) != 0 {
+		t.Fatalf("samples left: %d, %v", len(points), err)
+	}
+	points, err := r.LongTrends("d", day, day.Add(3*time.Hour), 3*time.Hour)
+	if err != nil || len(points) != 1 {
+		t.Fatalf("points %+v, %v", points, err)
+	}
+	// The average of all queries is (1 x 10 + 3 x 2) / 4 ms, not that of the two hours.
+	p := points[0]
+	if q := *p.QueriesPerSecond; q < 1.9 || q > 2.1 || *p.Max.QueriesPerSecond != 3 || *p.ResponseMs < 3.9 || *p.ResponseMs > 4.1 || *p.Max.ResponseMs != 10 ||
+		*p.Connections != 15 || *p.Max.Connections != 20 || *p.SizeBytes != 1e6 || p.CacheHitPercent != nil {
+		t.Errorf("queries %v, response %v, connections %v, size %v", *p.QueriesPerSecond, *p.ResponseMs, *p.Connections, *p.SizeBytes)
+	}
+	if _, err := DB.Exec(`DELETE FROM servers`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := DeleteUsageHours(ctx, day); err != nil {
+		t.Fatal(err)
+	}
+	var left int
+	if err := DB.QueryRow(`SELECT (SELECT COUNT(*) FROM hour_series) + (SELECT COUNT(*) FROM hour_values)`).Scan(&left); err != nil || left != 0 {
+		t.Errorf("%d rows left of a database that is gone, %v", left, err)
+	}
+}

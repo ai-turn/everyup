@@ -82,7 +82,7 @@ func TestReadsEveryKind(t *testing.T) {
 		MariaDB: {"max_connections=151 size_bytes=1.173e+07 deadlocks=14",
 			"", "shop UPDATE t_user SET note = ? WHERE ID = ? 3 44001 3 0", ""},
 		PostgreSQL: {"exec_ms=5.547e+05 connections=15 max_connections=100 cache_hits=2.305e+06 cache_misses=542 deadlocks=14 disk_read=4.44e+06",
-			"", "shop UPDATE t_user SET note = ? WHERE id = ? 4 44000 - 4", "308 idle=true <- 309 6s "},
+			"", "shop UPDATE t_user SET note = ? WHERE id = ? 4 44000 - 4", "308 idle=true <- 309 6s t_user"},
 		SQLServer: {"query_rate=137.3 connections=18 cache_hit_percent=100 deadlock_rate=0 memory_bytes=8.832e+08 blocked=7 longest_transaction=21",
 			"", "shop UPDATE t_user set note = @1 WHERE id = @2 4 44001 - 4", "57 idle=true <- 59 6s, 56 6s behind 59, 51 6s behind 56, 52 4s behind 56 KEY: 5:72057594045726720 (8194443284a0)"},
 		Redis: {"queries=3.748e+05 exec_ms=1.229e+04 connections=5 cache_hits=1.754e+05 cache_misses=60 keys=2e+04 memory_bytes=2.972e+06 memory_limit=0 uptime=483 waiting_clients=0 replicas=0 expired=0 evicted=0",
@@ -152,7 +152,7 @@ func TestReadQueriesLeavesOutWhatIsNotTheApps(t *testing.T) {
 		top("shop", "app", "SELECT 1", 2),
 		top("shop", "admin", "SELECT 1", 3), // the same query of another user
 		top("shop", "app", "SELECT 2", 0),
-		top("shop", "everyup", "SELECT 3", 1),
+		top("shop", "everyup", "SELECT 3", 1), top("shop", "everyup_0b1c2d3e", "SELECT 3", 1),
 		top("postgres", "otelcol-contrib", "SELECT 4", 1),
 		top("rdsadmin", "rdsadmin", "SELECT 5", 1),
 		top("shop", "app", "SELECT * FROM pg_stat_activity", 1),
@@ -216,6 +216,24 @@ func TestKindOfImage(t *testing.T) {
 		kind, version := KindOfImage(image)
 		if got := kind + " " + version; got != want {
 			t.Errorf("%s: got %q, want %q", image, got, want)
+		}
+	}
+}
+
+// Our own SQL says below 0 for what it could not read, and names the table of a block only where the database does.
+func TestReadsWhatOurOwnSQLSends(t *testing.T) {
+	at := time.Now()
+	samples, _ := Read(MySQL, []Point{{"db.size", nil, -1, at}, {"db.deadlocks", nil, 0, at}, {"db.replication.lag", nil, 7, at}, {"db.replication.running", nil, 0, at}})
+	if len(samples) != 1 || samples[0].V[SizeBytes] != nil || *samples[0].V[Deadlocks] != 0 || *samples[0].V[ReplicationLag] != 7 || *samples[0].V[ReplicationRunning] != 0 {
+		t.Errorf("samples %+v", samples)
+	}
+	blocks := ReadBlocks(MariaDB, []Event{{At: at, Attrs: map[string]any{"waiting_session": "9", "waiting_database": "shop", "blocking_session": "8", "object": "`shop`.`t_user`"}}})
+	if len(blocks) != 1 || blocks[0].Table != "t_user" || blocks[0].Blocker.ID != "8" {
+		t.Errorf("blocks %+v", blocks)
+	}
+	for query, want := range map[string]string{"UPDATE t_user SET a = ?": "t_user", "DELETE FROM shop.orders WHERE id = ?": "shop.orders", "insert into `orders` (a) values (?)": "orders", `UPDATE "public"."t_user" SET a = ?`: "public.t_user", "SELECT ?": ""} {
+		if got := tableOf(query); got != want {
+			t.Errorf("table of %q: %q, want %q", query, got, want)
 		}
 	}
 }

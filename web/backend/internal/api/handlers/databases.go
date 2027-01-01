@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/aiturn/everyup/internal/api/middleware"
+	"github.com/aiturn/everyup/internal/config"
 	"github.com/aiturn/everyup/internal/database"
 	"github.com/aiturn/everyup/internal/dbstatus"
 	"github.com/aiturn/everyup/internal/models"
@@ -186,11 +187,14 @@ func (h *DatabaseHandler) Delete(c *fiber.Ctx) error {
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
-// Trends handles GET /databases/:id/trends.
+// Trends handles GET /databases/:id/trends. What is older than the samples comes from the hours.
 func (h *DatabaseHandler) Trends(c *fiber.Ctx) error {
 	w := windowOf(c, time.Hour)
-	step := w.sampleStep()
-	points, err := h.repo.Trends(c.Params("id"), w.From, w.end(), step)
+	read, step := h.repo.Trends, w.sampleStep()
+	if !w.within(14*24*time.Hour, func(r config.RetentionConfig) string { return strconv.Itoa(r.ApiRequestsDays) + "d" }) {
+		read, step = h.repo.LongTrends, w.hourStep()
+	}
+	points, err := read(c.Params("id"), w.From, w.end(), step)
 	if err != nil {
 		return databaseError(c, err)
 	}
@@ -325,7 +329,11 @@ func (h *DatabaseHandler) IngestMetrics(c *fiber.Ctx) error {
 					if math.IsNaN(value) || math.IsInf(value, 0) { // neither SQLite nor JSON holds these
 						continue
 					}
-					report.Points = append(report.Points, dbstatus.Point{Name: metric.GetName(), Attrs: attrsToMap(p.GetAttributes()), Value: value, At: timeFromUnixNano(p.GetTimeUnixNano())})
+					attrs := attrsToMap(p.GetAttributes())
+					if version := firstString(attrs, dbstatus.PointVersion); version != "" && len(version) <= 200 {
+						report.Version = version
+					}
+					report.Points = append(report.Points, dbstatus.Point{Name: metric.GetName(), Attrs: attrs, Value: value, At: timeFromUnixNano(p.GetTimeUnixNano())})
 				}
 			}
 		}
