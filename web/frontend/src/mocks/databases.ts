@@ -121,7 +121,10 @@ const valuesAt = (db: DemoDatabase, queries: DemoQuery[], story: boolean, t: num
 // 데모에서 바꾼 것은 이 창 안에서만 남는다. 추가한 DB에는 값을 보내는 서버가 없어 계속 첫 값을 기다린다.
 const added: DatabaseStatus[] = [], removed = new Set<string>(), renamed = new Map<string, string>();
 /** 서버에서 찾았고 아직 추가하지 않은 DB(mocks/versions.ts의 프로그램과 같다). */
-const FOUND: Record<string, FoundDatabase[]> = { server_mock_edge_host_01: [{ kind: 'redis', name: 'Redis', version: '7.0.15' }] };
+const FOUND: Record<string, FoundDatabase[]> = {
+  server_mock_edge_host_01: [{ kind: 'redis', name: 'Redis', version: '7.0.15' }],
+  agent_demo_03: [{ kind: 'redis', name: 'redis', version: '7.4.7', container: 'redis' }],
+};
 
 function write(id: string | undefined, method: string, body: unknown): Database | null {
   const input = JSON.parse(typeof body === 'string' ? body : '{}') as Partial<Database>;
@@ -129,7 +132,7 @@ function write(id: string | undefined, method: string, body: unknown): Database 
   if (!id) {
     const kind = input.kind ?? 'postgresql', serverId = input.serverId ?? '';
     const same = added.filter((db) => db.serverId === serverId && db.kind === kind).length;
-    const db: DatabaseStatus = { id: `db_mock_added_${added.length + 1}`, serverId, kind, name: same ? `${KIND_NAME[kind]} ${same + 1}` : KIND_NAME[kind], ...(input.address && { address: input.address }),
+    const db: DatabaseStatus = { id: `db_mock_added_${added.length + 1}`, serverId, kind, name: same ? `${KIND_NAME[kind]} ${same + 1}` : KIND_NAME[kind], ...(input.address && { address: input.address }), ...(input.container && { container: input.container }),
       status: 'waiting', createdAt: now, updatedAt: now, missing: [], attention: [] };
     added.push(db);
     return db;

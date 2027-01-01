@@ -85,6 +85,8 @@ test('small values do not read as zero', () => {
   expect([512, 41.2 * MB, 1023.96 * MB].map(bytesText)).toEqual(['512\u00a0B', '41.2\u00a0MB', '1.0\u00a0GB']);
   expect(attentionText({ reason: 'connections', value: 85, limit: 100 })).toBe('접속 수 85개(한도 100개)');
   expect(attentionText({ reason: 'blocked', value: 186, count: 2 })).toBe('막힌 쿼리 2개, 3분째');
+  expect(attentionText({ reason: 'unreachable', problem: 'stopped' })).toBe('DB에 연결할 수 없음: 컨테이너가 중지됨');
+  expect(attentionText({ reason: 'unreachable', problem: 'other' })).toBe('DB에 연결할 수 없음');
 });
 
 test('a chart keeps the lowest and the highest point of each step, in order', () => {
@@ -99,6 +101,6 @@ test('an address is a host and a port only, so a password never leaves the brows
 });
 
 test('only a DB with a connect command is offered', () => {
-  const found = [{ kind: 'redis', name: 'Redis' }, { kind: 'redis', name: 'cache', container: 'shop/cache' }, { kind: 'mongodb', name: 'MongoDB' }] as const;
-  expect(connectable([...found]).map(({ name }) => name)).toEqual(['Redis']);
+  const found = [{ kind: 'redis', name: 'Redis' }, { kind: 'sqlserver', name: 'SQL Server' }, { kind: 'sqlserver', name: 'shop/db', container: 'shop:db' }, { kind: 'mongodb', name: 'shop/log', container: 'shop:log' }] as const;
+  expect(connectable([...found]).map(({ name }) => name)).toEqual(['Redis', 'shop/db']);
 });

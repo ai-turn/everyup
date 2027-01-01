@@ -1,5 +1,5 @@
 import type { StatusTone } from '../../components/common/statusTone';
-import type { DatabaseAttention, DatabaseKind, DatabaseStatus, FoundDatabase } from '../../services/api';
+import type { DatabaseAttention, DatabaseKind, DatabaseProblem, DatabaseStatus, FoundDatabase } from '../../services/api';
 import { formatDuration } from '../../utils/incidentFormat';
 
 export const KIND_NAME: Record<DatabaseKind, string> = {
@@ -7,8 +7,12 @@ export const KIND_NAME: Record<DatabaseKind, string> = {
 };
 /** 연결 명령이 있는 종류. 더하면 `DB 추가`의 선택지와 찾은 DB에 나온다. */
 export const CONNECTABLE: readonly DatabaseKind[] = ['postgresql', 'mysql', 'mariadb', 'redis'];
-/** 이 서버에서 찾은 것 가운데 지금 연결할 수 있는 것. 컨테이너의 DB에는 아직 연결 명령이 없다. */
-export const connectable = (found: FoundDatabase[]) => found.filter(({ kind, container }) => !container && CONNECTABLE.includes(kind));
+/** 컨테이너로 실행하는 것 가운데 연결할 수 있는 종류. */
+const IN_CONTAINER: readonly DatabaseKind[] = [...CONNECTABLE, 'sqlserver'];
+/** 이 서버에서 찾은 것 가운데 지금 연결할 수 있는 것. */
+export const connectable = (found: FoundDatabase[]) => found.filter(({ kind, container }) => (container ? IN_CONTAINER : CONNECTABLE).includes(kind));
+/** 컨테이너의 열쇠(`shop:db`)를 컨테이너 목록의 이름(`shop/db`)으로 쓴다. */
+export const containerName = (key: string) => key.replace(':', '/');
 /** 시작 버튼과 창의 이름. */
 export const ADD_DATABASE = 'DB 추가';
 /** 명령과 연결 문자열에 들어가므로 서버(handlers/databases.go)와 같은 글자를 막는다. */
@@ -22,14 +26,20 @@ export const kindText = ({ kind, version }: Pick<DatabaseStatus, 'kind' | 'versi
 /** 진행 중인 길이. 한 시간 안쪽은 초까지 쓴다(`3분 6초`): 방금 시작한 일의 크기를 가른다. */
 export const elapsedText = (seconds: number) => formatDuration(Math.round(seconds), { exact: seconds < 3600 });
 
+/** 컨테이너의 DB에 연결하지 못한 이유. Docker Collector가 알려 준다. */
+const PROBLEM: Record<DatabaseProblem, string> = {
+  password: '계정이나 비밀번호가 맞지 않음', unreachable: 'DB가 응답하지 않음', permission: '계정에 권한이 없음', stopped: '컨테이너가 중지됨',
+  network: '컨테이너의 네트워크에 연결하지 못함', networkDenied: 'Docker 소켓 프록시에서 NETWORKS와 POST를 허용해야 함', other: '',
+};
+
 /** 확인 필요의 이유 한 마디. 서버 머리말, 서버 개요의 DB 목록, DB 탭이 같은 문장을 쓴다. */
-export function attentionText({ reason, value = 0, limit = 0, count = 0 }: DatabaseAttention): string {
+export function attentionText({ reason, value = 0, limit = 0, count = 0, problem }: DatabaseAttention): string {
   switch (reason) {
     case 'connections': return `접속 수 ${value.toLocaleString()}개(한도 ${limit.toLocaleString()}개)`;
     case 'blocked': return `막힌 쿼리 ${count}개, ${formatDuration(Math.round(value))}째`;
     case 'replicationLag': return `복제 지연 ${elapsedText(value)}`;
     case 'replicationStopped': return '복제가 중단됨';
-    case 'unreachable': return 'DB에 연결할 수 없음';
+    case 'unreachable': return ['DB에 연결할 수 없음', problem && PROBLEM[problem]].filter(Boolean).join(': ');
     case 'collectorSilent': return '수집기가 응답하지 않음';
   }
 }

@@ -17,7 +17,9 @@ export interface DatabaseValues {
   uptimeSeconds?: number; blockedSessions?: number; longestTransactionSeconds?: number;
 }
 export type DatabaseAttentionReason = 'connections' | 'blocked' | 'replicationLag' | 'replicationStopped' | 'unreachable' | 'collectorSilent';
-export interface DatabaseAttention { reason: DatabaseAttentionReason; value?: number; limit?: number; count?: number; since?: string }
+/** Docker Collector가 컨테이너의 DB를 읽지 못하는 이유. */
+export type DatabaseProblem = 'password' | 'unreachable' | 'permission' | 'stopped' | 'network' | 'networkDenied' | 'other';
+export interface DatabaseAttention { reason: DatabaseAttentionReason; value?: number; limit?: number; count?: number; since?: string; problem?: DatabaseProblem }
 export type DatabaseMissingReason = 'notProvided' | 'noReplication' | 'performanceSchemaOff' | 'pgStatStatementsOff' | 'notReceived';
 
 /** 서버에 등록한 DB 하나와 지금 상태. */
@@ -71,7 +73,7 @@ const periodQuery = (range: GlobalTimeRange | readonly [number, number], extra: 
 export const databasesApi = {
   getFoundDatabases: (serverId: string) => request<FoundDatabase[]>(`/databases/found?${new URLSearchParams({ serverId })}`),
   /** `address`가 없으면 그 서버에 설치한 DB다. */
-  createDatabase: (input: { serverId: string; kind: DatabaseKind; address?: string }) => request<Database>('/databases', { method: 'POST', body: JSON.stringify(input) }),
+  createDatabase: (input: { serverId: string; kind: DatabaseKind; address?: string; container?: string }) => request<Database>('/databases', { method: 'POST', body: JSON.stringify(input) }),
   renameDatabase: (id: string, name: string) => request<Database>(`/databases/${id}`, { method: 'PUT', body: JSON.stringify({ name }) }),
   deleteDatabase: (id: string) => request<void>(`/databases/${id}`, { method: 'DELETE' }),
   getDatabases: () => request<DatabaseStatus[]>('/databases'),

@@ -48,7 +48,10 @@ describe('collector commands', () => {
     const run = "curl -fsSL 'https://m.example.com/api/v1/collector/install.sh' | sudo sh -s -- 'https://m.example.com'";
     expect(connectDatabaseCommand('https://m.example.com/', { id: 'db-1', kind: 'postgresql' })).toBe(`${run} db 'db-1' 'postgresql'`);
     expect(connectDatabaseCommand('https://m.example.com', { id: 'db-1', kind: 'redis', address: '10.0.0.5:6379' })).toBe(`${run} db 'db-1' 'redis' '10.0.0.5:6379'`);
-    expect(removeDatabaseCommand('https://m.example.com', 'db-1')).toBe(`${run} remove-db 'db-1'`);
+    expect(removeDatabaseCommand('https://m.example.com', { id: 'db-1', kind: 'redis' })).toBe(`${run} remove-db 'db-1'`);
+    const inContainer = { id: 'db-1', kind: 'mysql', container: 'shop:db' }, docker = run.replace('collector/install.sh', 'agents/database.sh');
+    expect(connectDatabaseCommand('https://m.example.com', inContainer)).toBe(`${docker} db 'db-1' 'mysql' 'shop:db'`);
+    expect(removeDatabaseCommand('https://m.example.com', inContainer)).toBe(`${docker} remove-db 'db-1' 'mysql' 'shop:db'`);
   });
 
   it('gives a PM2 app its settings on standard input, in ASCII and quoted for each shell', () => {
