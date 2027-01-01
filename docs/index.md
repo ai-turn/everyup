@@ -16,8 +16,8 @@ hero:
 # 히어로 제목 위의 릴리스 소식 한 줄 (HomeNews.vue). 릴리스할 때 고친다.
 news:
   label: 새 버전
-  text: v1.13.3 · 로그 목록에서 API와 상태 코드를 바로 볼 수 있습니다
-  link: https://github.com/ai-turn/everyup/releases/tag/v1.13.3
+  text: v1.14.0 · DB가 느려진 시간과 원인 쿼리를 찾습니다
+  link: https://github.com/ai-turn/everyup/releases/tag/v1.14.0
 
 carousel:
   - title: 개요
