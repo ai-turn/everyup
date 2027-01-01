@@ -88,7 +88,7 @@ test('the alert link page shows how it went wrong: the record and the trend', as
   await page.goto('./incidents/b-1');
   await expect(page.getByText('규칙 메모리 80% 초과')).toBeVisible();
   await expect(page.getByText('확인 필요', { exact: true }).first()).toBeVisible();
-  await expect(page.getByText('기준 초과 시작')).toBeVisible();
+  await expect(page.getByText('확인 필요 시작')).toBeVisible();
   await expect(page.getByRole('heading', { name: '이번 장애의 기록' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '호스트 인프라' })).toBeVisible();
   await expect(page.locator('.response-outage')).toHaveCount(4);
@@ -146,9 +146,10 @@ test('a firing rule and its delivery link to the target and the incident', async
   // DB 규칙의 장애는 그 DB가 선택된 DB 탭으로 이어진다.
   await page.goto('./incidents/b-4');
   await expect(page.getByText(/^막힌 쿼리 2개, \d+분째\(막고 있는 사용자: admin\)$/)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'DB 추이' }).getByRole('group', { name: /^접속 수 추이/ })).toBeVisible();
   await page.getByRole('link', { name: 'DB 보기' }).click();
   await expect(page).toHaveURL(/\/databases\?db=db_mock_orders/);
-  await expect(page.getByRole('heading', { name: '막힌 쿼리 2개' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '지금 막힌 쿼리 2개' })).toBeVisible();
 });
 
 test('an unknown incident link says so', async ({ page }) => {

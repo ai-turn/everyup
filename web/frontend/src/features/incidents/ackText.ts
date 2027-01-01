@@ -54,7 +54,7 @@ export function incidentTone(incident: { resolvedAt?: string; severity?: string;
 const BREACH_METRIC: Record<string, string> = { cpu: 'CPU', memory: '메모리', disk: '디스크' };
 
 /** 자원 규칙 위반의 차트 띠 이름표: 한 화면의 차트 넷에 같은 띠가 서므로 무엇이 넘었는지 말한다. 지표를 모르면(옛 서버) `기준 초과`다. */
-export const breachLabel = (metric?: string) => metric === 'no_report' ? '수신 끊김' : metric === 'disk_forecast' ? '디스크가 곧 가득 참' : [BREACH_METRIC[metric ?? ''], '기준 초과'].filter(Boolean).join(' ');
+export const breachLabel = (metric?: string) => metric === 'no_report' ? '수신 끊김' : metric === 'disk_forecast' ? '디스크가 곧 가득 참' : metric === 'db_attention' ? '확인 필요' : [BREACH_METRIC[metric ?? ''], '기준 초과'].filter(Boolean).join(' ');
 
 /** 진행 중인 것의 경과: `6분째`(모니터 상세·장애 화면·알림 규칙 표의 발동 칸이 같은 말이다). */
 export function elapsedSince(startedAt: string, now = Date.now()): string {
@@ -133,7 +133,7 @@ export const hasRepeats = (events: IncidentEvent[]): boolean => events.some((eve
 export function timelineText(event: IncidentEvent, startTone: StatusTone = 'error', repeats = false): { title: string; detail: string; tone: StatusTone | 'sent' } {
   switch (event.kind) {
     case 'start':
-      return { title: startTone === 'warn' ? '기준 초과 시작' : '장애 시작', detail: event.message ?? '', tone: startTone };
+      return { title: startTone === 'warn' ? '확인 필요 시작' : '장애 시작', detail: event.message ?? '', tone: startTone };
     case 'ack':
       return {
         title: event.ack ? `${event.ack.by}${subjectParticle(event.ack.by)} 확인 처리` : '확인 처리',
