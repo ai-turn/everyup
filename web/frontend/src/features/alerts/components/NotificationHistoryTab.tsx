@@ -1,3 +1,4 @@
+import { DotBreaks } from '../../../components/common/DotBreaks';
 import { useListSearch } from '../../../hooks/useListSearch';
 import { useLoaded } from '../../../hooks/useLoaded';
 import { useCallback, useState, useEffect, useMemo, useRef, type ReactNode } from 'react';
@@ -113,8 +114,7 @@ function FailureReason({ item, named }: { item: NotificationHistory; named: bool
       {/* 원문(영어)은 툴팁으로 남긴다 — 채널 쪽에 문의할 때 쓴다(L14). */}
       <Tooltip content={reason === item.errorMessage ? undefined : item.errorMessage} focusable>
         <p className="min-w-0 break-words type-caption text-crit-text">
-          {named && `${item.channelName}: `}{reason}
-          {item.retryCount > 0 && ` · ${item.retryCount}회 재시도`}
+          <DotBreaks text={`${named ? `${item.channelName}: ` : ''}${reason}${item.retryCount > 0 ? ` · ${item.retryCount}회 재시도` : ''}`} />
         </p>
       </Tooltip>
       {item.status === 'failed' && (

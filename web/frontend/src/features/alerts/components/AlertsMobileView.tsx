@@ -16,6 +16,7 @@ import { ChannelHealthMeta, ChannelsLoadError, ChannelTestResult, type ChannelTe
 import type { NotificationChannel, AlertRule } from '../../../services/api';
 import { ruleAppliesTo, type AlertTarget } from '../alertTarget';
 import { alertTargetName, RULE_CATEGORIES, ruleStatusOptions, categoryLabel, compactTrigger, ruleCategory, tabCountDetail, useTargetNames, type TargetNames } from '../ruleDisplay';
+import { DotBreaks } from '../../../components/common/DotBreaks';
 import { RuleTargetLink } from './RuleTargetName';
 import { RuleFiring } from './AlertRulesList';
 import { SystemRuleLock } from './AlertRulesList';
@@ -253,7 +254,7 @@ function MobileRulesPanel({ data, alertTarget, view, togglingIds, onAddRule, onA
       </EmptyState>
     );
   else if (view === 'grid') body = <ResourceTable rows={visibleRules} rowKey={row => row.id} ariaLabel="알림 규칙 표" columns={[
-    { key: 'name', label: '규칙', render: rule => <><p className={`wrap-anywhere type-label ${nameTone(rule)}`}>{rule.name}</p><p className={`${CELL_SECONDARY} break-words text-text-muted`}><RuleMeta rule={rule} names={names} /></p><p className="mt-2 break-words type-body text-text">{compactTrigger(rule)}</p><div className="mt-2 flex flex-wrap items-center gap-2"><SeverityBadge severity={rule.severity} /><ChannelAvatars rule={rule} channels={channels} failed={channelsFailed} /><AdminOnly><span className="-my-2.5 ml-auto flex">{actions(rule)}</span></AdminOnly></div></> },
+    { key: 'name', label: '규칙', render: rule => <><p className={`wrap-anywhere type-label ${nameTone(rule)}`}>{rule.name}</p><p className={`${CELL_SECONDARY} break-words text-text-muted`}><RuleMeta rule={rule} names={names} /></p><p className="mt-2 break-words type-body text-text"><DotBreaks text={compactTrigger(rule)} /></p><div className="mt-2 flex flex-wrap items-center gap-2"><SeverityBadge severity={rule.severity} /><ChannelAvatars rule={rule} channels={channels} failed={channelsFailed} /><AdminOnly><span className="-my-2.5 ml-auto flex">{actions(rule)}</span></AdminOnly></div></> },
     { key: 'enabled', label: '켜짐', className: 'w-16', render: toggle },
   ]} />;
   else body = <div className="space-y-tile">{visibleRules.map(rule => (
@@ -271,7 +272,7 @@ function MobileRulesPanel({ data, alertTarget, view, togglingIds, onAddRule, onA
         {/* 켜짐은 규칙의 상태라 이름 옆 제목 줄에 둔다(채널 카드와 같은 자리, DESIGN §4.5). */}
         <div className="flex shrink-0 items-center gap-3"><SeverityBadge severity={rule.severity} />{toggle(rule)}</div>
       </div>
-      <p className="mt-label break-words type-body text-text">{compactTrigger(rule)}</p>
+      <p className="mt-label break-words type-body text-text"><DotBreaks text={compactTrigger(rule)} /></p>
       {/* 작업 메뉴는 채널·최근 발동 줄의 끝에 둔다. 따로 한 줄을 차지하면 카드가 159px이라 첫 화면에 두 개만 들어왔다. */}
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
         <ChannelAvatars rule={rule} channels={channels} failed={channelsFailed} />
