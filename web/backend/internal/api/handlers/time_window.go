@@ -159,17 +159,25 @@ func (w timeWindow) usageLineStep(hourly bool) time.Duration {
 // hourly reports whether the charts of servers and containers must read the hours, and in which steps:
 // when the window is longer than a week, or starts before what is stored by the minute.
 func (w timeWindow) hourly(retention func(config.RetentionConfig) string) (step time.Duration, ok bool) {
-	const week, slack = 7 * 24 * time.Hour, time.Hour // a window that ends now is read a little later
-	kept := week
+	const week = 7 * 24 * time.Hour
+	if w.end().Sub(w.From) <= week+windowSlack && w.within(week, retention) {
+		return 0, false
+	}
+	return w.hourStep(), true
+}
+
+const windowSlack = time.Hour // a window that ends now is read a little later
+
+// within reports whether the window starts within what is stored by the minute.
+func (w timeWindow) within(kept time.Duration, retention func(config.RetentionConfig) string) bool {
 	if cfg := config.Get(); cfg != nil {
 		if set := config.GetRetentionDuration(retention(cfg.Retention)); set > 0 { // 0: the default
 			kept = set
 		}
 	}
-	if w.end().Sub(w.From) <= week+slack && time.Since(w.From) <= kept+slack {
-		return 0, false
-	}
-	return max(w.step(400), time.Hour), true
+	return time.Since(w.From) <= kept+windowSlack
 }
+
+func (w timeWindow) hourStep() time.Duration { return max(w.step(400), time.Hour) }
 
 func stepSeconds(step time.Duration) int { return int(step / time.Second) }

@@ -27,6 +27,15 @@ type Trend struct {
 	UptimeSeconds         *float64  `json:"uptimeSeconds,omitempty"`
 	BlockedSessions       *float64  `json:"blockedSessions,omitempty"`
 	LongestTransactionSec *float64  `json:"longestTransactionSeconds,omitempty"`
+	Max                   *TrendMax `json:"max,omitempty"` // only where the values are averages of an hour or more
+}
+
+// TrendMax has the highest of what a point is the average of.
+type TrendMax struct {
+	QueriesPerSecond *float64 `json:"queriesPerSecond,omitempty"`
+	ResponseMs       *float64 `json:"responseMs,omitempty"`
+	Connections      *float64 `json:"connections,omitempty"`
+	SizeBytes        *float64 `json:"sizeBytes,omitempty"`
 }
 
 // longestGap is how old the sample before may be: over a longer time the average says nothing.

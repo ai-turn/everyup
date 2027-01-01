@@ -37,6 +37,9 @@ const (
 	// A query that is first seen this soon after the first of all was there before.
 	dbFirstQueries = 10 * time.Minute
 
+	// A rate needs the sample before it.
+	dbSampleBefore = 2 * time.Minute
+
 	dbNowWithin = 15 * time.Minute // the size is measured less often than the rest
 )
 
@@ -169,8 +172,13 @@ func (r *DBInstanceRepository) deleteRows(ctx context.Context, rest time.Duratio
 	return total, nil
 }
 
-// DeleteBefore deletes what was measured before cutoff, and the statistics that are kept in slots as well.
+// DeleteBefore deletes what was measured before cutoff, in whole hours and after those were counted, and the
+// statistics that are kept in slots as well.
 func (r *DBInstanceRepository) DeleteBefore(ctx context.Context, cutoff time.Time) (total int64, err error) {
+	cutoff = cutoff.Truncate(time.Hour)
+	if err := countDueUsage(ctx, cutoff, firstDBUsage, dbUsage); err != nil {
+		return 0, err
+	}
 	list, err := dbInstances(DB, ``)
 	if err != nil {
 		return 0, err
@@ -478,7 +486,7 @@ func (r *DBInstanceRepository) Trends(id string, from, to time.Time, step time.D
 	if err := InParallel(len(parts), func(i int) (err error) {
 		begin, end := from.Add(time.Duration(i)*part), from.Add(time.Duration(i+1)*part)
 		if i == 0 {
-			begin = begin.Add(-2 * time.Minute)
+			begin = begin.Add(-dbSampleBefore)
 		}
 		if i == len(parts)-1 {
 			end = to
@@ -497,6 +505,44 @@ func (r *DBInstanceRepository) Trends(id string, from, to time.Time, step time.D
 		func(p *dbstatus.Trend) *float64 { return p.DiskReadPerSecond },
 		func(p *dbstatus.Trend) *float64 { return p.BlockedSessions })
 	dbstatus.CountEvents(points)
+	return points, nil
+}
+
+// LongTrends is Trends from the hours that outlive the samples. A point has the average and the highest of its
+// step, and only the values that are kept that long.
+func (r *DBInstanceRepository) LongTrends(id string, from, to time.Time, step time.Duration) ([]dbstatus.Trend, error) {
+	if d, err := r.one(id); err != nil || d == nil {
+		return nil, cmp.Or(err, ErrDBMissing)
+	}
+	lines, err := usageHours(hoursOfDB, id, "", from, to, step, func(string) int { return 3 })
+	if err != nil {
+		return nil, err
+	}
+	byTime := map[time.Time]*dbstatus.Trend{}
+	for key, line := range lines {
+		for _, step := range line.steps {
+			p := byTime[step.At]
+			if p == nil {
+				p = &dbstatus.Trend{At: step.At, Max: &dbstatus.TrendMax{}}
+				byTime[step.At] = p
+			}
+			switch key.metric {
+			case usageQueries:
+				p.QueriesPerSecond, p.Max.QueriesPerSecond = &step.Average, &step.Max
+			case usageResponse:
+				p.ResponseMs, p.Max.ResponseMs = &step.Average, &step.Max
+			case usageConnections:
+				p.Connections, p.Max.Connections = &step.Average, &step.Max
+			case usageSize:
+				p.SizeBytes, p.Max.SizeBytes = &step.Average, &step.Max
+			}
+		}
+	}
+	points := make([]dbstatus.Trend, 0, len(byTime))
+	for _, p := range byTime {
+		points = append(points, *p)
+	}
+	slices.SortFunc(points, func(a, b dbstatus.Trend) int { return a.At.Compare(b.At) })
 	return points, nil
 }
 

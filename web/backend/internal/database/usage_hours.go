@@ -5,9 +5,11 @@ import (
 	"database/sql"
 	"log"
 	"time"
+
+	"github.com/aiturn/everyup/internal/dbstatus"
 )
 
-// The usage of servers and containers in hours. What is measured every minute is deleted after the days
+// The usage of servers, containers and databases in hours. What is measured every minute is deleted after the days
 // set for it; one row per hour with the average and the maximum stays for 13 months, for the charts that
 // look further back.
 const (
@@ -23,6 +25,7 @@ const (
 const (
 	hoursOfServer    = "server"    // target_id is the host
 	hoursOfContainer = "container" // target_id is the Docker Collector, name the container
+	hoursOfDB        = "database"  // target_id is the database
 )
 
 // The metrics of an hour_series. usageDisk is the fullest disk of a server, usageMount the one that part names.
@@ -33,10 +36,15 @@ const (
 	usageMount  = "mount"
 	usageNetIn  = "net_in"
 	usageNetOut = "net_out"
+
+	usageQueries     = "queries_per_second"
+	usageResponse    = "response_ms"
+	usageConnections = "connections"
+	usageSize        = "size_bytes"
 )
 
-// migrateV98 adds the hours that outlive the measurements. KeepUsageHours fills them for servers and
-// containers; the key leaves room for other targets.
+// migrateV98 adds the hours that outlive the measurements. KeepUsageHours fills them; the key leaves room
+// for other targets.
 // Added: 2027-01-01
 func migrateV98() error {
 	for _, statement := range []string{
@@ -77,7 +85,7 @@ func KeepUsageHours(ctx context.Context) {
 			from, err = firstUsage(ctx, now)
 		}
 		if err == nil {
-			err = countUsageHours(ctx, from, now, hostUsage, containerUsage)
+			err = countUsageHours(ctx, from, now, hostUsage, containerUsage, dbUsage)
 		}
 		if err == nil {
 			all = false
@@ -95,7 +103,7 @@ func KeepUsageHours(ctx context.Context) {
 // firstUsage is the time of the oldest measurement, now without any.
 func firstUsage(ctx context.Context, now time.Time) (time.Time, error) {
 	first := now
-	for _, find := range []func(context.Context) (time.Time, error){firstHostUsage, firstContainerUsage} {
+	for _, find := range []func(context.Context) (time.Time, error){firstHostUsage, firstContainerUsage, firstDBUsage} {
 		at, err := find(ctx)
 		if err != nil {
 			return first, err
@@ -293,6 +301,54 @@ func containerUsage(ctx context.Context, from, to time.Time, add func(usageHour)
 	return rows.Err()
 }
 
+// firstDBUsage and dbUsage are of the databases that are watched.
+func firstDBUsage(ctx context.Context) (at time.Time, err error) {
+	var first sql.NullInt64
+	err = Reader.QueryRowContext(ctx, `SELECT MIN((SELECT at FROM db_samples WHERE db = num ORDER BY at LIMIT 1)) FROM db_instances`).Scan(&first)
+	if first.Valid {
+		at = time.UnixMilli(first.Int64)
+	}
+	return at, err
+}
+
+func dbUsage(ctx context.Context, from, to time.Time, add func(usageHour)) error {
+	list, err := dbInstances(Reader, ``)
+	if err != nil {
+		return err
+	}
+	for _, d := range list {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		samples, err := dbSamples(d.Num, from.Add(-dbSampleBefore), to)
+		if err != nil {
+			return err
+		}
+		metrics := []usageHour{{metric: usageQueries}, {metric: usageResponse}, {metric: usageConnections}, {metric: usageSize}}
+		for _, p := range dbstatus.Since(dbstatus.Trends(samples), from) {
+			for i, v := range []*float64{p.QueriesPerSecond, p.ResponseMs, p.Connections, p.SizeBytes} {
+				if v == nil {
+					continue
+				}
+				h, weight := &metrics[i], int64(1)
+				if metrics[i].metric == usageResponse && p.QueriesPerSecond != nil {
+					weight = max(1, int64(*p.QueriesPerSecond*60)) // a busy minute counts for more, as in the average of all queries
+				}
+				h.samples += weight
+				h.average += *v * float64(weight)
+				h.highest = max(h.highest, *v)
+			}
+		}
+		for _, h := range metrics {
+			if h.samples > 0 {
+				h.kind, h.target, h.average = hoursOfDB, d.ID, h.average/float64(h.samples)
+				add(h)
+			}
+		}
+	}
+	return nil
+}
+
 // deleteUsageHoursTx forgets a server and its containers. Their hours, which can be half a million, are
 // left to DeleteUsageHours.
 func deleteUsageHoursTx(tx *sql.Tx, hostID string) error {
@@ -302,6 +358,10 @@ func deleteUsageHoursTx(tx *sql.Tx, hostID string) error {
 
 // DeleteUsageHours deletes the hours before cutoff and all of a target that is gone.
 func DeleteUsageHours(ctx context.Context, cutoff time.Time) (int64, error) {
+	// A database goes with its server, without a word to this file.
+	if _, err := DB.ExecContext(ctx, `DELETE FROM hour_series WHERE target_kind = ? AND target_id NOT IN (SELECT id FROM db_instances)`, hoursOfDB); err != nil {
+		return 0, err
+	}
 	var series int64
 	return deletePaced(ctx, func(tx *sql.Tx) (int64, bool, error) {
 		for range retentionScan {
