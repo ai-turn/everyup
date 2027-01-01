@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
-import { LoadErrorBanner, parseTimeRange, type GlobalTimeRange } from '../../components/common';
+import { LoadErrorBanner } from '../../components/common';
+import { readRange } from '../../components/common/timeRange';
 import { IncidentCompareRow } from '../../features/incidents/IncidentCompareRow';
 import { MoveTargetDialog } from '../../features/servers/components/MoveTargetDialog';
 import { monitorPath, serverPath } from '../../features/servers/serverPaths';
@@ -16,6 +17,7 @@ import { TargetMissing } from '../../features/targets/TargetMissing';
 import { UptimeMonitorDetail } from '../../features/uptime/components/UptimeMonitorDetail';
 import { monitorInput } from '../../features/uptime/monitorInput';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
+import { useRangeRefresh } from '../../hooks/useTimeRange';
 import { useSpinAction } from '../../hooks/useSpinAction';
 import { api } from '../../services/api';
 import { readLatest, TargetGoneError } from '../../utils/readLatest';
@@ -41,7 +43,7 @@ export function ServerMonitorPage() {
   const unverified = Boolean(error) || Boolean(row && (row.unknownCapabilities.includes('uptime') || row.staleCapabilities.includes('uptime')));
 
   // 자동 갱신과 새로고침은 서버 상세와 같다: 서버 데이터를 다시 불러오고, 모니터의 데이터도 새로고침 신호로 다시 불러온다.
-  const [autoRefresh, setAutoRefresh] = useState(true);
+  const { past, autoRefresh, setAutoRefresh } = useRangeRefresh();
   useAutoRefresh(poll, 30_000, autoRefresh);
   const [refreshToken, setRefreshToken] = useState(0);
   const changeAutoRefresh = (enabled: boolean) => {
@@ -49,7 +51,7 @@ export function ServerMonitorPage() {
     if (enabled) { poll(); setRefreshToken((token) => token + 1); }
   };
   const { spinning, trigger: handleRefresh } = useSpinAction(() => { void joinRefresh(); setRefreshToken((token) => token + 1); });
-  const refresh = { updatedAt, failed: Boolean(error) || failed.length > 0, onRefresh: handleRefresh, refreshing: spinning || busy, autoRefresh, onAutoRefreshChange: changeAutoRefresh };
+  const refresh = { updatedAt, past, failed: Boolean(error) || failed.length > 0, onRefresh: handleRefresh, refreshing: spinning || busy, autoRefresh, onAutoRefreshChange: changeAutoRefresh };
 
   if (!row || !found) return <TargetMissing row={row} loading={!loaded && !error} error={error} unverified={unverified} onRetry={() => void reload()} copy={MISSING} tabs={false} />;
 
@@ -75,12 +77,11 @@ function MonitorPage({ row, monitorId, stale, refresh, refreshToken, autoRefresh
 }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const [searchParams, setSearchParams] = useLiveSearchParams();
+  const [searchParams] = useLiveSearchParams();
   const serverId = row.server.id;
   const list = serverPath(serverId, 'uptime');
   // 기간은 주소에 둔다(앱 페이지와 같다).
-  const range = parseTimeRange(searchParams.get('range'));
-  const setRange = (next: GlobalTimeRange) => setSearchParams((params) => { params.set('range', next); return params; });
+  const range = readRange(searchParams);
   // 업타임 탭의 목록으로 돌아간다. 목록에서 열었으면 그 목록의 검색·보기 방식을 되살린다. 처음 것을 기억한다.
   const [back] = useState(() => listBack(location.state, [{ path: list, label: '모니터 목록' }]) ?? { label: '모니터 목록', to: list });
 
@@ -115,7 +116,7 @@ function MonitorPage({ row, monitorId, stale, refresh, refreshToken, autoRefresh
   return (
     <div ref={pageRef} tabIndex={-1}>
       <UptimeMonitorDetail monitorId={monitorId} crumbs={[{ label: row.server.name, to: serverPath(serverId) }]} back={back}
-        refresh={refresh} range={range} onRangeChange={setRange} notice={banner} onDeleted={deleted} onChanged={onChanged}
+        refresh={refresh} range={range} notice={banner} onDeleted={deleted} onChanged={onChanged}
         refreshToken={refreshToken} autoRefresh={autoRefresh}
         compare={(incident, reloadKey) => <IncidentCompareRow row={row} incidentId={incident.id} startedAt={incident.startedAt} reloadKey={reloadKey} />}
         menuItems={[{ label: '다른 서버로 옮기기', icon: ArrowRight, onSelect: () => startMove(monitorId) }]} />

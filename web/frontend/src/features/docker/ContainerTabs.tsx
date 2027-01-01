@@ -80,7 +80,7 @@ function UptimeContent({ service, serverId, agentId, serviceKey, refreshKey, ran
       <div className="flex flex-col gap-section">
         <ContainerRequests service={service} recent={recent} onOpen={() => onOpenTab('requests')} />
         {/* 컨테이너 상태만 확인하는 체크는 응답 시간을 재지 않는다. */}
-        {service.checkType !== 'docker' && <AgentResponseTimeChart key={range} agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} incidents={outages} />}
+        {service.checkType !== 'docker' && <AgentResponseTimeChart agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} incidents={outages} />}
         <div className="grid gap-x-10 gap-y-section xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <RecentContainerLogs agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} onOpenLogs={() => onOpenTab('logs')} />
           <AgentFailureHistory agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} incidents={down ? incidents : []} />

@@ -22,7 +22,7 @@ type HeaderProps = Parameters<typeof TargetHeader>[0];
  * 앱 페이지의 머리말(DESIGN.md §4.7 대상 상세). 상태 줄, 연결 줄(받지 않는 유형을 더한다), 연결 정보,
  * 알림 규칙과 더보기(옮기기, 연결 중지, 연결 해제·삭제).
  */
-export function AppHeader({ row, app, summary, connection, removalItem, back, range, onRangeChange, refresh, requestsShown, onStartSetup, onStartMove }: {
+export function AppHeader({ row, app, summary, connection, removalItem, back, range, refresh, requestsShown, onStartSetup, onStartMove }: {
   row: ServerRow;
   app: ObservedService;
   summary: Pick<ReturnType<typeof appSummary>, 'headerStatus' | 'missing'>;
@@ -31,7 +31,6 @@ export function AppHeader({ row, app, summary, connection, removalItem, back, ra
   back: HeaderProps['back'];
   /** 연결 전 탭이면 없다(볼 데이터가 없어 기간 선택을 두지 않는다). */
   range?: GlobalTimeRange;
-  onRangeChange: (range: GlobalTimeRange) => void;
   refresh: HeaderProps['refresh'];
   /** API 요청 탭이 열려 있다. 그 탭의 첫 세 칸이 최근 10분의 수치와 판정을 보이므로 머리말에서는 뺀다. */
   requestsShown: boolean;
@@ -77,7 +76,6 @@ export function AppHeader({ row, app, summary, connection, removalItem, back, ra
         ]} />
       </>}
       range={range}
-      onRangeChange={onRangeChange}
       refresh={refresh}
     />
   );

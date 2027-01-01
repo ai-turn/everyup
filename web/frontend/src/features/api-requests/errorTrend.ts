@@ -28,7 +28,7 @@ export function errorTrend(buckets: ApiRequestStatBucket[], { recent, judged, at
   const points: { t: number; v: number }[] = [];
   if (few) {
     const from = Math.max(at - TREND_MS, since);
-    for (const { t, errors } of fillBuckets(full, [from, at - STEP], STEP, (t) => ({ t, count: 0, errors: 0 }))) points.push({ t: t + STEP, v: errors });
+    for (const { t, errors } of fillBuckets(full, [from, at - STEP + 1], STEP, (t) => ({ t, count: 0, errors: 0 }))) points.push({ t: t + STEP, v: errors });
     points.push({ t: at, v: recent.errorCount });
   } else {
     let count = 0, errors = 0;

@@ -57,9 +57,9 @@ export function useMetricRead(source: MetricSource, meta: OtelMetricName, window
     return () => { cancelled = true; controller.abort(); };
   }, [key, window, enabled]);
 
-  // Refresh retains the previous chart only when its selection and range agree.
+  // 새로고침이나 기간 변경은 같은 조건의 이전 차트를 그 창으로 남긴다. 새 기간의 조회가 실패하면 이전 기간의 것을 두지 않는다.
   const previousSelection = snapshot ? (JSON.parse(snapshot.key) as { selection: string }).selection : null;
-  const shown = previousSelection === selection && snapshot?.window.range === window.range ? snapshot : null;
+  const shown = previousSelection === selection && (snapshot?.window.range === window.range || error?.key !== key) ? snapshot : null;
   return {
     data: shown?.data ?? null,
     options: snapshot?.data ?? null,

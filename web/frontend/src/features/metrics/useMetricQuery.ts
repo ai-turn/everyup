@@ -1,7 +1,8 @@
 import { useCallback, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
-import { parseTimeRange, type GlobalTimeRange } from '../../components/common';
+import { useTimeRange } from '../../hooks/useTimeRange';
+import { windowOf, type GlobalTimeRange } from '../../components/common/timeRange';
 
 export interface MetricWindow {
   range: GlobalTimeRange;
@@ -10,8 +11,8 @@ export interface MetricWindow {
 }
 
 function createWindow(range: GlobalTimeRange): MetricWindow {
-  const to = Date.now();
-  return { range, from: new Date(to - Number.parseInt(range) * 3_600_000).toISOString(), to: new Date(to).toISOString() };
+  const [from, to] = windowOf(range).map((time) => new Date(time).toISOString());
+  return { range, from, to };
 }
 
 export function useMetricWindow(range: GlobalTimeRange, refreshKey = 0): MetricWindow {
@@ -21,12 +22,13 @@ export function useMetricWindow(range: GlobalTimeRange, refreshKey = 0): MetricW
   }, [range, refreshKey]);
 }
 
-type MetricChanges = { range?: GlobalTimeRange; metricTarget?: string | null; metricSearch?: string | null; metricType?: string | null; metricUnit?: string | null; metric?: string | null; metricAttributes?: string | null; metricSeries?: string | null; metricMode?: string | null };
+type MetricChanges = { metricTarget?: string | null; metricSearch?: string | null; metricType?: string | null; metricUnit?: string | null; metric?: string | null; metricAttributes?: string | null; metricSeries?: string | null; metricMode?: string | null };
 const DETAIL_KEYS = ['metricTarget', 'metric', 'metricType', 'metricUnit', 'metricAttributes', 'metricSeries', 'metricMode'] as const;
 
 export function useMetricQuery() {
   const [params, setParams] = useLiveSearchParams();
   const navigate = useNavigate();
+  const { range } = useTimeRange();
   // 상세 보기를 연 뒤 쌓은 기록 수(router state). 닫기는 그만큼 뒤로 가서, 닫은 뒤 뒤로 가기가 상세를 다시 열지 않는다.
   // 링크로 바로 연 상세는 0이라 메트릭 조건만 지운다(replace).
   const depth = (useLocation().state as { metricDepth?: number } | null)?.metricDepth ?? 0;
@@ -48,7 +50,7 @@ export function useMetricQuery() {
   }, [depth, navigate, update]);
 
   return {
-    range: parseTimeRange(params.get('range')) ?? '6h',
+    range,
     // Docker service tabs also use q for logs and requests.
     search: params.get('metricSearch') ?? '',
     metricTarget: params.get('metricTarget'),

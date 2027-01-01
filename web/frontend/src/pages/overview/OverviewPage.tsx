@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ButtonLink, ContainerName, EmptyState, LoadErrorBanner, NoValue, PageHeader, RefreshStatus, Section, StatCard, parseTimeRange } from '../../components/common';
+import { ButtonLink, ContainerName, EmptyState, LoadErrorBanner, NoValue, PageHeader, RefreshStatus, Section, StatCard } from '../../components/common';
 import { Skeleton } from '../../components/skeleton';
 import { ResolvedMark, StatusShape } from '../../components/common/StatusShape';
 import { STATUS_TEXT, type StatusTone } from '../../components/common/statusTone';
@@ -53,7 +53,7 @@ export function OverviewPage() {
   const [logSummary, setLogSummary] = useState<LogServiceSummary[] | null>(null);
   // 주인공 차트의 기간은 다른 화면처럼 주소(range)에 둔다. 새로고침과 뒤로 가기에서 보던 기간이 남는다.
   const [params, setParams] = useLiveSearchParams();
-  const period: HeroPeriod = parseTimeRange(params.get('range')) ?? '1h';
+  const period: HeroPeriod = (['6h', '24h'] as const).find((value) => value === params.get('range')) ?? '1h';
   const setPeriod = (value: HeroPeriod) => setParams((current) => { current.set('range', value); return current; });
   // loadedAt: 이력·로그 조회가 한 번 끝났다(성공이든 실패든, 스켈레톤을 거둔다). okAt: 둘 다 마지막으로 성공한 시각.
   const [loadedAt, setLoadedAt] = useState<Date | null>(null);

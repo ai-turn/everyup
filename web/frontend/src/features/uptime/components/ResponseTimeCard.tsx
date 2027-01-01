@@ -9,10 +9,11 @@ import type { TimelineIncident } from '../../../services/api';
 import {
   CHART_HEIGHT, CHART_INITIAL_DIMENSION, CHART_MARGIN, areaGradient, areaProps, ChartAnnotations, ChartCard, ChartEmpty, ChartSkeleton,
   OPERATOR_LABEL, SeriesSwatch, formatAxisValue, formatTimeLabel, formatTimeTick, gapNote, gridProps, HeroGlow, tierLabel, tierLine, tierStyle,
-  niceTicks, plotInset, ruleLabels, thresholdLines, timeXAxisProps, tooltipCursor, useChartTheme, yAxisProps,
+  niceTicks, plotInset, plotWindow, ruleLabels, thresholdLines, timeXAxisProps, tooltipCursor, useChartTheme, yAxisProps,
 } from '../../../components/charts';
 import { Stat } from '../../../components/common';
 import { withUnit } from '../../../utils/incidentFormat';
+import { useRetentionNote } from '../../../hooks/useRetentionNote';
 import { responsePoints, responseSummary, type ResponsePoint, type ResponseSlot } from '../responseSlots';
 
 /** A failed check outside any incident — incident messages cover the rest. */
@@ -71,7 +72,7 @@ function ResponseTooltip({ point, messages, outage }: { point?: ResponsePoint; m
   if (!point) return null;
   return (
     <div data-response-tooltip role="status" className="max-w-64 rounded-lg surface-float px-3.5 py-3 type-control">
-      <p className="mb-2 type-caption tabular-nums text-text-muted">{formatTimeLabel(point.t)} ~ {formatTimeTick(point.end)}</p>
+      <p className="mb-2 type-caption tabular-nums text-text-muted">{formatTimeLabel(point.t)} ~ {new Date(point.t).getDate() === new Date(point.end).getDate() ? formatTimeTick(point.end) : formatTimeLabel(point.end)}</p>
       {point.missing ? <p className="text-text">수집 기록 없음</p> : (
         <>
           <div className="flex items-center justify-between gap-8">
@@ -102,7 +103,7 @@ export function ResponseTimeCard({ slots, p95 = null, caption, window, bucketMs,
   const points = responsePoints(slots, domain, bucketMs);
   const averageCurve = points.map((point): [number, number | null] => [point.t, point.latencyMs]);
   const p95Curve = points.map((point): [number, number | null] => [point.t, point.p95Ms]);
-  // p95 선은 버킷에 성공한 체크가 20회 이상일 때만 서버가 준다(24시간의 20분 버킷). 1·6시간 버킷의 4~10회에서는 사실상 최대값이라 그리지 않는다.
+  // p95 선은 버킷에 성공한 체크가 20회 이상일 때만 서버가 준다. 짧은 기간의 버킷에 든 몇 번에서는 사실상 최대값이라 그리지 않는다.
   const hasP95Line = slots.some((slot) => slot.p95Ms !== null);
   const values = slots.flatMap((slot) => [slot.latencyMs, slot.p95Ms].filter((value): value is number => value !== null));
   const axis = responseAxis(values);
@@ -144,7 +145,8 @@ export function ResponseTimeCard({ slots, p95 = null, caption, window, bucketMs,
     if (last && points[index - 1]?.missing) last[1] = point.end; else runs.push([point.t, point.end]);
     return runs;
   }, []);
-  const gap = gapNote(missingRuns, domain);
+  const retention = useRetentionNote('checks', domain, slots[0]?.t);
+  const gap = retention ?? gapNote(missingRuns, domain);
   const spans = [
     ...incidentLabels,
     ...clusters.map((group) => ({ id: `failure-${group[0].t}`, tone: 'attn' as const,
@@ -168,7 +170,7 @@ export function ResponseTimeCard({ slots, p95 = null, caption, window, bucketMs,
               {p95 !== null && <Stat list label="p95" value={number(p95)} unit="ms" />}
           </dl>
           <div className="min-w-0 flex-1">
-          <figure aria-labelledby={`${id}-description`} className="relative" data-plot>
+          <figure aria-labelledby={`${id}-description`} className="relative" {...plotWindow(domain)}>
             <figcaption id={`${id}-description`} className="sr-only">체크 응답 시간 추이. 좌우 방향키로 시간대를 이동합니다. {caption}. 체크 {total}회 중 실패 {failed}회.{p95 !== null && ` p95 ${withUnit(number(p95), 'ms')}.`}</figcaption>
             <ResponsiveContainer width="100%" height={CHART_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
               <ComposedChart data={points} margin={MARGIN} accessibilityLayer aria-label="체크 응답 시간 추이. 좌우 방향키로 시간대 이동">

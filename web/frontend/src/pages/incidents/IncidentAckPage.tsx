@@ -1,11 +1,11 @@
-import { TimeRangePicker } from '../../components/common/TimeRangePicker';
 import type { ChartIncident } from '../../components/charts/incidentSpans';
+import { readRange } from '../../components/common/timeRange';
 import { incidentRange, rangeIncluding } from '../../features/incidents/incidentRange';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { CircleAlert, LoaderCircle } from 'lucide-react';
-import { ButtonLink, DetailMeta, EmptyState, LoadErrorBanner, PageHeader, StatusLight, parseTimeRange, withRange, type GlobalTimeRange } from '../../components/common';
+import { ButtonLink, DetailMeta, EmptyState, LoadErrorBanner, PageHeader, StatusLight, TimeRangePicker, withRange, type GlobalTimeRange } from '../../components/common';
 import { STATUS_TEXT } from '../../components/common/statusTone';
 import { serverPath } from '../../features/servers/serverPaths';
 import { IncidentCompareRow } from '../../features/incidents/IncidentCompareRow';
@@ -14,7 +14,6 @@ import { AckControl } from '../../features/incidents/AckControl';
 import { IncidentTimeline } from '../../features/incidents/IncidentTimeline';
 import { AgentServiceRequestTrends, DirectServiceRequestTrends } from '../../features/api-requests/ServiceRequestTrends';
 import { ApiErrorGroupTable } from '../../features/api-requests/ApiErrorGroupTable';
-import { RANGE_BUCKETS } from '../../features/api-requests/requestInsights';
 import { ALL_REQUESTS_HASH, useRequestWindow } from '../../features/api-requests/useRequestQuery';
 import { InfraTrends } from '../../features/infrastructure/components/InfraTrends';
 import { MonitorResponseTimeChart } from '../../features/uptime/components/MonitorResponseTimeChart';
@@ -59,9 +58,8 @@ function IncidentAckView({ id, ack }: { id: string; ack: boolean }) {
   const [actionHost, setActionHost] = useState<HTMLSpanElement | null>(null);
   const [openedAt] = useState(Date.now);
   // 고른 기간은 주소에 둔다. 없으면 장애가 시작한 때부터 지금까지 들어가는 가장 짧은 기간이다.
-  const [params, setParams] = useLiveSearchParams();
-  const range = parseTimeRange(params.get('range'));
-  const setRange = (next: GlobalTimeRange) => setParams((current) => { current.set('range', next); return current; });
+  const [params] = useLiveSearchParams();
+  const range = readRange(params);
   // 알림 섹션의 화면이다(navSections의 aliases): 경로는 `알림 / 장애`, 사이드바는 알림을 고른다.
   useBreadcrumb([{ label: '장애' }]);
 
@@ -105,7 +103,7 @@ function IncidentAckView({ id, ack }: { id: string; ack: boolean }) {
 
   const open = !incident.resolvedAt;
   // 디스크가 차는 속도는 6시간의 추이로 계산하고 10분마다 남긴다. 1시간으로는 근거가 보이지 않는다.
-  const chartRange = range ?? (incident.disk === undefined ? incidentRange(incident.startedAt, openedAt) : rangeIncluding(incident.startedAt, '6h', openedAt));
+  const chartRange = range ?? (incident.disk === undefined ? incidentRange(incident.startedAt, openedAt, incident.resolvedAt ?? null) : rangeIncluding(incident.startedAt, '6h', openedAt));
   const status = incidentTone(incident);
   const startTone = incidentTone({ severity: incident.severity }).tone;
   const facts = incidentFacts(incident);
@@ -147,12 +145,12 @@ function IncidentAckView({ id, ack }: { id: string; ack: boolean }) {
           Docker Collector 전체가 대상인 API 요청 규칙은 앱이 하나가 아니라 기록만 둔다. */}
       <Body incident={incident}>
         {incident.kind === 'outage'
-          ? <MonitorResponseTimeChart monitorId={incident.targetId} range={chartRange} onRangeChange={setRange} incidents={[{
+          ? <MonitorResponseTimeChart monitorId={incident.targetId} range={chartRange} incidents={[{
               source: 'uptime', targetName: incident.targetName, targetPath: incident.targetPath, startedAt: incident.startedAt, endedAt: incident.resolvedAt, active: open,
               // 진행 중 구간의 띠는 지금까지 그린다. 차트는 지속 시간을 읽지 않는다.
               durationSec: 0, message: incident.message,
             }]} />
-          : incident.targetPath.startsWith('/infrastructure/') && <HostTrends hostId={incident.targetId} disk={incident.disk} serverId={incident.serverId} range={chartRange} onRangeChange={setRange} incident={{
+          : incident.targetPath.startsWith('/infrastructure/') && <HostTrends hostId={incident.targetId} disk={incident.disk} serverId={incident.serverId} range={chartRange} incident={{
             id: incident.id, name: incident.targetName, startedAt: incident.startedAt, endedAt: incident.resolvedAt,
             label: breachLabel(incident.metric), tone: startTone === 'warn' ? 'attn' : 'crit',
           }} />}
@@ -203,19 +201,19 @@ function RequestEvidence({ source, path, range, incident }: { source: TraceTarge
   const navigate = useNavigate();
   const window = useRequestWindow(range, 0);
   const [traceId, setTraceId] = useState<string | null>(null);
-  const shared = { range, window, incidents: [incident] };
+  const shared = { range, window, incidents: [incident], controls: <TimeRangePicker value={range} /> };
   return <>
     {source.kind === 'direct'
       ? <DirectServiceRequestTrends observedServiceId={source.observedServiceId} {...shared} />
       : <AgentServiceRequestTrends agentId={source.agentId} serviceKey={source.serviceKey} {...shared} />}
-    <ApiErrorGroupTable source={source} window={window} series={window} bucketMins={RANGE_BUCKETS[range]} refreshKey={0} onOpenTrace={setTraceId}
+    <ApiErrorGroupTable source={source} window={window} series={window} refreshKey={0} onOpenTrace={setTraceId}
       onShowAll={({ method, path: pathTemplate, statusCode, message = '' }) => navigate(`${withRange(path, range)}&${new URLSearchParams({ method, pathTemplate, status: String(statusCode), errorMessage: message })}${ALL_REQUESTS_HASH}`)} />
     {traceId && <TracePanel traceId={traceId} target={source} range={range} onClose={() => setTraceId(null)} />}
   </>;
 }
 
-function HostTrends({ hostId, disk, serverId, range, onRangeChange, incident }: {
-  hostId: string; disk?: string; serverId?: string; range: GlobalTimeRange; onRangeChange: (value: GlobalTimeRange) => void; incident: ChartIncident;
+function HostTrends({ hostId, disk, serverId, range, incident }: {
+  hostId: string; disk?: string; serverId?: string; range: GlobalTimeRange; incident: ChartIncident;
 }) {
   const { data, loading, error, retry } = useInfraMetrics(hostId, range, 0, disk);
   // 컨테이너별로 보는 링크는 Docker Collector가 있는 서버에만 둔다. 확인하지 못하면 링크가 없을 뿐이다.
@@ -225,5 +223,5 @@ function HostTrends({ hostId, disk, serverId, range, onRangeChange, incident }: 
     if (serverId) api.getAgents().then((agents) => { if (alive) setDocker((agents ?? []).some((agent) => agent.serverId === serverId)); }, () => {});
     return () => { alive = false; };
   }, [serverId]);
-  return <InfraTrends containersPath={docker && serverId ? serverPath(serverId, 'containers') : undefined} controls={<TimeRangePicker value={range} onChange={onRangeChange} />} incidents={[incident]} hostId={hostId} charts={data?.charts} loading={loading} range={range} error={error} onRetry={retry} />;
+  return <InfraTrends containersPath={docker && serverId ? serverPath(serverId, 'containers') : undefined} controls={<TimeRangePicker value={range} long />} incidents={[incident]} hostId={hostId} charts={data?.charts} loading={loading} range={range} error={error} onRetry={retry} />;
 }

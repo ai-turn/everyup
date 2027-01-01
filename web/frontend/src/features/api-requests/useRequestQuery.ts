@@ -1,19 +1,15 @@
 import { useCallback, useMemo } from 'react';
 import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
-import type { GlobalTimeRange } from '../../components/common';
+import { windowOf, type GlobalTimeRange } from '../../components/common/timeRange';
 
 /** 거른 `전체 요청`을 여는 링크의 `#앵커`. 필터를 바꾸면 주소에서 사라진다(setSearchParams가 앵커를 남기지 않는다). */
 export const ALL_REQUESTS_HASH = '#all-requests';
 
 export interface RequestWindow { from: string; to: string }
 
-export function requestRange(value: string | null): GlobalTimeRange {
-  return value === '1h' || value === '24h' ? value : '6h';
-}
-
 function createWindow(range: GlobalTimeRange): RequestWindow {
-  const to = Date.now();
-  return { from: new Date(to - Number.parseInt(range) * 3_600_000).toISOString(), to: new Date(to).toISOString() };
+  const [from, to] = windowOf(range).map((time) => new Date(time).toISOString());
+  return { from, to };
 }
 
 export function useRequestWindow(range: GlobalTimeRange, refreshKey: number = 0) {
@@ -60,7 +56,6 @@ export function useRequestQuery() {
   const rawPage = Number(params.get('page'));
   const rawAt = Number(params.get('at'));
   return {
-    range: requestRange(params.get('range')),
     tab: params.get('tab') === 'traces' ? 'traces' as const : 'requests' as const,
     search: params.get('q') ?? '',
     errorsOnly: params.get('errorsOnly') === 'true',
@@ -74,7 +69,7 @@ export function useRequestQuery() {
     pathTemplate: params.get('pathTemplate') || undefined,
     // 빈 문자열은 메시지가 없는 오류의 정확한 필터다. 미지정과 구별한다.
     errorMessage: params.get('errorMessage') ?? undefined,
-    // 차트에서 고른 구간의 시작(epoch ms). 구간 폭은 기간이 정한다(RANGE_BUCKETS).
+    // 차트에서 고른 구간의 시작(epoch ms). 구간 폭은 기간이 정한다(requestStep).
     at: Number.isSafeInteger(rawAt) && rawAt > 0 ? rawAt : undefined,
     update,
   };

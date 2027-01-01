@@ -12,7 +12,7 @@ const HOURS_6 = 21_600_000;
 /** 컨테이너 개요의 CPU·메모리 카드. 서버 개요의 지표 카드(`MetricCards`)와 같은 모양이고, 누르면 인프라 탭이다. */
 export function ContainerUsageCards({ service, serverId, refreshKey }: { service: AgentServiceFlat; serverId: string; refreshKey: number }) {
   const { agentId, key, memoryLimit } = service;
-  const load = useCallback(async () => ({ usage: await api.getAgentServiceUsage(agentId, key), at: Date.now() }), [agentId, key]);
+  const load = useCallback(async () => ({ usage: await api.getAgentServiceUsage(agentId, key, '6h'), at: Date.now() }), [agentId, key]);
   const { data, error, retry, retrying } = useHeldQuery(load, `${agentId}/${key}`, '6h', refreshKey);
   const to = `${containerPath(serverId, key)}?tab=infra`;
 

@@ -3,13 +3,13 @@ import type { AlertRule, ResponseHistory, TimelineIncident } from '../../../serv
 import { UptimeFetchNotice } from './UptimeFetchNotice';
 import { ResponseTimeCard, type ResponseFailure } from './ResponseTimeCard';
 import { responseSlots } from '../responseSlots';
+import { formatDuration } from '../../../utils/incidentFormat';
+import { stepOf, windowOf, type GlobalTimeRange } from '../../../components/common/timeRange';
 
 interface BucketedResponseTimeChartProps {
-  /** Memoize it: a new function reloads the chart. */
-  load: () => Promise<ResponseHistory>;
-  windowMs: number;
-  bucketMs: number;
-  caption: string;
+  /** Memoize it: a new function reloads the chart. 대상이 바뀌면 key로 새로 만든다. */
+  load: (range: GlobalTimeRange) => Promise<ResponseHistory>;
+  range: GlobalTimeRange;
   thresholds: AlertRule[];
   refreshKey?: number;
   controls?: ReactNode;
@@ -19,32 +19,21 @@ interface BucketedResponseTimeChartProps {
 }
 
 // Docker 서비스 업타임 탭과 모니터 상세가 함께 쓰는 버킷 응답 시간 카드.
-export function BucketedResponseTimeChart({ load, windowMs, bucketMs, caption, thresholds, refreshKey, controls, incidents, failures, headingLevel }: BucketedResponseTimeChartProps) {
-  const [history, setHistory] = useState<ResponseHistory>({ points: [] });
-  const [loadedAt, setLoadedAt] = useState(0);
-  // First load only — a refresh keeps the previous chart instead of flashing the skeleton.
+export function BucketedResponseTimeChart({ load, range, thresholds, refreshKey, controls, incidents, failures, headingLevel }: BucketedResponseTimeChartProps) {
+  // 받은 값과 그 값의 창을 함께 둔다. 갱신하거나 기간을 바꾸는 동안에는 앞의 차트를 그대로 보인다.
+  const [held, setHeld] = useState<{ history: ResponseHistory; window: [number, number] }>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  // 기간·대상이 바뀌면 처음부터 불러온다. key로 새로 만들면 카드 안의 기간 선택이 포커스를 잃었다.
-  const [source, setSource] = useState(() => load);
-  if (source !== load) {
-    setSource(() => load);
-    setHistory({ points: [] });
-    setLoadedAt(0);
-    setLoading(true);
-    setError(false);
-  }
 
   useEffect(() => {
     let active = true;
     const run = async () => {
       try {
-        const data = await load();
+        const data = await load(range);
         if (!active) return;
-        setHistory(data);
+        setHeld({ history: data, window: windowOf(range) });
         setError(false);
-        setLoadedAt(Date.now());
       } catch {
         if (active) setError(true);
       } finally {
@@ -53,17 +42,18 @@ export function BucketedResponseTimeChart({ load, windowMs, bucketMs, caption, t
     };
     void run();
     return () => { active = false; };
-  }, [load, refreshKey, attempt]);
+  }, [load, range, refreshKey, attempt]);
 
-  const windowStart = loadedAt - windowMs;
-  const slots = responseSlots(history.points, windowStart, loadedAt, bucketMs);
+  const window = held?.window ?? windowOf(range);
+  const bucketMs = held?.history.stepSeconds ? held.history.stepSeconds * 1000 : Math.max(stepOf(window, 90), 60_000);
+  const slots = responseSlots(held?.history.points ?? [], window[0], window[1], bucketMs);
 
   return (
       <ResponseTimeCard
         slots={slots}
-        p95={history.p95Ms ?? null}
-        caption={caption}
-        window={[windowStart, loadedAt]}
+        p95={held?.history.p95Ms ?? null}
+        caption={`${formatDuration(bucketMs / 1000)} 평균`}
+        window={window}
         bucketMs={bucketMs}
         incidents={incidents}
         failures={failures}
@@ -71,8 +61,8 @@ export function BucketedResponseTimeChart({ load, windowMs, bucketMs, caption, t
         loading={loading}
         controls={controls}
         headingLevel={headingLevel}
-        unavailable={error && loadedAt === 0}
-        notice={error && <UptimeFetchNotice source="체크 기록" kept={loadedAt > 0} onRetry={() => setAttempt((value) => value + 1)} />}
+        unavailable={error && !held}
+        notice={error && <UptimeFetchNotice source="체크 기록" kept={Boolean(held)} onRetry={() => setAttempt((value) => value + 1)} />}
       />
   );
 }

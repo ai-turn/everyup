@@ -16,12 +16,14 @@ import {
   ReferenceLine,
   ReferenceDot,
 } from 'recharts';
-import { EmptyState, LoadErrorBanner, Section, StatusLight, type GlobalTimeRange } from '../../../components/common';
+import { EmptyState, LoadErrorBanner, Section, StatusLight, withRange, type GlobalTimeRange } from '../../../components/common';
 import {
-  CHART_HEIGHT, CHART_MARGIN, CHART_INITIAL_DIMENSION, areaGradient, areaProps, ChartCard, ChartKeyboardReadout, formatMetricValue, formatTimeLabel, formatTimeTick, ChartAnnotations, ChartEmpty, ChartSkeleton, ChartSpanRow, ChartStats, ChartSummary, ChartTooltip, formatAxisValue,
-  gapNote, gridProps, lineProps, niceYAxis, plotInset, rangeAreas, ruleLabels, splitGaps, thresholdLines, timeXAxisProps, cardTooltipProps, CardTooltip, useChartKeyboard, useChartTheme, yAxisProps,
-  type ChartTheme, type TooltipPayloadItem,
+  CHART_HEIGHT, CHART_MARGIN, CHART_INITIAL_DIMENSION, areaGradient, areaProps, ChartCard, ChartKeyboardReadout, formatMetricValue, formatTimeLabel, formatTimeIn, ChartAnnotations, ChartEmpty, ChartSkeleton, ChartSpanRow, ChartStats, ChartTooltip, formatAxisValue,
+  gapNote, gridProps, lineProps, niceYAxis, plotInset, plotWindow, rangeAreas, ruleLabels, splitGaps, thresholdLines, timeXAxisProps, cardTooltipProps, CardTooltip, useChartKeyboard, useChartTheme, yAxisProps,
+  type ChartTheme, type SpanLabel, type TooltipPayloadItem,
 } from '../../../components/charts';
+import { useRetentionNote } from '../../../hooks/useRetentionNote';
+import { isPast, rangeName, windowOf } from '../../../components/common/timeRange';
 import { useAlertThresholds } from '../../alerts/useAlertThresholds';
 import type { AlertRule } from '../../../services/api';
 import type { ChartData } from '../../../types/infra';
@@ -58,23 +60,15 @@ interface InfraTrendsProps {
   containersPath?: string;
 }
 
-const RANGE_MS: Record<GlobalTimeRange, number> = { '1h': 3_600_000, '6h': 21_600_000, '24h': 86_400_000 };
 // 불러오는 동안의 자리. 실제 카드와 같은 틀·제목·높이라 차트가 들어와도 아래가 밀리지 않는다.
 const SKELETON_TITLES = ['CPU', '메모리', '디스크', '네트워크'];
 const INSET = plotInset(CHART_MARGIN, 42);
 
 export function InfraTrends({ hostId, charts, loading, range, error, onRetry, empty, showHeading = true, incidents = [], controls, title = '호스트 인프라', meta, skeletons = SKELETON_TITLES.length, containersPath }: InfraTrendsProps) {
-  const rangeLabel: Record<GlobalTimeRange, string> = {
-    '1h': '최근 1시간',
-    '6h': '최근 6시간',
-    '24h': '최근 24시간',
-  };
-
-  // 차트의 시간 창은 데이터를 조회한 기간이다(systemTransform). 창이 없는 옛 호출부만 마지막 표본에서 거꾸로 잡는다.
-  const lastT = Math.max(0, ...(charts ?? []).flatMap((chart) => chart.data.map((row) => row.t)));
-  const domain: [number, number] = charts?.[0]?.window ?? [lastT - RANGE_MS[range], lastT];
+  // 차트의 시간 창은 데이터를 조회한 기간이다(systemTransform).
+  const domain = charts?.[0]?.window ?? windowOf(range);
   // 기간을 바꿨는데 새 기간을 받지 못했다. 이전 기간의 차트를 지금 기간의 것처럼 두지 않는다.
-  const otherRange = domain[1] - domain[0] !== RANGE_MS[range];
+  const otherRange = charts?.[0]?.range !== range;
 
   const content = (
     <>
@@ -96,23 +90,23 @@ export function InfraTrends({ hostId, charts, loading, range, error, onRetry, em
         // 새로고침이 실패해도 마지막 차트는 남기고 위에 알린다. 기간을 바꾸는 중에는 이전 기간의 차트를 그 창 그대로 흐리게 둔다.
         <div className="space-y-group">
           {error && <LoadErrorBanner title="인프라 추이를 새로 불러오지 못했습니다" message={error} onRetry={onRetry} retrying={loading} />}
-          <TrendGrid containersPath={containersPath} incidents={incidents} hostId={hostId} charts={charts} domain={domain} busy={loading} />
+          <TrendGrid containersPath={containersPath ? (sort) => withRange(`${containersPath}?sort=${sort}`, range) : undefined} incidents={incidents} hostId={hostId} charts={charts} domain={domain} busy={loading} />
         </div>
       )}
     </>
   );
   // 컨테이너 페이지와 기준 초과 화면은 제목이 무엇의 수치인지 말한다.
   if (!showHeading) return content;
-  const over = overUsage(charts);
-  return <Section title={title} meta={meta ?? (controls ? undefined : rangeLabel[range])} actions={controls}>{over.length > 0 && <div className="mb-title lg:hidden"><OverUsage over={over} /></div>}{content}</Section>;
+  const over = isPast(range) ? [] : overUsage(charts);
+  return <Section title={title} meta={meta ?? (controls ? undefined : rangeName(range))} actions={controls}>{over.length > 0 && <div className="mb-title lg:hidden"><OverUsage over={over} /></div>}{content}</Section>;
 }
 
 /** 기준(70%)을 넘은 사용률. 제목 아래에 `메모리 72.8%`로 먼저 보이고, 누르면 그 차트로 간다. 차트가 두 열인 `lg`부터는 바로 아래 카드가 같은 값을 말하므로 좁은 폭에만 둔다. */
 function overUsage(charts: ChartData[] = []) {
   return charts.flatMap((chart) => {
     const key = chart.series[0]?.key;
-    const current = Number(chart.data[chart.data.length - 1]?.[key ?? '']);
-    return chart.unit === '%' && !chart.container && chart.series.length === 1 && key && current >= WARNING_PCT ? [{ key, label: `${chart.title} ${withUnit(formatMetricValue(current), chart.unit)}` }] : [];
+    const current = currentValue(chart, key ?? '');
+    return chart.unit === '%' && !chart.container && (chart.series.length === 1 || chart.maxKey) && key && current >= WARNING_PCT ? [{ key, label: `${chart.title} ${withUnit(formatMetricValue(current), chart.unit)}` }] : [];
   });
 }
 
@@ -131,23 +125,26 @@ function OverUsage({ over }: { over: ReturnType<typeof overUsage> }) {
 
 const GRID = 'grid grid-cols-1 gap-4 lg:grid-cols-2';
 
-function TrendGrid({ hostId, charts, domain, busy, incidents, containersPath }: { containersPath?: string; incidents: ChartIncident[]; hostId?: string; charts: ChartData[]; domain: [number, number]; busy: boolean }) {
+function TrendGrid({ hostId, charts, domain, busy, incidents, containersPath }: { containersPath?: (sort: ContainerSort) => string; incidents: ChartIncident[]; hostId?: string; charts: ChartData[]; domain: [number, number]; busy: boolean }) {
   // Charts share a crosshair (syncId); only the hovered one shows its tooltip box.
   const [hovered, setHovered] = useState<string | null>(null);
   const theme = useChartTheme();
   // Usage rules are %, like the three usage charts. Network (MB/s) has no rule.
   const rules = useAlertThresholds({ kind: 'infrastructure', resourceId: hostId ?? '' }, ['cpu', 'memory', 'disk']);
+  // 이유는 첫 차트에만 쓴다. 네 차트가 같은 기간이라 되풀이하지 않는다.
+  const retention = useRetentionNote('infra', domain, charts[0]?.data[0]?.t);
   const metricBySeries: Record<string, AlertRule['metric']> = { cpu: 'cpu', memUsage: 'memory', diskUsage: 'disk' };
   return (
     <div aria-busy={busy} className={`${GRID} transition-opacity ${busy ? 'opacity-60' : ''}`}>
-      {charts.map((chart) => (
+      {charts.map((chart, index) => (
         <TrendCard
+          note={index === 0 ? retention : null}
           key={chart.title}
           chart={chart}
           domain={domain}
           theme={theme}
           incidents={incidents}
-          containersPath={containersPath && CONTAINER_SORT[chart.series[0]?.key] && `${containersPath}?sort=${CONTAINER_SORT[chart.series[0].key]}`}
+          containersPath={CONTAINER_SORT[chart.series[0]?.key] && containersPath?.(CONTAINER_SORT[chart.series[0].key])}
           showTooltip={hovered === chart.title}
           onHover={setHovered}
           thresholds={rules.filter((rule) => rule.metric === metricBySeries[chart.series[0]?.key])}
@@ -169,7 +166,9 @@ function TrendCard({
   thresholds,
   incidents,
   containersPath,
+  note,
 }: {
+  note: SpanLabel | null;
   containersPath?: string;
   chart: ChartData;
   domain: [number, number];
@@ -180,14 +179,15 @@ function TrendCard({
   incidents: ChartIncident[];
 }) {
 
-  const allValues = chart.series.flatMap((s) =>
-    chart.data.map((p) => Number(p[s.key])).filter(Number.isFinite)
-  );
+  const valuesOf = (key: string) => chart.data.map((p) => Number(p[key] ?? NaN)).filter(Number.isFinite);
+  const allValues = chart.series.flatMap((s) => valuesOf(s.key));
   const maxVal = allValues.length > 0 ? Math.max(...allValues) : 0;
   // 값이 0에 가까워도 측정한 값이다. 비어 있는 것은 측정값이 하나도 없을 때뿐이다.
   const isEmpty = allValues.length === 0;
   const { rows, gaps } = splitGaps(chart.data, chart.step);
-  const single = chart.series.length === 1 ? chart.series[0] : null;
+  const past = isPast(chart.range ?? '');
+  // 긴 기간의 최대 선은 첫 선의 짝이라 수치는 하나의 것이다.
+  const single = chart.series.length === 1 || chart.maxKey ? chart.series[0] : null;
   const gradientId = useId().replace(/[^\w-]/g, '');
   const kbd = useChartKeyboard(chart.data.length);
   const kbdPoint = kbd.index === null ? undefined : chart.data[kbd.index];
@@ -198,8 +198,8 @@ function TrendCard({
   const usage = chart.unit === '%' && !container;
   const format = container?.format ?? formatMetricValue;
   const limit = container?.limit;
-  const current = single ? Number(chart.data[chart.data.length - 1]?.[single.key]) : NaN;
-  const overBase = usage && current >= WARNING_PCT;
+  const current = single ? currentValue(chart, single.key) : NaN;
+  const overBase = !past && usage && current >= WARNING_PCT;
   // 같은 값의 알림 규칙이 있으면 그 선이 기준선을 겸한다(라벨이 겹치지 않게).
   const baseLine = usage && !thresholds.some((rule) => rule.threshold === WARNING_PCT);
   // 겹친 표시의 이름은 선 위 이름표다(ChartAnnotations가 곡선·다른 선을 피해 자리를 고른다). 시리즈가 여럿이면(네트워크)
@@ -213,23 +213,34 @@ function TrendCard({
   ];
   // 선 끝 이름표는 선 모양 견본 + 이름 + 끝 값(`수신 3.20`)이다. 단위는 제목 옆에 한 번 쓴다.
   const endLabels = chart.series.map((s, i) => {
-    const last = lastValue(chart.data, s.key);
-    return { id: s.key, text: Number.isFinite(last) ? `${s.label} ${format(last)}` : s.label, points: curves[i], swatch: { color: s.color, dash: s.dash } };
+    const last = currentValue(chart, s.key);
+    return { id: s.key, text: !past && !chart.maxKey && Number.isFinite(last) ? `${s.label} ${format(last)}` : s.label, points: curves[i], swatch: { color: s.color, dash: s.dash } };
   });
-  const peak = single && usage && maxVal > current ? curves[0].find(([, value]) => value === maxVal) : undefined;
-  const peaks = peak ? [{ id: 'peak', text: `최대 ${withUnit(formatMetricValue(maxVal), chart.unit)} · ${formatTimeTick(peak[0])}`, points: [peak] }] : [];
+  const peak = single && !chart.maxKey && usage && (past || maxVal > current) ? curves[0].find(([, value]) => value === maxVal) : undefined;
+  const peaks = peak ? [{ id: 'peak', text: `최대 ${withUnit(formatMetricValue(maxVal), chart.unit)} · ${formatTimeIn(peak[0], domain)}`, points: [peak] }] : [];
   const outages = incidentSpans(incidents, domain);
-  const stroke = single && usage ? thresholdStroke(`${gradientId}-stroke`, allValues, [
+  const stroke = single && usage ? thresholdStroke(`${gradientId}-stroke`, valuesOf(single.key), [
     ...thresholds,
     { id: 'usage-warning', operator: 'gte', threshold: WARNING_PCT, severity: 'warning' },
   ], single.color) : null;
   const gap = gapNote(gaps, domain);
   const marks = spacedMarks(container?.marks ?? [], domain);
+  // 점은 줄인 값이라 기간의 평균과 최대는 서버가 준 것을 먼저 쓴다.
+  const total = (key: string, maxKey = key) => {
+    const values = valuesOf(key);
+    return chart.summary?.[key] ?? { avg: values.reduce((sum, value) => sum + value, 0) / values.length, max: Math.max(...valuesOf(maxKey)) };
+  };
   const right = isEmpty
     ? null
+    // 긴 기간의 마지막 점은 한 시간의 평균이라, 지금 값을 따로 받지 않은 컨테이너에는 `현재`가 없다.
+    : past || (chart.maxKey && !chart.now)
+      ? <ChartStats items={(single
+        ? [['평균', total(single.key).avg], ['최대', total(single.key, chart.maxKey).max]] as const
+        : chart.series.map((s) => [`${s.label} 최대`, total(s.key).max] as const))
+        .map(([label, value]) => ({ label, value: format(value), unit: chart.unit }))} />
     : single
-      ? <div className="flex flex-wrap items-center justify-start gap-x-3 gap-y-1 @md:justify-end">{overBase && <StatusLight tone="warn" label="확인 필요" />}<ChartSummary showMax={false} values={chart.data.map((p) => Number(p[single.key]))} unit={chart.unit} valueFormatter={format} /></div>
-      : <ChartStats items={chart.series.map((s) => ({ label: s.label, value: formatMetricValue(Number(lastValue(chart.data, s.key))), unit: chart.unit }))} />;
+      ? <div className="flex flex-wrap items-center justify-start gap-x-3 gap-y-1 @md:justify-end">{overBase && <StatusLight tone="warn" label="확인 필요" />}<ChartStats items={([['현재', current], ['평균', total(single.key).avg]] as const).map(([label, value]) => ({ label, value: format(value), unit: chart.unit }))} /></div>
+      : <ChartStats items={chart.series.map((s) => ({ label: s.label, value: formatMetricValue(currentValue(chart, s.key)), unit: chart.unit }))} />;
 
   return (
     <ChartCard alignRows id={infraTrendId(chart.series[0]?.key ?? chart.title)} title={chart.title} unit={chart.unit} right={right}
@@ -257,7 +268,7 @@ function TrendCard({
         >
           {outages.length > 0 && <ChartSpanRow left={INSET.left} right={INSET.right} x={domain} spans={outages} />}
           {/* 그림의 눈금 숫자는 읽히지 않는다. 값은 아래 글 줄(방향키)이 읽는다. */}
-          <div aria-hidden="true" className="relative" data-plot>
+          <div aria-hidden="true" className="relative" {...plotWindow(domain)}>
           <ResponsiveContainer width="100%" height={CHART_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
             <ComposedChart data={rows} syncId={container ? 'container-usage' : 'infra-trends'} margin={CHART_MARGIN} accessibilityLayer={false}>
               <CartesianGrid {...gridProps(theme)} />
@@ -286,14 +297,14 @@ function TrendCard({
               {areaGradient(gradientId)}
               <Area {...areaProps(gradientId)} dataKey={chart.series[0].key} />
               {chart.series.map((s) => (
-                <Line key={`${s.key}-line`} {...lineProps(s.color, theme)} stroke={stroke?.color ?? s.color} strokeDasharray={s.dash} dataKey={s.key} name={s.label} />
+                <Line key={`${s.key}-line`} {...lineProps(s.color, theme)} stroke={s === chart.series[0] && stroke ? stroke.color : s.color} strokeDasharray={s.dash} dataKey={s.key} name={s.label} />
               ))}
               {/* 키보드로 고른 시점. 3:1이 되는 조작 경계 색이다(글자 색으로 그리면 데이터 선처럼 보였다). */}
               {peak && <ReferenceDot x={peak[0]} y={maxVal} r={3} fill={single?.color} stroke={theme.surfaceColor} />}
               {kbdPoint && <ReferenceLine x={kbdPoint.t} stroke="var(--control-border)" strokeDasharray="3 3" />}
             </ComposedChart>
           </ResponsiveContainer>
-          <ChartAnnotations inset={INSET} x={domain} y={yAxis.domain} curves={curves} lines={lineLabels} ends={single ? peaks : endLabels} spans={[...(gap ? [gap] : []), ...marks.map(({ t, label }) => ({ id: `mark-${t}`, x1: t, text: label, tone: 'muted' as const, band: true, bottom: true }))]} />
+          <ChartAnnotations inset={INSET} x={domain} y={yAxis.domain} curves={curves} lines={lineLabels} ends={single && !chart.maxKey ? peaks : endLabels} spans={[...(note ? [note] : []), ...(gap ? [gap] : []), ...marks.map(({ t, label }) => ({ id: `mark-${t}`, x1: t, text: label, tone: 'muted' as const, band: true, bottom: true }))]} />
           </div>
           <ChartKeyboardReadout>
             {kbdPoint && `${formatTimeLabel(kbdPoint.t)}, ${chart.series.map((s) => `${s.label} ${kbdPoint[s.key] === undefined ? '값 없음' : withUnit(format(Number(kbdPoint[s.key])), chart.unit)}`).join(', ')}`}
@@ -313,8 +324,9 @@ function spacedMarks(marks: { t: number; label: string }[], [from, to]: [number,
   return kept;
 }
 
-/** The latest finite sample of one series (a gap leaves undefined rows at the end). */
-function lastValue(data: ChartData['data'], key: string) {
+/** 지금 값. 따로 온 것이 없으면 마지막으로 잰 값이다(수집이 끊기면 끝에 빈 행이 남는다). */
+function currentValue({ now, data }: ChartData, key: string) {
+  if (now?.[key] !== undefined) return now[key];
   for (let i = data.length - 1; i >= 0; i--) if (Number.isFinite(Number(data[i][key]))) return Number(data[i][key]);
   return NaN;
 }

@@ -1,8 +1,9 @@
 
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Button, CELL_SECONDARY, COPY_ACTION_SUBTLE, CopyButton, ExpandToggle, ICON_ACTION_SM, IconButton, LoadErrorBanner, ContainerName, Tooltip, Truncate, parseTimeRange, useVisibleColumnCount, type GlobalTimeRange } from '../../../components/common';
+import { Button, CELL_SECONDARY, COPY_ACTION_SUBTLE, CopyButton, ExpandToggle, ICON_ACTION_SM, IconButton, LoadErrorBanner, ContainerName, Tooltip, Truncate, useVisibleColumnCount, type GlobalTimeRange } from '../../../components/common';
 import { copyOrWarn as copy } from '../../../hooks/useClipboardCopy';
+import { DEFAULT_RANGE, readRange, withRange } from '../../../components/common/timeRange';
 import { useOverlay, SCRIM_PANEL, backdropDismiss } from '../../../hooks/useOverlay';
 import { getErrorMessage } from '../../../utils/errors';
 import { api, TraceDetail, TraceSpan, TraceSpanEvent, LogEntry } from '../../../services/api';
@@ -21,7 +22,7 @@ import { CircleAlert, Globe, LoaderCircle, Lock, ScrollText, ShieldCheck, X } fr
 interface TracePanelProps {
   traceId: string;
   target: TraceTarget;
-  /** 보던 기간. 주지 않으면 주소의 `?range=`다. */
+  /** 보던 기간. 주지 않으면 주소의 시간이다. */
   range?: GlobalTimeRange;
   onClose: () => void;
 }
@@ -34,12 +35,13 @@ export type TraceTarget =
 // 서버를 모르면 옛 주소로 보낸다. LegacyTargetRedirect가 앱을 조회해 그 서버로 바꾼다.
 function traceTargetPath(target: TraceTarget, tab: 'logs' | 'requests', traceId: string, range: GlobalTimeRange, serverId?: string): string {
   // API 요청 탭은 목록이 화면 아래라 거기서 시작한다. 로그 탭은 목록이 차트 바로 아래다.
-  const query = `traceId=${encodeURIComponent(traceId)}&range=${range}${tab === 'requests' ? ALL_REQUESTS_HASH : ''}`;
+  const query = `traceId=${encodeURIComponent(traceId)}`;
+  const at = (path: string) => `${withRange(path, range)}${tab === 'requests' ? ALL_REQUESTS_HASH : ''}`;
   if (target.kind === 'agent') {
-    return `${containerPath(target.agentId, target.serviceKey)}?tab=${tab}&${query}`;
+    return at(`${containerPath(target.agentId, target.serviceKey)}?tab=${tab}&${query}`);
   }
-  if (!serverId) return `/${tab === 'logs' ? 'logs' : 'api'}/${encodeURIComponent(target.observedServiceId)}?${query}`;
-  return `${appPath(serverId, target.observedServiceId, tab)}&${query}`;
+  if (!serverId) return at(`/${tab === 'logs' ? 'logs' : 'api'}/${encodeURIComponent(target.observedServiceId)}?${query}`);
+  return at(`${appPath(serverId, target.observedServiceId, tab)}&${query}`);
 }
 
 type CopyFn = (text: string) => Promise<boolean>;
@@ -231,7 +233,7 @@ export function TracePanel({ traceId, target, range, onClose }: TracePanelProps)
     // 버튼이 말한 건수가 목록에 다 나오도록 가장 이른 것까지 들어가는 기간으로 연다.
     const first = [...apiRequests, ...logs].map((row) => row.createdAt).reduce((a, b) => (Date.parse(b) < Date.parse(a) ? b : a));
     onClose();
-    navigate(traceTargetPath(target, tab, traceId, rangeIncluding(first, range ?? parseTimeRange(searchParams.get('range')) ?? '6h'), serverId));
+    navigate(traceTargetPath(target, tab, traceId, rangeIncluding(first, range ?? readRange(searchParams) ?? DEFAULT_RANGE), serverId));
   };
 
   const panelRef = useRef<HTMLDivElement>(null);

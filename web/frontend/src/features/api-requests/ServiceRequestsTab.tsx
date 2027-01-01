@@ -10,7 +10,7 @@ import { ApiRequestResults } from './ApiRequestResults';
 import { ALL_REQUESTS_HASH, statusRange, useRequestQuery, useRequestWindow, type RequestWindow } from './useRequestQuery';
 import { ApiEndpointTable } from './ApiEndpointTable';
 import { ApiErrorGroupTable } from './ApiErrorGroupTable';
-import { RANGE_BUCKETS, bucketWindow, type RequestGroup, type RequestIncident } from './requestInsights';
+import { requestStep, bucketWindow, type RequestGroup, type RequestIncident } from './requestInsights';
 import { runtimeLabel } from '../services/runtimeLabels';
 import { serverPath } from '../servers/serverPaths';
 import { Check, CircleAlert } from 'lucide-react';
@@ -42,12 +42,12 @@ function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter,
   const [activeTraceId, setActiveTraceId] = useState<string | null>(null);
   const fallbackWindow = useRequestWindow(range, refreshKey);
   const window = controlledWindow ?? fallbackWindow;
-  const bucketMins = RANGE_BUCKETS[range];
+  const step = requestStep(window);
   // 고른 구간은 조회 기간 안에 있어야 한다. 기간을 바꿔 벗어난 선택(옛 주소)은 없는 것으로 본다.
   // 짧은 기간에서 고른 구간은 긴 기간의 막대에 맞춰 내린다. 맞추지 않으면 차트에 없는 구간이 선택된다.
-  const slot = at === undefined ? NaN : Math.floor(at / (bucketMins * 60_000)) * bucketMins * 60_000;
+  const slot = at === undefined ? NaN : Math.floor(at / step) * step;
   const selectedAt = slot >= Date.parse(window.from) && slot < Date.parse(window.to) ? slot : undefined;
-  const scope = useMemo(() => selectedAt === undefined ? window : bucketWindow(selectedAt, bucketMins), [selectedAt, window, bucketMins]);
+  const scope = useMemo(() => selectedAt === undefined ? window : bucketWindow(selectedAt, step), [selectedAt, window, step]);
   const sourceKind = source.kind;
   const agentId = source.kind === 'agent' ? source.agentId : '';
   const serviceKey = source.kind === 'agent' ? source.serviceKey : '';
@@ -101,9 +101,9 @@ function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter,
   return <div className="space-y-section">
     {trends}
 
-    <ApiErrorGroupTable source={target} window={scope} series={window} bucketMins={bucketMins} refreshKey={refreshKey} onOpenTrace={setActiveTraceId} onShowAll={showAll} />
+    <ApiErrorGroupTable source={target} window={scope} series={window} refreshKey={refreshKey} onOpenTrace={setActiveTraceId} onShowAll={showAll} />
 
-    <ApiEndpointTable source={target} window={scope} series={window} bucketMins={bucketMins} refreshKey={refreshKey} onOpenTrace={setActiveTraceId} onShowAll={showAll} />
+    <ApiEndpointTable source={target} window={scope} series={window} refreshKey={refreshKey} onOpenTrace={setActiveTraceId} onShowAll={showAll} />
 
     {/* 검색·필터는 그것이 거르는 "전체 요청" 제목 아래에 둔다 — 제목 위에 있으면 위의 Endpoint 표를 거르는 것처럼 읽혔다. */}
     <ApiRequestResults headingRef={resultsRef} fillScreen={linked} toolbar={<>
@@ -131,7 +131,7 @@ function ServiceRequestsPanel({ source, refreshKey, range, traceId: traceFilter,
       {traceId && <span className="break-all">트레이스 ID: <span className="font-mono">{traceId}</span></span>}
       <Button variant="ghost" size="sm" onClick={clear}>필터 해제</Button>
     </div>}
-    </>} result={result} page={page} filtered={filtered} emptyState={emptyState} period={`최근 ${range.slice(0, -1)}시간`} onClear={clear}
+    </>} result={result} page={page} filtered={filtered} emptyState={emptyState} onClear={clear}
       onPageChange={value => update({ page: value === 1 ? null : String(value) })} onSelect={setActiveTraceId} />
     {result.data?.rows.length === 0 && !result.stale && !result.error && !filtered && !emptyState && <details className="group">
       <summary className={FOLD_SUMMARY}>수집 설정 안내<FoldChevron /></summary>

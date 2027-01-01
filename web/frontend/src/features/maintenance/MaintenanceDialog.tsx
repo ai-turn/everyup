@@ -10,9 +10,10 @@ import { Field } from '../alerts/components/FormLayout';
 import { monitorAddress } from '../uptime/monitorKind';
 import { NEW_SERVER_PATH } from '../servers/serverPaths';
 import { moveStart, runLength, validateDraft, withoutIncluded, type DraftErrors } from './maintenanceDraft';
-import { durationHelp, fromLocalInput, silenceScope, toLocalInput, WEEKDAY_ORDER, WEEKDAYS } from './maintenanceText';
+import { durationHelp, silenceScope, WEEKDAY_ORDER, WEEKDAYS } from './maintenanceText';
 import { Plus, X } from 'lucide-react';
 import { useLeaveGuard } from '../../hooks/useLeaveGuard';
+import { fromLocalInput, toLocalInput } from '../../utils/incidentFormat';
 import { hasChanges } from '../../utils/hasChanges';
 
 const REPEAT_OPTIONS = [{ label: '한 번', value: 'once' }, { label: '매주', value: 'weekly' }] as const;

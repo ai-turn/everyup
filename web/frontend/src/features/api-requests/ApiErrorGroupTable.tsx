@@ -7,7 +7,7 @@ import { tableRowLinkHandlers } from '../../utils/tableRowLink';
 import { formatFullDateTime, formatIncidentTime } from '../../utils/incidentFormat';
 import type { TraceTarget } from '../traces/components/TracePanel';
 import { GroupRequests } from './GroupRequests';
-import { expandLabel, fillSlots, groupKey, type RequestGroup } from './requestInsights';
+import { expandLabel, fillSlots, groupKey, requestStep, type RequestGroup } from './requestInsights';
 import { useOpenRows } from './useOpenRows';
 import { statusClass, type RequestWindow } from './useRequestQuery';
 import { Skeleton } from '../../components/skeleton';
@@ -20,13 +20,12 @@ const LIMIT = 3;
  * 실패한 요청을 하나로 센다. 5xx가 먼저, 많은 순이고 서버가 앞의 200개까지 준다. 제목 줄의 건수는 자르지 않은 전체의 합계다. 행을 누르면 그 자리에서 최근 요청이 펼쳐진다(GroupRequests).
  * 추이는 조회 기간 전체의 구간별 건수이고, 건수·처음·마지막은 `window`(고른 구간이 있으면 그 구간)의 값이다.
  */
-export function ApiErrorGroupTable({ source, window, series, bucketMins, refreshKey, onOpenTrace, onShowAll }: {
+export function ApiErrorGroupTable({ source, window, series, refreshKey, onOpenTrace, onShowAll }: {
   source: TraceTarget;
   /** 건수를 세는 창. 차트에서 구간을 골랐으면 그 구간이다. */
   window: RequestWindow;
   /** 추이 칸의 창(조회 기간 전체). */
   series: RequestWindow;
-  bucketMins: number;
   refreshKey: number;
   onOpenTrace: (traceId: string) => void;
   /** 펼친 요청 아래의 `모두 보기`. */
@@ -39,13 +38,13 @@ export function ApiErrorGroupTable({ source, window, series, bucketMins, refresh
   const scope = window.from !== series.from || window.to !== series.to ? window.from : '';
 
   const load = useCallback(async () => {
-    const params = { ...window, bucketMins, ...(scope ? { series } : {}) };
+    const params = { ...window, ...(scope ? { series } : {}) };
     const data = await (observedServiceId
       ? api.getObservedServiceRequestErrors(observedServiceId, params)
       : api.getAgentServiceRequestErrors(agentId, serviceKey, params));
-    return { data, window, series, bucketMins, scope };
-  }, [agentId, serviceKey, observedServiceId, window, series, scope, bucketMins]);
-  const { data: held, stale, error, retry, retrying } = useHeldQuery(load, JSON.stringify([agentId, serviceKey, observedServiceId]), `${bucketMins} ${scope}`, refreshKey);
+    return { data, window, series, scope };
+  }, [agentId, serviceKey, observedServiceId, window, series, scope]);
+  const { data: held, stale, error, retry, retrying } = useHeldQuery(load, JSON.stringify([agentId, serviceKey, observedServiceId]), `${requestStep(series)} ${scope}`, refreshKey);
 
   const rows = held?.data.groups ?? [];
   const rowsView = useOpenRows(rows, groupKey, LIMIT, 'errors');
@@ -101,7 +100,7 @@ export function ApiErrorGroupTable({ source, window, series, bucketMins, refresh
               {firstLine(<Tooltip content={`${formatFullDateTime(row.firstAt)} ~ ${formatFullDateTime(row.lastAt)}`}><span>{first === last ? first : `${first} · ${last}`}</span></Tooltip>)}
             </td>
             <td className="hidden px-4 py-1.5 @xl:table-cell">
-              {firstLine(<TrendCells values={fillSlots(row.series, held.series, held.bucketMins, point => point.count, 0)} mark={row.statusCode >= 500 ? LEVEL_MARK.error : LEVEL_MARK.warn} />)}
+              {firstLine(<TrendCells values={fillSlots(row.series, held.series, point => point.count, 0)} mark={row.statusCode >= 500 ? LEVEL_MARK.error : LEVEL_MARK.warn} />)}
             </td>
             <td className="py-1.5 pr-1 text-right sm:pr-4">
               <ExpandToggle data-row-link expanded={open} label={`${row.statusCode} ${row.message || '메시지 없음'}, ${row.method} ${row.path} 최근 요청`} onClick={() => rowsView.toggle(row)} />

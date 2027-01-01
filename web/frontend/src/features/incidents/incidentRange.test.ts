@@ -1,12 +1,21 @@
 import { expect, it } from 'vitest';
-import { alertRange, rangeIncluding } from './incidentRange';
+import { alertRange, incidentRange, rangeIncluding } from './incidentRange';
 
 // 로그·API 요청·메트릭 알림은 알린 시각을 주소에 담는다. 메시지를 늦게 열수록 그때가 들어가는 더 긴 기간이 된다.
 it.each([
   ['10분 뒤', '2026-12-28T10:10:00Z', '1h'], ['2시간 뒤', '2026-12-28T12:00:00Z', '6h'],
-  ['7시간 뒤', '2026-12-28T17:00:00Z', '24h'], ['이틀 뒤', '2026-12-30T10:00:00Z', '24h'],
+  ['7시간 뒤', '2026-12-28T17:00:00Z', '24h'],
 ])('opens a log alert on a range that holds the log: %s', (_, now, range) => {
   expect(alertRange('?tab=logs&at=2026-12-28T10%3A00%3A00Z&level=error', Date.parse(now))).toBe(`?tab=logs&level=error&range=${range}`);
+});
+
+// 하루가 지난 일은 최근 24시간에 없다. 그 앞 1시간부터의 지난 시간을 연다.
+it('opens anything older than a day on its own time', () => {
+  const now = Date.parse('2026-12-31T12:00:00Z'), at = '2026-12-28T10:00:00Z';
+  expect(alertRange(`?tab=logs&at=${at}`, now)).toBe('?tab=logs&from=2026-12-28T09%3A00%3A00Z&to=2026-12-28T15%3A00%3A00Z');
+  expect(incidentRange(at, now, '2026-12-29T02:00:00Z')).toBe('2026-12-28T09:00:00Z/2026-12-29T03:00:00Z');
+  // 끝나지 않은 장애는 지금까지 본다.
+  expect(incidentRange(at, now, null)).toBe('4d');
 });
 
 it('leaves other links alone, and a broken time to the default range', () => {

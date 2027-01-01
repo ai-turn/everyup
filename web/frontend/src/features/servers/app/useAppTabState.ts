@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useLiveSearchParams } from '../../../hooks/useLiveSearchParams';
-import { parseTimeRange, type GlobalTimeRange } from '../../../components/common';
+import { useTimeRange } from '../../../hooks/useTimeRange';
 import type { ObservedService } from '../../../services/api';
 import type { AppTab } from '../serverPaths';
 import { appCapability } from '../serverStatus';
@@ -14,14 +14,7 @@ export function useAppTabState(app: ObservedService) {
   const requested = searchParams.get('tab');
   const tab: AppTab = isAppTab(requested) ? requested : DEFAULT_APP_TAB[appCapability(app)];
   const current = APP_TABS.find((item) => item.key === tab)!;
-  // 기간을 바꾸면 요청과 로그 목록의 쪽 번호를 버린다.
-  const range: GlobalTimeRange = parseTimeRange(searchParams.get('range')) ?? '6h';
-  const setRange = (next: GlobalTimeRange) => setSearchParams((params) => {
-    params.set('range', next);
-    params.delete('page');
-    params.delete('logPage');
-    return params;
-  });
+  const { range } = useTimeRange();
 
   // 화살표 키로 탭을 연달아 옮기면 기록 하나를 덮어쓴다(서버 상세, Docker 서비스 상세와 같다).
   const pendingKeyboard = useRef(false);
@@ -33,5 +26,5 @@ export function useAppTabState(app: ObservedService) {
     setSearchParams((params) => { params.set('tab', next); return params; }, { replace: keyboard && previousKeyboard, state: keyboard ? { tabKeys: true } : null });
   };
 
-  return { tab, current, range, setRange, openTab, traceId: searchParams.get('traceId') ?? undefined };
+  return { tab, current, range, openTab, traceId: searchParams.get('traceId') ?? undefined };
 }

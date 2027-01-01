@@ -9,6 +9,7 @@ import { useRequestQuery, useRequestWindow, type RequestWindow } from '../../api
 import { formatDateTime, formatMs } from '../../../utils/incidentFormat';
 import { ChartGantt, Check, CircleAlert } from 'lucide-react';
 import { Skeleton } from '../../../components/skeleton';
+import { useRetentionNote } from '../../../hooks/useRetentionNote';
 
 interface SharedProps {
   refreshKey: number;
@@ -47,6 +48,7 @@ function ServiceTracesPanel({ source, refreshKey, range, window: controlledWindo
   const [retryKey, setRetryKey] = useState(0);
   const fallbackWindow = useRequestWindow(range, refreshKey);
   const window = controlledWindow ?? fallbackWindow;
+  const retention = useRetentionNote('traces', [Date.parse(window.from), Date.parse(window.to)]);
   const [activeTraceId, setActiveTraceId] = useState<string | null>(null);
 
   const sourceKind = source.kind;
@@ -153,7 +155,7 @@ function ServiceTracesPanel({ source, refreshKey, range, window: controlledWindo
           {errorsOnly ? <Check /> : <CircleAlert />}오류만
         </Button>
         <p role="status" className="type-caption tabular-nums text-text-muted">
-          {status}{loading && <span className="sr-only">트레이스를 불러오는 중…</span>}
+          {[status, retention?.text].filter(Boolean).join(', ')}{loading && <span className="sr-only">트레이스를 불러오는 중…</span>}
         </p>
       </div>
 

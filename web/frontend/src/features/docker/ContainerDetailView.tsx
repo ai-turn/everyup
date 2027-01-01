@@ -1,10 +1,11 @@
-import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
-import { Button, ButtonLink, parseTimeRange, STATUS_GROUP, Truncate, type GlobalTimeRange } from '../../components/common';
+import { useTimeRange } from '../../hooks/useTimeRange';
+import { Button, ButtonLink, STATUS_GROUP, Truncate } from '../../components/common';
 import { TargetHeader } from '../targets/TargetHeader';
 import { LogIngestLevels } from '../logs/components/LogIngestLevels';
 import { RESTART_ATTENTION } from './ContainerRestarts';
 import { DockerUptimeStatus } from '../uptime/components/DockerUptimeStatus';
 import type { AgentServiceFlat, ConnectedAgent, InfrastructureResource } from '../../services/api';
+import { containerUsesRange } from './dockerPaths';
 import { ContainerTabs, type DetailTab } from './ContainerTabs';
 import { LogRangeControl } from '../logs/logRangeControl';
 import { useBreakpoint } from '../../hooks/useMediaQuery';
@@ -34,6 +35,8 @@ export interface ContainerDetailViewProps {
   updatedAt: Date | null;
   /** 가장 최근 조회가 실패했다(이전에 불러온 상태를 보이는 중). */
   refreshFailed?: boolean;
+  /** 지난 시간을 보고 있다(useRangeRefresh). */
+  past: boolean;
   autoRefresh: boolean;
   onAutoRefreshChange: (enabled: boolean) => void;
   tab: DetailTab;
@@ -59,13 +62,10 @@ export function ContainerDetailView(props: ContainerDetailViewProps) {
   const wide = useBreakpoint('sm');
   const logsRangeInFilters = wide && props.tab === 'logs';
   const { service, agent, serverId, serviceKey } = props;
-  // 응답 시간 차트가 없는 개요에는 기간을 쓰는 것이 없다.
-  const rangeUnused = props.tab === 'uptime' && service.checkType === 'docker';
+  const rangeUnused = !containerUsesRange(props.tab, service);
   const agentId = agent.id;
   // 모든 탭이 같은 기간을 쓴다. 기간은 주소(`?range=`)에 있다: 앱 상세·서버 탭과 같고, 메트릭 상세 대화 상자의 기간 선택이 주소를 바꾸면 차트도 따라간다.
-  const [searchParams, setSearchParams] = useLiveSearchParams();
-  const range: GlobalTimeRange = parseTimeRange(searchParams.get('range')) ?? '6h';
-  const setRange = (next: GlobalTimeRange) => setSearchParams((params) => { params.set('range', next); params.delete('page'); params.delete('logPage'); return params; });
+  const { range } = useTimeRange();
   // 마지막 체크 하나의 응답이라 `체크 응답`이다(요청 지연 `p95`와 가른다). 시각은 다른 화면과 같은 표기다(`05:21:53`, 어제 이전은 `11월 17일 05:21:53`). 첫 체크 전에는 상태(`확인 대기`)가 말하므로 적지 않는다.
   const latency = containerLatency(service);
   // 장애 중에는 개요의 장애 카드가 재시작 횟수를 말한다.
@@ -73,7 +73,7 @@ export function ContainerDetailView(props: ContainerDetailViewProps) {
   const restarts = service.restartCount ?? 0;
   // 탭(health/logs/metrics/…)은 위치가 아니라 하위 뷰이므로 크럼에 넣지 않는다. 담김 관계는 서버 › 컨테이너다(앱 페이지와 같다).
   const server = serverPath(serverId);
-  const refresh = { updatedAt: props.updatedAt, failed: props.refreshFailed, onRefresh: props.onRefresh, refreshing: props.refreshing, autoRefresh: props.autoRefresh, onAutoRefreshChange: props.onAutoRefreshChange };
+  const refresh = { updatedAt: props.updatedAt, past: props.past, failed: props.refreshFailed, onRefresh: props.onRefresh, refreshing: props.refreshing, autoRefresh: props.autoRefresh, onAutoRefreshChange: props.onAutoRefreshChange };
 
   return (
     <>
@@ -104,10 +104,10 @@ export function ContainerDetailView(props: ContainerDetailViewProps) {
           {!service.healthy && <Button variant="secondary" onClick={() => props.onTabChange('logs')}>로그 보기</Button>}
         </>}
         range={logsRangeInFilters || rangeUnused ? undefined : range}
-        onRangeChange={setRange}
+        longRange={props.tab === 'infra'}
         refresh={refresh}
       />
-      <LogRangeControl.Provider value={logsRangeInFilters ? setRange : null}>
+      <LogRangeControl.Provider value={logsRangeInFilters}>
         <ContainerTabs
           key={`${agentId}/${serviceKey}`}
           service={service}

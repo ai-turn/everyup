@@ -1,6 +1,9 @@
 import { incidentBands, incidentSpans, type ChartIncident } from '../../../components/charts/incidentSpans';
-import { useContext, useState, useEffect, useCallback, useId, useRef, type ReactNode } from 'react';
+import { useContext, useState, useEffect, useCallback, useId, useMemo, useRef, type ReactNode } from 'react';
 import { useLiveSearchParams } from '../../../hooks/useLiveSearchParams';
+import { useRetentionNote } from '../../../hooks/useRetentionNote';
+import { useTimeRange } from '../../../hooks/useTimeRange';
+import { isPast, lengthLabel, stepOf, windowOf } from '../../../components/common/timeRange';
 // recharts는 차트가 첫 화면인 상세 페이지의 라우트 lazy 청크(App.tsx)에만 들어간다. 목록·개요는 받지 않는다.
 // 여기서 한 번 더 쪼개면 페이지 청크 → recharts 청크로 내려받기가 직렬이 될 뿐이다.
 // react-doctor-disable-next-line prefer-dynamic-import
@@ -10,7 +13,7 @@ import {
 } from 'recharts';
 import { Button, EmptyState, LoadErrorBanner, Pagination, SegmentedControl, SearchInput, Select, TimeRangePicker, Truncate, type GlobalTimeRange } from '../../../components/common';
 import {
-  CHART_INITIAL_DIMENSION, CHART_MARGIN, CHART_STRIP_HEIGHT, ChartCard, ChartKeyboardReadout, ChartSkeleton, formatAxisValue, ChartSpanRow, ChartStats, ChartTooltip, cardTooltipProps, CardTooltip, LEVEL_MARK, fillBuckets, gridProps,
+  CHART_INITIAL_DIMENSION, CHART_MARGIN, CHART_STRIP_HEIGHT, ChartCard, ChartKeyboardReadout, ChartSkeleton, formatAxisValue, ChartSpanRow, ChartStats, ChartTooltip, cardTooltipProps, CardTooltip, LEVEL_MARK, fillBuckets, gridProps, plotInset, plotWindow, ChartAnnotations,
   levelBarShape, levelPatternId, levelPatterns, niceYAxis, timeXAxisProps, useChartTheme, yAxisProps, SELECTED_AREA, type TooltipPayloadItem,
 } from '../../../components/charts';
 import { chartCardClass } from '../../../components/charts/chartTheme';
@@ -23,7 +26,7 @@ import { LogRow } from './LogRow';
 import { LogRangeControl } from '../logRangeControl';
 import { repeatLogs } from '../repeatLogs';
 import { logRequest } from '../logFields';
-import { formatDateTimeRange, hasDatedTimes } from '../../../utils/incidentFormat';
+import { formatDateTimeRange, formatDuration, hasDatedTimes } from '../../../utils/incidentFormat';
 import { ChevronDown, ScrollText, X } from 'lucide-react';
 import { StatusShape } from '../../../components/common/StatusShape';
 import { Skeleton } from '../../../components/skeleton';
@@ -52,13 +55,6 @@ interface DirectSourceProps extends BaseProps {
 
 type Props = AgentSourceProps | DirectSourceProps;
 
-// Histogram window/bucket per header range — same widths as the request trends chart.
-const RANGE_BUCKET: Record<GlobalTimeRange, { hours: number; bucketMins: number }> = {
-  '1h': { hours: 1, bucketMins: 2 },
-  '6h': { hours: 6, bucketMins: 10 },
-  '24h': { hours: 24, bucketMins: 30 },
-};
-
 // 쌓는 순서(아래부터). 이름은 서버의 소문자 레벨 토큰이고, 표지는 LEVEL_MARK(채움·테두리·옅은 채움·빗금, DESIGN.md §1.5)다.
 // 오류를 공통 기준선에 놓아 기간별 높이를 비교한다. 다른 레벨은 필터로 떼어 본다(DESIGN.md §1.5).
 const LEVEL_BAR = (['error', 'warn', 'info', 'debug', 'trace'] as const).map((key) => ({ key, name: key, mark: LEVEL_MARK[key] }));
@@ -73,9 +69,12 @@ const LOG_LEVELS: { value: LogLevel | ''; label: string }[] = [
 ];
 
 const PAGE_SIZE = 25;
+const VOLUME_INSET = plotInset(CHART_MARGIN);
 
-function rangeFrom(range: GlobalTimeRange): string {
-  return new Date(Date.now() - RANGE_BUCKET[range].hours * 3600 * 1000).toISOString();
+/** 조회할 시간. 최근이면 끝을 보내지 않아 방금 온 로그도 받는다. */
+function bounds(range: GlobalTimeRange) {
+  const [from, to] = windowOf(range).map((time) => new Date(time).toISOString());
+  return isPast(range) ? { from, to } : { from };
 }
 
 /**
@@ -106,6 +105,8 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
   const pick = () => { if (hovered.current !== undefined) onPick?.(hovered.current); };
 
   // The server returns only buckets that had logs; an absent one is zero logs.
+  const first = buckets.find((b) => LEVEL_BAR.some((l) => b[l.key] > 0));
+  const retention = useRetentionNote('logs', span, first && Date.parse(first.time));
   const data = fillBuckets(
     buckets.map((b) => ({ ...b, t: Date.parse(b.time) })),
     span,
@@ -132,7 +133,7 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
   const outages = incidentSpans(incidents, span, -bucketMs / 2);
   const peak = Math.max(0, ...data.map((b) => LEVEL_BAR.reduce((sum, l) => sum + b[l.key], 0)));
   // 레벨별 기간 합계 — 요청 추이의 `6시간 합계`와 같은 글자 줄이다. 위 레벨 필터와 같은 낱말이라 칩이면 눌리는 것처럼 보였다.
-  const legend = <ChartStats period={`${Math.round((span[1] - span[0]) / 3_600_000)}시간 합계`}
+  const legend = <ChartStats period={`${lengthLabel(span[1] - span[0])} 합계`}
     items={totals.filter((l) => l.count > 0).map((l) => ({ label: l.name, value: l.count.toLocaleString(), mark: l.mark }))} />;
 
   // 휴대폰에서는 차트를 접어 둔다: 제목과 레벨별 합계 한 줄(카드 76px)이고, 누르면 펼친다. 펼쳐 두면 첫 로그가 첫 화면 아래(y≈950)로 밀렸다(2026-12-18 점검).
@@ -160,7 +161,7 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
     <ChartCard
       as="h2"
       title={collapsible ? toggle(true) : '로그 발생량'}
-      unit={`건 / ${bucketMs / 60_000}분`}
+      unit={`건 / ${formatDuration(bucketMs / 1000)}`}
       // 오른쪽은 기간 합계 한 줄뿐이라 40px 제목 줄이 필요 없다. 줄인 16px만큼 첫 로그가 첫 화면에 더 들어온다.
       compactHeader
       right={legend}
@@ -171,7 +172,7 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
         role="group"
         aria-label="로그 발생량 차트. 좌우 방향키로 구간을 선택하고 Enter로 그 구간의 로그만 표시합니다."
         className="relative rounded-lg focus-visible:-outline-offset-2"
-        data-plot
+        {...plotWindow(span)}
         onKeyDown={onKeyDown}
         onBlur={() => setKbd(null)}
       >
@@ -209,6 +210,7 @@ function LogVolumeHistogram({ buckets, window: span, bucketMs, activeBucket, onP
             ))}
           </BarChart>
         </ResponsiveContainer>
+        {retention && <ChartAnnotations inset={VOLUME_INSET} x={span} y={[0, peak || 1]} spans={[retention]} areas={[data.map((b) => [b.t, LEVEL_BAR.reduce((sum, l) => sum + b[l.key], 0)])]} />}
         {/* 키보드로 고른 구간 — 보이는 사용자와 스크린리더 모두에게 같은 문장 */}
         <ChartKeyboardReadout>
           {kbdBucket && `${formatDateTimeRange(kbdBucket.t, kbdBucket.t + bucketMs)} · ${
@@ -249,11 +251,13 @@ function ServiceLogsPanel(props: Props) {
   if (shownSearch !== search) { setShownSearch(search); setInputValue(search); }
   // A histogram bucket picked by click/Enter narrows the list to that slice.
   // Tied to the range it was picked in, so switching range drops it.
-  const [picked, setPicked] = useState<{ from: number; range: GlobalTimeRange } | null>(null);
+  const [picked, setPicked] = useState<{ from: number; ms: number; range: GlobalTimeRange } | null>(null);
   const activeBucket = picked?.range === range ? picked.from : null;
-  const bucketMs = RANGE_BUCKET[range].bucketMins * 60_000;
-  // 새로고침하면 꺼진다.
-  const [live, setLive] = useState(false);
+  const bucketMs = picked?.ms ?? 0;
+  // 새로고침하면 꺼진다. 지난 시간을 보는 동안에는 새 로그가 없어 꺼져 있고, 켜면 최근으로 돌아온다.
+  const { past, goRecent } = useTimeRange();
+  const [liveOn, setLive] = useState(false);
+  const live = liveOn && !past;
   // One filter set for the list and the histogram — built twice, traceId reached
   // only the list and the histogram counted every log.
   const filters = JSON.stringify({
@@ -272,8 +276,7 @@ function ServiceLogsPanel(props: Props) {
       ...JSON.parse(filters),
       // A trace's logs are found by id, not by time — a trace older than the
       // header range would otherwise come up empty.
-      from: traceId ? undefined : activeBucket === null ? rangeFrom(range) : new Date(activeBucket).toISOString(),
-      to: traceId || activeBucket === null ? undefined : new Date(activeBucket + bucketMs).toISOString(),
+      ...(traceId ? {} : activeBucket === null ? bounds(range) : { from: new Date(activeBucket).toISOString(), to: new Date(activeBucket + bucketMs).toISOString() }),
       limit: PAGE_SIZE,
       offset: (page - 1) * PAGE_SIZE,
     };
@@ -293,14 +296,12 @@ function ServiceLogsPanel(props: Props) {
   // Volume histogram — follows the header range and the view filters. One trace's
   // logs fall in a bar or two of a range-wide chart, so it is left out then.
   const loadVolume = useCallback(async () => {
-    const { hours, bucketMins } = RANGE_BUCKET[range];
-    const to = Date.now();
-    const from = to - hours * 3600 * 1000;
-    const params = { ...JSON.parse(filters), from: new Date(from).toISOString(), bucketMins };
-    const buckets = traceId ? [] : await (directServiceId
+    const window = windowOf(range);
+    const params = { ...JSON.parse(filters), ...bounds(range) };
+    const volume = traceId ? null : await (directServiceId
       ? api.getObservedServiceLogHistogram(directServiceId, params)
       : api.getAgentServiceLogHistogram(agentId!, serviceKey!, params));
-    return { buckets: buckets ?? [], window: [from, to] as [number, number], bucketMs: bucketMins * 60_000 };
+    return { buckets: volume?.buckets ?? [], window, bucketMs: volume ? volume.stepSeconds * 1000 : stepOf(window) };
   }, [agentId, directServiceId, serviceKey, filters, traceId, range]);
   const volume = useHeldQuery<{ buckets: LogHistogramBucket[]; window: [number, number]; bucketMs: number }>(loadVolume, subject, JSON.stringify([filters, range]), refreshKey);
 
@@ -318,7 +319,7 @@ function ServiceLogsPanel(props: Props) {
   const withRequest = logs.some((log) => log.traceId || logRequest(log));
   const wide = useBreakpoint('sm');
   // 휴대폰은 필터 줄이 44px 한 줄로 꽉 차서 기간은 범위 줄에 남는다(ServerAppTab).
-  const onRangeChange = useContext(LogRangeControl);
+  const rangeInFilters = useContext(LogRangeControl);
 
   const hasConditions = !!(search || level || attrFilter || pattern || traceId || activeBucket !== null);
   // 필터 해제를 누르면 그 버튼이 사라진다. 포커스를 검색창으로 옮겨 다음 검색을 바로 이어 간다.
@@ -335,6 +336,7 @@ function ServiceLogsPanel(props: Props) {
     update({ logQ: inputValue });
   };
 
+  const retention = useRetentionNote('logs', useMemo(() => windowOf(range), [range]));
   const pickLevel = (v: LogLevel | '') => update({ level: v });
   return (
     <div className="space-y-heading">
@@ -415,8 +417,8 @@ function ServiceLogsPanel(props: Props) {
         )}
 
         {/* Live tail: 5s silent polling while on. 눌림은 Button의 aria-pressed 모양(SELECTED_CELL)과 점의 모양(꽉 찬 원 / 점선 원)으로 말한다. 점 색만으로는 갈리지 않았다. */}
-        {wide && onRangeChange && <TimeRangePicker value={range} onChange={onRangeChange} />}
-        <Button variant="secondary" className="max-sm:order-3" aria-pressed={live} onClick={() => { setLive(v => !v); update(); }} title="5초마다 자동 갱신">
+        {wide && rangeInFilters && <TimeRangePicker />}
+        <Button variant="secondary" className="max-sm:order-3" aria-pressed={live} onClick={() => { setLive(!live); if (past) goRecent(); else update(); }} title="5초마다 자동 갱신">
           <StatusShape tone={live ? 'healthy' : 'idle'} size={8} />
           실시간
         </Button>
@@ -439,7 +441,7 @@ function ServiceLogsPanel(props: Props) {
             window={volume.data.window}
             bucketMs={volume.data.bucketMs}
             activeBucket={activeBucket}
-            onPick={volume.stale ? undefined : (from) => { setPicked({ from, range }); update(); }}
+            onPick={volume.stale ? undefined : (from) => { setPicked({ from, ms: volume.data!.bucketMs, range }); update(); }}
           />
         </div>
       )}
@@ -474,7 +476,7 @@ function ServiceLogsPanel(props: Props) {
         ) : logs.length === 0 ? (
           <EmptyState icon={ScrollText}
             title={search ? `'${search}'에 맞는 로그가 없습니다` : hasConditions ? '조건에 맞는 로그가 없습니다' : '이 기간에 받은 로그가 없습니다'}
-            description={hasConditions ? undefined : '기간을 바꾸거나 앱의 로그 전송 설정을 확인하세요.'}
+            description={hasConditions ? undefined : retention?.text ?? '기간을 바꾸거나 앱의 로그 전송 설정을 확인하세요.'}
             action={hasConditions ? { label: '필터 해제', onClick: clearConditions } : undefined} />
         ) : (
           // 개요의 최근 로그와 같은 목록 틀이다(LogLine): 행 사이 선, 글자는 본문 정렬선에서 시작한다.

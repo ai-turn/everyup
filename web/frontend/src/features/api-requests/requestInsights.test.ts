@@ -50,15 +50,15 @@ describe('judgeRecent', () => {
 
 test('bucketWindow covers one bucket without touching the next', () => {
   const at = Date.parse('2026-12-13T06:10:00.000Z');
-  expect(bucketWindow(at, 10)).toEqual({ from: '2026-12-13T06:10:00.000Z', to: '2026-12-13T06:19:59.999Z' });
+  expect(bucketWindow(at, 600_000)).toEqual({ from: '2026-12-13T06:10:00.000Z', to: '2026-12-13T06:19:59.999Z' });
 });
 
 test('fillSlots lines sparse points up with the window and fills gaps with 0', () => {
   const window = { from: '2026-12-13T06:00:00.000Z', to: '2026-12-13T06:49:00.000Z' };
   const points = [{ time: '2026-12-13T06:10:00.000Z', count: 3 }, { time: '2026-12-13T06:40:00.000Z', count: 7 }];
-  expect(fillSlots(points, window, 10, (p) => p.count, 0)).toEqual([0, 3, 0, 0, 7]);
-  expect(fillSlots(undefined, window, 10, () => 1, 0)).toEqual([0, 0, 0, 0, 0]);
-  expect(fillSlots(points, window, 10, (p) => p.count, null)).toEqual([null, 3, null, null, 7]);
+  expect(fillSlots(points, window, (p) => p.count, 0, 600_000)).toEqual([0, 3, 0, 0, 7]);
+  expect(fillSlots(undefined, window, () => 1, 0, 600_000)).toEqual([0, 0, 0, 0, 0]);
+  expect(fillSlots(points, window, (p) => p.count, null, 600_000)).toEqual([null, 3, null, null, 7]);
 });
 
 test('the expand button says how many rows it really shows', () => {
