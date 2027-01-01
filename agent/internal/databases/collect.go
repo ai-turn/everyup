@@ -5,11 +5,15 @@ package databases
 import (
 	"context"
 	"crypto/rand"
+	"crypto/tls"
 	"database/sql"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
+	"net/http"
 	"regexp"
 	"slices"
 	"strconv"
@@ -20,6 +24,11 @@ import (
 	"github.com/lib/pq"
 	mssql "github.com/microsoft/go-mssqldb"
 	"github.com/redis/go-redis/v9"
+	goora "github.com/sijms/go-ora/v2"
+	"github.com/sijms/go-ora/v2/network"
+	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 	"go.opentelemetry.io/collector/pdata/pcommon"
 	"go.opentelemetry.io/collector/pdata/plog"
 	"go.opentelemetry.io/collector/pdata/pmetric"
@@ -48,6 +57,7 @@ type Database struct {
 	Container string `json:"container"` // key, see discovery.ContainersByKey
 	User      string `json:"user,omitempty"`
 	Password  string `json:"password,omitempty"`
+	Service   string `json:"service,omitempty"` // Oracle's name of the database in it
 }
 
 type output struct {
@@ -60,13 +70,15 @@ type facts struct {
 	kind, version string
 	stats         bool   // of its queries
 	lacking       string // what switches them on
+	encrypted     bool   // Elasticsearch, which speaks HTTP or HTTPS
 }
 
 // runAttribute and planAttributes: Web tells by the run that PostgreSQL's first statistics are those since
-// the database started, and never stores plans.
+// the database started. Plans and comments hold the values of a query, and the screens have neither.
 const runAttribute = "everyup.run"
 
-var planAttributes = []string{"mysql.query_plan", "postgresql.query_plan", "sqlserver.query_plan"}
+var planAttributes = []string{"mysql.query_plan", "postgresql.query_plan", "sqlserver.query_plan", "oracledb.query_plan",
+	"mongodb.explain_plan.text", "mongodb.operation.comment"}
 
 // collect reads the database at host until ctx ends or the database stops to answer, which it returns as an
 // error. The receiver looks up MySQL's version only when it starts, and takes one that does not answer for an
@@ -92,7 +104,7 @@ func collect(ctx context.Context, d Database, host string, out output, ready fun
 			out.logs(l)
 		}
 	}}
-	stop, err := startReceiver(ctx, known.kind, receiverSettings(known.kind, host, ports[known.kind], d.User, d.Password, known.stats), send, report)
+	stop, err := startReceiver(ctx, known.kind, receiverSettings(d, known, host, ports[known.kind]), send, report)
 	if err != nil {
 		return err
 	}
@@ -132,6 +144,9 @@ type session struct {
 	kind  string
 	sql   *sql.DB
 	redis *redis.Client
+	mongo *mongo.Client
+	// elastic asks Elasticsearch what it is, and that it still answers.
+	elastic func(context.Context) (version string, encrypted bool, err error)
 }
 
 func open(d Database, host string) (*session, error) {
@@ -143,6 +158,18 @@ func open(d Database, host string) (*session, error) {
 		s.redis = redis.NewClient(&redis.Options{Addr: address, Username: d.User, Password: d.Password, PoolSize: 1, MaxRetries: -1,
 			DialTimeout: patience, ReadTimeout: patience, DisableIdentity: true})
 		return s, nil
+	case mongodbKind:
+		o := options.Client().SetHosts([]string{address}).SetDirect(true).SetMaxPoolSize(1).SetTimeout(patience).SetServerSelectionTimeout(patience)
+		if d.User != "" {
+			o.SetAuth(options.Credential{Username: d.User, Password: d.Password})
+		}
+		s.mongo, err = mongo.Connect(o)
+		return s, err
+	case elasticKind:
+		s.elastic = askElastic(d, address)
+		return s, nil
+	case oracleKind:
+		s.sql, err = sql.Open("oracle", goora.BuildUrl(host, ports[d.Kind], d.Service, d.User, d.Password, map[string]string{"CONNECTION TIMEOUT": "10"}))
 	case mysqlKind, mariadbKind:
 		config := mysql.NewConfig()
 		config.User, config.Passwd, config.Net, config.Addr = d.User, d.Password, "tcp", address
@@ -163,7 +190,52 @@ func open(d Database, host string) (*session, error) {
 	return s, err
 }
 
+// httpError is an answer of Elasticsearch other than what was asked for.
+type httpError int
+
+func (e httpError) Error() string { return fmt.Sprintf("Elasticsearch answered with HTTP %d", int(e)) }
+
+func askElastic(d Database, address string) func(context.Context) (string, bool, error) {
+	client := &http.Client{Timeout: patience, Transport: &http.Transport{MaxIdleConns: 1, IdleConnTimeout: interval,
+		TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}} // #nosec G402 -- it makes its own certificate, and the network is the container's
+	scheme := "https"
+	return func(ctx context.Context) (string, bool, error) {
+		ask := func() (*http.Response, error) {
+			r, err := http.NewRequestWithContext(ctx, http.MethodGet, scheme+"://"+address+"/", nil)
+			if err != nil {
+				return nil, err
+			}
+			if d.User != "" {
+				r.SetBasicAuth(d.User, d.Password)
+			}
+			return client.Do(r)
+		}
+		resp, err := ask()
+		if err != nil && scheme == "https" && strings.Contains(err.Error(), "HTTP response to HTTPS client") {
+			scheme = "http"
+			resp, err = ask()
+		}
+		if err != nil {
+			return "", false, err
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			return "", false, httpError(resp.StatusCode)
+		}
+		var about struct {
+			Version struct{ Number string }
+		}
+		if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<16)).Decode(&about); err != nil || about.Version.Number == "" {
+			return "", false, httpError(resp.StatusCode)
+		}
+		return about.Version.Number, scheme == "https", nil
+	}
+}
+
 func (s *session) close() {
+	if s.mongo != nil {
+		_ = s.mongo.Disconnect(context.Background())
+	}
 	if s.redis != nil {
 		_ = s.redis.Close()
 	}
@@ -186,6 +258,20 @@ func (s *session) facts(ctx context.Context) (facts, error) {
 			}
 		}
 		return known, err
+	case mongodbKind:
+		// Without an account the version is no secret, but the status is.
+		var status struct{ Version string }
+		err := s.mongo.Database("admin").RunCommand(ctx, bson.D{{Key: "serverStatus", Value: 1}}).Decode(&status)
+		known.version = status.Version
+		return known, err
+	case elasticKind:
+		var err error
+		known.version, known.encrypted, err = s.elastic(ctx)
+		return known, err
+	case oracleKind:
+		if err := s.sql.QueryRowContext(ctx, "SELECT version FROM v$instance").Scan(&known.version); err != nil {
+			return known, err
+		}
 	case mysqlKind, mariadbKind:
 		version := ""
 		if err := s.sql.QueryRowContext(ctx, "SELECT VERSION(), @@performance_schema").Scan(&version, &known.stats); err != nil {
@@ -220,9 +306,16 @@ func (s *session) facts(ctx context.Context) (facts, error) {
 
 // round asks for what the receiver does not send. An error means that the database does not answer any more.
 func (s *session) round(ctx context.Context, known facts, out output, report func(string)) error {
-	if s.redis != nil {
+	if s.sql == nil {
 		ctx, cancel := context.WithTimeout(ctx, patience)
 		defer cancel()
+		switch s.kind {
+		case mongodbKind:
+			return s.mongo.Ping(ctx, nil)
+		case elasticKind:
+			_, _, err := s.elastic(ctx)
+			return err
+		}
 		return s.redis.Ping(ctx).Err()
 	}
 	metrics := pmetric.NewMetrics()
@@ -323,7 +416,42 @@ func problemOf(err error) string {
 	var my *mysql.MySQLError
 	var pg *pq.Error
 	var ms mssql.Error
+	var ora *network.OracleError
+	var doc mongo.CommandError
+	var answer httpError
 	switch {
+	case errors.As(err, &ora):
+		switch ora.ErrCode {
+		case 1017, 1005, 28000, 28001:
+			return ProblemPassword
+		case 942, 1031, 1045, 1924: // without the permission it says that the view does not exist
+			return ProblemPermission
+		case 1033, 1034, 1089, 1090, 1092, 3113, 3114, 3135, 12514, 12528, 12541: // starting or shutting down
+			return ProblemUnreachable
+		}
+		return ProblemOther
+	case errors.As(err, &answer):
+		switch answer {
+		case http.StatusUnauthorized:
+			return ProblemPassword
+		case http.StatusForbidden:
+			return ProblemPermission
+		case http.StatusServiceUnavailable:
+			return ProblemUnreachable
+		}
+		return ProblemOther
+	case strings.Contains(err.Error(), "AuthenticationFailed"): // the driver hides it in others
+		return ProblemPassword
+	case errors.As(err, &doc):
+		switch {
+		case doc.Code == 13 && strings.Contains(doc.Message, "requires authentication"):
+			return ProblemPassword
+		case doc.Code == 13:
+			return ProblemPermission
+		case doc.Code == 91 || doc.Code == 11600: // shutting down
+			return ProblemUnreachable
+		}
+		return ProblemOther
 	case errors.As(err, &my):
 		switch my.Number {
 		case 1045, 1698:

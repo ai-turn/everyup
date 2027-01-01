@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -19,6 +20,10 @@ import (
 	"github.com/go-sql-driver/mysql"
 	"github.com/lib/pq"
 	"github.com/redis/go-redis/v9"
+	"github.com/sijms/go-ora/v2/network"
+	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.opentelemetry.io/collector/pdata/plog"
+	"go.opentelemetry.io/collector/pdata/pmetric"
 )
 
 type fakeDocker struct {
@@ -214,7 +219,7 @@ func TestConnect(t *testing.T) {
 			t.Errorf("%s %s: %+v, want %q", kind, key, got, want)
 		}
 	}
-	connect("oracle", "shop:db", "cannot read this kind")
+	connect("db2", "shop:db", "cannot read this kind")
 	connect("mysql", "other:db", "connected to EveryUp already, as a")
 	connect("mysql", "shop:gone", "is not running")
 	m.web = fakeWeb{&webclient.StatusError{Code: http.StatusForbidden}}
@@ -237,10 +242,13 @@ func TestConnect(t *testing.T) {
 func TestProblemOf(t *testing.T) {
 	for want, list := range map[string][]error{
 		ProblemPassword: {&mysql.MySQLError{Number: 1045}, &pq.Error{Code: "28P01"}, redisError("WRONGPASS invalid username-password pair or user is disabled."), redisError("NOAUTH Authentication required."),
-			errors.New("login error: Login failed for user 'everyup'.")},
-		ProblemPermission:  {&mysql.MySQLError{Number: 1130}, &pq.Error{Code: "42501"}, &pq.Error{Code: "28000", Message: `no pg_hba.conf entry for host "10.0.0.1"`}, redisError("NOPERM this user has no permissions")},
-		ProblemUnreachable: {&net.OpError{Op: "dial", Err: errors.New("connection refused")}, &pq.Error{Code: "57P03"}, redisError("LOADING Redis is loading the dataset in memory"), context.DeadlineExceeded},
-		ProblemOther:       {&mysql.MySQLError{Number: 1064}},
+			errors.New("login error: Login failed for user 'everyup'."), &network.OracleError{ErrCode: 1017}, httpError(401), mongo.CommandError{Code: 13, Message: "Command serverStatus requires authentication"},
+			errors.New("connection() error occurred during connection handshake: auth error: unable to authenticate using mechanism: (AuthenticationFailed) Authentication failed.")},
+		ProblemPermission: {&mysql.MySQLError{Number: 1130}, &pq.Error{Code: "42501"}, &pq.Error{Code: "28000", Message: `no pg_hba.conf entry for host "10.0.0.1"`}, redisError("NOPERM this user has no permissions"),
+			&network.OracleError{ErrCode: 942}, httpError(403), mongo.CommandError{Code: 13, Message: "not authorized on admin to execute command"}},
+		ProblemUnreachable: {&net.OpError{Op: "dial", Err: errors.New("connection refused")}, &pq.Error{Code: "57P03"}, redisError("LOADING Redis is loading the dataset in memory"), context.DeadlineExceeded,
+			&network.OracleError{ErrCode: 1033}, httpError(503)},
+		ProblemOther: {&mysql.MySQLError{Number: 1064}},
 	} {
 		for _, err := range list {
 			if got := problemOf(err); got != want {
@@ -256,3 +264,54 @@ func (e redisError) Error() string { return string(e) }
 func (redisError) RedisError()     {}
 
 var _ redis.Error = redisError("")
+
+// The settings are the receivers' own names, which a new version may change.
+func TestReceiversTakeTheSettings(t *testing.T) {
+	for kind := range labels {
+		stop, err := startReceiver(t.Context(), kind, receiverSettings(Database{User: "everyup", Password: "secret", Service: "SHOP"}, facts{kind: kind, stats: true}, "127.0.0.1", 1),
+			output{func(pmetric.Metrics) {}, func(plog.Logs) {}}, func(string) {})
+		if err != nil {
+			t.Errorf("%s: %v", kind, err)
+			continue
+		}
+		stop()
+	}
+}
+
+// Plans and comments have the values of a query in them, whatever the database replaced in the query itself.
+func TestValuesStayOnTheServer(t *testing.T) {
+	logs := plog.NewLogs()
+	record := logs.ResourceLogs().AppendEmpty().ScopeLogs().AppendEmpty().LogRecords().AppendEmpty()
+	record.Attributes().PutStr("db.query.text", "SELECT * FROM t_user WHERE email = ?")
+	for _, name := range []string{"mysql.query_plan", "postgresql.query_plan", "sqlserver.query_plan", "oracledb.query_plan", "mongodb.explain_plan.text"} {
+		record.Attributes().PutStr(name, "FILTER(email = 'planted@example.com')")
+	}
+	record.Attributes().PutEmptySlice("mongodb.operation.comment").AppendEmpty().SetStr("planted@example.com")
+	clean(logs, "run", "everyup")
+	sent, err := (&plog.JSONMarshaler{}).MarshalLogs(logs)
+	if err != nil || strings.Contains(string(sent), "planted") || !strings.Contains(string(sent), "t_user") {
+		t.Errorf("%v: %s", err, sent)
+	}
+}
+
+// Elasticsearch speaks HTTPS with a certificate of its own, or HTTP.
+func TestElasticsearchAnswers(t *testing.T) {
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if user, password, _ := r.BasicAuth(); user != "everyup" || password != "secret" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		_, _ = w.Write([]byte(`{"version": {"number": "9.2.3"}}`))
+	})
+	for encrypted, server := range map[bool]*httptest.Server{false: httptest.NewServer(handler), true: httptest.NewTLSServer(handler)} {
+		defer server.Close()
+		address := server.Listener.Addr().String()
+		version, over, err := askElastic(Database{User: "everyup", Password: "secret"}, address)(t.Context())
+		if version != "9.2.3" || over != encrypted || err != nil {
+			t.Errorf("encrypted %t: %q %t %v", encrypted, version, over, err)
+		}
+		if _, _, err := askElastic(Database{}, address)(t.Context()); err == nil || problemOf(err) != ProblemPassword {
+			t.Errorf("encrypted %t without an account: %v", encrypted, err)
+		}
+	}
+}

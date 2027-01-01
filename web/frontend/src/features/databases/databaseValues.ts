@@ -6,7 +6,7 @@ export const KIND_NAME: Record<DatabaseKind, string> = {
   mysql: 'MySQL', mariadb: 'MariaDB', postgresql: 'PostgreSQL', sqlserver: 'SQL Server', redis: 'Redis', oracle: 'Oracle', mongodb: 'MongoDB', elasticsearch: 'Elasticsearch',
 };
 /** 연결 명령이 있는 종류. 더하면 `DB 추가`의 선택지와 찾은 DB에 나온다. */
-export const CONNECTABLE: readonly DatabaseKind[] = ['postgresql', 'mysql', 'mariadb', 'sqlserver', 'redis'];
+export const CONNECTABLE: readonly DatabaseKind[] = ['postgresql', 'mysql', 'mariadb', 'sqlserver', 'oracle', 'mongodb', 'elasticsearch', 'redis'];
 /** 이 서버에서 찾은 것 가운데 지금 연결할 수 있는 것. */
 export const connectable = (found: FoundDatabase[]) => found.filter(({ kind }) => CONNECTABLE.includes(kind));
 /** 컨테이너의 열쇠(`shop:db`)를 컨테이너 목록의 이름(`shop/db`)으로 쓴다. */

@@ -171,6 +171,7 @@ function Use-Database {
     function Read-Trial { $state.TrialOutput }
     function Test-DatabasePort($Db) { $Db.Version = '8.4.3'; -not $state.Down }
     function Read-Answer($Question) { $state.Output += "$Question`n"; if (-not $state.Answers.Count) { throw 'no more answers' }; $answer = $state.Answers[0]; $state.Answers = @($state.Answers | Select-Object -Skip 1); $answer }
+    function Test-Encryption { $state.Encrypted }
     function Get-SqlInstance { $state.Instances }
     function Get-SqlListener { if ($state.Port) { [pscustomobject] @{ LocalAddress = '0.0.0.0'; LocalPort = $state.Port } } }
     function Invoke-SqlAsMe($Db, $Sql) { if ($state.NoAdministrator) { throw 'Login failed' }; $state.Sql += $Sql; if ($Sql -match '^DECLARE') { 16; $state.Login; $state.Login } }
@@ -246,7 +247,25 @@ Test-Installer 'Azure SQL Database' { . Use-Database; $state.Answers = @('shop',
     $text.Contains('encrypt=true&trustservercertificate=false&database=shop') -and -not $text.Contains('secondary_lag')
     $state.Output -match 'MS_ServerStateReader' -and $state.Output -match 'maximum number of connections is missing'
 } -Logs @{ Database = 'db-1'; Kind = 'sqlserver'; Address = 'shop.database.windows.net' }
-foreach ($case in @{ Says = 'cannot connect this kind'; Kind = 'oracle' }, @{ Says = 'must be a host'; Kind = 'mysql'; Address = "a'b" }, @{ Says = 'not a number'; Kind = 'mysql'; Address = 'db:port' }, @{ Says = 'Nothing answers'; Kind = 'mysql'; Address = '10.0.0.9' }) {
+Test-Installer 'MongoDB with an account made by hand' { . Use-Database; $state.Answers = @('', ''); $state.Error = '(Unauthorized) Command serverStatus requires authentication'; $state.Tries = 0; $state.Works = { $state.Tries++; $state.Tries -gt 1 } } {
+    $text = [IO.File]::ReadAllText($dbFile)
+    $state.Output -match "createUser\(\{user: 'everyup_db1'.*roles: \['clusterMonitor'\]" -and $state.Output -match 'Done\.'
+    $text.Contains("hosts: [{endpoint: '127.0.0.1:27017/?serverSelectionTimeoutMS=5000'}]") -and $text.Contains('delete_key(log.attributes, "mongodb.operation.comment")') -and -not $text.Contains('sql_query')
+    Disconnect-Database
+    $state.Output -match "dropUser\('everyup_db1'\)"
+} -Logs @{ Database = 'db-1'; Kind = 'mongodb' }
+Test-Installer 'Elasticsearch on another server, with a certificate nobody here knows' {
+    . Use-Database; $state.Encrypted = $true; $state.Error = 'x509: certificate signed by unknown authority'; $state.Works = { param($Config) $Config.Contains('insecure_skip_verify: true') }
+} { $state.Output -match 'cannot check the certificate' -and $state.Output -match 'Done\.'; [IO.File]::ReadAllText($dbFile).Contains("endpoint: 'https://es.internal:9200'") } -Logs @{ Database = 'db-1'; Kind = 'elasticsearch'; Address = 'es.internal' }
+Test-Installer 'Oracle' { . Use-Database; $state.Answers = @('SHOP', '', '') } {
+    $text = [IO.File]::ReadAllText($dbFile)
+    $state.Output -match 'CREATE PROFILE everyup_db1 LIMIT' -and $state.Output -match 'not encrypted'
+    $text.Contains('@10.0.0.9:1521/SHOP?CONNECTION+TIMEOUT=10''') -and $text.Contains('delete_key(log.attributes, "oracledb.query_plan")')
+} -Logs @{ Database = 'db-1'; Kind = 'oracle'; Address = '10.0.0.9' }
+Test-Installer 'Oracle without this service' { . Use-Database; $state.Answers = @('nosuch'); $state.Error = 'ORA-12514: TNS: no listener'; $state.Works = { $false } } {
+    $state.Output -match 'no service with the name nosuch' -and $state.Output -notmatch 'CREATE USER'
+} -Logs @{ Database = 'db-1'; Kind = 'oracle'; Address = '10.0.0.9' }
+foreach ($case in @{ Says = 'cannot connect this kind'; Kind = 'cassandra' }, @{ Says = 'must be a host'; Kind = 'mysql'; Address = "a'b" }, @{ Says = 'not a number'; Kind = 'mysql'; Address = 'db:port' }, @{ Says = 'Nothing answers'; Kind = 'mysql'; Address = '10.0.0.9' }) {
     $wrong = @{ Database = 'db-1'; Kind = $case.Kind; Address = $case.Address }
     Test-Installer "database: $($case.Says)" { . Use-Database; $state.Down = $true } { -not $state.Calls; $state.Output -match $case.Says; -not (Test-Path $dbFile) } -Logs $wrong
 }

@@ -24,13 +24,14 @@ case "$1" in
 esac
 shift
 [ "$1" != -i ] || shift
+if [ "$1" = -e ]; then export "$2"; shift 2; fi
 case "$1 ${2:-} ${3:-} ${4:-}" in
-  "my-collector everyup-agent database ") echo "usage: everyup-agent database find ..."; exit 2 ;;
+  "my-collector everyup-agent database ") echo "usage: everyup-agent database find ...${OLD-[<service>]}"; exit 2 ;;
   "my-collector everyup-agent database find") [ -z "${GONE:-}" ] || { echo "There is no container shop:db on this server."; exit 1; }; echo 0123abcd ;;
   "my-collector everyup-agent database forget") echo "No database with this ID is connected on this server: x"; exit 1 ;;
   "my-collector everyup-agent database connect")
     if [ "$#" = 7 ]; then exit "${FIRST:-4}"; fi
-    cat > "$WORK/password"; echo "$8" > "$WORK/user"
+    cat > "$WORK/password"; echo "$8 ${9:-}" > "$WORK/user"
     [ -z "${REFUSED:-}" ] || { echo "The database does not answer."; exit 1; }
     echo "Connected to MySQL 8.4.0." ;;
   *) shift; exec "$@" ;;
@@ -55,6 +56,25 @@ while read -r line; do
       case "$line" in PING) echo PONG ;; "ACL SAVE") echo ERR ;; "CONFIG REWRITE") echo "${REWRITE:-OK}" ;; *) echo "${ACL:-OK}" ;; esac ;;
   esac
 done
+S
+stub sqlplus <<'S'
+sql=$(cat); printf '%s\n' "$sql" >> "$WORK/sql"
+case "$sql" in
+  *'v$services'*) printf 'FREEPDB1   freepdb1\nSHOP   shop.example.com\n' ;;
+  *dba_users*) echo "found${FOUND:-0}" ;;
+  *"CREATE USER"*) [ -z "${POLICY:-}" ] || { printf 'CREATE USER IDENTIFIED BY "%s"\n*\nERROR at line 1:\nORA-28003: password verification failed\n' "$(cat "$WORK/password" 2>/dev/null)"; exit 1; } ;;
+esac
+S
+stub mongosh <<'S'
+[ "$EVERYUP_ADMIN_PASSWORD" = "mongo secret" ] || { echo "Authentication failed"; exit 1; }
+printf '%s\n' "$EVERYUP_JS" "$EVERYUP_PASSWORD" >> "$WORK/sql"; echo "everyup made"
+S
+stub curl <<'S'
+settings=$(cat)
+case "$*" in *https://*) exit 35 ;; esac # this one has no encryption
+printf '%s\n' "$*" "$settings" >> "$WORK/sql"
+case "$settings" in *'user = "elastic:elastic \"secret"'*) ;; *) printf '{}\n401\n'; exit ;; esac
+case "$*" in *"-X GET"*) printf '{}\n404\n' ;; *) printf '{}\n200\n' ;; esac
 S
 stub stty </dev/null
 
@@ -128,18 +148,60 @@ has "redis secret" password
 refused db $id redis shop:db
 has "This database needs a step by hand." out
 
+case="Oracle"
+run db $id oracle shop:db
+has 'ALTER SESSION SET CONTAINER = "FREEPDB1";' sql
+has 'CREATE USER everyup_0b1c2d3e IDENTIFIED BY "'"$(cat "$work/password")"'" PROFILE everyup_0b1c2d3e;' sql
+has 'GRANT SELECT ON SYS.V_$SESSION TO everyup_0b1c2d3e;' sql
+has "everyup_0b1c2d3e freepdb1" user
+has "several databases: FREEPDB1 SHOP. EveryUp reads FREEPDB1." out
+secret "$(cat "$work/password")"
+DB_SERVICE=shop FOUND=1 run db $id oracle shop:db
+has "everyup_0b1c2d3e shop.example.com" user
+has "ALTER USER everyup_0b1c2d3e" sql
+lacks "CREATE PROFILE" sql
+if POLICY=1 run db $id oracle shop:db; then exit 1; fi
+has "ORA-28003" out
+lacks "IDENTIFIED BY" out
+OLD= refused db $id oracle shop:db
+has "too old" out
+
+case="MongoDB"
+MONGO_INITDB_ROOT_PASSWORD="mongo secret" run db $id mongodb shop:db
+has "roles: ['clusterMonitor']" sql
+has "$(cat "$work/password")" sql
+has everyup_0b1c2d3e user
+secret "mongo secret"; secret "$(cat "$work/password")"
+refused db $id mongodb shop:db
+has "This database needs a step by hand." out
+MONGO_INITDB_ROOT_PASSWORD="mongo secret" run remove-db $id mongodb shop:db
+has "db.dropUser('everyup_0b1c2d3e')" sql
+has "was deleted." out
+
+case="Elasticsearch"
+ELASTIC_PASSWORD='elastic "secret' run db $id elasticsearch shop:db
+has 'data = "{\"cluster\": [\"monitor\"]}"' sql
+has '\"roles\": [\"everyup_0b1c2d3e\"]' sql
+has everyup_0b1c2d3e user
+secret 'elastic "secret'; secret "$(cat "$work/password")"
+ELASTIC_PASSWORD=wrong refused db $id elasticsearch shop:db
+has "This database needs a step by hand." out
+ELASTIC_PASSWORD='elastic "secret' run remove-db $id elasticsearch shop:db
+has "DELETE -H" sql
+has "was deleted." out
+
 case="disconnect"
 MYSQL_ROOT_PASSWORD="root secret" run remove-db $id mysql shop:db
 has "DROP USER IF EXISTS" sql
 has "was deleted." out
 run remove-db $id mysql shop:db
-has "may still be in the database. Delete it there: DROP USER" out
+has "it is still there. Delete it: DROP USER" out
 GONE=1 run remove-db $id mysql shop:db
 has "There is no container" out
 
 case="input"
 refused db "$id'; x" mysql shop:db
-refused db $id oracle shop:db
+refused db $id db2 shop:db
 refused db $id mysql "shop'db"
 `
 

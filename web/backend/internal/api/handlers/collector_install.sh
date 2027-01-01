@@ -15,7 +15,7 @@
 # outside with eBPF, and its journal (logs). The service is not changed or restarted. "remove <systemd service>"
 # ends that.
 #
-# With "db <db-id> <mysql|mariadb|postgresql|sqlserver|redis> [<host>[:<port>]]" it adds a database to the Collector that is
+# With "db <db-id> <mysql|mariadb|postgresql|sqlserver|redis|oracle|mongodb|elasticsearch> [<host>[:<port>]]" it adds a database to the Collector that is
 # already here: the one on this server, or one that this server reaches. It makes an account that reads statistics
 # and never changes the database's settings or restarts it. "remove-db <db-id>" ends that.
 #
@@ -1472,6 +1472,9 @@ db_label() {
     postgresql) echo PostgreSQL ;;
     sqlserver) echo "SQL Server" ;;
     redis) echo Redis ;;
+    oracle) echo Oracle ;;
+    mongodb) echo MongoDB ;;
+    elasticsearch) echo Elasticsearch ;;
   esac
 }
 
@@ -1482,7 +1485,10 @@ read_db_address() {
     postgresql) db_port=5432 ;;
     sqlserver) db_port=1433 ;;
     redis) db_port=6379 ;;
-    *) die "EveryUp cannot connect this kind of database here: $db_kind. Use mysql, mariadb, postgresql, sqlserver or redis." ;;
+    oracle) db_port=1521 ;;
+    mongodb) db_port=27017 ;;
+    elasticsearch) db_port=9200 ;;
+    *) die "EveryUp cannot connect this kind of database here: $db_kind. Use mysql, mariadb, postgresql, sqlserver, redis, oracle, mongodb or elasticsearch." ;;
   esac
   case "$1" in *[!]A-Za-z0-9._:[-]*) die "The database address must be a host, or a host and a port: $1" ;; esac
   case "$1" in
@@ -1538,6 +1544,7 @@ db_at_least() { [ "$(printf '%s\n%s\n' "$1" "${db_version:-99}" | sort -V | head
 
 # ---- What is asked of a database. One row each, so that one connection is enough. Below 0: cannot be measured.
 
+oracle_values="uptime:db.uptime:s blocked:db.blocked longest:db.transaction.longest:s"
 mysql_values="connections_max:db.connections.max size:db.size:By deadlocks:db.deadlocks disk_read:db.disk.read:By replicas:db.replicas query_stats:db.query_stats memory_limit:db.memory.limit:By"
 postgresql_values="uptime:db.uptime:s active:db.connections.active longest:db.transaction.longest:s blocked:db.blocked replicas:db.replicas query_stats:db.query_stats"
 sqlserver_values="connections_max:db.connections.max uptime:db.uptime:s size:db.size:By disk_read:db.disk.read:By"
@@ -1768,6 +1775,32 @@ SQL
 
 # ---- The Collector's configuration
 
+# V$SQL keeps a query as it was sent, here without line ends: a "--" comment goes on to its end. A q'...' text can end
+# in many ways, so everything from it on is replaced. ALTER SYSTEM KILL SESSION takes the session as it is here.
+oracle_blocks_sql() {
+  cat <<'SQL'
+SELECT w.sid || ',' || w.serial# AS "waiting_session", COALESCE(w.username, ' ') AS "waiting_user", COALESCE(w.machine, ' ') AS "waiting_client",
+ COALESCE(w.module, w.program, ' ') AS "waiting_app", SYS_CONTEXT('USERENV', 'CON_NAME') AS "waiting_database",
+ COALESCE((SELECT MAX(REGEXP_REPLACE(q.sql_text, '/\*([^*]|\*+[^*/])*(\*+/|$)|--.*|[nN]?[qQ]''.*|''([^'']|'''')*(''|$)|(^|[^A-Za-z0-9_$#.:"''])[0-9][0-9A-Za-z_.]*', '\5?', 1, 0, 'n')) FROM v$sql q WHERE q.sql_id = w.sql_id), ' ') AS "waiting_query", TO_CHAR(w.seconds_in_wait) AS "waited_seconds",
+ COALESCE(b.sid || ',' || NULLIF(TO_CHAR(b.serial#), ''), TO_CHAR(w.blocking_session)) AS "blocking_session", COALESCE(b.username, ' ') AS "blocking_user",
+ COALESCE(b.machine, ' ') AS "blocking_client", COALESCE(b.module, b.program, ' ') AS "blocking_app", SYS_CONTEXT('USERENV', 'CON_NAME') AS "blocking_database",
+ COALESCE((SELECT MAX(REGEXP_REPLACE(q.sql_text, '/\*([^*]|\*+[^*/])*(\*+/|$)|--.*|[nN]?[qQ]''.*|''([^'']|'''')*(''|$)|(^|[^A-Za-z0-9_$#.:"''])[0-9][0-9A-Za-z_.]*', '\5?', 1, 0, 'n')) FROM v$sql q WHERE q.sql_id = COALESCE(b.sql_id, b.prev_sql_id)), ' ') AS "blocking_query", CASE b.status WHEN 'INACTIVE' THEN '1' ELSE '0' END AS "blocking_idle",
+ TO_CHAR(COALESCE(ROUND((SYSDATE - t.start_date) * 86400), 0)) AS "blocking_seconds",
+ COALESCE((SELECT MAX(o.object_name) FROM dba_objects o WHERE o.object_id = w.row_wait_obj#), ' ') AS "object",
+ DECODE(MOD(w.p1, 65536), 2, 'ROW SHARE', 3, 'ROW EXCLUSIVE', 4, 'SHARE', 5, 'SHARE ROW EXCLUSIVE', 6, 'EXCLUSIVE', ' ') AS "lock_mode"
+FROM v$session w LEFT JOIN v$session b ON b.sid = w.blocking_session LEFT JOIN v$transaction t ON t.ses_addr = b.saddr
+WHERE w.blocking_session IS NOT NULL AND w.event LIKE 'enq%' FETCH FIRST 200 ROWS ONLY
+SQL
+}
+
+oracle_sql() {
+  cat <<'SQL'
+SELECT ROUND((SYSDATE - startup_time) * 86400) AS "uptime",
+ (SELECT COUNT(*) FROM v$session WHERE blocking_session IS NOT NULL AND event LIKE 'enq%') AS "blocked",
+ (SELECT COALESCE(ROUND((SYSDATE - MIN(start_date)) * 86400), 0) FROM v$transaction) AS "longest" FROM v$instance
+SQL
+}
+
 yaml_list() { echo "$*" | sed 's/ /, /g'; }
 
 receiver_metrics() {
@@ -1794,6 +1827,9 @@ sql_logs() {
   echo "        logs: [{body_column: waiting_session, attribute_columns: [$(yaml_list "$block_columns")]}]"
 }
 
+asks_sql() { case "$db_kind" in redis | mongodb | elasticsearch) return 1 ;; esac }
+has_queries() { case "$db_kind" in redis | elasticsearch) return 1 ;; esac }
+
 # Writes the whole file to standard output. $1 is the exporter.
 write_db() {
   # PostgreSQL's receiver does not check the certificate unless it is told to.
@@ -1806,14 +1842,54 @@ write_db() {
 # Written by the EveryUp install command. Running the command again replaces this file.
 # account: $db_account
 YAML
-  if [ "$db_kind" = sqlserver ]; then
-    # Only this form says how to encrypt. TCP is named because a receiver that cannot use a protocol stops the Collector.
-    source="sqlserver://$db_user:$db_password@${db_endpoint%%/*}?protocol=tcp&app+name=EveryUp&dial+timeout=10&$mssql_tls"
-    if [ "$db_azure" = true ]; then source="$source&database=$(printf '%s' "${db_endpoint#*/}" | sed 's/ /%20/g')"; fi
+  case "$db_kind" in sqlserver | oracle | mongodb | elasticsearch)
     cat <<YAML
 #   endpoint: $(yaml_string "$db_endpoint")
 #   username: $(yaml_string "$db_user")
 #   password: $(yaml_string "$db_password")
+YAML
+    ;;
+  esac
+  if [ "$db_kind" = oracle ]; then
+    case "$db_tls" in verify) oracle_tls='&SSL=true&SSL+VERIFY=true' ;; unchecked) oracle_tls='&SSL=true&SSL+VERIFY=false' ;; *) oracle_tls='' ;; esac
+    source="oracle://$db_user:$db_password@$db_endpoint?CONNECTION+TIMEOUT=10$oracle_tls"
+    cat <<YAML
+receivers:
+  $db_receiver/everyup-db-$db:
+    datasource: $(yaml_string "$source")
+    collection_interval: 30s
+YAML
+  elif [ "$db_kind" = mongodb ]; then
+    # Only this one: the other members of a replica set are databases of their own. Without the two
+    # limits, the Collector takes a minute to stop while MongoDB does not answer.
+    cat <<YAML
+receivers:
+  $db_receiver/everyup-db-$db:
+    hosts: [{endpoint: $(yaml_string "$db_endpoint/?serverSelectionTimeoutMS=5000")}]
+    direct_connection: true
+    timeout: 10s
+    username: $(yaml_string "$db_user")
+    password: $(yaml_string "$db_password")
+    tls: $tls
+    collection_interval: 30s
+YAML
+  elif [ "$db_kind" = elasticsearch ]; then
+    scheme=https
+    if [ "$db_tls" = off ]; then scheme=http; fi
+    cat <<YAML
+receivers:
+  $db_receiver/everyup-db-$db:
+    endpoint: $(yaml_string "$scheme://$db_endpoint")
+    username: $(yaml_string "$db_user")
+    password: $(yaml_string "$db_password")
+    tls: $tls
+    collection_interval: 30s
+YAML
+  elif [ "$db_kind" = sqlserver ]; then
+    # Only this form says how to encrypt. TCP is named because a receiver that cannot use a protocol stops the Collector.
+    source="sqlserver://$db_user:$db_password@${db_endpoint%%/*}?protocol=tcp&app+name=EveryUp&dial+timeout=10&$mssql_tls"
+    if [ "$db_azure" = true ]; then source="$source&database=$(printf '%s' "${db_endpoint#*/}" | sed 's/ /%20/g')"; fi
+    cat <<YAML
 receivers:
   $db_receiver/everyup-db-$db:
     datasource: $(yaml_string "$source")
@@ -1859,6 +1935,7 @@ YAML
       # An EXPLAIN of each query would leave errors in the database's log, and its result is not stored.
       cat <<YAML
     resource_attributes: {db.system.version: {enabled: true}}
+    exclude_databases: [rdsadmin, azure_maintenance, azure_sys, cloudsqladmin, alloydbadmin, alloydbmetadata]
     events: $events
     top_query_collection: {collection_interval: 60s, top_n_query: 50, max_explain_each_interval: 0}
   sql_query/everyup-db-$db:
@@ -1886,8 +1963,37 @@ YAML
       receiver_metrics "cmd.usec cmd.calls maxmemory" \
         "clients.max_input_buffer clients.max_output_buffer commands connections.received connections.rejected cpu.time db.avg_ttl db.expires latest_fork memory.fragmentation_ratio memory.lua memory.peak memory.rss net.input net.output rdb.changes_since_last_save replication.backlog_first_byte_offset replication.offset"
       ;;
+    oracle)
+      receiver_metrics "sql_service.response.duration buffer_cache.utilization sga.usage" \
+        "cpu_time dml_locks.limit dml_locks.usage enqueue_locks.limit enqueue_locks.usage enqueue_resources.limit enqueue_resources.usage exchange_deadlocks hard_parses logical_reads parse_calls processes.limit processes.usage tablespace_size.limit transactions.limit transactions.usage user_commits user_rollbacks"
+      cat <<YAML
+    events: {db.server.top_query: {enabled: true}}
+    top_query_collection: {collection_interval: 60s, top_query_count: 50}
+  sql_query/everyup-db-$db:
+    driver: oracle
+    datasource: $(yaml_string "$source")
+YAML
+      sql=$(oracle_sql) values=$oracle_values attributes= blocks=$(oracle_blocks_sql)
+      ;;
+    mongodb)
+      receiver_metrics "operation.latency.count operation.latency.time wtcache.bytes.read lock.deadlock.count replica_set.lag uptime global_lock.queue.count" \
+        "collection.count cursor.count cursor.timeout.count data.size database.count document.operation.count extent.count global_lock.time index.access.count index.count index.size network.io.receive network.io.transmit network.request.count object.count operation.count operation.time session.count"
+      cat <<YAML
+    resource_attributes: {db.system.version: {enabled: true}}
+    events: {db.server.top_query: {enabled: true}}
+    top_query_collection: {collection_interval: 60s, top_query_count: 50, max_explain_each_interval: 0}
+YAML
+      ;;
+    elasticsearch)
+      receiver_metrics "" \
+        "breaker.memory.estimated breaker.memory.limit breaker.tripped indexing_pressure.memory.limit indexing_pressure.memory.total.primary_rejections indexing_pressure.memory.total.replica_rejections memory.indexing_pressure node.cache.count node.cache.evictions node.cache.memory.usage node.cluster.connections node.cluster.io node.disk.io.write node.documents node.fs.disk.available node.fs.disk.free node.fs.disk.total node.ingest.documents node.ingest.documents.current node.ingest.operations.failed node.open_files node.pipeline.ingest.documents.current node.pipeline.ingest.documents.preprocessed node.pipeline.ingest.operations.failed node.script.cache_evictions node.script.compilation_limit_triggered node.script.compilations node.shards.data_set.size node.shards.reserved.size node.thread_pool.tasks.finished node.thread_pool.tasks.queued node.thread_pool.threads node.translog.operations node.translog.size node.translog.uncommitted.size os.cpu.load_avg.15m os.cpu.load_avg.1m os.cpu.load_avg.5m os.cpu.usage os.memory"
+      for metric in classes.loaded gc.collections.count gc.collections.elapsed memory.heap.committed memory.nonheap.committed memory.nonheap.used memory.pool.max memory.pool.used threads.count; do
+        echo "      jvm.$metric: {enabled: false}"
+      done
+      printf '    skip_cluster_metrics: true\n    indices: []\n'
+      ;;
   esac
-  if [ "$db_kind" != redis ]; then
+  if asks_sql; then
     receivers="$receivers, sql_query/everyup-db-$db"
     cat <<YAML
     collection_interval: 30s
@@ -1904,6 +2010,8 @@ YAML
       sql_metrics "SELECT coalesce(sum(calls), 0)::bigint AS calls FROM pg_stat_statements(false)" calls:db.queries ""
     fi
     sql_logs "$blocks"
+  fi
+  if has_queries; then
     # Web tells by the run that PostgreSQL's first statistics are those since the database started.
     cat <<YAML
 processors:
@@ -1914,6 +2022,9 @@ processors:
       - delete_key(log.attributes, "mysql.query_plan")
       - delete_key(log.attributes, "postgresql.query_plan")
       - delete_key(log.attributes, "sqlserver.query_plan")
+      - delete_key(log.attributes, "oracledb.query_plan")
+      - delete_key(log.attributes, "mongodb.explain_plan.text")
+      - delete_key(log.attributes, "mongodb.operation.comment")
 YAML
   fi
   echo exporters:
@@ -1936,7 +2047,7 @@ service:
       receivers: [$receivers]
       exporters: [$exporter]
 YAML
-  if [ "$db_kind" != redis ]; then
+  if has_queries; then
     cat <<YAML
     logs/everyup-db-$db:
       receivers: [$receivers]
@@ -1955,12 +2066,15 @@ try_db() {
   trial=$conf_dir/.everyup-db-trial.yaml
   (others='' && write_db debug) >"$trial"
   protect "$trial"
-  # A receiver and, except for Redis, SQL of our own.
+  # A receiver and, where it is asked, SQL of our own.
   first=$db_metrics.uptime second=db.query_stats
   case "$db_kind" in
     postgresql) first=postgresql.backends ;;
     sqlserver) first=sqlserver.user.connection.count second=db.uptime ;;
     redis) second=redis.uptime ;;
+    oracle) first=oracledb.sessions.usage second=db.uptime ;;
+    mongodb) second=$first ;;
+    elasticsearch) first=elasticsearch.node.http.connections second=$first ;;
   esac
   : >"$work/trial"
   systemd-run --quiet --collect --wait --pipe --unit=everyup-db-trial -p "User=$service" -p RuntimeMaxSec=40 \
@@ -1993,17 +2107,18 @@ trial_value() { grep -A 12 "Name: $1\$" "$work/trial" | sed -n 's/^Value: //p' |
 explain_db() {
   errors=$(trial_errors)
   case "$errors" in
-    *"Access denied for user"* | *"password authentication failed"* | *WRONGPASS* | *NOAUTH* | *"invalid password"* | *"invalid username-password"* | *"no password is set"* | *"does not exist"* | *"Login failed"* | *"Cannot open database"*)
+    *"Access denied for user"* | *"password authentication failed"* | *WRONGPASS* | *NOAUTH* | *"invalid password"* | *"invalid username-password"* | *"no password is set"* | *"does not exist"* | *"Login failed"* | *"Cannot open database"* | *ORA-01017* | *ORA-28000* | *AuthenticationFailed* | *"requires authentication"* | *"status 401"*)
       reason=password text="The database did not accept ${db_user:+the user $db_user with }this password." ;;
     *"no pg_hba.conf entry"* | *"is not allowed to connect"* | *"is blocked because"*)
       reason=refused text="The database does not let this server log in. Allow $db_user from this server's address (PostgreSQL: pg_hba.conf)." ;;
+    *ORA-12514* | *ORA-12505*) reason=address text="This Oracle has no service with the name ${db_endpoint#*/}. Run the command again with another name." ;;
     *x509* | *certificate*) reason=certificate text="The certificate of the database could not be checked." ;;
     *"does not support TLS"* | *"SSL is not enabled"* | *"server does not support encryption"* | *"does not look like a TLS handshake"* | *"cannot read handshake packet"* | *EOF* | *"connection reset"*)
       reason=plain text="The encrypted connection could not be set up." ;;
     *"no such host"* | *"server misbehaving"*) reason=address text="There is no server with the name $db_host." ;;
     *"connection refused"* | *"unable to open tcp connection"* | *timeout* | *"deadline exceeded"* | *"no route"* | *unreachable* | *"no such file"* | *"bad connection"*)
       reason=address text="Nothing answers at $db_endpoint. Check that the database is running, and the address, port and firewall." ;;
-    *denied* | *NOPERM* | *privilege* | *permission*) reason=permission text="The account lacks a permission." ;;
+    *denied* | *NOPERM* | *privilege* | *permission* | *"not authorized"* | *ORA-00942* | *"status 403"*) reason=permission text="The account lacks a permission." ;;
     *) reason=other text="The connection did not work." ;;
   esac
   if [ -n "$errors" ]; then text="$text
@@ -2015,6 +2130,12 @@ not_encrypted="The database does not offer encryption, so the connection is not 
 # Redis without encryption does not answer the start of an encrypted connection at all, but this it does.
 redis_in_plain() { printf 'PING\r\n' | curl -s --max-time 2 "telnet://$db_endpoint" 2>/dev/null | grep -qE '^(\+PONG|-[A-Z]+ )'; }
 
+# Whether the database starts an encrypted connection, for those that answer nothing understandable when they do not.
+speaks_tls() {
+  encrypted=$(curl -sk --max-time 5 -o /dev/null -w '%{time_appconnect}' "https://${db_endpoint%%/*}/" 2>/dev/null </dev/null) || true
+  case "$encrypted" in *[1-9]*) ;; *) return 1 ;; esac
+}
+
 # With encryption and a checked certificate if the database has it, otherwise with less, and says so.
 connect_db() {
   db_tls=verify
@@ -2022,6 +2143,16 @@ connect_db() {
     note_tls=$not_encrypted
     db_tls=off
   fi
+  case "$db_kind" in oracle | mongodb | elasticsearch)
+    if speaks_tls; then
+      # On this server, the certificate it made itself is fine.
+      if [ "$db_local" = true ]; then db_tls=unchecked; fi
+    elif [ "$db_local" = false ]; then
+      note_tls=$not_encrypted
+      db_tls=off
+    fi
+    ;;
+  esac
   while ! try_db; do
     explain_db
     case "$reason $db_tls" in
@@ -2059,8 +2190,9 @@ ask_hidden() {
   printf '\n' >/dev/tty
 }
 
-# It has what a password policy may ask for, and nothing that SQL, YAML or a connection string reads differently.
-new_password() { printf '%sAa1-' "$(od -An -N 18 -tx1 /dev/urandom | tr -d ' \n')"; }
+# It has what a password policy may ask for, and nothing that SQL, YAML or a connection string reads differently. Oracle
+# takes up to 30 characters before version 23.
+new_password() { printf '%sAa1-' "$(od -An -N 12 -tx1 /dev/urandom | tr -d ' \n')"; }
 
 # One Collector has up to 10 connections open at a time, and a second one tries out a change.
 mysql_account_sql() {
@@ -2102,6 +2234,39 @@ EXEC (@grant);
 It has to allow logins with a password (SQL Server and Windows Authentication mode).
 SQL
   fi
+}
+
+# The password would expire after 180 days in most databases, so the account has a profile of its own.
+oracle_account_sql() {
+  cat <<SQL
+CREATE PROFILE $db_user LIMIT PASSWORD_LIFE_TIME UNLIMITED;
+CREATE USER $db_user IDENTIFIED BY "$db_password" PROFILE $db_user;
+ALTER USER $db_user IDENTIFIED BY "$db_password";
+GRANT CREATE SESSION TO $db_user;
+SQL
+  for view in V_\$SESSION V_\$SYSSTAT V_\$SYSMETRIC V_\$CON_SYSMETRIC V_\$RESOURCE_LIMIT V_\$OSSTAT V_\$SGAINFO V_\$INSTANCE V_\$DATABASE V_\$CONTAINERS V_\$SQL \
+    V_\$SQL_PLAN_STATISTICS_ALL V_\$LOCK V_\$PROCESS V_\$PARAMETER V_\$TRANSACTION DBA_OBJECTS DBA_PROCEDURES DBA_TABLESPACES DBA_DATA_FILES DBA_TABLESPACE_USAGE_METRICS; do
+    case "${db_host:-}" in
+      # Amazon's administrator cannot give these away itself.
+      *.rds.amazonaws.com*) echo "EXEC rdsadmin.rdsadmin_util.grant_sys_object('$view', UPPER('$db_user'), 'SELECT');" ;;
+      *) echo "GRANT SELECT ON SYS.$view TO $db_user;" ;;
+    esac
+  done
+}
+
+mongodb_account_js() {
+  echo "try { db.getSiblingDB('admin').dropUser('$db_user') } catch (e) {}; db.getSiblingDB('admin').createUser({user: '$db_user', pwd: '$db_password', roles: ['clusterMonitor']})"
+}
+
+elasticsearch_role() { echo '{"cluster": ["monitor"]}'; }
+elasticsearch_user() { echo "{\"password\": \"$db_password\", \"roles\": [\"$db_user\"]}"; }
+
+elasticsearch_account() {
+  url=https unchecked=
+  case "$db_tls" in off) url=http ;; unchecked) unchecked=" -k" ;; esac
+  for call in "role/$db_user' -d '$(elasticsearch_role)" "user/$db_user' -d '$(elasticsearch_user)"; do
+    echo "curl$unchecked -u elastic -X PUT -H 'Content-Type: application/json' '$url://$db_endpoint/_security/$call'"
+  done
 }
 
 as_mysql_admin() {
@@ -2183,6 +2348,9 @@ account_by_hand() {
   db_user=$own_user db_account=hand
   greet_db || die "Nothing answers at $db_endpoint. Check that $(db_label) is running, and the address, port and firewall. Nothing was changed."
   (: </dev/tty) 2>/dev/null || die "This database needs a step by hand. Run the command in a terminal. Nothing was changed."
+  # Oracle refuses a wrong service name before it asks who it is.
+  if [ "$db_kind" = oracle ] && ! connect_db && [ "$reason" = address ]; then die "$text
+Nothing was changed."; fi
   {
     say ""
     case "$db_kind" in
@@ -2212,6 +2380,21 @@ SQL
         say "ACL SAVE        (or CONFIG REWRITE, if Redis has no ACL file)"
         say ""
         say "If Redis is older than 6, or the cloud service has no such accounts, type its password below instead."
+        ;;
+      oracle)
+        say "Run this in Oracle as an administrator. If it has several databases, go to the one with the service ${db_endpoint#*/} first (ALTER SESSION SET CONTAINER = <name>;). It is fine if it says that the profile or the user already exists:"
+        say ""
+        oracle_account_sql
+        ;;
+      mongodb)
+        say "Run this in mongosh as an administrator. If this is a secondary, run it on the primary:"
+        say ""
+        mongodb_account_js
+        ;;
+      elasticsearch)
+        say "Run this in another terminal. It makes a role that can only read statistics and a user with it. Each of the two asks for the password of the user elastic:"
+        say ""
+        elasticsearch_account
         ;;
     esac
     say ""
@@ -2245,6 +2428,7 @@ prepare_db() {
   case "$db_kind" in
     mariadb) db_receiver=mysql db_metrics=mysql ;;
     sqlserver) db_receiver=sql_server ;;
+    oracle) db_receiver=oracledb db_metrics=oracledb ;;
   esac
 
   # A second run keeps the password: the configuration that is there goes on working if this run fails.
@@ -2255,12 +2439,16 @@ prepare_db() {
     known_account=$(sed -n 's/^# account: //p' "$target")
   fi
   if [ -z "$db_password" ]; then db_password=$(new_password) known_endpoint=''; fi
-  if [ "$db_azure" = true ]; then
+  if [ "$db_azure" = true ] || [ "$db_kind" = oracle ]; then
     db_name=
     case "$known_endpoint" in "$db_endpoint"/*) db_name=${known_endpoint#*/} ;; esac
     if [ -z "$db_name" ]; then
-      (: </dev/tty) 2>/dev/null || die "Azure SQL Database needs the name of the database. Run the command in a terminal. Nothing was changed."
-      ask "Azure SQL Database shows one database at a time. Name of the database: "
+      (: </dev/tty) 2>/dev/null || die "$([ "$db_kind" = oracle ] && echo Oracle || echo "Azure SQL Database") needs the name of the database. Run the command in a terminal. Nothing was changed."
+      if [ "$db_kind" = oracle ]; then
+        ask "Oracle shows one database at a time. Service name that your apps connect to, such as FREEPDB1: "
+      else
+        ask "Azure SQL Database shows one database at a time. Name of the database: "
+      fi
       db_name=$answer
     fi
     case "$db_name" in '' | *[!A-Za-z0-9._\ -]*) die "The name of the database must have only letters, digits, spaces and . _ -. Nothing was changed." ;; esac
@@ -2269,21 +2457,25 @@ prepare_db() {
 
   say "Connecting to $(db_label)..."
   connected=false
-  if [ "$db_kind" = redis ]; then
-    # Redis without a password needs no account.
+  case "$db_kind" in redis | mongodb | elasticsearch)
+    # Without a password it needs no account.
     made=$db_password db_password=''
     if connect_db; then connected=true; else
       if [ "$reason" != password ]; then die "$text
 Nothing was changed."; fi
       db_password=$made
     fi
-  elif [ "$db_local" = true ]; then
-    db_user=everyup
-    case "$db_kind" in
-      mysql | mariadb) if mysql_account; then connected=account; fi ;;
-      postgresql) if postgresql_account; then connected=account; fi ;;
-    esac
-  fi
+    ;;
+  mysql | mariadb | postgresql)
+    if [ "$db_local" = true ]; then
+      db_user=everyup
+      case "$db_kind" in
+        mysql | mariadb) if mysql_account; then connected=account; fi ;;
+        postgresql) if postgresql_account; then connected=account; fi ;;
+      esac
+    fi
+    ;;
+  esac
   if [ "$connected" = false ]; then greet_db || true; fi
   if [ "$db_kind" = mysql ] && db_at_least 8.0.22; then db_replication=sql; fi
   for other in "$conf_dir"/everyup-db-*.yaml; do
@@ -2317,7 +2509,8 @@ Nothing was changed."
   if [ "$db_kind" = sqlserver ] && [ "$(trial_value db.connections.max)" = -1 ]; then
     say "Note: the maximum number of connections is missing, because Azure SQL Database does not tell it. Other databases of the same server need a command of their own."
   fi
-  lacking=$(trial_errors | grep -iE 'denied|privilege|permission|NOPERM' | head -n 3)
+  # The Oracle receiver guesses the cloud from these two, and no value needs it.
+  lacking=$(trial_errors | grep -iE 'denied|privilege|permission|NOPERM|not authorized|ORA-00942' | grep -vE 'V_\$(DATAFILE|PDBS)' | head -n 3) || true
   if [ -n "$lacking" ]; then
     say "Note: some values are missing because the account lacks a permission:"
     say "$lacking" | sed 's/^/  /'
@@ -2377,6 +2570,9 @@ disconnect_db() {
         postgresql) say "Delete the account in the database: DROP ROLE $account;" ;;
         sql_server) say "Delete the account in the database: DROP LOGIN [$account];" ;;
         redis) if [ -n "$account" ]; then say "Delete the account in Redis: ACL DELUSER $account"; fi ;;
+        oracledb) say "Delete the account in the database: DROP USER $account CASCADE; DROP PROFILE $account CASCADE;" ;;
+        mongodb) say "Delete the account in the database: db.getSiblingDB('admin').dropUser('$account')" ;;
+        elasticsearch) say "Delete the account in the database: DELETE /_security/user/$account and DELETE /_security/role/$account" ;;
       esac
       ;;
   esac
@@ -2394,7 +2590,7 @@ finish() {
 }
 
 main() {
-  usage="Usage: install.sh <everyup-url> [logs <app-id> <file or systemd service>... | app <app-id> <language> <systemd service> <app name> <data types> | signals <app-id> <data types> | auto <app-id> <systemd service> <app name> <data types> | remove <systemd service> | db <db-id> <mysql|mariadb|postgresql|sqlserver|redis> [<host>[:<port>]] | remove-db <db-id>]"
+  usage="Usage: install.sh <everyup-url> [logs <app-id> <file or systemd service>... | app <app-id> <language> <systemd service> <app name> <data types> | signals <app-id> <data types> | auto <app-id> <systemd service> <app name> <data types> | remove <systemd service> | db <db-id> <mysql|mariadb|postgresql|sqlserver|redis|oracle|mongodb|elasticsearch> [<host>[:<port>]] | remove-db <db-id>]"
   [ "$#" -ge 1 ] || die "$usage"
   base_url=${1%/}
   if [ "$#" -gt 1 ]; then

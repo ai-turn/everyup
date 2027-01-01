@@ -17,9 +17,12 @@ function conditionColumn(text: string): string | undefined {
  * 읽은 양이 반환한 행보다 분명히 많고(행은 1,000개 이상이면서 100배 이상, 바이트는 8MB 이상이면서 100행 이하), 많이 읽는 것이 당연한 집계가 아니다.
  */
 export function indexHint({ text, avgMs, rowsExaminedPerCall: examined, rowsReturnedPerCall: returned, bytesReadPerCall: bytes }: Pick<DatabaseQuery, 'text' | 'avgMs' | 'rowsExaminedPerCall' | 'rowsReturnedPerCall' | 'bytesReadPerCall'>): string | null {
-  if (!/^\s*select\b/i.test(text) || !/\bwhere\b/i.test(text) || AGGREGATE.test(text) || avgMs < 100 || returned === undefined) return null;
+  // MongoDB의 쿼리는 {"find": "orders", "filter": {…}} 모양이다.
+  const find = /^\{"find":/.test(text) && /"filter":\{"/.test(text);
+  const lookup = find || (/^\s*select\b/i.test(text) && /\bwhere\b/i.test(text) && !AGGREGATE.test(text));
+  if (!lookup || avgMs < 100 || returned === undefined) return null;
   const wasteful = (bytes !== undefined && bytes >= 8 * 1024 ** 2 && returned <= 100) || (examined !== undefined && examined >= 1000 && examined >= 100 * returned);
-  return wasteful ? `읽은 양에 비해 반환한 행이 적습니다. ${conditionColumn(text) ?? 'WHERE 조건의 열'}에 인덱스가 있는지 확인하세요.` : null;
+  return wasteful ? `읽은 양에 비해 반환한 ${find ? '문서가' : '행이'} 적습니다. ${find ? 'filter의 필드' : conditionColumn(text) ?? 'WHERE 조건의 열'}에 인덱스가 있는지 확인하세요.` : null;
 }
 
 const KEYWORDS = /('(?:[^']|'')*'|"[^"]*"|`[^`]*`)|\b(SELECT|FROM|WHERE|AND|OR|NOT|IN|IS|NULL|LIKE|BETWEEN|ORDER\s+BY|GROUP\s+BY|HAVING|LIMIT|OFFSET|UPDATE|SET|INSERT\s+INTO|VALUES|DELETE|FOR\s+UPDATE|RETURNING|AS|DESC|ASC|(?:LEFT\s+|RIGHT\s+|INNER\s+|CROSS\s+)?(?:OUTER\s+)?JOIN|ON|UNION(?:\s+ALL)?|WITH|DISTINCT|CASE|WHEN|THEN|ELSE|END)\b/gi;
@@ -40,6 +43,7 @@ export function sqlParts(text: string): { text: string; keyword: boolean }[] {
 const CLAUSE = /^(?:FROM|WHERE|AND|OR|ORDER|GROUP|HAVING|LIMIT|SET|VALUES|RETURNING|LEFT|RIGHT|INNER|CROSS|JOIN|UNION|FOR)\b/i;
 /** 절마다 줄을 나누고 첫 낱말의 끝을 `SELECT`에 맞춘다. 괄호 안(하위 쿼리, 함수)과 BETWEEN의 AND는 나누지 않는다. */
 export function formatSql(text: string): string {
+  if (text.startsWith('{')) try { return JSON.stringify(JSON.parse(text), null, 2); } catch { return text; } // 길어서 잘린 것
   let depth = 0;
   let between = false;
   let out = '';

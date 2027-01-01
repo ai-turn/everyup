@@ -55,7 +55,7 @@ export const DatabaseStateCards = memo(function DatabaseStateCards({ db, history
   if (cards.length === 0) return null;
   return (
     <Section title="그 밖의 지표">
-      <div className="grid grid-cols-1 gap-tile sm:grid-cols-2 xl:grid-cols-4">
+      <div className={`grid grid-cols-1 gap-tile ${cards.length === 3 ? 'md:grid-cols-3' : cards.length < 3 ? 'sm:grid-cols-2' : 'sm:grid-cols-2 xl:grid-cols-4'}`}>
         {cards.map(({ key, label, figure, kind, detail, top }) => {
           const summary = summaryOf(points, key);
           const last = lastPoint(points, key);

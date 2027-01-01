@@ -1330,6 +1330,9 @@ $databases = @{
     postgresql = @{ Label = 'PostgreSQL'; Port = 5432; Receiver = 'postgresql'; Metrics = 'postgresql'; First = 'postgresql.backends'; Second = 'db.query_stats' }
     sqlserver  = @{ Label = 'SQL Server'; Port = 1433; Receiver = 'sql_server'; Metrics = 'sqlserver'; First = 'sqlserver.user.connection.count'; Second = 'db.uptime' }
     redis      = @{ Label = 'Redis'; Port = 6379; Receiver = 'redis'; Metrics = 'redis'; First = 'redis.uptime'; Second = 'redis.uptime' }
+    oracle     = @{ Label = 'Oracle'; Port = 1521; Receiver = 'oracledb'; Metrics = 'oracledb'; First = 'oracledb.sessions.usage'; Second = 'db.uptime' }
+    mongodb    = @{ Label = 'MongoDB'; Port = 27017; Receiver = 'mongodb'; Metrics = 'mongodb'; First = 'mongodb.uptime'; Second = 'mongodb.uptime' }
+    elasticsearch = @{ Label = 'Elasticsearch'; Port = 9200; Receiver = 'elasticsearch'; Metrics = 'elasticsearch'; First = 'elasticsearch.node.http.connections'; Second = 'elasticsearch.node.http.connections' }
 }
 $notEncrypted = 'The database does not offer encryption, so the connection is not encrypted.'
 
@@ -1378,6 +1381,20 @@ function Read-Greeting($Db, [string] $Text) {
     finally { $client.Dispose() }
 }
 
+# Whether the database starts an encrypted connection, for those that answer nothing understandable when they do not.
+function Test-Encryption($Db) {
+    $client = New-Object Net.Sockets.TcpClient
+    try {
+        if (-not $client.ConnectAsync($Db.HostName, [int] $Db.Port).Wait(5000)) { return $false }
+        $client.ReceiveTimeout = 5000
+        $stream = New-Object Net.Security.SslStream $client.GetStream(), $false, ([Net.Security.RemoteCertificateValidationCallback] { $true })
+        $stream.AuthenticateAsClient($Db.HostName, $null, 'Tls12', $false)
+        $true
+    }
+    catch { Write-Verbose $_.Exception.Message; $false }
+    finally { $client.Dispose() }
+}
+
 # MySQL and MariaDB greet first, with their version.
 function Test-DatabasePort($Db) {
     $mysql = $Db.Kind -in 'mysql', 'mariadb'
@@ -1396,6 +1413,25 @@ function Test-VersionFrom($Db, [string] $From) { -not $Db.Version -or [version] 
 $mysqlValues = 'connections_max:db.connections.max size:db.size:By deadlocks:db.deadlocks disk_read:db.disk.read:By replicas:db.replicas query_stats:db.query_stats memory_limit:db.memory.limit:By'
 $postgresqlValues = 'uptime:db.uptime:s active:db.connections.active longest:db.transaction.longest:s blocked:db.blocked replicas:db.replicas query_stats:db.query_stats'
 $sqlserverValues = 'connections_max:db.connections.max uptime:db.uptime:s size:db.size:By disk_read:db.disk.read:By'
+$oracleValues = 'uptime:db.uptime:s blocked:db.blocked longest:db.transaction.longest:s'
+$oracleSql = @'
+SELECT ROUND((SYSDATE - startup_time) * 86400) AS "uptime",
+ (SELECT COUNT(*) FROM v$session WHERE blocking_session IS NOT NULL AND event LIKE 'enq%') AS "blocked",
+ (SELECT COALESCE(ROUND((SYSDATE - MIN(start_date)) * 86400), 0) FROM v$transaction) AS "longest" FROM v$instance
+'@
+$oracleBlocksSql = @'
+SELECT w.sid || ',' || w.serial# AS "waiting_session", COALESCE(w.username, ' ') AS "waiting_user", COALESCE(w.machine, ' ') AS "waiting_client",
+ COALESCE(w.module, w.program, ' ') AS "waiting_app", SYS_CONTEXT('USERENV', 'CON_NAME') AS "waiting_database",
+ COALESCE((SELECT MAX(REGEXP_REPLACE(q.sql_text, '/\*([^*]|\*+[^*/])*(\*+/|$)|--.*|[nN]?[qQ]''.*|''([^'']|'''')*(''|$)|(^|[^A-Za-z0-9_$#.:"''])[0-9][0-9A-Za-z_.]*', '\5?', 1, 0, 'n')) FROM v$sql q WHERE q.sql_id = w.sql_id), ' ') AS "waiting_query", TO_CHAR(w.seconds_in_wait) AS "waited_seconds",
+ COALESCE(b.sid || ',' || NULLIF(TO_CHAR(b.serial#), ''), TO_CHAR(w.blocking_session)) AS "blocking_session", COALESCE(b.username, ' ') AS "blocking_user",
+ COALESCE(b.machine, ' ') AS "blocking_client", COALESCE(b.module, b.program, ' ') AS "blocking_app", SYS_CONTEXT('USERENV', 'CON_NAME') AS "blocking_database",
+ COALESCE((SELECT MAX(REGEXP_REPLACE(q.sql_text, '/\*([^*]|\*+[^*/])*(\*+/|$)|--.*|[nN]?[qQ]''.*|''([^'']|'''')*(''|$)|(^|[^A-Za-z0-9_$#.:"''])[0-9][0-9A-Za-z_.]*', '\5?', 1, 0, 'n')) FROM v$sql q WHERE q.sql_id = COALESCE(b.sql_id, b.prev_sql_id)), ' ') AS "blocking_query", CASE b.status WHEN 'INACTIVE' THEN '1' ELSE '0' END AS "blocking_idle",
+ TO_CHAR(COALESCE(ROUND((SYSDATE - t.start_date) * 86400), 0)) AS "blocking_seconds",
+ COALESCE((SELECT MAX(o.object_name) FROM dba_objects o WHERE o.object_id = w.row_wait_obj#), ' ') AS "object",
+ DECODE(MOD(w.p1, 65536), 2, 'ROW SHARE', 3, 'ROW EXCLUSIVE', 4, 'SHARE', 5, 'SHARE ROW EXCLUSIVE', 6, 'EXCLUSIVE', ' ') AS "lock_mode"
+FROM v$session w LEFT JOIN v$session b ON b.sid = w.blocking_session LEFT JOIN v$transaction t ON t.ses_addr = b.saddr
+WHERE w.blocking_session IS NOT NULL AND w.event LIKE 'enq%' FETCH FIRST 200 ROWS ONLY
+'@
 $blockColumns = 'waiting_session waiting_user waiting_client waiting_app waiting_database waiting_query waited_seconds blocking_session blocking_user blocking_client blocking_app blocking_database blocking_query blocking_idle blocking_seconds object lock_mode'
 
 function Get-MysqlSql($Db) {
@@ -1611,7 +1647,7 @@ function Format-SqlMetric([string] $Sql, [string] $Values, [string] $Attributes)
 
 function Format-ReceiverMetric($Db, [string] $On, [string] $Off) {
     $prefix = $databases[$Db.Kind].Metrics
-    "    metrics:`n" + (($On -split ' ' | ForEach-Object { "      $prefix.${_}: {enabled: true}`n" }) -join '') + (($Off -split ' ' | ForEach-Object { "      $prefix.${_}: {enabled: false}`n" }) -join '')
+    "    metrics:`n" + (($On -split ' ' -ne '' | ForEach-Object { "      $prefix.${_}: {enabled: true}`n" }) -join '') + (($Off -split ' ' | ForEach-Object { "      $prefix.${_}: {enabled: false}`n" }) -join '')
 }
 
 function Get-DatabaseConfig($Db, [switch] $Trial) {
@@ -1619,9 +1655,9 @@ function Get-DatabaseConfig($Db, [switch] $Trial) {
     $receiver = "$($databases[$Db.Kind].Receiver)/$id"
     # PostgreSQL's receiver does not check the certificate unless it is told to.
     $tls = switch ($Db.Tls) {
-        'verify' { @{ Receiver = '{insecure: false, insecure_skip_verify: false}'; Mysql = '&tls=true'; Postgresql = 'verify-full'; Sqlserver = 'encrypt=true&trustservercertificate=false' } }
-        'unchecked' { @{ Receiver = '{insecure: false, insecure_skip_verify: true}'; Mysql = '&tls=skip-verify'; Postgresql = 'require'; Sqlserver = 'encrypt=true&trustservercertificate=true' } }
-        default { @{ Receiver = '{insecure: true}'; Mysql = ''; Postgresql = 'disable'; Sqlserver = 'encrypt=disable' } }
+        'verify' { @{ Receiver = '{insecure: false, insecure_skip_verify: false}'; Mysql = '&tls=true'; Postgresql = 'verify-full'; Sqlserver = 'encrypt=true&trustservercertificate=false'; Oracle = '&SSL=true&SSL+VERIFY=true' } }
+        'unchecked' { @{ Receiver = '{insecure: false, insecure_skip_verify: true}'; Mysql = '&tls=skip-verify'; Postgresql = 'require'; Sqlserver = 'encrypt=true&trustservercertificate=true'; Oracle = '&SSL=true&SSL+VERIFY=false' } }
+        default { @{ Receiver = '{insecure: true}'; Mysql = ''; Postgresql = 'disable'; Sqlserver = 'encrypt=disable'; Oracle = '' } }
     }
     $settings = @(
         "   endpoint: $(ConvertTo-YamlString $Db.Endpoint)"
@@ -1630,13 +1666,25 @@ function Get-DatabaseConfig($Db, [switch] $Trial) {
     )
     $text = "# Written by the EveryUp install command. Running the command again replaces this file.`n# account: $($Db.Account)`n"
     if ($Db.Instance) { $text += "# instance: $($Db.Instance)`n" }
-    if ($Db.Kind -eq 'sqlserver') {
+    if ($Db.Kind -in 'sqlserver', 'oracle', 'mongodb', 'elasticsearch') { $text += ($settings | ForEach-Object { "#$_`n" }) -join '' }
+    if ($Db.Kind -eq 'oracle') {
+        $source = ConvertTo-YamlString "oracle://$($Db.User):$($Db.Password)@$($Db.Endpoint)?CONNECTION+TIMEOUT=10$($tls.Oracle)"
+        $text += "receivers:`n  ${receiver}:`n    datasource: $source`n    collection_interval: 30s`n"
+    }
+    elseif ($Db.Kind -in 'mongodb', 'elasticsearch') {
+        # Only this MongoDB: the other members of a replica set are databases of their own. Without the two limits, the
+        # Collector takes a minute to stop while MongoDB does not answer.
+        $target = if ($Db.Kind -eq 'mongodb') { "    hosts: [{endpoint: $(ConvertTo-YamlString "$($Db.Endpoint)/?serverSelectionTimeoutMS=5000")}]`n    direct_connection: true`n    timeout: 10s`n" }
+        else { "    endpoint: $(ConvertTo-YamlString "$(if ($Db.Tls -eq 'off') { 'http' } else { 'https' })://$($Db.Endpoint)")`n" }
+        $text += "receivers:`n  ${receiver}:`n$target" + (($settings | Select-Object -Skip 1 | ForEach-Object { " $_`n" }) -join '') + "    tls: $($tls.Receiver)`n    collection_interval: 30s`n"
+    }
+    elseif ($Db.Kind -eq 'sqlserver') {
         # Only this form says how to encrypt. TCP is named because a receiver that cannot use a protocol stops the Collector.
         # Without a user, Windows tells SQL Server which account the Collector runs as.
         $address, $name = $Db.Endpoint -split '/', 2
         $login = if ($Db.User) { "$($Db.User):$($Db.Password)@" }
         $source = ConvertTo-YamlString "sqlserver://$login${address}?protocol=tcp&app+name=EveryUp&dial+timeout=10&$($tls.Sqlserver)$(if ($name) { "&database=$([Uri]::EscapeDataString($name))" })"
-        $text += (($settings | ForEach-Object { "#$_`n" }) -join '') + "receivers:`n  ${receiver}:`n    datasource: $source`n    collection_interval: 30s`n"
+        $text += "receivers:`n  ${receiver}:`n    datasource: $source`n    collection_interval: 30s`n"
     }
     else { $text += "receivers:`n  ${receiver}:`n" + (($settings | ForEach-Object { " $_`n" }) -join '') + "    transport: tcp`n    tls: $($tls.Receiver)`n    collection_interval: 30s`n" }
     $questions = ''
@@ -1661,6 +1709,7 @@ function Get-DatabaseConfig($Db, [switch] $Trial) {
             # An EXPLAIN of each query would leave errors in the database's log, and its result is not stored.
             $text += @"
     resource_attributes: {db.system.version: {enabled: true}}
+    exclude_databases: [rdsadmin, azure_maintenance, azure_sys, cloudsqladmin, alloydbadmin, alloydbmetadata]
     events: $(if ($Db.Stats) { '{db.server.top_query: {enabled: true}}' } else { '{}' })
     top_query_collection: {collection_interval: 60s, top_n_query: 50, max_explain_each_interval: 0}
 
@@ -1684,9 +1733,34 @@ function Get-DatabaseConfig($Db, [switch] $Trial) {
             $blocks = $sqlserverBlocksSql
         }
         'redis' { $text += Format-ReceiverMetric $Db 'cmd.usec cmd.calls maxmemory' 'clients.max_input_buffer clients.max_output_buffer commands connections.received connections.rejected cpu.time db.avg_ttl db.expires latest_fork memory.fragmentation_ratio memory.lua memory.peak memory.rss net.input net.output rdb.changes_since_last_save replication.backlog_first_byte_offset replication.offset' }
+        'oracle' {
+            $text += Format-ReceiverMetric $Db 'sql_service.response.duration buffer_cache.utilization sga.usage' 'cpu_time dml_locks.limit dml_locks.usage enqueue_locks.limit enqueue_locks.usage enqueue_resources.limit enqueue_resources.usage exchange_deadlocks hard_parses logical_reads parse_calls processes.limit processes.usage tablespace_size.limit transactions.limit transactions.usage user_commits user_rollbacks'
+            $text += @"
+    events: {db.server.top_query: {enabled: true}}
+    top_query_collection: {collection_interval: 60s, top_query_count: 50}
+
+"@
+            $driver = 'oracle'
+            $questions = Format-SqlMetric $oracleSql $oracleValues
+            $blocks = $oracleBlocksSql
+        }
+        'mongodb' {
+            $text += Format-ReceiverMetric $Db 'operation.latency.count operation.latency.time wtcache.bytes.read lock.deadlock.count replica_set.lag uptime global_lock.queue.count' 'collection.count cursor.count cursor.timeout.count data.size database.count document.operation.count extent.count global_lock.time index.access.count index.count index.size network.io.receive network.io.transmit network.request.count object.count operation.count operation.time session.count'
+            $text += @"
+    resource_attributes: {db.system.version: {enabled: true}}
+    events: {db.server.top_query: {enabled: true}}
+    top_query_collection: {collection_interval: 60s, top_query_count: 50, max_explain_each_interval: 0}
+
+"@
+        }
+        'elasticsearch' {
+            $text += Format-ReceiverMetric $Db '' 'breaker.memory.estimated breaker.memory.limit breaker.tripped indexing_pressure.memory.limit indexing_pressure.memory.total.primary_rejections indexing_pressure.memory.total.replica_rejections memory.indexing_pressure node.cache.count node.cache.evictions node.cache.memory.usage node.cluster.connections node.cluster.io node.disk.io.write node.documents node.fs.disk.available node.fs.disk.free node.fs.disk.total node.ingest.documents node.ingest.documents.current node.ingest.operations.failed node.open_files node.pipeline.ingest.documents.current node.pipeline.ingest.documents.preprocessed node.pipeline.ingest.operations.failed node.script.cache_evictions node.script.compilation_limit_triggered node.script.compilations node.shards.data_set.size node.shards.reserved.size node.thread_pool.tasks.finished node.thread_pool.tasks.queued node.thread_pool.threads node.translog.operations node.translog.size node.translog.uncommitted.size os.cpu.load_avg.15m os.cpu.load_avg.1m os.cpu.load_avg.5m os.cpu.usage os.memory'
+            $text += (('classes.loaded gc.collections.count gc.collections.elapsed memory.heap.committed memory.nonheap.committed memory.nonheap.used memory.pool.max memory.pool.used threads.count' -split ' ' | ForEach-Object { "      jvm.${_}: {enabled: false}`n" }) -join '') + "    skip_cluster_metrics: true`n    indices: []`n"
+        }
     }
     $receivers = $receiver
     $filters = ''
+    $sendsQueries = $Db.Kind -notin 'redis', 'elasticsearch'
     if ($questions) {
         $receivers += ", sql_query/$id"
         $text += @"
@@ -1700,6 +1774,11 @@ function Get-DatabaseConfig($Db, [switch] $Trial) {
 
 "@ + $questions + (Format-Sql $blocks) + @"
         logs: [{body_column: waiting_session, attribute_columns: [$($blockColumns -replace ' ', ', ')]}]
+
+"@
+    }
+    if ($sendsQueries) {
+        $text += @"
 processors:
   transform/${id}:
     error_mode: ignore
@@ -1707,6 +1786,9 @@ processors:
       - delete_key(log.attributes, "mysql.query_plan")
       - delete_key(log.attributes, "postgresql.query_plan")
       - delete_key(log.attributes, "sqlserver.query_plan")
+      - delete_key(log.attributes, "oracledb.query_plan")
+      - delete_key(log.attributes, "mongodb.explain_plan.text")
+      - delete_key(log.attributes, "mongodb.operation.comment")
 
 "@
         # On Windows this receiver adds the performance counters of the SQL Server on this computer, whichever one it
@@ -1741,7 +1823,7 @@ service:
       exporters: [$exporter]
 
 "@
-    if ($questions) {
+    if ($sendsQueries) {
         $text += @"
     logs/${id}:
       receivers: [$receivers]
@@ -1831,15 +1913,16 @@ function Set-Reason($Db) {
     $errors = @(Get-TrialError $Db)
     $who = if ($Db.User) { "the user $($Db.User) with " }
     $Db.Reason, $text = switch -Regex ($errors -join "`n") {
-        'Access denied for user|password authentication failed|WRONGPASS|NOAUTH|invalid password|invalid username-password|no password is set|does not exist|Login failed|Cannot open database' {
+        'Access denied for user|password authentication failed|WRONGPASS|NOAUTH|invalid password|invalid username-password|no password is set|does not exist|Login failed|Cannot open database|ORA-01017|ORA-28000|AuthenticationFailed|requires authentication|status 401' {
             'password'; if ($Db.WindowsLogin) { "SQL Server does not let $($Db.WindowsLogin) log in, which the Collector runs as." } else { "The database did not accept ${who}this password." }; break
         }
         'no pg_hba\.conf entry|is not allowed to connect|is blocked because' { 'refused'; "The database does not let this server log in. Allow $($Db.User) from this server's address (PostgreSQL: pg_hba.conf)."; break }
+        'ORA-12514|ORA-12505' { 'address'; "This Oracle has no service with the name $(($Db.Endpoint -split '/', 2)[1]). Run the command again with another name."; break }
         'x509|certificate' { 'certificate'; 'The certificate of the database could not be checked.'; break }
         'does not support TLS|SSL is not enabled|server does not support encryption|does not look like a TLS handshake|cannot read handshake packet|EOF|connection reset|forcibly closed' { 'plain'; 'The encrypted connection could not be set up.'; break }
         'no such host|server misbehaving' { 'address'; "There is no server with the name $($Db.HostName)."; break }
         'connection refused|actively refused|unable to open tcp connection|timeout|deadline exceeded|no route|unreachable|bad connection' { 'address'; "Nothing answers at $($Db.Endpoint). Check that the database is running, and the address, port and firewall."; break }
-        'denied|NOPERM|privilege|permission' { 'permission'; 'The account lacks a permission.'; break }
+        'denied|NOPERM|privilege|permission|not authorized|ORA-00942|status 403' { 'permission'; 'The account lacks a permission.'; break }
         default { 'other'; 'The connection did not work.' }
     }
     $Db.Text = (@($text) + @($errors | Select-Object -First 3 | ForEach-Object { "  $_" })) -join "`n"
@@ -1852,6 +1935,11 @@ function Connect-WithEncryption($Db) {
     if ($Db.Local) { $Db.Tls = 'off' }
     # Redis without encryption does not answer the start of an encrypted connection at all, but this it does.
     elseif ($Db.Kind -eq 'redis' -and (Read-Greeting $Db "PING`r`n").Text -cmatch '^(\+PONG|-[A-Z]+ )') { $Db.Tls = 'off'; $Db.Note = $notEncrypted }
+    if ($Db.Kind -in 'oracle', 'mongodb', 'elasticsearch') {
+        # On this server, the certificate it made itself is fine.
+        if (Test-Encryption $Db) { if ($Db.Local) { $Db.Tls = 'unchecked' } }
+        elseif (-not $Db.Local) { $Db.Tls = 'off'; $Db.Note = $notEncrypted }
+    }
     while (-not (Test-Database $Db)) {
         Set-Reason $Db
         switch ("$($Db.Reason) $($Db.Tls)") {
@@ -1876,8 +1964,9 @@ function Read-Answer([string] $Question, [switch] $Hidden) {
 }
 
 # It has what a password policy may ask for, and nothing that SQL, YAML or a connection string reads differently.
+# Oracle takes up to 30 characters before version 23.
 function New-DatabasePassword {
-    $bytes = New-Object byte[] 18
+    $bytes = New-Object byte[] 12
     $random = [Security.Cryptography.RandomNumberGenerator]::Create()
     $random.GetBytes($bytes)
     $random.Dispose()
@@ -2056,6 +2145,39 @@ ACL SAVE        (or CONFIG REWRITE, if Redis has no ACL file)
 If Redis is older than 6, or the cloud service has no such accounts, type its password below instead.
 "@
         }
+        'oracle' {
+            # Amazon's administrator cannot give these away itself.
+            $grants = foreach ($view in 'V_$SESSION V_$SYSSTAT V_$SYSMETRIC V_$CON_SYSMETRIC V_$RESOURCE_LIMIT V_$OSSTAT V_$SGAINFO V_$INSTANCE V_$DATABASE V_$CONTAINERS V_$SQL V_$SQL_PLAN_STATISTICS_ALL V_$LOCK V_$PROCESS V_$PARAMETER V_$TRANSACTION DBA_OBJECTS DBA_PROCEDURES DBA_TABLESPACES DBA_DATA_FILES DBA_TABLESPACE_USAGE_METRICS' -split ' ') {
+                if ($Db.HostName -like '*.rds.amazonaws.com*') { "EXEC rdsadmin.rdsadmin_util.grant_sys_object('$view', UPPER('$user'), 'SELECT');" } else { "GRANT SELECT ON SYS.$view TO $user;" }
+            }
+            @"
+$administrator. If it has several databases, go to the one with the service $(($Db.Endpoint -split '/', 2)[1]) first (ALTER SESSION SET CONTAINER = <name>;). It is fine if it says that the profile or the user already exists:
+
+CREATE PROFILE $user LIMIT PASSWORD_LIFE_TIME UNLIMITED;
+CREATE USER $user IDENTIFIED BY "$password" PROFILE $user;
+ALTER USER $user IDENTIFIED BY "$password";
+GRANT CREATE SESSION TO $user;
+$($grants -join "`n")
+"@
+        }
+        'mongodb' {
+            @"
+Run this in mongosh as an administrator. If this is a secondary, run it on the primary:
+
+try { db.getSiblingDB('admin').dropUser('$user') } catch (e) {}; db.getSiblingDB('admin').createUser({user: '$user', pwd: '$password', roles: ['clusterMonitor']})
+"@
+        }
+        'elasticsearch' {
+            $address = "$(if ($Db.Tls -eq 'off') { 'http' } else { 'https' })://$($Db.Endpoint)/_security"
+            $unchecked = if ($Db.Tls -eq 'unchecked') { ' -k' }
+            $put = "curl.exe$unchecked -u elastic -X PUT -H 'Content-Type: application/json' -d '@-' '$address"
+            @"
+Run this in another Windows PowerShell window. It makes a role that can only read statistics and a user with it. Each of the two asks for the password of the user elastic:
+
+'{"cluster": ["monitor"]}' | $put/role/$user'
+'{"password": "$password", "roles": ["$user"]}' | $put/user/$user'
+"@
+        }
     }
 }
 
@@ -2064,6 +2186,8 @@ function Connect-ByHand($Db) {
     $Db.Account = 'hand'
     if ($Db.WindowsLogin) { $Db.Account = 'windows hand'; $Db.User = $Db.Password = '' } else { $Db.User = $own }
     if (-not (Test-DatabasePort $Db)) { throw "Nothing answers at $($Db.Endpoint). Check that $($databases[$Db.Kind].Label) is running, and the address, port and firewall. Nothing was changed." }
+    # Oracle refuses a wrong service name before it asks who it is.
+    if ($Db.Kind -eq 'oracle' -and -not (Connect-WithEncryption $Db) -and $Db.Reason -eq 'address') { throw "$($Db.Text)`nNothing was changed." }
     Write-Host "`n$((Get-AccountSql $Db) -join "`n")`n"
     $made = $Db.Password
     while ($true) {
@@ -2096,7 +2220,7 @@ function Test-DatabaseCommand {
 # The one exception to "nothing was changed" is an account, which goes away with the rest when something fails.
 function Connect-Database {
     Test-DatabaseCommand
-    if (-not $databases[$Kind]) { throw "EveryUp cannot connect this kind of database here: $Kind. Use mysql, mariadb, postgresql, sqlserver or redis." }
+    if (-not $databases[$Kind]) { throw "EveryUp cannot connect this kind of database here: $Kind. Use mysql, mariadb, postgresql, sqlserver, redis, oracle, mongodb or elasticsearch." }
     $previous = Save-Collector
     $main = $previous.Files[(Join-Path $installDir 'everyup.yaml')]
     if (-not $previous.Service -or $main -notmatch '(?m)^ *Authorization: "Bearer (.+)"\r?$') {
@@ -2113,8 +2237,8 @@ function Connect-Database {
     $knownAccount = if ($known -match '(?m)^# account: (.+?)\r?$') { $Matches[1] }
     $made = Read-Setting $known 'password'
     if (-not $made) { $made = New-DatabasePassword }
-    if ($db.Azure) {
-        $name = if ("$knownEndpoint".StartsWith("$($db.Endpoint)/")) { ($knownEndpoint -split '/', 2)[1] } else { Read-Answer 'Azure SQL Database shows one database at a time. Name of the database' }
+    if ($db.Azure -or $db.Kind -eq 'oracle') {
+        $name = if ("$knownEndpoint".StartsWith("$($db.Endpoint)/")) { ($knownEndpoint -split '/', 2)[1] } elseif ($db.Azure) { Read-Answer 'Azure SQL Database shows one database at a time. Name of the database' } else { Read-Answer 'Oracle shows one database at a time. Service name that your apps connect to, such as FREEPDB1' }
         if ($name -notmatch '^[A-Za-z0-9._ -]+$') { throw 'The name of the database must have only letters, digits, spaces and . _ -. Nothing was changed.' }
         $db.Endpoint += "/$name"
     }
@@ -2144,8 +2268,8 @@ function Connect-Database {
                 $connected = Connect-WithEncryption $db
             }
         }
-        elseif ($db.Kind -eq 'redis') {
-            # Redis without a password needs no account.
+        elseif ($db.Kind -in 'redis', 'mongodb', 'elasticsearch') {
+            # One without a password needs no account.
             $connected = Connect-WithEncryption $db
             if (-not $connected -and $db.Reason -ne 'password') { throw "$($db.Text)`nNothing was changed." }
         }
@@ -2173,7 +2297,8 @@ function Connect-Database {
             Write-Host "Note: performance_schema is off, so slow queries and the response time are missing. To turn it on, put performance_schema=ON under [mysqld] in the configuration of $label and restart it. This command does not have to run again."
         }
         if ($db.Azure) { Write-Host 'Note: the maximum number of connections is missing, because Azure SQL Database does not tell it. Other databases of the same server need a command of their own.' }
-        $lacking = @(Get-TrialError $db) -match 'denied|privilege|permission|NOPERM' | Select-Object -First 3
+        # The Oracle receiver guesses the cloud from these two, and no value needs it.
+        $lacking = @(Get-TrialError $db) -match 'denied|privilege|permission|NOPERM|not authorized|ORA-00942' -notmatch 'V_\$(DATAFILE|PDBS)' | Select-Object -First 3
         if ($lacking) { Write-Host "Note: some values are missing because the account lacks a permission:`n$(($lacking | ForEach-Object { "  $_" }) -join "`n")" }
 
         $written = $true
@@ -2226,6 +2351,9 @@ function Disconnect-Database {
             '(?m)^  postgresql/' { Write-Host "Delete the account in the database: DROP ROLE $user;" }
             '(?m)^  sql_server/' { Write-Host "Delete the account in the database: DROP LOGIN [$user];" }
             '(?m)^  redis/' { Write-Host "Delete the account in Redis: ACL DELUSER $user" }
+            '(?m)^  oracledb/' { Write-Host "Delete the account in the database: DROP USER $user CASCADE; DROP PROFILE $user CASCADE;" }
+            '(?m)^  mongodb/' { Write-Host "Delete the account in the database: db.getSiblingDB('admin').dropUser('$user')" }
+            '(?m)^  elasticsearch/' { Write-Host "Delete the account in the database: DELETE /_security/user/$user and DELETE /_security/role/$user" }
         }
     }
 }
