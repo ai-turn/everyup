@@ -21,10 +21,11 @@ export function ContainerName({ name, text = name ?? '', wrap = false }: { name:
       <span className="sr-only">{text}</span>
       <span aria-hidden="true" className="inline-flex max-w-full min-w-0 select-none">
         {before && <span className="shrink-0 whitespace-pre">{before}</span>}
-        <span data-overflow className="min-w-0 truncate text-text-faint">{project}</span>
+        {/* 세 글자까지는 `…`보다 짧아 줄이지 않는다. */}
+        <span data-overflow className={`${project.length > 3 ? 'min-w-[2.5ch] shrink-[9999]' : 'shrink-0'} truncate text-text-faint`}>{project}</span>
         <span className="shrink-0 text-text-faint">/</span>
-        {/* 서비스 이름만으로 자리가 모자라면 줄을 바꾼다. */}
-        <span className="max-w-[calc(100%-3ch)] shrink-0 whitespace-pre-wrap wrap-anywhere">{rest}</span>
+        {/* 프로젝트가 다 줄어든 뒤에도 자리가 모자라면 줄을 바꾼다. */}
+        <span className="min-w-0 whitespace-pre-wrap wrap-anywhere">{rest}</span>
       </span>
     </>
   );
