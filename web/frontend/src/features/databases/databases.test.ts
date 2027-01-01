@@ -26,6 +26,12 @@ test('the index hint is only for a slow lookup that reads far more than it retur
   ]) expect(indexHint({ ...slow, text }), text).toBeNull();
 });
 
+test('a MongoDB lookup gets the same hint, but not its updates or a read of everything', () => {
+  const slow = { text: '{"find":"products","filter":{"tags":"?"},"$db":"shop"}', avgMs: 318, rowsExaminedPerCall: 96_400, rowsReturnedPerCall: 24 };
+  expect(indexHint(slow)).toBe('읽은 양에 비해 반환한 문서가 적습니다. filter의 필드에 인덱스가 있는지 확인하세요.');
+  for (const text of ['{"find":"products","filter":{},"$db":"shop"}', '{"update":"products","$db":"shop"}']) expect(indexHint({ ...slow, text }), text).toBeNull();
+});
+
 test('the index hint names the column only when there is one', () => {
   const hint = (where: string) => indexHint({ text: `SELECT id FROM orders ${where}`, avgMs: 200, bytesReadPerCall: 20 * MB, rowsReturnedPerCall: 1 });
   expect(hint('WHERE o.customer_email = ? LIMIT ?')).toContain('. customer_email에');
@@ -39,6 +45,8 @@ test('a query is broken into lines by clause, not inside brackets or BETWEEN', (
   expect(formatSql('SELECT id, total FROM orders WHERE a = $1 ORDER BY id LIMIT $2')).toBe('SELECT id, total\n  FROM orders\n WHERE a = $1\n ORDER BY id\n LIMIT $2');
   expect(formatSql('SELECT 1 FROM t WHERE at BETWEEN ? AND ? AND id IN (SELECT id FROM u WHERE x = ?)')).toBe('SELECT 1\n  FROM t\n WHERE at BETWEEN ? AND ?\n   AND id IN (SELECT id FROM u WHERE x = ?)');
   expect(formatSql('get')).toBe('get');
+  expect(formatSql('{"find":"t","filter":{"a":"?"}}')).toBe('{\n  "find": "t",\n  "filter": {\n    "a": "?"\n  }\n}');
+  expect(formatSql('{"find":"t","filt…')).toBe('{"find":"t","filt…');
 });
 
 test('the edges of a query trend are divided by the time they cover', () => {
@@ -58,7 +66,8 @@ test('blocked queries are grouped under the session that started it', () => {
   expect(now.groups.map(({ block: { blocker }, waiting }) => [blocker.id, waiting.map(({ id, behind }) => `${id}:${behind}`)])).toEqual([['1', ['2:1', '3:0', '4:0']], ['9', ['10:0']]]);
   expect([now.count, now.seconds]).toEqual([28, 179]);
   expect(blockedNow([]).groups).toEqual([]);
-  expect([killCommand('postgresql', '5'), killCommand('mysql', '5'), killCommand('redis', '5')]).toEqual(['SELECT pg_terminate_backend(5);', 'KILL 5;', undefined]);
+  expect([killCommand('postgresql', '5'), killCommand('mysql', '5'), killCommand('oracle', '5,71'), killCommand('redis', '5')])
+    .toEqual(['SELECT pg_terminate_backend(5);', 'KILL 5;', "ALTER SYSTEM KILL SESSION '5,71' IMMEDIATE;", undefined]);
 });
 
 test('last week is laid on the times of this week, and missing values stay missing', () => {
@@ -101,6 +110,6 @@ test('an address is a host and a port only, so a password never leaves the brows
 });
 
 test('only a DB with a connect command is offered', () => {
-  const found = [{ kind: 'redis', name: 'Redis' }, { kind: 'sqlserver', name: 'SQL Server' }, { kind: 'sqlserver', name: 'shop/db', container: 'shop:db' }, { kind: 'mongodb', name: 'shop/log', container: 'shop:log' }] as const;
-  expect(connectable([...found]).map(({ name }) => name)).toEqual(['Redis', 'SQL Server', 'shop/db']);
+  const found = [{ kind: 'redis', name: 'Redis' }, { kind: 'sqlserver', name: 'SQL Server' }, { kind: 'mongodb', name: 'shop/log', container: 'shop:log' }] as const;
+  expect(connectable([...found, { kind: 'cassandra' as never, name: 'Cassandra' }]).map(({ name }) => name)).toEqual(['Redis', 'SQL Server', 'shop/log']);
 });

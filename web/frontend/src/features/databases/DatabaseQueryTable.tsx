@@ -17,7 +17,9 @@ import { SqlText } from './SqlText';
 const FIRST = 8, MOST = 200;
 const SORTS: Record<DatabaseQuerySort, string> = { time: '시간을 많이 쓴', avg: '평균 시간이 긴', calls: '자주 실행된' };
 /** 수집기가 쿼리를 몇 번 읽은 뒤에야 보내는 DB. 수집 중인데 목록이 비어 있으면 연결한 직후다. */
-const SLOW_START: DatabaseKind[] = ['mysql', 'mariadb'];
+const SLOW_START: DatabaseKind[] = ['mysql', 'mariadb', 'oracle'];
+/** MongoDB는 실행 횟수를 세지 않고, 오래 걸린 쿼리만 하나씩 남긴다. */
+const SLOW_ONLY = '느린 쿼리만(기본 100ms 이상)';
 const OTHER = 0;
 
 interface Held { range: GlobalTimeRange; window: [number, number]; step: number; total: number; queries: DatabaseQuery[]; other?: DatabaseQuery }
@@ -84,13 +86,13 @@ export function DatabaseQueryTable({ db, range, refreshKey }: { db: DatabaseStat
   ];
 
   return (
-    <Section title={title} meta={[data.total > 0 && `${rangeName(data.range)} · ${data.total.toLocaleString()}개${data.total > data.queries.length ? ` 중 ${data.queries.length}개` : ''}`, retention?.text].filter(Boolean).join(' · ') || undefined}
+    <Section title={title} meta={[data.total > 0 && `${rangeName(data.range)} · ${data.total.toLocaleString()}개${data.total > data.queries.length ? ` 중 ${data.queries.length}개` : ''}`, db.kind === 'mongodb' && SLOW_ONLY, retention?.text].filter(Boolean).join(' · ') || undefined}
       actions={data.total > FIRST && <button type="button" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)} className="inline-flex min-h-11 cursor-pointer items-center type-caption text-text-muted link-underline sm:min-h-0">
         {expanded ? `${FIRST}개만 보기` : expandLabel(Math.min(MOST, data.total), data.total)}
       </button>}>
       <div aria-busy={stale} className={`space-y-label ${staleClass(stale)}`}>
         {error && <LoadErrorBanner inline title={`최신 ${noun} 목록을 불러오지 못했습니다`} message="이전에 불러온 정보입니다." onRetry={retry} retrying={retrying} />}
-        {rows.length === 0 ? <p className="py-3 type-body text-text-muted">{SLOW_START.includes(db.kind) && !isPast(data.range) ? `${noun} 목록은 연결하고 2~3분 뒤부터 표시됩니다.` : `이 기간에 실행된 ${noun} 없음`}</p>
+        {rows.length === 0 ? <p className="py-3 type-body text-text-muted">{SLOW_START.includes(db.kind) && !isPast(data.range) ? `${noun} 목록은 연결하고 2~3분 뒤부터 표시됩니다.` : db.kind === 'mongodb' ? `이 기간에 느린 ${noun} 없음` : `이 기간에 실행된 ${noun} 없음`}</p>
           : <ResourceTable ariaLabel={title} rows={rows} columns={columns} rowKey={(query) => query.id}
               renderDetails={(query) => openId === query.id && <QueryDetail query={query} held={data} kind={db.kind} showDatabase={databases} />} />}
       </div>
@@ -105,10 +107,11 @@ function QueryDetail({ query, held: { range, window, step }, kind, showDatabase 
   const trend = queryTrend(query.trend, window, step);
   const last = trend[trend.length - 1];
   const text = formatSql(query.text);
+  const row = kind === 'mongodb' ? '문서' : '행';
   const facts = ([
     ['실행당 읽은 양', query.bytesReadPerCall !== undefined && bytesText(query.bytesReadPerCall)],
-    ['실행당 읽은 행', query.rowsExaminedPerCall !== undefined && formatCount(query.rowsExaminedPerCall)],
-    ['실행당 반환 행', query.rowsReturnedPerCall !== undefined && formatCount(query.rowsReturnedPerCall)],
+    [`실행당 읽은 ${row}`, query.rowsExaminedPerCall !== undefined && formatCount(query.rowsExaminedPerCall)],
+    [`실행당 반환 ${row}`, query.rowsReturnedPerCall !== undefined && formatCount(query.rowsReturnedPerCall)],
     ['첫 실행', query.firstSeenAt && formatTableTime(query.firstSeenAt, hasDatedTimes([query.firstSeenAt]))],
     ['데이터베이스', showDatabase && query.database],
   ] as const).filter((fact): fact is readonly [typeof fact[0], string] => Boolean(fact[1]));

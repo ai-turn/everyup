@@ -3,7 +3,7 @@ import { KIND_NAME } from '../features/databases/databaseValues';
 import { stepOf } from '../components/common/timeRange';
 import { daily, DAY, hash, HOUR, noise, queryWindow, sampleTimes, spike, summarize, within } from './demoSignal';
 
-// 데모의 DB 둘(db-primary-01의 orders-db와 session-cache). 초당 쿼리, 응답 시간, 디스크 읽기를 쿼리마다의 실행 수와 시간에서
+// 데모의 DB 셋(db-primary-01의 orders-db, session-cache, catalog-db). 초당 쿼리, 응답 시간, 디스크 읽기를 쿼리마다의 실행 수와 시간에서
 // 계산하므로 `새 쿼리 하나가 나타나 모두 느려졌다`는 이야기가 그래프, 쿼리 목록, 그 밖의 지표에서 같은 시각에 같은 크기로 보인다.
 
 const MINUTE = 60_000, MB = 1024 ** 2, GB = 1024 ** 3;
@@ -23,7 +23,7 @@ const ramp = (t: number, at: number, ms: number) => t < at ? 0 : 1 - Math.exp(-(
 const load = (t: number, seed: number) => 1 + 0.24 * daily(t) + 0.07 * noise(t, seed) + 0.05 * spike(t, seed);
 
 interface DemoQuery {
-  id: number; text: string; database?: string; returned?: number; bytes?: number; firstSeenAt?: number;
+  id: number; text: string; database?: string; returned?: number; examined?: number; bytes?: number; firstSeenAt?: number;
   rate: (t: number) => number; avg: (t: number) => number;
 }
 const steady = (id: number, text: string, rate: number, avg: number, seed: number, rest: Partial<DemoQuery> = {}): DemoQuery => ({
@@ -72,6 +72,15 @@ const REDIS_QUERIES: DemoQuery[] = ([
   ['ping', 1.3, 0.002], ['info', 0.03, 0.9], ['exists', 0.9, 0.004], ['ttl', 0.4, 0.003], ['incr', 0.6, 0.005],
 ] as const).map(([text, rate, avg], i) => steady(1 + i, text, rate, avg, REDIS_SEED));
 
+const MONGO_SEED = 29;
+/** MongoDB의 목록은 100ms보다 오래 걸린 쿼리뿐이다. 초당 쿼리와 응답 시간은 모든 쿼리의 값이라 따로 만든다. */
+const MONGO_QUERIES: DemoQuery[] = ([
+  ['{"find":"products","filter":{"tags":"?","active":"?"},"sort":{"score":"?"},"limit":"?","$db":"catalog"}', 0.042, 318, 96_400, 24],
+  ['{"aggregate":"reviews","pipeline":[{"$match":{"createdAt":{"$gte":"?"}}},{"$group":{"_id":"$productId","avg":{"$avg":"$rating"}}}],"cursor":{},"$db":"catalog"}', 0.008, 1240, 412_000, 101],
+  ['{"find":"products","filter":{"$text":{"$search":"?"}},"limit":"?","$db":"catalog"}', 0.031, 164, 2_140, 20],
+  ['{"update":"products","updates":[{"q":{"supplierId":"?"},"u":{"$set":{"price":"?"}},"multi":"?"}],"$db":"catalog"}', 0.002, 540, 8_200, 0],
+] as const).map(([text, rate, avg, examined, returned], i) => steady(1 + i, text, rate, avg, MONGO_SEED, { database: 'catalog', examined, returned }));
+
 interface DemoDatabase { id: string; kind: DatabaseKind; name: string; version: string; missing: DatabaseStatus['missing']; queries: (story: boolean) => DemoQuery[]; rest: (t: number, story: boolean, sums: Sums) => Partial<DatabaseValues> }
 interface Sums { rate: number; ms: number; read: number }
 
@@ -106,6 +115,15 @@ const DATABASES: DemoDatabase[] = [
     rest: (t) => ({
       connections: Math.round(37 + 3 * noise(t, 31)), waitingClients: 0, cacheHitPercent: 97.4 + 0.6 * noise(t, 43), memoryBytes: GB * (1.2 + 0.03 * noise(t, 45)), memoryLimitBytes: 2 * GB,
       keys: Math.round(1_240_000 * (1 + 0.016 * noise(t, 47))), expiredKeysPerSecond: 41 * load(t, REDIS_SEED), evictedKeys: 0, replicas: 0,
+    }),
+  },
+  {
+    id: 'db_mock_catalog', kind: 'mongodb', name: 'catalog-db', version: '8.0.4', queries: () => MONGO_QUERIES,
+    missing: [{ value: 'replicationLagSeconds', reason: 'noReplication' }, { value: 'blocks', reason: 'notProvided' }],
+    rest: (t) => ({
+      queriesPerSecond: 86 * load(t, MONGO_SEED), responseMs: 1.9 * (1 + 0.1 * noise(t, 61)),
+      connections: Math.round(24 + 3 * noise(t, 63)), activeConnections: Math.round(2 + noise(t, 65)), maxConnections: 51_200,
+      cacheHitPercent: 98.9 + 0.4 * noise(t, 67), diskReadBytesPerSecond: 1.4 * MB * load(t, 69), memoryBytes: GB * (1.9 + 0.04 * noise(t, 71)), sizeBytes: 12.6 * GB * Math.exp(-0.008 * (loadedAt - t) / (7 * DAY)),
     }),
   },
 ];
@@ -196,7 +214,7 @@ function queriesOf(db: DemoDatabase, story: boolean, [from, to]: [number, number
     const totalMs = trend.reduce((sum, point) => sum + point.totalMs, 0);
     return {
       id: query.id, database: query.database, text: query.text, calls, callsPerSecond: calls / ((to - from) / 1000), totalMs, avgMs: totalMs / Math.max(1, calls), sharePercent: 0, trend,
-      rowsReturnedPerCall: query.returned, bytesReadPerCall: query.bytes, firstSeenAt: query.firstSeenAt ? iso(query.firstSeenAt) : undefined,
+      rowsExaminedPerCall: query.examined, rowsReturnedPerCall: query.returned, bytesReadPerCall: query.bytes, firstSeenAt: query.firstSeenAt ? iso(query.firstSeenAt) : undefined,
     };
   }).filter((row) => row.calls > 0);
   const all = rows.reduce((sum, row) => sum + row.totalMs, 0);
