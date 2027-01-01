@@ -33,6 +33,13 @@ Docker가 없는 서버도 [명령 하나로 연결](https://ai-turn.github.io/e
 [서버 로그](https://ai-turn.github.io/everyup/guide/monitoring-setup#server-logs)(로그 파일, systemd, Windows 이벤트 로그)를 수집합니다.
 Docker 서버에는 Docker Collector를 설치해, 앱을 고치지 않고 컨테이너 상태·로그·API 응답 시간·트레이스를 수집합니다.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/public/images/home/figure-ko-dark.svg">
+    <img src="docs/public/images/home/figure-ko-light.svg" alt="서버 한 대를 여섯 층으로 벌려 놓은 그림과 그 아래의 EveryUp 화면. 위에서부터 서버, 로그, API 요청과 트레이스, 컨테이너, DB, CPU·메모리·디스크 층이 있고, 층마다 읽은 데이터가 서버 안의 Collector에 모여 나가는 연결 하나로 EveryUp에 전달됩니다. 장애가 난 컨테이너 payment-worker, 실패한 요청 POST /api/v1/payments 503, 오류 로그 Payment gateway timeout이 빨간 선으로 이어지고, 이 선은 EveryUp 화면 맨 위의 장애 줄에서 끝납니다." width="100%">
+  </picture>
+</p>
+
 [업타임 모니터](https://ai-turn.github.io/everyup/guide/uptime-monitors)는 웹 주소와 Ping 응답, SMB·원격 데스크톱·SSH 같은 포트를 확인하고,
 정기 작업이 제때 실행됐는지를 하트비트로 확인합니다.
 Docker 없이 systemd, Windows 서비스, IIS, PM2로 실행하는 앱도 [명령 하나로 연결](https://ai-turn.github.io/everyup/guide/monitoring-setup#connect-app)해 API 요청, 로그, 메트릭을 함께 받습니다.

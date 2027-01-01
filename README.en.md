@@ -35,6 +35,13 @@ A server without Docker [connects with one command](https://ai-turn.github.io/ev
 [server logs](https://ai-turn.github.io/everyup/en/guide/monitoring-setup#server-logs) (log files, systemd, Windows Event Log).
 On a Docker host, install the Docker Collector to get container state, logs, API response times, and traces without changing your apps.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/public/images/home/figure-en-dark.svg">
+    <img src="docs/public/images/home/figure-en-light.svg" alt="One server pulled apart into six layers, with the EveryUp screen below it. From the top, the layers are the server, logs, API requests and traces, containers, databases, and CPU, memory, and disk. Data read from each layer gathers in the Collector on the server and reaches EveryUp over one outbound connection. A red line joins the failed container payment-worker, the failed request POST /api/v1/payments 503, and the error log Payment gateway timeout, and ends at the outage banner at the top of the EveryUp screen." width="100%">
+  </picture>
+</p>
+
 [Uptime monitors](https://ai-turn.github.io/everyup/en/guide/uptime-monitors) check web addresses, hosts (by ping), and ports such as
 SMB, Remote Desktop, and SSH, and use heartbeats to check that scheduled jobs ran on time.
 Apps that run without Docker, as systemd or Windows services or under IIS or PM2, also [connect with one command](https://ai-turn.github.io/everyup/en/guide/monitoring-setup#connect-app) and send API requests, logs, and metrics together.
