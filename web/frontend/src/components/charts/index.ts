@@ -3,7 +3,7 @@ export {
   CHART_INITIAL_DIMENSION, DEPLOY_COLOR,
   tierLine, tierLabel, tierStyle, seriesStyle, compareTier, SELECTED_AREA,
   gridProps, xAxisProps, yAxisProps, tooltipCursor, lineProps, areaProps,
-  niceTicks, niceYAxis, lineDots, lineDot, timeTicks, timeXAxisProps, formatTimeTick, formatTimeLabel, medianStep, splitGaps, windowGaps, fillBuckets,
+  niceTicks, niceYAxis, lineDots, lineDot, timeTicks, timeXAxisProps, formatTimeIn, formatTimeTick, formatTimeLabel, medianStep, splitGaps, windowGaps, fillBuckets,
 } from './chartTheme';
 export type { LineTier, ChartTheme, TooltipIndicator, TooltipPayloadItem } from './chartTheme';
 export {
@@ -22,6 +22,7 @@ export { cardTooltipProps, useHoverOwner } from './cardTooltip';
 export { useTimeCursor, plotInset, pointerTime, nearestRow, type PlotInset } from './timeCursor';
 export { Sparkline, TREND_HEIGHT, type SparkTrend } from './Sparkline';
 export { TrendCells } from './TrendCells';
+export { plotWindow } from './zoomHint';
 export { useChartKeyboard } from './useChartKeyboard';
 export { LEVEL_MARK, levelRect, levelBarShape, levelPatterns, levelPatternId, type LevelMark } from './levelMarks';
 export { LevelBlock } from './LevelBlock';

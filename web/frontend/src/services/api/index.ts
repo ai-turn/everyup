@@ -37,6 +37,7 @@ export type { ApiResponse } from './base';
 export type {
   LogEntry,
   LogLevel,
+  LogHistogram,
   LogHistogramBucket,
   LogServiceSummary,
   LogPattern,

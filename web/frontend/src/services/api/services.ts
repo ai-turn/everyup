@@ -1,4 +1,5 @@
 import { request } from './base';
+import { rangeQuery, type GlobalTimeRange } from '../../components/common/timeRange';
 import { env } from '../../config/env';
 import { ApiError } from '../../utils/errors';
 import type { ResponseHistory, ServiceHistoryPoint, TimelineIncident } from './agents';
@@ -15,6 +16,12 @@ export interface LogHistogramBucket {
   info: number;
   debug: number;
   trace: number;
+}
+
+export interface LogHistogram {
+  /** 버킷 하나의 길이(초). */
+  stepSeconds: number;
+  buckets: LogHistogramBucket[];
 }
 
 export interface LogSample {
@@ -341,8 +348,8 @@ export const servicesApi = {
   // 여러 모니터의 버킷을 한 번에({id: 버킷}). 개요의 띠와 주인공 차트가 갱신마다 모니터 수만큼 요청하지 않게 한다.
   getUptimeBucketsBatch: (ids: string[], range: '1h' | '6h' | '24h') =>
     request<Record<string, ServiceHistoryPoint[]>>(`/metrics/history?range=${range}&ids=${ids.map(encodeURIComponent).join(',')}`),
-  getUptimeMonitorResponseHistory: (id: string, range: '1h' | '6h' | '24h') =>
-    request<ResponseHistory>(`/services/${id}/metrics/response-history?range=${range}`),
+  getUptimeMonitorResponseHistory: (id: string, range: GlobalTimeRange) =>
+    request<ResponseHistory>(`/services/${id}/metrics/response-history?${rangeQuery(range)}`),
 
   getUptimeMonitorIncidents: (id: string, days = 90, limit = 20) =>
     request<TimelineIncident[]>(`/services/${id}/incidents?days=${days}&limit=${limit}`),

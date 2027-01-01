@@ -1,9 +1,9 @@
-import { useContext } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { ControlDefaultsContext } from './controlSize';
 import { StatusShape } from './StatusShape';
 import type { StatusTone } from './statusTone';
 import { Tooltip } from './Tooltip';
-import { SELECTED_CELL } from './selectedCell';
+import { segmentClass, SEGMENT_SIZES as SIZES } from './selectedCell';
 import { type LucideIcon } from 'lucide-react';
 
 // Single-track segmented control for mutually-exclusive pick-one selectors
@@ -32,20 +32,11 @@ interface SegmentedOption<T extends string> {
 // 높이를 더하면 48px로 옆 버튼보다 4px 커지므로, 모바일 트랙은 패딩·테두리 대신 높이를 차지하지 않는 안쪽 1px 외곽선을 쓴다.
 // 경계는 안쪽 그림자(edge)이고, 강제 색상 모드는 그림자를 지우므로 투명 외곽선을 함께 둔다(시스템 색으로 그려진다).
 // 모바일 트랙은 안쪽 여백이 0이라 선택 칸의 모서리도 트랙과 같은 10px이고, sm 이상은 2px 안쪽이라 8px이다(안쪽 = 바깥 − 간격, §3.2).
-const SIZES = {
-  sm: 'h-11 px-3 type-label sm:h-7 sm:type-label-sm',
-  md: 'h-11 px-3 type-label sm:h-9',
-} as const;
-
-const ICON_SIZES = {
-  sm: 'h-11 w-11 sm:h-7 sm:w-7',
-  md: 'h-11 w-11 sm:h-9 sm:w-9',
-} as const;
-
+// 칸의 크기와 모양은 selectedCell.ts의 segmentClass다.
 const TRACK = 'selection-track bg-sunken shadow-[inset_0_0_0_1px_var(--edge)] outline-1 -outline-offset-1 outline-transparent sm:p-0.5';
 
 export function SegmentedControl<T extends string>({
-  options, value, onChange, size, ariaLabel, fill = false,
+  options, value, onChange, size, ariaLabel, fill = false, trailing,
 }: {
   options: readonly SegmentedOption<T>[];
   value: T;
@@ -55,6 +46,8 @@ export function SegmentedControl<T extends string>({
   ariaLabel?: string;
   /** 너비를 채우고 선택지를 같은 폭으로 나눈다(사이드바 테마 선택). */
   fill?: boolean;
+  /** 선택지 뒤의 칸 하나. 더 많은 선택지를 여는 버튼이다(기간의 달력). 모양은 segmentClass를 쓴다. */
+  trailing?: ReactNode;
 }) {
   const defaults = useContext(ControlDefaultsContext);
   const resolved = size ?? defaults.size ?? 'md';
@@ -73,9 +66,7 @@ export function SegmentedControl<T extends string>({
             aria-pressed={active}
             aria-disabled={Boolean(o.disabledReason) || undefined}
             onClick={() => { if (!o.disabledReason) onChange(o.value); }}
-            className={`inline-flex min-w-0 max-w-full items-center justify-center gap-1.5 tabular-nums ${o.icon ? ICON_SIZES[resolved] : fill ? SIZES[resolved].replace('px-3', 'px-1') : SIZES[resolved]} rounded-control sm:rounded-lg transition-[color,background-color,box-shadow] aria-disabled:cursor-not-allowed aria-disabled:text-text-faint ${
-            active ? `cursor-default ${SELECTED_CELL}` : 'text-text-muted not-aria-disabled:hover:text-text not-aria-disabled:active:bg-surface-active'
-            }`}
+            className={fill && !o.icon ? segmentClass(resolved, active).replace('px-3', 'px-1') : segmentClass(resolved, active, Boolean(o.icon))}
           >
             {o.icon ? <o.icon /> : <span className="truncate">{o.label}</span>}
             {o.tone && <span role="img" aria-label={o.toneLabel} className="inline-flex shrink-0"><StatusShape tone={o.tone} size={8} /></span>}
@@ -83,6 +74,7 @@ export function SegmentedControl<T extends string>({
           </button></Tooltip>
         );
       })}
+      {trailing}
     </div>
   );
 }

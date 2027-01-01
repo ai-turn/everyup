@@ -3,7 +3,7 @@
 // react-doctor-disable-next-line prefer-dynamic-import
 import { ReferenceArea, ReferenceLine } from 'recharts';
 import type { LabelTone, LineLabel, SpanLabel } from './chartLabels';
-import { formatTimeTick } from './chartTheme';
+import { formatTimeIn } from './chartTheme';
 import { severityLabel } from '../../features/alerts/utils/severityLabel';
 import { withUnit } from '../../utils/incidentFormat';
 
@@ -110,7 +110,8 @@ export function gapNote(gaps: [number, number][], [from, to]: [number, number]):
   const widest = gaps.reduce<[number, number] | undefined>((best, gap) => !best || gap[1] - gap[0] > best[1] - best[0] ? gap : best, undefined);
   if (!widest || widest[1] - widest[0] <= (to - from) * 0.15) return null;
   const [a, b] = widest;
-  const when = a <= from ? `${formatTimeTick(b)}까지` : b >= to ? `${formatTimeTick(a)}부터` : `${formatTimeTick(a)} ~ ${formatTimeTick(b)}`;
+  const at = (t: number) => formatTimeIn(t, [from, to]);
+  const when = a <= from ? `${at(b)}까지` : b >= to ? `${at(a)}부터` : `${at(a)} ~ ${at(b)}`;
   return { id: 'gap', x1: a, x2: b, text: `${when} 수집 기록 없음`, tone: 'muted', band: true };
 }
 

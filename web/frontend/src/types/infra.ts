@@ -52,6 +52,14 @@ export interface ChartData {
   window?: [number, number];
   /** 서버가 측정값을 줄인 구간의 길이(ms). 수집 공백을 판단하는 데 쓴다. */
   step?: number;
+  /** 이 데이터를 조회한 기간. */
+  range?: string;
+  /** 점 하나가 한 시간이나 하루인 긴 기간: 첫 시리즈가 평균이고, 이 key의 값이 그동안의 최대다. */
+  maxKey?: string;
+  /** 기간 전체의 평균과 최대(시리즈 key별). 점은 줄인 값이라 점에서 구한 최대는 실제보다 낮다. */
+  summary?: Record<string, { avg: number; max: number } | undefined>;
+  /** 지금 값(시리즈 key별). 점 하나가 한 시간이나 하루의 평균인 긴 기간에서는 선에 붙이지 않고 따로 둔다. */
+  now?: Record<string, number | undefined>;
   /** 행마다 `t`(epoch ms) + 시리즈 key별 값. 재지 못한 값은 undefined이고 선이 끊긴다. */
   data: ({ t: number } & Record<string, number | undefined>)[];
   series: ChartSeries[];

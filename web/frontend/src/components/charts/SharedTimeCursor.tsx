@@ -1,7 +1,7 @@
 import { useContext, useState, type ReactNode } from 'react';
 import { CardBoundBox } from './CardBoundBox';
 import { ChartTooltip } from './ChartElements';
-import { formatTimeTick, type ChartTheme } from './chartTheme';
+import { formatTimeIn, type ChartTheme } from './chartTheme';
 import { CursorTime, SetTime, nearestRow, type PlotInset } from './timeCursor';
 
 // 동시 커서의 범위와 오버레이. 상태와 계산은 timeCursor.ts에 있다.
@@ -34,8 +34,8 @@ export function TimeReadout({ from, to, rows, series, theme, unit, format, inset
     {/* 상자 자리는 CardBoundBox가 정한다: 선 오른쪽, 카드를 넘으면 왼쪽이고 폭은 내용만큼(최대 20rem). */}
     {showBox && <div className="absolute top-1 w-0" style={{ left: `${at}%` }}>
       <CardBoundBox x={0}>
-        {payload.length ? <ChartTooltip active label={row?.t} payload={payload} unit={unit} theme={theme} valueFormatter={format} labelFormatter={t => formatTimeTick(Number(t))} compact />
-          : <span className="block rounded-lg surface-float px-2 py-1 type-caption tabular-nums text-text-muted">{formatTimeTick(time)} · 수집 기록 없음</span>}
+        {payload.length ? <ChartTooltip active label={row?.t} payload={payload} unit={unit} theme={theme} valueFormatter={format} labelFormatter={t => formatTimeIn(Number(t), [from, to])} compact />
+          : <span className="block rounded-lg surface-float px-2 py-1 type-caption tabular-nums text-text-muted">{formatTimeIn(time, [from, to])} · 수집 기록 없음</span>}
       </CardBoundBox>
     </div>}
   </div>;

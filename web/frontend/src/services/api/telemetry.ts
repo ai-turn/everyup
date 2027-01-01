@@ -200,7 +200,7 @@ export interface ApiEndpointStat {
   p95: number;
   p99: number;
   timed: number;
-  /** bucketMins를 보냈을 때만. 구간별 오류·p95. */
+  /** 구간별 오류·p95. */
   series?: ApiEndpointPoint[];
 }
 
@@ -239,8 +239,8 @@ export interface ApiEndpointStats {
 }
 
 /** 오류 유형과 Endpoint 조회. from~to의 묶음을 세고, 추이는 series 창(없으면 같은 창)에서 구간별로 센다. */
-export interface RequestGroupParams { from: string; to: string; bucketMins: number; series?: { from: string; to: string } }
+export interface RequestGroupParams { from: string; to: string; series?: { from: string; to: string } }
 
-export function requestGroupQuery({ from, to, bucketMins, series }: RequestGroupParams): URLSearchParams {
-  return new URLSearchParams({ from, to, bucketMins: String(bucketMins), ...(series ? { seriesFrom: series.from, seriesTo: series.to } : {}) });
+export function requestGroupQuery({ from, to, series }: RequestGroupParams): URLSearchParams {
+  return new URLSearchParams({ from, to, ...(series ? { seriesFrom: series.from, seriesTo: series.to } : {}) });
 }

@@ -8,6 +8,8 @@ import { formatAgo, formatClock, formatFullDateTime } from '../../utils/incident
 interface Props {
   /** 마지막으로 모두 불러오는 데 성공한 시각. 없으면(화면이 그려진 뒤) 아직 한 번도 다 불러오지 못한 것이다. */
   updatedAt: Date | null;
+  /** 지난 시간을 보고 있다. 새 값이 오지 않으므로 갱신 시각 대신 그 말을 하고 자동 갱신은 꺼져 있다. 켜면 최근으로 돌아온다(부르는 쪽이 옮긴다). */
+  past?: boolean;
   /** 가장 최근 갱신에서 일부라도 불러오지 못했다. 점이 주의 색이 되고 `갱신 실패`가 앞에 붙는다. */
   failed?: boolean;
   /** 둘 다 없으면 자동 갱신 스위치를 그리지 않는다(서버 목록은 갱신 시각과 새로고침만 보인다). */
@@ -31,7 +33,7 @@ interface Props {
  * 알림(aria-live)은 사용자가 새로고침을 눌렀을 때, 갱신이 실패했을 때, 실패에서 돌아왔을 때만 한다. 30초마다 저절로 성공한
  * 갱신까지 알리면 화면을 읽는 동안 같은 말이 끼어들었다.
  */
-export function RefreshStatus({ updatedAt, failed: failedProp, autoRefresh, onAutoRefreshChange, onRefresh, refreshing, short = false }: Props) {
+export function RefreshStatus({ updatedAt, past = false, failed: failedProp, autoRefresh, onAutoRefreshChange, onRefresh, refreshing, short = false }: Props) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -41,7 +43,7 @@ export function RefreshStatus({ updatedAt, failed: failedProp, autoRefresh, onAu
   // 데스크톱 머리말(ControlDefaultsContext sm)에서는 새로고침 버튼이 32px이라 8px씩 펼치면 상태 줄보다 작아진다.
   const compact = useContext(ControlDefaultsContext).size === 'sm';
   const failed = failedProp || !updatedAt;
-  const dot = failed ? 'bg-attn' : live ? 'bg-ok' : 'bg-wait';
+  const dot = failed ? 'bg-attn' : live && !past ? 'bg-ok' : 'bg-wait';
   const stamp = failed
     ? `갱신 실패${updatedAt ? `, ${formatClock(updatedAt, true)}에 마지막으로 갱신` : ''}`
     : updatedAt ? `${formatClock(updatedAt, true)} 갱신` : '';
@@ -70,7 +72,7 @@ export function RefreshStatus({ updatedAt, failed: failedProp, autoRefresh, onAu
       <p className="flex items-center gap-1.5 type-caption tabular-nums text-text-faint">
         <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${dot}`} />
         {failed && <span aria-hidden="true" className="text-text-muted">{short ? '실패' : '갱신 실패'}</span>}
-        {updatedAt ? (
+        {past && !failed ? <span className="text-text-muted">{short ? '지난 시간' : '지난 시간 보는 중'}</span> : updatedAt ? (
           <Tooltip content={`마지막 갱신 ${formatFullDateTime(updatedAt)}`} focusable>
             <span>
               <span aria-hidden="true">{failed && '· '}{short ? '' : '마지막 갱신 '}{formatAgo(updatedAt, now)}</span>

@@ -1,5 +1,5 @@
 import { ReferenceArea } from 'recharts';
-import { formatClock, formatDuration } from '../../utils/incidentFormat';
+import { formatDuration, formatTableTime, hasDatedTimes } from '../../utils/incidentFormat';
 import type { SpanLabel } from './chartLabels';
 
 export interface ChartIncident {
@@ -28,7 +28,7 @@ export function incidentSpans(incidents: readonly ChartIncident[], [from, to]: [
     return [{
       id: incident.id, x1, x2, tone: incident.tone ?? 'crit', band: true, to: incident.to,
       text: `${incident.label ?? '업타임 장애'} · ${formatDuration(Math.round((end - start) / 1000))}`,
-      hint: `${incident.name} · ${formatClock(incident.startedAt)} 시작`,
+      hint: `${incident.name} · ${formatTableTime(incident.startedAt, hasDatedTimes([incident.startedAt]))} 시작`,
     }];
   });
 }

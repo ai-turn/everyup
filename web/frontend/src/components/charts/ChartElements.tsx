@@ -7,6 +7,7 @@ import {
   CHART_HEIGHT, ChartTheme, TooltipIndicator, TooltipPayloadItem, chartCardClass, formatMetricValue, formatTimeLabel,
 } from './chartTheme';
 import { unitGap } from '../../utils/incidentFormat';
+import { hasZoomed } from './zoomHint';
 
 /**
  * 차트 카드 표준 틀 (DESIGN.md §4.2) — 왼쪽 제목 + 단위, 오른쪽 칸 하나(요약 · 상태 ·
@@ -163,27 +164,21 @@ const finite = (values: number[]) => values.filter(Number.isFinite);
 const average = (values: number[]) => values.reduce((sum, v) => sum + v, 0) / values.length;
 
 /**
- * 단일 시리즈 차트의 요약 — 카드 제목 줄 오른쪽에 `현재 105 · 평균 116 · 최대 149 ms`.
+ * 단일 시리즈 차트의 요약 — 카드 제목 줄 오른쪽에 `평균 116 · 최대 149 ms`.
  * 시리즈가 하나면 제목이 곧 범례라, 차트 아래에 범례 표를 따로 두지 않는다.
  */
 export function ChartSummary({
   values,
   unit,
-  currentLabel = '현재',
-  showMax = true,
   valueFormatter = formatMetricValue,
 }: {
   values: number[];
   unit: string;
-  /** null이면 현재 값을 빼고 평균·최대만 — 머리가 이미 현재 값을 크게 보이는 카드(메트릭 상세 보기). */
-  currentLabel?: string | null;
-  showMax?: boolean;
   valueFormatter?: (value: number) => string;
 }) {
   const v = finite(values);
   if (v.length === 0) return null;
-  const items: [string, number][] = [...(currentLabel === null ? [] : [[currentLabel, v[v.length - 1]] as [string, number]]), ['평균', average(v)]];
-  if (showMax) items.push(['최대', Math.max(...v)]);
+  const items: [string, number][] = [['평균', average(v)], ['최대', Math.max(...v)]];
   return <ChartStats items={items.map(([label, value]) => ({ label, value: valueFormatter(value), unit }))} />;
 }
 
@@ -322,6 +317,8 @@ export function ChartTooltip({
         ))}
       </div>
       {footer && <p className="mt-2 border-t border-border pt-1.5 type-caption text-text-faint">{footer}</p>}
+      {/* 끌어서 확대할 수 있는 그래프(plotWindow) 안에서만 보인다. 한 번 해 본 뒤에는 없다. */}
+      {!hasZoomed() && <p className={`hidden type-caption text-text-faint in-[[data-plot*=',']]:pointer-fine:block ${footer ? '' : `${compact ? 'mt-1' : 'mt-2'} border-t border-border pt-1.5`}`}>끌면 확대됩니다</p>}
     </div>
   );
 }
