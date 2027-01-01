@@ -26,6 +26,9 @@
     "collector.create",
     "collector.disconnect",
     "collector.join",
+    "db.create",
+    "db.delete",
+    "db.update",
     "incident.ack",
     "incident.unack",
     "maintenance.create",
@@ -83,6 +86,9 @@
         "otel-collector"
       ]
     },
+    "address": {
+      "kind": "string"
+    },
     "agentId": {
       "kind": "string"
     },
@@ -112,6 +118,9 @@
     "config": {
       "kind": "string",
       "secret": true
+    },
+    "container": {
+      "kind": "string"
     },
     "cooldown": {
       "kind": "number"
