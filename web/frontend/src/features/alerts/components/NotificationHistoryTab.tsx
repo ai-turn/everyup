@@ -13,9 +13,11 @@ import { getChannelStyle } from '../utils/channelMeta';
 import { SeverityBadge } from './SeverityBadge';
 import { GROUP_HEADER_CELL, HEAD_CELL, STACKED_HEAD } from '../../../components/common/tableColumns';
 import { alertStatus, groupDeliveries, type SentAlert } from '../groupDeliveries';
-import { historyStatus, ruleOfAlert, targetParts, useTargetNames, type TargetNames } from '../ruleDisplay';
+import { historyStatus, targetParts, useTargetNames, type TargetNames } from '../ruleDisplay';
+import { deliveryPaths, sentRule } from '../deliveryPath';
+import { CARD_LINK } from '../../../components/common/cardLink';
 import { tableRowLinkHandlers } from '../../../utils/tableRowLink';
-import { RuleTargetLink } from './RuleTargetName';
+import { RuleTargetName } from './RuleTargetName';
 import { format } from 'date-fns';
 import { useListView } from '../../../hooks/useListView';
 import { useIsMobile } from '../../../hooks/useMediaQuery';
@@ -110,7 +112,7 @@ function FailureReason({ item, named }: { item: NotificationHistory; named: bool
   if (!item.errorMessage) return null;
   const reason = describeDeliveryError(item.errorMessage);
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="relative flex w-fit flex-wrap items-center gap-2">
       {/* 원문(영어)은 툴팁으로 남긴다 — 채널 쪽에 문의할 때 쓴다(L14). */}
       <Tooltip content={reason === item.errorMessage ? undefined : item.errorMessage} focusable>
         <p className="min-w-0 break-words type-caption text-crit-text">
@@ -144,42 +146,46 @@ function ruleName(item: NotificationHistory, rules: AlertRule[]): string | null 
 }
 
 /**
- * 발송 한 건이 무엇에 대한 것인가(DESIGN.md §4.5 발송 기록): 규칙이 있으면 그 대상(규칙 표와 같은 이름·링크), 없으면 응답의 호스트·서비스 이름.
+ * 발송 한 건이 무엇에 대한 것인가(DESIGN.md §4.5 발송 기록): 규칙이 있으면 그 대상(규칙 표와 같은 이름), 없으면 응답의 호스트·서비스 이름.
  * 전체 대상 규칙은 실제로 알린 대상 하나를 보인다. 알림 문장에는 대상 이름이 없다.
  * 대상이 곧 어디를 봐야 하는지라 유형(`인프라`) 자리를 대신한다. 둘 다 없으면 유형이다.
  */
-function historyTarget(item: NotificationHistory, rules: AlertRule[], names: TargetNames): ReactNode {
+function targetName(item: NotificationHistory, rules: AlertRule[], names: TargetNames): ReactNode {
   const rule = item.ruleId ? rules.find(row => row.id === item.ruleId) : undefined;
   const name = item.hostName ?? item.serviceName;
   if (!rule) return name ?? typeLabel(item.alertType);
-  if (rule.isSystem || rule.serviceId || rule.agentId) return <RuleTargetLink rule={rule} names={names} />;
-  const sent = ruleOfAlert(rule, item);
-  if (sent && !targetParts(sent, names).missingId) return <RuleTargetLink rule={sent} names={names} />;
-  return name ?? <RuleTargetLink rule={rule} names={names} />;
+  const sent = sentRule(rule, item, names);
+  if (sent && (rule.serviceId || rule.agentId || !targetParts(sent, names).missingId)) return <RuleTargetName rule={sent} names={names} />;
+  return name ?? <RuleTargetName rule={rule} names={names} />;
 }
 
-/** 이 알림을 만든 장애·규칙 위반의 화면. 행 전체가 여기로 간다. 복구·확인 알림도 그 장애로 간다. 장애가 없는 알림(로그, 시스템)은 없다. */
-const incidentPath = (item: NotificationHistory) => item.incidentId ? `/incidents/${encodeURIComponent(item.incidentId)}` : null;
+/** 대상의 이름. 행이 장애 화면으로 가면 대상은 알린 시각을 연 그 화면으로 가는 링크다(deliveryPaths). */
+function HistoryTarget({ to, children }: { to: string | null; children: ReactNode }) {
+  return to ? <Link to={to} className="relative link-underline">{children}</Link> : children;
+}
+
+type Paths = ReturnType<typeof deliveryPaths>;
+/** 발송 하나가 가는 곳. 기간은 목록을 받은 시각에서 잰다. */
+type PathsOf = (item: NotificationHistory) => Paths;
 
 type HistoryGroup = { key: string; label: string; items: SentAlert[] };
 
-function HistoryCards({ groups, rules, names }: { groups: HistoryGroup[]; rules: AlertRule[]; names: TargetNames }) {
+function HistoryCards({ groups, rules, names, pathsOf }: { groups: HistoryGroup[]; rules: AlertRule[]; names: TargetNames; pathsOf: PathsOf }) {
   // 날짜 제목은 자기 묶음에 붙고(8px) 묶음끼리는 24px 떨어진다. 같은 간격이면 제목이 위아래 어느 묶음의 것인지 읽히지 않았다(alerts#54).
   return <div className="space-y-group">{groups.map(group => (
     <section key={group.key} aria-label={group.label} className="space-y-label">
       <h2 className="type-label text-text-muted">{group.label}</h2>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{group.items.map(item => <HistoryCard key={item.id} item={item} rules={rules} names={names} />)}</div>
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{group.items.map(item => <HistoryCard key={item.id} item={item} rules={rules} names={names} paths={pathsOf(item)} />)}</div>
     </section>
   ))}</div>;
 }
 
-function HistoryCard({ item, rules, names }: { item: SentAlert; rules: AlertRule[]; names: TargetNames }) {
-  const rule = ruleName(item, rules);
-  const incident = incidentPath(item);
-  return <article data-layout-card aria-label={item.message} className="min-w-0 surface-card p-5">
+function HistoryCard({ item, rules, names, paths }: { item: SentAlert; rules: AlertRule[]; names: TargetNames; paths: Paths }) {
+  const title = ruleName(item, rules) ?? typeLabel(item.alertType);
+  return <article data-layout-card aria-label={item.message} className={`min-w-0 surface-card p-5 ${paths.row ? 'card-interactive relative' : ''}`}>
     <div className="flex flex-wrap items-center justify-between gap-2"><DeliveryStatus item={item} />{item.severity && <SeverityBadge severity={item.severity} />}</div>
-    {/* 규칙 이름이 그 알림의 장애 화면으로 가고, 대상은 그 규칙이 보는 차트로 간다(표와 같다). */}
-    <p className="mt-3 wrap-anywhere type-body text-text">{item.message}</p><div className="mt-2 space-y-label"><p className="flex flex-wrap gap-x-3 break-words type-caption text-text-muted">{rule && (incident ? <Link to={incident} className="link-underline">{rule}</Link> : <span>{rule}</span>)}<span>{historyTarget(item, rules, names)}</span><ChannelNames item={item} /></p>
+    {/* 카드가 표의 행과 같은 곳으로 간다. 안의 다른 링크와 사유 힌트는 카드 링크 위에 있다(relative). */}
+    <p className="mt-3 wrap-anywhere type-body text-text">{item.message}</p><div className="mt-2 space-y-label"><p className="flex flex-wrap gap-x-3 break-words type-caption text-text-muted">{paths.row ? <Link to={paths.row} className={CARD_LINK}>{title}</Link> : <span>{title}</span>}<span><HistoryTarget to={paths.target}>{targetName(item, rules, names)}</HistoryTarget></span><ChannelNames item={item} /></p>
     <DeliveryNote item={item} /><FailureReasons item={item} /></div>
     <p className="mt-3 type-caption tabular-nums text-text-muted">{formatAgo(item.createdAt)} · {format(new Date(item.createdAt), 'M월 d일 HH:mm')}</p>
   </article>;
@@ -189,6 +195,7 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
   const { view } = useListView();
   // 행의 대상 이름과 링크는 규칙 표와 같은 이름 목록에서 만든다.
   const names = useTargetNames();
+  const pathsOf: PathsOf = (item) => deliveryPaths(item, rules, names, updatedAt?.getTime() ?? Date.parse(item.createdAt));
 
   const { params, query: search, setQuery: setSearch, setParam, setValues, clearFilters: clearListFilters } = useListSearch(PAGE_PARAM);
   const status = params.get('status');
@@ -285,7 +292,7 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
   const body = shown === undefined ? (error ? null : <ListSkeleton label="발송 이력" view={view} />)
     : history.length === 0 && (counts === undefined || stale || beyond) ? <ListSkeleton label="발송 이력" view={view} />
     : history.length === 0 ? empty
-    : view === 'card' ? <HistoryCards groups={groups} rules={rules} names={names} /> : (
+    : view === 'card' ? <HistoryCards groups={groups} rules={rules} names={names} pathsOf={pathsOf} /> : (
       // 열 역할(DESIGN.md §4.5): 규칙·메시지는 글자 열, 나머지는 고정 열. 좁아지면 채널(@4xl)은 규칙 아래 줄로, 심각도(@3xl)는 상태 아래로 접힌다.
       // 휴대폰(@lg 미만)은 1열이다: 상태·심각도·시각이 메시지 위 한 줄, 메시지, 규칙·채널 줄. 상태 열(96px)을 두면 메시지가 x=112부터 시작했다(2026-12-18).
       <div className="@container table-bleed">
@@ -308,7 +315,7 @@ export function NotificationHistoryTab({ channels, rules, noChannels, onAddChann
                   {group.label}
                 </th>
               </tr>
-              {group.items.map(item => <HistoryRow key={item.id} item={item} rules={rules} names={names} />)}
+              {group.items.map(item => <HistoryRow key={item.id} item={item} rules={rules} names={names} paths={pathsOf(item)} />)}
             </tbody>
           ))}
         </table>
@@ -404,20 +411,19 @@ function DeliveryStatus({ item }: { item: SentAlert }) {
   return display.tone === 'error' ? <StatusLight {...display} /> : <span className="type-label-sm text-text-muted">{display.label}</span>;
 }
 
-function HistoryRow({ item, rules, names }: { item: SentAlert; rules: AlertRule[]; names: TargetNames }) {
-  const rule = ruleName(item, rules);
+function HistoryRow({ item, rules, names, paths }: { item: SentAlert; rules: AlertRule[]; names: TargetNames; paths: Paths }) {
   const created = new Date(item.createdAt);
-  const incident = incidentPath(item);
-  const title = rule ?? typeLabel(item.alertType);
-  // 행의 주 링크는 규칙 이름이고 그 알림의 장애 화면으로 간다(§4.5 상세로 이동하는 행). 좁은 표에서는 접힌 줄의 이름이 같은 링크다.
-  const titleLink = incident && <Link to={incident} data-row-link className="wrap-anywhere text-text">{title}</Link>;
+  const title = ruleName(item, rules) ?? typeLabel(item.alertType);
+  const target = <HistoryTarget to={paths.target}>{targetName(item, rules, names)}</HistoryTarget>;
+  // 행의 주 링크는 규칙 이름이다(§4.5 상세로 이동하는 행). 좁은 표에서는 접힌 줄의 이름이 같은 링크다.
+  const titleLink = paths.row && <Link to={paths.row} data-row-link className="wrap-anywhere text-text">{title}</Link>;
   return (
     <tr
       // 실패는 상태 칸의 점·문구가 말한다 — 행 전체를 붉게 칠하지 않는다(DESIGN §9.3).
       // 칸은 위쪽 맞춤이다(§4.5): 메시지가 여러 줄이면 상태가 세로 가운데로 내려앉았다.
-      // 장애로 이어지는 행만 hover 채움과 행 링크가 있다. 시스템 알림·복구 알림은 갈 곳이 없다.
-      {...(incident ? tableRowLinkHandlers : {})}
-      className={`border-t border-border align-top transition-colors ${incident ? 'table-row-link hover:bg-surface-hover' : ''}`}
+      // 갈 곳이 있는 행만 hover 채움과 행 링크가 있다. 시스템 알림과, 규칙이나 대상이 지워진 알림은 갈 곳이 없다.
+      {...(paths.row ? tableRowLinkHandlers : {})}
+      className={`border-t border-border align-top transition-colors ${paths.row ? 'table-row-link hover:bg-surface-hover' : ''}`}
     >
       <td className={`${HIDE_BELOW['@lg']} px-4 cell type-control tabular-nums text-text-muted`}>
         <time dateTime={item.createdAt}>{format(created, 'HH:mm')}</time>
@@ -432,7 +438,7 @@ function HistoryRow({ item, rules, names }: { item: SentAlert; rules: AlertRule[
         {titleLink ? <p className="type-body">{titleLink}</p> : <Truncate as="p" text={title} className="type-body text-text" />}
         {/* 둘째 줄은 유형 대신 대상이다: 어느 서버·앱의 알림인지(유형은 유형 필터와 규칙 탭이 말한다).
             위 링크와 8px 띄운다: 4px이면 두 링크의 가운데가 24px보다 가까워 손가락으로 잘못 눌렀다(WCAG 2.5.8). */}
-        <p className="mt-2 type-caption-stack wrap-anywhere text-text-muted">{historyTarget(item, rules, names)}</p>
+        <p className="mt-2 type-caption-stack wrap-anywhere text-text-muted">{target}</p>
         <p className={`${FOLD_ABOVE['@4xl']} flex flex-wrap gap-x-3 ${CELL_SECONDARY} text-text-muted`}><ChannelNames item={item} /></p>
       </td>
       <td className={`${HIDE_BELOW['@4xl']} px-4 cell`}>
@@ -463,7 +469,7 @@ function HistoryRow({ item, rules, names }: { item: SentAlert; rules: AlertRule[
         <FailureReasons item={item} />
         <p className={`${FOLD_ABOVE['@lg']} flex flex-wrap gap-x-3 gap-y-2 ${CELL_SECONDARY} text-text-muted`}>
           <span className="wrap-anywhere">{titleLink || title}</span>
-          <span className="wrap-anywhere">{historyTarget(item, rules, names)}</span>
+          <span className="wrap-anywhere">{target}</span>
           <ChannelNames item={item} />
         </p>
       </td>
