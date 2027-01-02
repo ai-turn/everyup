@@ -124,6 +124,7 @@ func walkTraffic[P any](scopes []trafficScope, from, to time.Time, bucket time.D
 		rows             int64
 	}
 	byScope, now := make([][]part, len(scopes)), time.Now()
+	ahead := make([]keptAhead, len(scopes))
 	if err := InParallel(len(scopes), func(of int) error {
 		scope := scopes[of]
 		where, args := scope.where()
@@ -169,7 +170,7 @@ func walkTraffic[P any](scopes []trafficScope, from, to time.Time, bucket time.D
 			p := &now[i]
 			scope := scopes[p.of]
 			if p.slot {
-				p.piece, p.rows, err = countKept(scope, p.from, p.to.Sub(p.from), count)
+				p.piece, p.rows, err = countKept(scope, p.from, p.to.Sub(p.from), count, ahead[p.of].read)
 				return err
 			}
 			where, args := scope.where()
@@ -231,26 +232,11 @@ func occupied(table, where string, args []any, from, to time.Time) (first, last 
 }
 
 // countKept returns the counts of the slot or hour at start, kept or counted now. A finished one with
-// enough rows is kept for the next time.
-func countKept[P any](scope trafficScope, start time.Time, length time.Duration, count countFunc[P]) (piece P, rows int64, err error) {
-	table := "traffic_slots"
-	if length == time.Hour {
-		table = "traffic_hours"
-	}
-	var keptRows, keptSum int64
-	var data []byte
+// enough rows is kept for the next time. read is readKept, or a reader ahead for many in a row.
+func countKept[P any](scope trafficScope, start time.Time, length time.Duration, count countFunc[P], read func(trafficScope, time.Time, time.Duration) (keptData, error)) (piece P, rows int64, err error) {
+	var stored keptData
 	decode := func() (kept P, ok bool) { // apart: a failed decode may leave half a piece
-		return kept, gob.NewDecoder(bytes.NewReader(data)).Decode(&kept) == nil
-	}
-	read := func() error {
-		data = nil
-		err := Reader.QueryRow(`SELECT row_count, id_sum, data FROM `+table+`
-			WHERE source = ? AND service_id = ? AND agent_id = ? AND service_name = ? AND slot = ?`,
-			scope.source, scope.serviceID, scope.agentID, scope.serviceName, start.Unix()).Scan(&keptRows, &keptSum, &data)
-		if err == sql.ErrNoRows {
-			err = nil
-		}
-		return err
+		return kept, decodePiece(stored.data, &kept)
 	}
 	end := start.Add(length)
 	where, args := scope.where()
@@ -265,12 +251,12 @@ func countKept[P any](scope trafficScope, start time.Time, length time.Duration,
 			piece, rows, _, err = count(where, args, false)
 			return piece, rows, err
 		}
-		if err := read(); err != nil {
+		if stored, err = read(scope, start, length); err != nil {
 			return piece, 0, err
 		}
-		if data != nil && sum == (rowSum{keptRows, keptSum}) {
+		if stored.data != nil && sum == stored.rowSum {
 			if kept, ok := decode(); ok {
-				return kept, keptRows, nil
+				return kept, sum.rows, nil
 			}
 		}
 	}
@@ -291,10 +277,10 @@ func countKept[P any](scope trafficScope, start time.Time, length time.Duration,
 		piece, rows, _, err = count(where, args, false)
 		return piece, rows, err
 	}
-	if err := read(); err != nil {
+	if stored, err = read(scope, start, length); err != nil {
 		return piece, 0, err
 	}
-	if data != nil && keptRows == rows && keptSum == idSum {
+	if stored.data != nil && stored.rowSum == (rowSum{rows, idSum}) {
 		if kept, ok := decode(); ok {
 			checkedTraffic.done(check, rows, idSum)
 			return kept, rows, nil
@@ -307,7 +293,7 @@ func countKept[P any](scope trafficScope, start time.Time, length time.Duration,
 	if err := gob.NewEncoder(&encoded).Encode(piece); err != nil {
 		return piece, 0, err
 	}
-	if _, err := DB.Exec(`INSERT OR REPLACE INTO `+table+` VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+	if _, err := DB.Exec(`INSERT OR REPLACE INTO `+keptTable(length)+` VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 		scope.source, scope.serviceID, scope.agentID, scope.serviceName, start.Unix(), rows, idSum, encoded.Bytes()); err != nil {
 		log.Printf("Failed to keep counted %s: %v", scope.source, err) // the counts themselves are right
 		return piece, rows, nil
@@ -418,7 +404,7 @@ func keep[P any](app trafficScope, source string, start time.Time, length time.D
 	if _, checked := checkedTraffic.get(app.key(length), start); checked {
 		return nil
 	}
-	_, _, err := countKept(app, start, length, count)
+	_, _, err := countKept(app, start, length, count, readKept)
 	return err
 }
 
@@ -720,28 +706,58 @@ func roundDuration(ms int) int {
 	return ms>>shift<<shift + 1<<(shift-1)
 }
 
+// roundedDurations is how many different results roundDuration has for an int32.
+const roundedDurations = 27 * 32
+
+// roundedIndex numbers the results of roundDuration in order, roundedAt is its inverse.
+func roundedIndex(ms int32) int {
+	shift := max(bits.Len32(uint32(ms))-6, 0)
+	return shift*32 + int(ms>>shift)
+}
+
+func roundedAt(index int) int32 {
+	shift := max(index/32-1, 0)
+	return int32(roundDuration((index - shift*32) << shift))
+}
+
 // percentiles returns the nearest-rank percentiles of the durations together, ps ascending, and how many
 // requests were timed. All are 0 without any.
 func percentiles(took [][]int32, ps ...int) (out []int, timed int) {
 	out = make([]int, len(ps))
+	if !slices.ContainsFunc(took, func(durations []int32) bool { return len(durations) > 0 }) {
+		return out, 0 // a kind of failure has none, and there can be hundreds of thousands
+	}
 	type pair struct {
 		ms int32
 		n  int
 	}
 	// Two weeks of an endpoint are some 80,000 pairs of a few hundred durations: adding those up is much
-	// faster than sorting them all.
-	counts := map[int32]int{}
+	// faster than sorting them all. Rounded durations, which are most, have a place of their own.
+	var rounded [roundedDurations]int
+	exact := map[int32]int{}
 	for _, durations := range took {
 		for i := 0; i+1 < len(durations); i += 2 {
-			counts[durations[i]] += int(durations[i+1])
-			timed += int(durations[i+1])
+			ms, n := durations[i], int(durations[i+1])
+			if int(ms) == roundDuration(int(ms)) {
+				rounded[roundedIndex(ms)] += n
+			} else {
+				exact[ms] += n
+			}
+			timed += n
 		}
 	}
-	pairs := make([]pair, 0, len(counts))
-	for ms, n := range counts {
-		pairs = append(pairs, pair{ms, n})
+	pairs := make([]pair, 0, len(exact)+64)
+	for i, n := range rounded {
+		if n > 0 {
+			pairs = append(pairs, pair{roundedAt(i), n})
+		}
 	}
-	slices.SortFunc(pairs, func(a, b pair) int { return cmp.Compare(a.ms, b.ms) })
+	if len(exact) > 0 {
+		for ms, n := range exact {
+			pairs = append(pairs, pair{ms, n})
+		}
+		slices.SortFunc(pairs, func(a, b pair) int { return cmp.Compare(a.ms, b.ms) })
+	}
 	seen, i := 0, 0
 	for _, p := range pairs {
 		seen += p.n

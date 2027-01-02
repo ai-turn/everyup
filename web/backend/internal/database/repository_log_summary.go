@@ -379,10 +379,10 @@ func logPatterns(from, to time.Time, where string, args []any, limit int) (out m
 		// With a single MAX() aggregate SQLite takes the bare columns from that row,
 		// so id and created_at are the newest occurrence's. The bare created_at
 		// also keeps its DATETIME type — the driver returns MAX(created_at) as text.
-		// The message is read below: here idx_logs_problems has everything.
+		// The rest is read below: idx_logs_problems has everything asked for here, and what is
+		// asked for is carried along while the rows are sorted into groups.
 		rows, err := Reader.Query(`
-			SELECT fingerprint, level, COALESCE(service_id, ''), COALESCE(agent_id, ''), COALESCE(service_name, ''),
-				COUNT(*), MAX(created_at), created_at, id
+			SELECT fingerprint, level, COUNT(*), MAX(created_at), created_at, id
 			FROM logs
 			WHERE level IN ('error', 'warn') AND fingerprint != '' `+where+`
 			GROUP BY fingerprint`, args...)
@@ -393,8 +393,7 @@ func logPatterns(from, to time.Time, where string, args []any, limit int) (out m
 		for rows.Next() {
 			var p pattern
 			var newest any
-			if err := rows.Scan(&p.Fingerprint, &p.Level, &p.ServiceID, &p.AgentID, &p.ServiceName,
-				&p.Count, &newest, &p.LastSeen, &p.id); err != nil {
+			if err := rows.Scan(&p.Fingerprint, &p.Level, &p.Count, &newest, &p.LastSeen, &p.id); err != nil {
 				return err
 			}
 			found[i] = append(found[i], p)
@@ -433,7 +432,8 @@ func logPatterns(from, to time.Time, where string, args []any, limit int) (out m
 			p.Fingerprint).Scan(&p.FirstSeen); err != nil {
 			return out, err
 		}
-		if err := Reader.QueryRow(`SELECT message FROM logs WHERE id = ?`, top[i].id).Scan(&p.Message); err != nil {
+		if err := Reader.QueryRow(`SELECT message, COALESCE(service_id, ''), COALESCE(agent_id, ''), COALESCE(service_name, '') FROM logs WHERE id = ?`,
+			top[i].id).Scan(&p.Message, &p.ServiceID, &p.AgentID, &p.ServiceName); err != nil {
 			return out, err
 		}
 	}
