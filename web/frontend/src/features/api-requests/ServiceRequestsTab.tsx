@@ -115,7 +115,7 @@ function ServiceRequestsPanel({ source, server, runtime, refreshKey, range, trac
       selectedAt={selectedAt} onSelectBucket={(next) => update({ at: next === undefined ? null : String(next), page: null })}
       server={server && {
         agentId: server.targets.flatMap((target) => target.source.kind === 'agent' ? [target.source.agentId] : [])[0],
-        targets: (counts) => <RequestTargets targets={server.targets} counts={counts} onPick={server.onPickTarget} />,
+        targets: (data) => <RequestTargets targets={server.targets} data={data} onPick={server.onPickTarget} />,
       }} />
 
     <ApiErrorGroupTable {...tables} />

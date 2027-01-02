@@ -13,7 +13,7 @@ import {
   cardTooltipProps, CardTooltip, useHoverOwner, useChartKeyboard, useChartTheme, yAxisProps, type LevelMark, type TooltipPayloadItem,
   plotInset, plotWindow, type Point, type SpanLabel, HeroGlow, tierLabel, tierLine, tierStyle, SELECTED_AREA,
 } from '../../components/charts';
-import { api, type AgentEvent, type ApiRequestStatBucket, type ApiRequestTargetCount, type TrafficSource } from '../../services/api';
+import { api, type AgentEvent, type ApiRequestStatBucket, type TrafficSource } from '../../services/api';
 import { ContainerName, LoadErrorBanner, type GlobalTimeRange } from '../../components/common';
 import { isPast, rangeName } from '../../components/common/timeRange';
 import { useRetentionNote } from '../../hooks/useRetentionNote';
@@ -24,6 +24,7 @@ import { useRequestWindow, type RequestWindow } from './useRequestQuery';
 import { requestStep, errorRateFigure, errorRateText, fewRequestsText } from './requestInsights';
 import { requestSummary } from './recentRequestStatus';
 import { RecentRequestStrip } from './RecentRequests';
+import type { TargetRequests } from './RequestTargets';
 import { X } from 'lucide-react';
 
 /**
@@ -79,7 +80,7 @@ interface TrendProps {
   selectedAt?: number;
   onSelectBucket?: (at: number | undefined) => void;
   /** 서버 전체를 볼 때: 배포와 재시작을 기록하는 Docker Collector와, 차트 오른쪽의 대상별 요청. */
-  server?: { agentId?: string; targets: (counts: ApiRequestTargetCount[] | undefined) => ReactNode };
+  server?: { agentId?: string; targets: (data?: TargetRequests) => ReactNode };
 }
 
 interface ChartPoint {
@@ -202,7 +203,7 @@ export function ServiceRequestTrends({
   const failure = error !== null && <LoadErrorBanner inline title={held ? '최신 요청 추이를 불러오지 못했습니다' : '요청 추이를 불러오지 못했습니다'} message={held ? '이전에 불러온 정보입니다.' : error}
     retryLabel="요청 추이 다시 불러오기" onRetry={retry} retrying={retrying} />;
   // 이전 기간에 요청이 없었으면 남길 그림이 없다. 새 기간도 비었다고 말하지 않게 자리만 둔다.
-  const beside = (card: ReactNode, counts?: ApiRequestTargetCount[]) => server ? <div className={BESIDE_TARGETS}>{card}{server.targets(counts)}</div> : card;
+  const beside = (card: ReactNode, data?: TargetRequests) => server ? <div className={BESIDE_TARGETS}>{card}{server.targets(data)}</div> : card;
   if (!held || (stale && buckets.length === 0)) {
     return <div className="page-stack">{nowLine}{beside(<ChartCard as="h2" title={title} right={controls}>{failure || <ChartSkeleton height={PANES_HEIGHT} />}</ChartCard>)}</div>;
   }
@@ -389,7 +390,7 @@ export function ServiceRequestTrends({
             <ChartKeyboardReadout>{kbdPoint && pointText(kbdPoint, pick && (selectedAt === kbdPoint.t ? 'Enter로 구간 선택 해제' : 'Enter로 이 구간만 보기'))}</ChartKeyboardReadout>
           </div>
         </div>
-      </ChartCard>, held.targets ?? [])}
+      </ChartCard>, { counts: held.targets ?? [], times: buckets.map(({ time }) => time), window: held.window, at: stale ? undefined : selectedAt })}
     </div>
   );
 }

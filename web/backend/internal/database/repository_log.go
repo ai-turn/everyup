@@ -70,7 +70,22 @@ func insertLog(db *sql.Tx, l *models.Log) error {
 
 // GetAll returns logs with optional filters
 func (r *LogRepository) GetAll(filter models.LogFilter) ([]models.Log, int, error) {
-	scopes, listed, err := logScopes(filter)
+	ctx, cancel := logTime(filter)
+	defer cancel()
+	logs, total, err := listLogs(ctx, filter)
+	return logs, total, inTime(ctx, err)
+}
+
+// logTime is the context of a query with the filter. It ends at the filter's deadline.
+func logTime(filter models.LogFilter) (context.Context, context.CancelFunc) {
+	if filter.Deadline.IsZero() {
+		return context.Background(), func() {}
+	}
+	return context.WithDeadline(context.Background(), filter.Deadline)
+}
+
+func listLogs(ctx context.Context, filter models.LogFilter) ([]models.Log, int, error) {
+	scopes, listed, err := logScopes(ctx, filter)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -93,7 +108,7 @@ func (r *LogRepository) GetAll(filter models.LogFilter) ([]models.Log, int, erro
 		severity_number, observed_at, resource, attributes, created_at
 		FROM logs WHERE ` + where
 
-	rows, err := Reader.Query(query, args...)
+	rows, err := Reader.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -158,8 +173,11 @@ func (r *LogRepository) GetAll(filter models.LogFilter) ([]models.Log, int, erro
 
 // logScopes is whose logs the filter asks for, with its other conditions except the time as the narrowing:
 // listed has all of them, scopes all but the level, which is counted apart in the kept slots.
-func logScopes(filter models.LogFilter) (scopes, listed []trafficScope, err error) {
+func logScopes(ctx context.Context, filter models.LogFilter) (scopes, listed []trafficScope, err error) {
 	scope := trafficScope{source: "logs", serviceID: filter.ServiceID, agentID: filter.AgentID}
+	if !filter.Deadline.IsZero() {
+		scope.ctx = ctx
+	}
 	narrow := func(clause string, args ...any) {
 		scope.narrow += clause
 		scope.narrowArgs = append(scope.narrowArgs, args...)
@@ -215,7 +233,9 @@ func (r *LogRepository) Histogram(filter models.LogFilter, bucket time.Duration)
 // TargetHistogram is Histogram with the same logs also counted for each app and container, most errors and
 // warnings first. Those without any are left out.
 func (r *LogRepository) TargetHistogram(filter models.LogFilter, bucket time.Duration) ([]models.LogHistogramBucket, []models.LogTargetCount, error) {
-	scopes, _, err := logScopes(filter)
+	ctx, cancel := logTime(filter)
+	defer cancel()
+	scopes, _, err := logScopes(ctx, filter)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -236,8 +256,10 @@ func (r *LogRepository) TargetHistogram(filter models.LogFilter, bucket time.Dur
 				switch level {
 				case models.LogLevelError:
 					target.Error += n
+					target.Errors = addAt(target.Errors, len(out), n)
 				case models.LogLevelWarn:
 					target.Warn += n
+					target.Warns = addAt(target.Warns, len(out), n)
 				}
 			}
 		}
@@ -245,17 +267,27 @@ func (r *LogRepository) TargetHistogram(filter models.LogFilter, bucket time.Dur
 			out = append(out, b)
 		}
 	})
-	if err != nil {
+	if err = inTime(ctx, err); err != nil {
 		return nil, nil, err
 	}
 	for i := range targets {
 		targets[i].TrafficTarget = scopes[i].target()
+		targets[i].Errors, targets[i].Warns = padded(targets[i].Errors, len(out)), padded(targets[i].Warns, len(out))
 	}
 	targets = slices.DeleteFunc(targets, func(t models.LogTargetCount) bool { return t.Count == 0 })
 	slices.SortStableFunc(targets, func(a, b models.LogTargetCount) int {
 		return cmp.Or(cmp.Compare(b.Error, a.Error), cmp.Compare(b.Warn, a.Warn), cmp.Compare(b.Count, a.Count))
 	})
 	return out, targets, nil
+}
+
+// addAt adds n to the series' bucket i, its last one or a later one.
+func addAt(series []int, i, n int) []int {
+	if len(series) <= i {
+		series = padded(series, i+1)
+	}
+	series[i] += n
+	return series
 }
 
 // attachLinkedRequests decorates logs with the earliest api_request of the same

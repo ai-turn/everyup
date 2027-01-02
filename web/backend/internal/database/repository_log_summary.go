@@ -2,6 +2,7 @@ package database
 
 import (
 	"cmp"
+	"context"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
@@ -333,13 +334,15 @@ func (r *LogRepository) Patterns(from, to time.Time, agentID, serverID string, l
 	if serverID != "" {
 		where, args = where+" AND service_id IN (SELECT id FROM observed_services WHERE server_id = ?)", []any{"", serverID}
 	}
-	found, err := logPatterns(from, to, where, args, limit)
+	found, err := logPatterns(context.Background(), from, to, where, args, limit)
 	return found.Patterns, err
 }
 
 // FilteredPatterns returns the most frequent error/warn groups among the logs of the filter, as Patterns does.
 func (r *LogRepository) FilteredPatterns(filter models.LogFilter, limit int) (models.LogPatterns, error) {
-	_, listed, err := logScopes(filter)
+	ctx, cancel := logTime(filter)
+	defer cancel()
+	_, listed, err := logScopes(ctx, filter)
 	if err != nil || len(listed) == 0 {
 		return models.LogPatterns{Patterns: []models.LogPattern{}}, err
 	}
@@ -360,13 +363,14 @@ func (r *LogRepository) FilteredPatterns(filter models.LogFilter, limit int) (mo
 	if len(containers) > 0 {
 		of = append(of, "(+agent_id, +service_name) IN (VALUES "+strings.Join(containers, ", ")+")")
 	}
-	return logPatterns(filter.From, filter.To, " AND ("+strings.Join(of, " OR ")+")"+listed[0].narrow,
+	found, err := logPatterns(ctx, filter.From, filter.To, " AND ("+strings.Join(of, " OR ")+")"+listed[0].narrow,
 		slices.Concat(appArgs, containerArgs, listed[0].narrowArgs), limit)
+	return found, inTime(ctx, err)
 }
 
 // logPatterns groups the error/warn logs matching where by fingerprint. Stored fingerprints already mask
 // the variable parts.
-func logPatterns(from, to time.Time, where string, args []any, limit int) (out models.LogPatterns, err error) {
+func logPatterns(ctx context.Context, from, to time.Time, where string, args []any, limit int) (out models.LogPatterns, err error) {
 	// A busy server has half a million of them in a week: the window is counted in parts side by side.
 	type pattern struct {
 		models.LogPattern
@@ -381,7 +385,7 @@ func logPatterns(from, to time.Time, where string, args []any, limit int) (out m
 		// also keeps its DATETIME type — the driver returns MAX(created_at) as text.
 		// The rest is read below: idx_logs_problems has everything asked for here, and what is
 		// asked for is carried along while the rows are sorted into groups.
-		rows, err := Reader.Query(`
+		rows, err := Reader.QueryContext(ctx, `
 			SELECT fingerprint, level, COUNT(*), MAX(created_at), created_at, id
 			FROM logs
 			WHERE level IN ('error', 'warn') AND fingerprint != '' `+where+`

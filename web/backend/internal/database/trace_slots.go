@@ -2,6 +2,7 @@ package database
 
 import (
 	"cmp"
+	"context"
 	"encoding/json"
 	"slices"
 	"time"
@@ -29,12 +30,12 @@ type tracePiece struct{ Traces []traceMark }
 
 // countTraces is the countFunc of spans. where must end with the stretch's two bounds, as walkTraffic writes them.
 func countTraces(scope trafficScope) countFunc[tracePiece] {
-	return func(where string, args []any, _ bool) (piece tracePiece, count, idSum int64, err error) {
+	return func(ctx context.Context, where string, args []any, _ bool) (piece tracePiece, count, idSum int64, err error) {
 		app, appArgs := scope.where()
 		from, to := args[len(args)-2].(time.Time), args[len(args)-1].(time.Time)
 		outside := "EXISTS (SELECT 1 FROM spans INDEXED BY idx_spans_trace WHERE trace_id = t.id AND start_unix_nano "
 		all := slices.Concat([]any{from.UnixNano()}, appArgs, []any{to.UnixNano()}, appArgs, args)
-		rows, err := Reader.Query(`SELECT id, start, took, failed, spans, ids,
+		rows, err := Reader.QueryContext(ctx, `SELECT id, start, took, failed, spans, ids,
 			`+outside+`< ? AND `+app+`) OR `+outside+`>= ? AND `+app+`)
 			FROM (SELECT trace_id AS id, MIN(start_unix_nano) AS start, MAX(end_unix_nano) - MIN(start_unix_nano) AS took,
 				MAX(status_code = 'ERROR') AS failed, COUNT(*) AS spans, SUM(id) AS ids

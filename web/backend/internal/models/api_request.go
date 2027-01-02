@@ -62,6 +62,15 @@ type ApiRequestTargetCount struct {
 	ErrorCount int `json:"errorCount"`
 	P95        int `json:"p95"`
 	Timed      int `json:"timed"`
+	// The same for each bucket of the answer, in the same order. A p95 of 0 is not measured.
+	Series ApiRequestTargetSeries `json:"series"`
+}
+
+// ApiRequestTargetSeries has a number per bucket: a week of a server's targets is thousands of them.
+type ApiRequestTargetSeries struct {
+	Count      []int `json:"count"`
+	ErrorCount []int `json:"errorCount"`
+	P95        []int `json:"p95"`
 }
 
 // ApiRequestStatusSummary aggregates status-code classes over a window.

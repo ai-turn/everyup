@@ -34,6 +34,7 @@ func (h *LogHandler) GetAll(c *fiber.Ctx) error {
 		AttrValue:   c.Query("attrValue"),
 		From:        window.From,
 		To:          window.To,
+		Deadline:    time.Now().Add(logQueryTime),
 	}
 
 	// Parse pagination
@@ -116,6 +117,7 @@ func (h *LogHandler) GetByServiceID(c *fiber.Ctx) error {
 		From:      window.From,
 		To:        window.To,
 		Limit:     50,
+		Deadline:  time.Now().Add(logQueryTime),
 	}
 
 	if limit := c.Query("limit"); limit != "" {

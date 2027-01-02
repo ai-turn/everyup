@@ -765,7 +765,9 @@ function mockRequestStats(endpoint: string) {
   if (!endpoint.startsWith('/servers/')) return { stepSeconds: width / 1000, buckets };
   const targets = [...groupRows(rows, row => mockOwnerKey(endpoint, row)).values()].map(batch => {
     const { errorCount, p95, timed } = mockLatency(batch);
-    return { ...mockOwner(endpoint, batch[0]), count: batch.length, errorCount, p95, timed };
+    const slots = buckets.map(({ time }) => batch.filter(row => Math.floor(Date.parse(row.createdAt) / width) * width === Date.parse(time)));
+    return { ...mockOwner(endpoint, batch[0]), count: batch.length, errorCount, p95, timed,
+      series: { count: slots.map(slot => slot.length), errorCount: slots.map(slot => mockLatency(slot).errorCount), p95: slots.map(slot => mockLatency(slot).p95) } };
   });
   return { stepSeconds: width / 1000, buckets, targets };
 }
@@ -890,7 +892,9 @@ function mockTrafficLogs(scenario: MockScenario, endpoint: string, part: string)
   const volume = mockLogHistogram(endpoint, logs);
   return !server || Array.isArray(volume) ? volume : { ...volume, targets: owned.flatMap(({ scope, logs }) => {
     const rows = filterMockLogs(logs, endpoint), count = (level: string) => rows.filter(log => log.level === level).length;
-    return rows.length ? [{ ...scope, count: rows.length, error: count('error'), warn: count('warn') }] : [];
+    const perBucket = (level: string) => volume.buckets.map(({ time }) => rows.filter(log => log.level === level
+      && Math.floor(Date.parse(log.createdAt) / volume.stepSeconds / 1000) * volume.stepSeconds * 1000 === Date.parse(time)).length);
+    return rows.length ? [{ ...scope, count: rows.length, error: count('error'), warn: count('warn'), errors: perBucket('error'), warns: perBucket('warn') }] : [];
   }) };
 }
 
