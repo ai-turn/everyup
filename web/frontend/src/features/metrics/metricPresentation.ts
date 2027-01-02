@@ -86,10 +86,8 @@ export const metricTitle = (metric: Pick<OtelMetricName, 'metricName'>, fallback
 /** 검색어(소문자)에 맞는가: 원래 이름, 표시 이름, 설명. */
 export const matchesMetric = (item: Pick<OtelMetricName, 'metricName' | 'description'>, search: string) =>
   `${item.metricName} ${metricTitle(item)} ${item.description ?? ''}`.toLowerCase().includes(search);
-/** 메트릭이 이보다 많으면 검색창을 둔다. */
-export const MAX_UNSEARCHED = 12;
 
-/** 그래프를 펼치는 주소의 값(useMetricQuery.open). 전체 보기에서는 어느 대상의 메트릭인지도 남긴다. */
+/** 그래프를 펼치는 주소의 값(useMetricQuery.open). 서버의 메트릭 탭에서는 어느 대상의 메트릭인지도 남긴다. */
 export const openMetricChanges = (meta: Pick<OtelMetricName, 'metricName' | 'metricType' | 'unit'>, targetId: string | null = null) =>
   ({ metricTarget: targetId, metric: meta.metricName, metricType: meta.metricType, metricUnit: meta.unit || null, metricAttributes: null, metricSeries: null, metricMode: null });
 
@@ -102,15 +100,6 @@ export function matchOpened<T extends Pick<OtelMetricName, 'metricName' | 'metri
   if (metricUnit !== null) return candidates.filter(item => (item.unit ?? '') === metricUnit);
   const unitless = candidates.filter(item => !item.unit);
   return metricType && candidates.length > 1 && unitless.length > 0 ? unitless : candidates;
-}
-
-/** 펼친 카드는 격자의 한 줄을 다 쓴다. 그 줄의 맨 앞으로 옮겨 앞줄에 빈칸을 남기지 않는다. */
-export function openedFirst<T>(items: T[], opened: (item: T) => boolean, columns: number): T[] {
-  const at = items.findIndex(opened);
-  if (at < 0) return items;
-  const rest = items.filter((_, i) => i !== at);
-  rest.splice(at - at % columns, 0, items[at]);
-  return rest;
 }
 
 export const seriesLimitText = (limit: number) =>
@@ -166,7 +155,7 @@ export function metricFlags(metric: OtelMetricName, now = Date.now()): MetricSta
   return flags;
 }
 
-// ── 메트릭 보드(서버 메트릭 탭의 전체 보기, 앱·컨테이너 상세의 메트릭 탭) ──
+// ── 메트릭 탭의 대상과 순서 ──
 
 /** 대상 선택기의 값과 보드의 대상 키. 주소에는 `?app=` 또는 `?container=`로 남는다. */
 export type MetricTargetKind = 'app' | 'container';
@@ -190,57 +179,6 @@ export function targetParams(current: URLSearchParams, key: string | null): URLS
     next.set(key.slice(0, at), key.slice(at + 1));
   }
   return next;
-}
-
-export interface MetricBreach {
-  name: string;
-  anchor: string;
-  value?: string;
-  threshold?: string;
-}
-
-export function metricCardId(targetId: string, metric: OtelMetricName) {
-  return `metric-${encodeURIComponent(JSON.stringify([targetId, metricIdentity(metric)]))}`;
-}
-
-/** 대상 하나가 보드에 알리는 판정. */
-export interface MetricReport {
-  count: number; breached: MetricBreach[]; recovered: number; incomplete: boolean;
-  /** 알림 기준이 없는 메트릭 수(`기준 미설정`). */
-  unset: number;
-  /** 판정하지 못한 메트릭 수(확인 대기·기준 확인 불가). */
-  unknown: number;
-  /** 수신이 끊긴 메트릭 수(`수신 끊김`). */
-  stopped: number;
-}
-
-/** 대상 하나의 보고 — 보드가 health와 판정(metricStatus)으로 계산한다. */
-export function targetReport(metrics: OtelMetricName[], judge: (metric: OtelMetricName) => { rank: number; label: string }, breach: (metric: OtelMetricName) => MetricBreach, state: { loading: boolean; error: string | null; listed: boolean; now?: number }): MetricReport {
-  const judged = metrics.map(metric => ({ metric, ...judge(metric) }));
-  return {
-    count: metrics.length,
-    breached: judged.filter(item => item.rank === 2).map(item => breach(item.metric)),
-    recovered: judged.filter(item => item.rank === 1).length,
-    unset: judged.filter(item => item.label === '기준 미설정').length,
-    unknown: judged.filter(item => item.rank < 0).length,
-    stopped: metrics.filter(metric => state.now !== undefined && metricStopped(metric, state.now)).length,
-    incomplete: !state.listed || state.loading || !!state.error || judged.some(item => item.rank < 0),
-  };
-}
-
-/**
- * 상태 한 줄의 첫 문장. 기준이 없는 메트릭을 `기준 초과 0개`로 세면 모두 괜찮다고 읽혀서, 기준이 있는 메트릭만 센다.
- * 초과 → 확인 필요(attn 글자, 서버 판정과 같은 말이다. 장애의 붉은 글자가 아니다), 모두 기준 이내 → 초록, 그 밖(기준 없음·판정 중) → 중립.
- * `기준 미설정` 개수는 판정이 아니라 `rest`로 떼어 흐린 글자로 쓴다(붉게 칠하면 문제의 수가 부풀어 보였다).
- */
-export function summaryHeadline({ count, breached, unset, unknown, rulesFailed = false }: { count: number; breached: number; unset: number; unknown: number; /** 알림 기준을 불러오지 못했다. 넘은 것이 없다고 하지 않는다. */ rulesFailed?: boolean }): { text: string; tone: 'attn' | 'ok' | 'neutral'; rest?: string } {
-  const judged = count - unset;
-  if (judged === 0) return { text: '기준이 설정된 메트릭 없음', tone: 'neutral' };
-  const rest = unset > 0 ? { rest: `기준 미설정 ${unset}개` } : {};
-  if (breached > 0) return { text: `기준 초과 ${breached}개`, tone: 'attn', ...rest };
-  if (rulesFailed) return { text: '기준 초과 여부 확인 불가', tone: 'neutral' };
-  if (unknown > 0) return { text: '기준 초과 없음', tone: 'neutral', ...rest };
-  return unset > 0 ? { text: `기준이 있는 메트릭 ${judged}개 모두 기준 이내`, tone: 'ok', ...rest } : { text: '모든 메트릭 기준 이내', tone: 'ok' };
 }
 
 const GROUP_ORDER = ['요청과 응답', '작업과 메시지', '런타임과 리소스', '사용자 정의 메트릭'];

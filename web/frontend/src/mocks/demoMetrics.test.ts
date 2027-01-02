@@ -3,7 +3,7 @@ import { mockRouter } from '../services/mockRouter';
 import type { MockScenario } from './demoScenario';
 import type { AlertRule, AgentServiceFlat, ContainerServiceUsage, ContainerUsageList, MetricQueryResult, ObservedService, OtelMetricHealth } from '../services/api';
 
-// 서버 메트릭 탭(전체 보기) 데모: 세 서버의 메트릭이 24시간 표본, 기준 초과·복구·이내·미설정, 수집 공백을 모두 보인다. SCENARIOS.md.
+// 서버 메트릭 탭 데모: 세 서버의 메트릭이 24시간 표본, 기준 초과·복구·이내·미설정, 수집 공백을 모두 보인다. SCENARIOS.md.
 
 function inScenario<T>(scenario: MockScenario, read: () => T): T {
   const global = globalThis as { window?: unknown };

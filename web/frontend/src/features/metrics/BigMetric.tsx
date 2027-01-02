@@ -17,12 +17,12 @@ import { NO_FILTER, filterCount, useMetricQuery, type MetricChanges, type Metric
 import { useMetricRead, type MetricRead, type MetricSource } from './useMetricRead';
 
 /** 누를 수 있는 칸이라는 표시. 자리를 늘 차지해, 나타날 때 글자와 그래프가 움직이지 않는다. 부모는 `group/cell`이다. */
-export const EnlargeMark = () =>
+const EnlargeMark = () =>
   <Maximize2 aria-hidden="true" className="size-3.5 shrink-0 text-text opacity-0 transition-opacity [@media(hover:none)]:opacity-100 group-hover/cell:opacity-100 group-focus-visible/cell:opacity-100" />;
 
-export function MetricTitle({ title, figure, as: Tag = 'span' }: { title: string; figure: CellFigure | null; as?: 'span' | 'h2' | 'h3' }) {
+export function MetricTitle({ title, figure, pinned, as: Tag = 'span' }: { title: string; figure: CellFigure | null; /** 고정한 메트릭의 작은 칸. */ pinned?: boolean; as?: 'span' | 'h2' | 'h3' }) {
   const text = <span data-overflow className="min-w-0 truncate">{title}{figure?.kind && <span className="ml-1.5 type-caption text-text-faint">{figure.kind}</span>}</span>;
-  return Tag === 'span' ? <span className="flex min-w-0 items-center gap-2 type-card-title text-text-muted transition-colors group-hover/cell:text-text group-focus-visible/cell:text-text">{text}<EnlargeMark /></span>
+  return Tag === 'span' ? <span className="flex min-w-0 items-center gap-2 type-card-title text-text-muted transition-colors group-hover/cell:text-text group-focus-visible/cell:text-text">{text}{pinned && <Pin aria-hidden="true" className="size-3.5 shrink-0" />}<EnlargeMark /></span>
     : <Tag className="flex min-w-0 type-card-title text-text-muted">{text}</Tag>;
 }
 
@@ -49,18 +49,16 @@ interface BigMetricProps {
   /** 주소가 가리키는 그래프의 키. 장애 패널이 처음부터 크게 그린 메트릭에는 없다. */
   opened?: string;
   onOpen: (extra?: MetricChanges) => void;
-  /** 고정. 컨테이너 CPU·메모리는 늘 맨 앞이라 전체 보기에서는 주지 않는다. */
+  /** 고정. 컨테이너 CPU·메모리는 늘 맨 앞이라 주지 않는다. */
   pin?: { on: boolean; full: boolean; toggle: () => void };
   headingAs?: 'h2' | 'h3';
-  /** 제목 줄 오른쪽 끝(알림 규칙 추가, 접기). */
-  actions?: ReactNode;
 }
 
 /**
- * 크게 보는 메트릭 하나(DESIGN.md §4.2 메트릭 탐색): 전체 보기의 패널과 펼친 줄, 카드 격자의 펼친 카드가 함께 쓴다.
+ * 크게 보는 메트릭 하나(DESIGN.md §4.2 메트릭 탐색): 패널과 펼친 줄이 함께 쓴다.
  * 처음에는 수치와 그래프, 시리즈별 표, 값 분포만 보인다. 조회 조건은 `필터`, 이름과 측정·수집 정보는 정보 버튼을 눌러야 열린다.
  */
-export function BigMetric({ target, meta, usage, read: boardRead, rules, status, trouble, cores = 0, now, window, refreshKey, restarts, outages, opened, onOpen, pin, headingAs = 'h3', actions }: BigMetricProps) {
+export function BigMetric({ target, meta, usage, read: boardRead, rules, status, trouble, cores = 0, now, window, refreshKey, restarts, outages, opened, onOpen, pin, headingAs = 'h3' }: BigMetricProps) {
   const { source, name } = target;
   const query = useMetricQuery();
   const [panel, setPanel] = useState<'filter' | 'info' | null>(null);
@@ -112,11 +110,8 @@ export function BigMetric({ target, meta, usage, read: boardRead, rules, status,
         <MetricTitle as={headingAs} title={title} figure={figure} />
         {pin && <IconButton icon={Pin} tone="quiet" size="sm" className={`ml-1 ${pin.on ? 'bg-text/10 text-text' : ''}`} label={`${named} ${pin.on ? '고정 해제' : '고정'}`} title={pin.full ? `메트릭은 ${MAX_PINS}개까지 고정할 수 있습니다` : undefined} aria-pressed={pin.on} aria-disabled={pin.full || undefined} onClick={pin.toggle} />}
         <IconButton icon={Info} tone="quiet" size="sm" label={`${named} 정보`} {...toggle('info')} />
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
-          {(sum || filters > 0 || (!usage && total > 1)) && <Button variant="ghost" size="sm" className="text-text-muted" {...toggle('filter')}>
-            필터{filters ? ` (${filters})` : ''}<ChevronDown className={`transition-transform motion-reduce:transition-none ${panel === 'filter' ? 'rotate-180' : ''}`} /></Button>}
-          {actions}
-        </div>
+        {(sum || filters > 0 || (!usage && total > 1)) && <Button variant="ghost" size="sm" className="ml-auto text-text-muted" {...toggle('filter')}>
+          필터{filters ? ` (${filters})` : ''}<ChevronDown className={`transition-transform motion-reduce:transition-none ${panel === 'filter' ? 'rotate-180' : ''}`} /></Button>}
       </div>
       <p className="flex flex-wrap items-baseline gap-x-3"><MetricValue figure={figure} size="kpi" />{figure?.note && <span className={`type-body ${figure.attn ? 'text-attn-text' : 'text-text-muted'}`}>{figure.note}</span>}</p>
     </div>

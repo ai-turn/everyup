@@ -4,18 +4,6 @@ import { metricsFixture } from './fixtures/metrics';
 import { metricTargetPicker, pickMetricTarget } from './fixtures/appScope';
 import { copySecret } from './fixtures/copy';
 
-test('the metric judgement links its value and threshold to the chart', async ({ page }) => {
-  await page.goto('./servers/server_mock_batch_host_01/metrics?app=observed_mock_billing');
-  const board = page.locator('[data-metrics-board]');
-  const breach = board.getByRole('link', { name: /프로세스 메모리 640\sMB \(기준 512\sMB\)/ });
-  await breach.focus();
-  await page.keyboard.press('Enter');
-  const card = board.locator('[data-layout-card]').filter({ has: page.getByRole('heading', { name: '프로세스 메모리', exact: true }) }).first();
-  await expect(card).toBeFocused();
-  await expect(card.getByText('기준 초과', { exact: true })).toBeVisible();
-  await expect(board.locator('[data-layout-card]').getByText('기준 미설정', { exact: true })).toHaveCount(0);
-});
-
 // 화면에서 먼 차트는 스크롤이 가까워질 때 그린다. 자리는 처음부터 차지해 끌어 내려도 밀리지 않는다.
 test('a chart far below the fold is drawn when it is scrolled near', async ({ page }) => {
   await page.setViewportSize({ width: 1000, height: 400 });
@@ -40,11 +28,12 @@ test('the overview puts the container in an outage on top and the rest in rows',
   await expect(panel.getByRole('link', { name: '로그 보기' })).toHaveAttribute('href', /containers\/shop%3Apayment-worker\?tab=logs/);
   await expect(panel.getByRole('button', { name: / 크게 보기/ })).toHaveCount(3);
   await expect(board.getByRole('region')).toHaveCount(1);
-  await expect(board.locator('[data-layout-card]')).toHaveCount(0);
 
-  // 하나로 좁히면 카드 격자다.
+  // 하나로 좁혀도 같은 패널이다.
   await pickMetricTarget(page, 'shop/payment-worker · 컨테이너');
-  await expect(board.locator('[data-layout-card]')).toHaveCount(4);
+  await expect(board.getByRole('heading', { level: 2 })).toHaveText(['shop/payment-worker']);
+  await expect(panel).toContainText(/한도 1\sGB의 9\d%/);
+  await expect(panel.getByRole('button', { name: / 크게 보기/ })).toHaveCount(3);
 });
 
 // 데모: 장애 패널에서 다른 메트릭을 누르면 그 자리에서 커지고 재시작과 장애 이름표가 남는다. 여러 번 바꿔도 뒤로 가기는 한 번이다.
@@ -137,17 +126,28 @@ test('the panel opens the logs of the same period and a rule form filled with it
   await expect(form).toContainText('notification-worker');
 });
 
-// 데모: edge-host-01은 메트릭을 보내는 앱이 하나이고 문제가 없다. 작은 그래프 한 줄 대신 카드 격자다.
-test('a server with one healthy target shows the cards', async ({ page }) => {
-  await page.goto('./servers/server_mock_edge_host_01/metrics');
-  await expect(metricTargetPicker(page)).toHaveText('전체');
-  await expect(page.locator('[data-metrics-board] [data-layout-card]')).toHaveCount(2);
-  await expect(page.locator('[data-target-panel]')).toHaveCount(0);
+// 데모: 대상이 하나면 어디서나 큰 패널 하나이고, 문제가 없으면 API 응답 시간이 크게 나온다. 앱·컨테이너 페이지는 제목이 이름이라 다시 쓰지 않는다.
+test('one target is the same panel on the server, narrowed, on its app page and on its container page', async ({ page }) => {
+  for (const [path, name] of [
+    ['./servers/server_mock_edge_host_01/metrics', 'orders-api'],
+    ['./servers/agent_demo_01/metrics?container=shop:api', 'shop/api'],
+    ['./servers/server_mock_edge_host_01/apps/observed_mock_orders?tab=metrics', ''],
+    ['./servers/agent_demo_01/containers/shop%3Aapi?tab=metrics', ''],
+  ]) {
+    await page.goto(path);
+    const board = page.locator('[data-metrics-board]');
+    const panel = board.locator('[data-target-panel]');
+    await expect(panel.getByRole('group', { name: `${name} 응답 시간 추이`.trim() })).toBeVisible();
+    await expect(panel).toHaveCount(1);
+    await expect(panel.getByRole('button', { name: /프로세스 메모리 크게 보기/ })).toBeVisible();
+    await expect(board.getByRole('heading', { level: 2 })).toHaveText([name || /^응답 시간/]);
+    await expect(board.getByRole('listitem')).toHaveCount(0);
+  }
 });
 
 // 데모: db-primary-01은 앱(catalog-worker)과 합친 Docker Collector의 컨테이너(pgbouncer, backup-runner)가 메트릭을 보낸다(SCENARIOS.md).
 // 서버의 메트릭 탭은 기본이 전체라 대상마다 묶어 차트를 바로 그린다. 컨테이너도 대표값 표를 거치지 않는다.
-test('the server metrics tab shows every target, narrows to one in the address and widens a card in place', async ({ page }) => {
+test('the server metrics tab shows every target, narrows to one in the address and enlarges a chart in place', async ({ page }) => {
   await page.goto('./servers/server_mock_db_primary_01/metrics?range=24h');
   await expect(metricTargetPicker(page)).toHaveText('전체');
   const board = page.getByRole('tabpanel');
@@ -166,31 +166,25 @@ test('the server metrics tab shows every target, narrows to one in the address a
   await expect(page.getByRole('textbox', { name: '메트릭 이름 또는 설명 검색' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '24시간', exact: true })).toHaveAttribute('aria-pressed', 'true');
 
-  // 카드 어디를 눌러도 그 자리에서 넓어진다. 접기와 뒤로 가기로 줄고, 포커스는 누른 카드로 돌아온다.
-  const card = board.locator('[data-layout-card]').filter({ has: page.getByRole('heading', { name: '응답 시간', exact: true }) });
+  // 작은 그래프를 누르면 큰 그래프 자리로 오고, 뒤로 가기 한 번이면 처음으로 돌아간다. 포커스는 누른 칸으로 돌아온다.
+  const panel = board.getByRole('region', { name: 'catalog-worker 메트릭' });
   const big = board.locator('[data-metric-open]');
-  const open = () => card.locator('[data-plot]').click();
-  await open();
-  await expect(page).toHaveURL(/[?&]metric=http\.server\.request\.duration(&|$)/);
-  await expect(big.getByRole('group', { name: /추이/ })).toBeFocused();
-  await expect(big.getByRole('group', { name: '값 분포', exact: true })).toBeVisible();
+  await expect(panel.getByRole('group', { name: '값 분포', exact: true })).toBeVisible();
+  const cell = panel.getByRole('button', { name: /^catalog-worker 처리 중인 요청 크게 보기/ });
+  await cell.click();
+  await expect(page).toHaveURL(/[?&]metric=http\.server\.active_requests(&|$)/);
+  await expect(big.getByRole('group', { name: /처리 중인 요청 추이/ })).toBeFocused();
   // 원래 이름과 수집 정보는 눌러야 보인다.
-  await expect(big.getByText('http.server.request.duration', { exact: true })).toHaveCount(0);
+  await expect(big.getByText('http.server.active_requests', { exact: true })).toHaveCount(0);
   await big.getByRole('button', { name: /정보$/ }).click();
-  await expect(big.getByText('http.server.request.duration', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: '접기', exact: true }).click();
-  await expect(big).toHaveCount(0);
-  await expect(card.getByRole('button', { name: '응답 시간 크게 보기', exact: true })).toBeFocused();
-  await expect(page).not.toHaveURL(/metric=/);
-  await open();
-  await expect(big).toBeVisible();
+  await expect(big.getByText('http.server.active_requests', { exact: true })).toBeVisible();
   await page.goBack();
   await expect(big).toHaveCount(0);
+  await expect(cell).toBeFocused();
   await expect(page).toHaveURL(/\?range=24h&app=observed_mock_catalog$/);
-  // 접은 뒤 뒤로 가기는 그래프를 다시 펼치지 않고 전체로 돌아간다.
-  await page.goBack();
-  await expect(metricTargetPicker(page)).toHaveText('전체');
-  await expect(big).toHaveCount(0);
+  // 대상이 없는 옛 주소도 펼친다.
+  await page.goto('./servers/server_mock_db_primary_01/metrics?app=observed_mock_catalog&metric=jvm.memory.used');
+  await expect(big.getByRole('group', { name: /JVM 메모리 추이/ })).toBeVisible();
 });
 
 test('a failed first load of the apps is not shown as an empty tab', async ({ page }) => {
@@ -205,19 +199,21 @@ test('a failed first load of the apps is not shown as an empty tab', async ({ pa
 test('metric names and chart have independent HTTP failure states', async ({ page }) => {
   const state = await metricsFixture(page);
   state.failures.add('/observed-services/metrics-service/otel-metrics/health');
-  state.failures.add('points:jvm.memory.used');
+  state.failures.add('points:http.server.request.duration');
   await page.goto(`${API_URL}servers/server-1/metrics/metrics-service`);
   const namesError = page.getByRole('heading', { name: '메트릭 목록을 불러오지 못했습니다' });
   await expect(namesError).toBeVisible();
   await expect(page.getByText('아직 수집된 메트릭이 없습니다', { exact: false })).toHaveCount(0);
   state.failures.delete('/observed-services/metrics-service/otel-metrics/health');
   await namesError.locator('..').getByRole('button', { name: '다시 시도' }).click();
-  const memory = page.locator('section').filter({ has: page.getByRole('heading', { name: 'JVM 메모리', exact: true }) }).last();
-  await expect(memory.getByText('메트릭을 불러오지 못했습니다', { exact: true })).toBeVisible();
-  await expect(memory.getByText('이 기간에 데이터 없음', { exact: true })).toHaveCount(0);
-  state.failures.delete('points:jvm.memory.used');
-  await memory.getByRole('button', { name: '다시 시도' }).click();
-  await expect(memory.locator('.recharts-wrapper')).toBeVisible();
+  const panel = page.locator('[data-target-panel]');
+  await expect(panel.getByText('메트릭을 불러오지 못했습니다', { exact: true })).toBeVisible();
+  await expect(panel.getByText('이 기간에 받은 값이 없습니다', { exact: true })).toHaveCount(0);
+  // 다른 메트릭은 그대로 보인다.
+  await expect(panel.getByRole('button', { name: /^JVM 메모리 크게 보기, / })).toBeVisible();
+  state.failures.delete('points:http.server.request.duration');
+  await panel.getByRole('button', { name: '다시 시도' }).click();
+  await expect(panel.getByRole('group', { name: '응답 시간 추이' , exact: false }).locator('.recharts-wrapper')).toBeVisible();
 });
 
 test('refresh keeps existing charts visible while names are loading', async ({ page }) => {

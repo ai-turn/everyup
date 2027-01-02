@@ -1,5 +1,5 @@
 import { memo, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
-// 메트릭 탭은 차트가 첫 화면이라 라우트 청크가 recharts를 함께 받는다(MetricChart와 같다).
+// 메트릭 탭은 차트가 첫 화면이라 라우트 청크가 recharts를 함께 받는다.
 // react-doctor-disable-next-line prefer-dynamic-import
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceDot, ReferenceLine, ResponsiveContainer, XAxis, YAxis } from 'recharts';
 import {
@@ -17,12 +17,12 @@ import type { Row } from './metricFigure';
 import { QUIET_PLOT } from './metricPresentation';
 import { LINE_KEYS, plotScale, restartMarks, type CellFigure, type PlotRow } from './metricOverview';
 
-// 전체 보기의 큰 그래프와 작은 그래프. 모두 SharedTimeCursor의 시각 하나를 나눠 갖는다.
+// 메트릭 탭의 큰 그래프와 작은 그래프. 모두 SharedTimeCursor의 시각 하나를 나눠 갖는다.
 
 const seriesOf = (labels: string[]) => labels.map((label, i) => ({ key: LINE_KEYS[i], label, ...seriesStyle(i) }));
 const filled = (row: PlotRow) => LINE_KEYS.some(key => Number.isFinite(row[key]));
 
-/** 커서가 읽을 행과, 이 거리 안에 값이 없으면 수집 공백으로 보는 거리(MetricChart와 같은 기준). */
+/** 커서가 읽을 행과, 이 거리 안에 값이 없으면 수집 공백으로 보는 거리. */
 function useReadable(rows: PlotRow[], [from, to]: [number, number]) {
   return useMemo(() => {
     // 사용량의 마지막 점은 묶은 구간의 끝이라 지금보다 뒤일 수 있다. 창 밖의 시각은 선도 고정도 그리지 않으므로 창의 끝으로 맞춘다.
