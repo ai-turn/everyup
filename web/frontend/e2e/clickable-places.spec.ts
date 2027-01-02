@@ -34,9 +34,10 @@ test('a sent alert leads to its outage, its container or its metric at that time
   await expect(page).toHaveURL(/\/containers\/shop%3Apayment-worker\?range=1h$/);
   await expect(page.getByRole('heading', { level: 1 })).toContainText('payment-worker');
 
-  await open('queue.messages.pending 값이 208건입니다');
-  await expect(page).toHaveURL(/tab=metrics&metric=queue\.messages\.pending&metricUnit=.+&range=1h$/);
-  await expect(page.getByRole('tabpanel').getByRole('button', { name: '접기', exact: true })).toBeVisible();
+  // 이 앱에서 처음부터 크게 보이는 메트릭은 기준을 넘은 메모리다. 링크가 고른 메트릭이 그 자리에 온다.
+  await open('queue.messages.pending 값이 104건입니다');
+  await expect(page).toHaveURL(/tab=metrics&metric=queue\.messages\.pending&metricUnit=.+&range=6h$/);
+  await expect(page.getByRole('tabpanel').getByRole('heading', { name: '대기 중인 메시지' })).toBeVisible();
 
   // 장애로 가는 행의 대상 이름은 알린 시각의 대상 화면으로 간다.
   await page.goto('./alerts?tab=history');
