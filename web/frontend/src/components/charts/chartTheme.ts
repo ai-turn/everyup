@@ -43,7 +43,7 @@ export const CHART_INITIAL_DIMENSION = { width: 1, height: 1 } as const;
  * 규칙: 첫 선=강조색과 아래로 옅어지는 채움, 나머지는 회색 단계(아래 "선 단계"),
  *       monotoneX+둥근 캡, 얇은 1.5px 라인, 얕은 실선 그리드, medium 12px 눈금,
  *       숫자 시간축(정시 눈금·24시간제), 수집 공백은 선을 끊는다, 애니메이션 없음.
- *       통계: 단일 시리즈는 카드 제목 옆 ChartSummary, 다중 시리즈는 ChartStatsLegend. */
+ *       통계: 단일 시리즈는 카드 제목 옆 ChartStats, 다중 시리즈는 ChartStatsLegend. */
 
 /** 배포선. 강조색은 첫 선 몫이라 중립색이다(§1.6). */
 export const DEPLOY_COLOR = 'var(--text-muted)';

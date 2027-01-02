@@ -20,21 +20,21 @@ test('a breached metric leads a large grid and pins survive reload', async ({ pa
   await page.getByRole('link', { name: 'Custom 19', exact: true }).click();
   await expect(cards.first()).toBeFocused();
   await expect(page.getByRole('button', { name: / 고정$/ })).toHaveCount(0);
-  await cards.first().getByRole('button', { name: 'Custom 19 상세 보기', exact: true }).click();
+  await cards.first().getByRole('button', { name: 'Custom 19 크게 보기', exact: true }).click();
   await page.getByRole('button', { name: 'Custom 19 고정', exact: true }).click();
   await page.reload();
-  await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Custom 19 고정 해제', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await page.keyboard.press('Escape');
+  const collapse = page.getByRole('button', { name: '접기', exact: true });
+  await collapse.click();
   await expect(cards.first().getByText('고정됨')).toBeAttached();
   // 한도는 늘 붙은 안내 문구가 아니라 다 찼을 때 꺼진 고정 버튼의 툴팁이 말한다.
   for (const name of ['Custom 00', 'Custom 01', 'Custom 02']) {
-    await page.getByRole('button', { name: `${name} 상세 보기`, exact: true }).click();
+    await page.getByRole('button', { name: `${name} 크게 보기`, exact: true }).click();
     await page.getByRole('button', { name: `${name} 고정`, exact: true }).click();
-    await page.keyboard.press('Escape');
+    await collapse.click();
   }
   await expect(cards.getByText('고정됨')).toHaveCount(4);
-  await page.getByRole('button', { name: 'Custom 03 상세 보기', exact: true }).click();
+  await page.getByRole('button', { name: 'Custom 03 크게 보기', exact: true }).click();
   const unpinned = page.getByRole('button', { name: 'Custom 03 고정', exact: true });
   await expect(unpinned).toHaveAttribute('aria-disabled', 'true');
   await unpinned.hover();
@@ -51,19 +51,18 @@ test('duplicate names require an explicit type and unit and preserve them in the
   await page.getByRole('button', { name: 'jvm.memory.used 현재 값 MB', exact: true }).click();
   await expect(page).toHaveURL(/metricUnit=MB/);
   await page.reload();
-  await expect(page.getByRole('dialog', { name: 'JVM 메모리' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'JVM 메모리' }).locator('[data-metric-open]')).toBeVisible();
 });
 
 test('a new receipt does not disguise an old measurement and health failures stay visible', async ({ page }) => {
   const state = await metricsFixture(page);
   state.names[0].lastReceivedAt = state.service.createdAt;
   await page.goto(`${detail}?metric=jvm.memory.used`);
+  await page.getByRole('button', { name: /JVM 메모리 정보$/ }).click();
   const meta = page.getByLabel('메트릭 정보');
   await expect(meta.locator('time').first()).toHaveAttribute('datetime', '2026-10-01T00:00:00Z');
   await expect(meta.locator('time').nth(1)).toHaveAttribute('datetime', state.service.createdAt);
-  await expect(page.getByRole('dialog').getByText('측정 시각이 오래됨', { exact: true })).toBeVisible();
-  // 새로고침은 대화 상자 뒤의 탭 줄에 있다.
-  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-metric-open]').getByText('측정 시각이 오래됨', { exact: true })).toBeVisible();
   state.failures.add('/observed-services/metrics-service/otel-metrics/health');
   await page.getByRole('button', { name: '새로고침', exact: true }).click();
   await expect(page.getByRole('alert').filter({ hasText: '최신 메트릭 상태를 불러오지 못했습니다' })).toBeVisible();

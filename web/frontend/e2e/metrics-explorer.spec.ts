@@ -10,10 +10,13 @@ test('series beyond the default six can be selected and restored with the same d
   const state = await metricsFixture(page);
   state.points.set(name, Array.from({ length: 8 }, (_, index) => ({ id: index, metricName: name, metricType: 'histogram', unit: 's', attributes: { instance: `worker-${index}`, code: index % 2 ? '1' : 1 }, value: index + 1, createdAt: state.service.createdAt })));
   await page.goto(`${detail}?metric=${name}&keep=value`);
-  // 상세 보기(대화 상자) 안에서 조작한다. 뒤의 카드에도 시리즈 선택 버튼과 선이 있다.
-  const dialog = page.getByRole('dialog');
-  await expect(dialog.locator('.recharts-line')).toHaveCount(6);
-  await dialog.getByRole('button', { name: /^시리즈 선택/ }).click();
+  // 펼친 그래프 안에서 조작한다. 다른 카드에도 선이 있다.
+  const big = page.locator('[data-metric-open]');
+  await expect(big.locator('.recharts-line')).toHaveCount(6);
+  // 조건은 눌러야 보인다.
+  await expect(big.getByRole('button', { name: /^시리즈 선택/ })).toHaveCount(0);
+  await big.getByRole('button', { name: '필터', exact: true }).click();
+  await big.getByRole('button', { name: /^시리즈 선택/ }).click();
   const choices = page.getByLabel('시리즈 목록').getByRole('button');
   await expect(choices).toHaveCount(8);
   const first = choices.filter({ hasText: 'worker-0' });
@@ -25,10 +28,11 @@ test('series beyond the default six can be selected and restored with the same d
   await expect(seventh).toHaveAttribute('aria-pressed', 'true');
   await expect(page).toHaveURL(/metricSeries=/);
   await page.reload();
-  await dialog.getByRole('button', { name: /^시리즈 선택/ }).click();
+  await big.getByRole('button', { name: '필터 (1)', exact: true }).click();
+  await big.getByRole('button', { name: /^시리즈 선택/ }).click();
   await expect(seventh).toHaveAttribute('aria-pressed', 'true');
   await expect(page).toHaveURL(/keep=value/);
-  // 대화 상자의 조회(시리즈를 고른 것). 뒤의 보드도 격자 차트를 읽어서 마지막 /query가 그것일 수 있다.
+  // 펼친 그래프의 조회(시리즈를 고른 것). 보드도 격자 차트를 읽어서 마지막 /query가 그것일 수 있다.
   const query = state.reads.filter(read => read.path.endsWith('/query') && read.series).at(-1)!;
   await expect.poll(() => state.reads.filter(read => read.path.endsWith('/quantiles')).at(-1)?.series).toBe(query.series);
   const distribution = state.reads.filter(read => read.path.endsWith('/quantiles')).at(-1)!;
@@ -38,13 +42,13 @@ test('series beyond the default six can be selected and restored with the same d
   await page.getByRole('textbox', { name: 'Attribute key' }).fill('code');
   await page.getByRole('textbox', { name: '값', exact: true }).fill('1');
   await page.getByRole('button', { name: '필터 적용', exact: true }).click();
-  await expect(dialog.locator('.recharts-line')).toHaveCount(4);
+  await expect(big.locator('.recharts-line')).toHaveCount(4);
   await expect(page).not.toHaveURL(/metricSeries=/);
   await expect(page).toHaveURL(/metricAttributes=/);
   const filtered = state.reads.filter(read => read.path.endsWith('/query')).at(-1)!;
   expect(JSON.parse(filtered.attributes!)).toEqual({ code: '1' });
   await page.getByRole('button', { name: 'code 필터 제거', exact: true }).click();
-  await expect(dialog.locator('.recharts-line')).toHaveCount(6);
+  await expect(big.locator('.recharts-line')).toHaveCount(6);
 });
 
 test('sum rate mode survives reload, shows gaps for resets and explains legacy metadata', async ({ page }) => {
@@ -54,17 +58,22 @@ test('sum rate mode survives reload, shows gaps for resets and explains legacy m
   const now = Date.parse(state.service.createdAt);
   state.points.set(counter, [100, 130, 10, 50].map((value, index) => ({ id: index, metricName: counter, metricType: 'sum', unit: '1', attributes: { worker: 'a' }, value, temporality: 2, isMonotonic: true, startTimeUnixNano: (now - (index < 2 ? 60_000 : 25_000)) * 1_000_000, createdAt: new Date(now - (3 - index) * 10_000).toISOString() })));
   await page.goto(`${detail}?metric=${counter}`);
+  const big = page.locator('[data-metric-open]');
+  await big.getByRole('button', { name: '필터', exact: true }).click();
   await page.getByRole('button', { name: '초당 증가량', exact: true }).click();
   await expect(page).toHaveURL(/metricMode=rate/);
-  await expect(page.getByRole('dialog').getByText('/s', { exact: true }).first()).toBeVisible();
-  await expect(page.getByText(/포인트 2개는 증가량을 계산하지 않았습니다/)).toBeVisible();
+  await expect(big.getByText('/s', { exact: true }).first()).toBeVisible();
+  await big.getByRole('button', { name: /정보$/ }).click();
+  // 첫 포인트는 견줄 앞 값이 없을 뿐이라 세지 않는다. 재시작한 하나만이다.
+  await expect(page.getByText(/포인트 1개는 증가량을 계산하지 않았습니다/)).toBeVisible();
   await page.reload();
+  await big.getByRole('button', { name: '필터 (1)', exact: true }).click();
   await expect(page.getByRole('button', { name: '초당 증가량', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  // 시작 정보가 없는 옛 데이터. 새로고침은 대화 상자 뒤라 다시 불러온다.
+  // 시작 정보가 없는 옛 데이터.
   state.points.set(counter, state.points.get(counter)!.map(point => ({ ...point, startTimeUnixNano: 0 })));
   await page.reload();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog.getByText(/초당 증가량을 계산할 수 없습니다/)).toBeVisible();
-  await dialog.getByRole('button', { name: '원본 값', exact: true }).click();
-  await expect(dialog.locator('.recharts-line:not(.chart-hero-glow)')).toHaveCount(1);
+  await expect(big.getByText(/초당 증가량을 계산할 수 없습니다/)).toBeVisible();
+  await big.getByRole('button', { name: '필터 (1)', exact: true }).click();
+  await big.getByRole('button', { name: '원본 값', exact: true }).click();
+  await expect(big.locator('.recharts-line:not(.chart-hero-glow)')).toHaveCount(1);
 });

@@ -1,15 +1,18 @@
 import type { StatusTone } from '../../components/common';
-import { readRange, withRange, writeRange, type GlobalTimeRange } from '../../components/common/timeRange';
+import { MIN_RANGE, pastRange, readRange, withRange, writeRange, type GlobalTimeRange } from '../../components/common/timeRange';
 import type { AgentServiceFlat, ObservedService, OtelMetricHealth, OtelMetricName } from '../../services/api';
 import { appPath } from '../servers/serverPaths';
 import { containerPath } from '../docker/dockerPaths';
 import type { MetricSource } from './useMetricRead';
 
+/** recharts는 다시 그릴 때 선의 요소를 바꾼다. 누르는 동안 바뀌면 click이 생기지 않으므로, 누르기는 그림이 아니라 감싼 상자가 받는다. */
+export const QUIET_PLOT = '[&_.recharts-responsive-container]:pointer-events-none';
+
 /** 메트릭 탭에서 고정할 수 있는 메트릭 수. */
 export const MAX_PINS = 4;
 export const metricIdentity = (metric: OtelMetricName) => JSON.stringify([metric.metricName, metric.metricType, metric.unit ?? '']);
 
-// 흔한 OTel 시맨틱 규약 메트릭과 데모 메트릭의 표시 이름. 원래 이름은 상세 보기 머리에 mono로 남는다.
+// 흔한 OTel 시맨틱 규약 메트릭과 데모 메트릭의 표시 이름. 원래 이름은 펼친 그래프의 정보에 mono로 남는다.
 const TITLES: Record<string, string> = {
   'http.server.request.duration': '응답 시간',
   'http.server.duration': '응답 시간',
@@ -86,9 +89,29 @@ export const matchesMetric = (item: Pick<OtelMetricName, 'metricName' | 'descrip
 /** 메트릭이 이보다 많으면 검색창을 둔다. */
 export const MAX_UNSEARCHED = 12;
 
-/** 상세 보기를 여는 주소의 값(useMetricQuery.update). 전체 보기에서는 어느 대상의 메트릭인지도 남긴다. */
+/** 그래프를 펼치는 주소의 값(useMetricQuery.open). 전체 보기에서는 어느 대상의 메트릭인지도 남긴다. */
 export const openMetricChanges = (meta: Pick<OtelMetricName, 'metricName' | 'metricType' | 'unit'>, targetId: string | null = null) =>
   ({ metricTarget: targetId, metric: meta.metricName, metricType: meta.metricType, metricUnit: meta.unit || null, metricAttributes: null, metricSeries: null, metricMode: null });
+
+/**
+ * 주소가 가리키는 메트릭. 앱이 만드는 링크는 단위가 있으면 항상 넣는다. 단위가 없는 링크는 단위 없는 메트릭을 먼저 고르고,
+ * 그런 메트릭이 없으면(손으로 쓴 링크) 단위를 비교하지 않는다. 하나가 아니면 부르는 쪽이 안내한다(MetricNotice).
+ */
+export function matchOpened<T extends Pick<OtelMetricName, 'metricName' | 'metricType' | 'unit'>>(metrics: T[], { metric, metricType, metricUnit }: { metric: string | null; metricType: string | null; metricUnit: string | null }): T[] {
+  const candidates = metrics.filter(item => item.metricName === metric && (!metricType || item.metricType === metricType));
+  if (metricUnit !== null) return candidates.filter(item => (item.unit ?? '') === metricUnit);
+  const unitless = candidates.filter(item => !item.unit);
+  return metricType && candidates.length > 1 && unitless.length > 0 ? unitless : candidates;
+}
+
+/** 펼친 카드는 격자의 한 줄을 다 쓴다. 그 줄의 맨 앞으로 옮겨 앞줄에 빈칸을 남기지 않는다. */
+export function openedFirst<T>(items: T[], opened: (item: T) => boolean, columns: number): T[] {
+  const at = items.findIndex(opened);
+  if (at < 0) return items;
+  const rest = items.filter((_, i) => i !== at);
+  rest.splice(at - at % columns, 0, items[at]);
+  return rest;
+}
 
 export const seriesLimitText = (limit: number) =>
   `Attribute 조합이 하루에 ${limit.toLocaleString()}개 넘게 새로 생겨, 그 뒤에 생긴 조합은 저장하지 않습니다. 요청 ID처럼 값이 매번 달라지는 Attribute를 앱에서 빼세요.`;
@@ -137,7 +160,7 @@ export function metricHealthCollection(health: OtelMetricHealth, active: boolean
 export function metricFlags(metric: OtelMetricName, now = Date.now()): MetricStatus[] {
   const flags: MetricStatus[] = [];
   if (metric.conflicting) flags.push({ tone: 'warn', label: '타입·단위 충돌' });
-  // 기준 초과는 차트의 상태 표지(metricStatus)가 보인다. 여기서 또 쓰면 상세 보기에 `기준 초과`와 `기준 초과`가 함께 떴다.
+  // 기준 초과는 차트의 상태 표지(metricStatus)가 보인다. 여기서 또 쓰면 정보에 `기준 초과`와 `기준 초과`가 함께 떴다.
   const collection = metricCollection(true, metric.lastReceivedAt, metric.lastAt, now);
   if (collection.tone !== 'healthy') flags.push(collection);
   return flags;
@@ -245,9 +268,12 @@ export function orderMetrics(metrics: OtelMetricName[], rank: (metric: OtelMetri
     || a.metricName.localeCompare(b.metricName) || metricIdentity(a).localeCompare(metricIdentity(b)));
 }
 
-/** 보드가 그리는 대상 하나. to는 대상 이름 링크(앱 상세·컨테이너 상세의 메트릭 탭)다. */
+/** 보드가 그리는 대상 하나. to는 대상 이름 링크(앱 상세·컨테이너 상세의 메트릭 탭)다. service는 컨테이너의 한도·재시작·장애를 그릴 때 쓴다. */
 export interface MetricBoardTarget {
-  id: string; kind: MetricTargetKind; name: string; source: MetricSource; to?: string; active?: boolean;
+  id: string; kind: MetricTargetKind; name: string; source: MetricSource; to?: string; active?: boolean; service?: AgentServiceFlat;
+  serverId: string;
+  /** 앱이 보내는 데이터. 컨테이너는 Docker Collector가 받은 기록을 읽어 안다(useSignals). */
+  signals?: string[];
 }
 
 /** 서버 메트릭 탭의 대상: 메트릭을 연결한 앱 → 컨테이너. 링크는 지금 기간을 가지고 간다. */
@@ -256,12 +282,30 @@ export function serverMetricTargets({ serverId, apps, agentId, containers, range
 }): MetricBoardTarget[] {
   return [
     ...apps.map((app): MetricBoardTarget => ({
-      id: targetKey('app', app.id), kind: 'app', name: app.name, active: app.isActive, source: { kind: 'direct', observedServiceId: app.id },
+      id: targetKey('app', app.id), kind: 'app', name: app.name, active: app.isActive, serverId, signals: app.signals, source: { kind: 'direct', observedServiceId: app.id },
       to: withRange(appPath(serverId, app.id, 'metrics'), range),
     })),
     ...(agentId ? containers.map((row): MetricBoardTarget => ({
-      id: targetKey('container', row.key), kind: 'container', name: row.name, source: { kind: 'agent', agentId, serviceKey: row.key },
+      id: targetKey('container', row.key), kind: 'container', name: row.name, serverId, service: row, source: { kind: 'agent', agentId, serviceKey: row.key },
       to: withRange(`${containerPath(serverId, row.key)}?tab=metrics`, range),
     })) : []),
   ];
+}
+
+/**
+ * 누른 시각의 앞뒤 5분. 점 하나가 나타내는 시간(`step`)이 그보다 길면 그만큼 넓힌다: 긴 기간에서는 점 하나가 한 시간을 넘어,
+ * 5분으로는 그 점이 말하는 일을 놓친다. 끝은 지금을 넘지 않는다.
+ */
+export function momentRange(t: number, step: number, now = Date.now()): GlobalTimeRange {
+  const half = Math.max(MIN_RANGE, step);
+  return pastRange(t - half, Math.min(t + half, Math.floor(now / 60_000) * 60_000));
+}
+
+/** 누른 시각의 로그와 API 요청. `signals`를 모르면(아직 읽는 중이거나 실패) 둘 다 둔다. */
+export function momentLinks({ source, serverId }: Pick<MetricBoardTarget, 'source' | 'serverId'>, range: GlobalTimeRange, signals?: string[]) {
+  const path = (tab: 'logs' | 'requests') => withRange(source.kind === 'agent' ? `${containerPath(serverId, source.serviceKey)}?tab=${tab}` : appPath(serverId, source.observedServiceId, tab), range);
+  return [
+    { signal: 'logs', label: '이 시각의 로그 보기', to: path('logs') },
+    { signal: 'traces', label: '이 시각의 API 요청 보기', to: path('requests') },
+  ].filter(({ signal }) => !signals || signals.includes(signal));
 }

@@ -7,7 +7,7 @@ export {
 } from './chartTheme';
 export type { LineTier, ChartTheme, TooltipIndicator, TooltipPayloadItem } from './chartTheme';
 export {
-  ChartTooltip, ChartStatsLegend, ChartSummary, ChartStats, ChartCard, ChartEmpty, ChartSkeleton, ChartKeyboardReadout, SeriesSwatch,
+  ChartTooltip, ChartStatsLegend, ChartStats, ChartCard, ChartEmpty, ChartSkeleton, ChartKeyboardReadout, SeriesSwatch,
 } from './ChartElements';
 export {
   rangeAreas, thresholdLines, ruleLabel, ruleLabels, ruleColor, areaGradient, OPERATOR_LABEL, edgeAnchor, gapNote,
@@ -19,10 +19,10 @@ export { placeLabels, type LineLabel, type SpanLabel, type EndLabel, type Point 
 export { SharedTimeCursor, TimeReadout } from './SharedTimeCursor';
 export { CardBoundBox, CardTooltip } from './CardBoundBox';
 export { cardTooltipProps, useHoverOwner } from './cardTooltip';
-export { useTimeCursor, plotInset, pointerTime, nearestRow, type PlotInset } from './timeCursor';
+export { PinnedMoment, useTimeCursor, plotInset, pointerTime, nearestRow, type PlotInset } from './timeCursor';
 export { Sparkline, TREND_HEIGHT, type SparkTrend } from './Sparkline';
 export { TrendCells } from './TrendCells';
-export { plotWindow } from './zoomHint';
+export { markPressed, plotWindow } from './zoomHint';
 export { useChartKeyboard } from './useChartKeyboard';
 export { LEVEL_MARK, levelRect, levelBarShape, levelPatterns, levelPatternId, type LevelMark } from './levelMarks';
 export { LevelBlock } from './LevelBlock';

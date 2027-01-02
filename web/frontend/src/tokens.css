@@ -206,7 +206,7 @@
    crit=Red, attn=Orange, ok=Green, chart-5=Cyan. Pink·Yellow는 쓰지 않는다.
    표면은 어두운 공식 배경 단계만 쓰고, 선명한 색은 상태·차트에만 둔다.
    보정: Comment(#6272a4)는 글자로 3.0:1이라 text-faint는 Comment를 밝힌 #94a0c1(hover 바탕 BGLight 위 4.5:1), text-muted는 Comment와 Foreground의 중간 #b1b9d2.
-   text-faint는 명령 팔레트 선택 줄(accent-bg/surface) 위 4.5:1을 위해 한 단 더 밝혀 #97a3c4.
+   text-faint는 명령 팔레트 선택 줄(accent-bg/surface) 위 4.5:1을 위해 한 단 더 밝혀 #98a4c5.
    uptime-no-data는 Current Line을 조금 어둡게 한 #414457(Red 실패 칸과 3:1).
    control-border도 hover 바탕(surface-hover) 위 2.5:1이라 Comment를 밝힌 #7382ae.
    crit-text는 Red #ff5555가 hover 바탕·배지 위 3.8:1이라 밝힌 #ff8080(crit 채움은 Red 그대로).
@@ -221,7 +221,7 @@
   --border-strong: #44475a;
   --text: #f8f8f2;
   --text-muted: #b1b9d2;
-  --text-faint: #97a3c4;
+  --text-faint: #98a4c5;
   --accent: #bd93f9;
   --accent-bg: rgba(189, 147, 249, 0.12);
   --accent-text: #21222c;
@@ -238,7 +238,7 @@
   --ok-text: #50fa7b;
   --ok-bg: rgba(80, 250, 123, 0.1);
   --wait: #6a7aad;
-  --fill-neutral: #97a3c4;
+  --fill-neutral: #98a4c5;
   --chart-1: #bd93f9;
   --chart-2: #50fa7b;
   --chart-3: #ffb86c;
@@ -257,7 +257,7 @@
    surface-hover·border=bg_highlight #292e42, border-strong=fg_gutter #3b4261, text=fg, text-muted=fg_dark,
    wait=comment, control-border·chart-4=dark5 #737aa2, accent·focus=blue, crit=red, attn=yellow, ok=green,
    chart-3=orange, chart-5=magenta.
-   보정: comment(#565f89 2.8:1)·dark5(4.1:1)는 글자로 모자라 text-faint는 dark5를 밝힌 #8e94b4(hover 바탕 bg_highlight 위 4.5:1).
+   보정: comment(#565f89 2.8:1)·dark5(4.1:1)는 글자로 모자라 text-faint는 dark5를 밝힌 #9096b6(hover 바탕 bg_highlight 위 4.5:1).
    wait은 comment를 hover 바탕(surface-hover) 위 3:1까지 밝힌 #67709b(업타임 점검 칸 빗금이 그 위에 놓인다).
    surface-hover는 bg_highlight가 border와 같아 hover한 행의 경계가 사라져 border와 surface 사이 #242839로 낮췄다. */
 [data-theme='tokyo-night'] {
@@ -269,7 +269,7 @@
   --border-strong: #3b4261;
   --text: #c0caf5;
   --text-muted: #a9b1d6;
-  --text-faint: #8e94b4;
+  --text-faint: #9096b6;
   --accent: #7aa2f7;
   --accent-bg: rgba(122, 162, 247, 0.12);
   --accent-text: #1a1b26;
@@ -286,7 +286,7 @@
   --ok-text: #9ece6a;
   --ok-bg: rgba(158, 206, 106, 0.12);
   --wait: #67709b;
-  --fill-neutral: #8e94b4;
+  --fill-neutral: #9096b6;
   --chart-1: #7aa2f7;
   --chart-2: #9ece6a;
   --chart-3: #ff9e64;
@@ -302,11 +302,11 @@
 }
 
 /* Gruvbox Dark(medium, morhetz/gruvbox): bg=bg0 #282828, bg-subtle·surface=bg0_h #1d2021, surface-hover·border=bg1 #3c3836,
-   border-strong=bg2 #504945, text=fg1 #ebdbb2, text-muted=fg3 #bdae93, text-faint=fg4 #a89984를 밝힌 #aea08c,
-   wait·chart-4·control-border=gray #928374(bg4 #7c6f64는 hover 바탕 bg1 위 2.4:1), accent·focus=bright blue #83a598를 밝힌 #88a99c,
+   border-strong=bg2 #504945, text=fg1 #ebdbb2, text-muted=fg3 #bdae93, text-faint=fg4 #a89984를 밝힌 #b2a48f,
+   wait·chart-4·control-border=gray #928374(bg4 #7c6f64는 hover 바탕 bg1 위 2.4:1), accent·focus=bright blue #83a598를 밝힌 #8daea1,
    crit=bright red, attn=bright yellow, ok=bright green, chart-3=orange, chart-5=purple. 
    보정: bright red(#fb4934)는 바탕 위 4.3:1이고 파괴 버튼(bg-crit text-bg)도 같은 쌍이라 crit·crit-text 둘 다 #fb5844로 밝혔다.
-   fg4·bright blue·crit-text는 hover 바탕과 옅은 배지 위에서 모자라 한 단 더 밝혔다(crit-text #ff8070).
+   fg4·bright blue·crit-text는 hover 바탕과 옅은 배지 위에서 모자라 한 단 더 밝혔다(crit-text #ff8272).
    surface-hover는 bg1이 border와 같아 hover한 행의 경계가 사라져 border와 surface 사이 #363332로 낮췄다.
    uptime-no-data는 bg2를 조금 어둡게 한 #49423e(실패 칸과 3:1). */
 [data-theme='gruvbox-dark'] {
@@ -318,14 +318,14 @@
   --border-strong: #504945;
   --text: #ebdbb2;
   --text-muted: #bdae93;
-  --text-faint: #aea08c;
-  --accent: #88a99c;
+  --text-faint: #b2a48f;
+  --accent: #8daea1;
   --accent-bg: rgba(131, 165, 152, 0.14);
   --accent-text: #1d2021;
-  --focus: #88a99c;
+  --focus: #8daea1;
   --ring: rgba(136, 169, 156, 0.24);
   --crit: #fb5844;
-  --crit-text: #ff8070;
+  --crit-text: #ff8272;
   --crit-bg: rgba(251, 73, 52, 0.12);
   --crit-border: rgba(251, 73, 52, 0.4);
   --attn: #fabd2f;
@@ -335,7 +335,7 @@
   --ok-text: #b8bb26;
   --ok-bg: rgba(184, 187, 38, 0.12);
   --wait: #928374;
-  --fill-neutral: #aea08c;
+  --fill-neutral: #b2a48f;
   --chart-1: #83a598;
   --chart-2: #b8bb26;
   --chart-3: #fe8019;
@@ -437,8 +437,8 @@
   --sunken: var(--bg);
   --edge: color-mix(in oklab, var(--text) 9%, transparent);
   --highlight: color-mix(in oklab, var(--text) 6%, transparent);
-  --hover-fill: color-mix(in oklab, var(--text) 4%, transparent);
-  --press-fill: color-mix(in oklab, var(--text) 10%, transparent);
+  --hover-fill: color-mix(in oklab, var(--text) 7%, transparent);
+  --press-fill: color-mix(in oklab, var(--text) 12%, transparent);
   --card-drop: 0 1px 3px var(--scrim);
   --raised-drop: 0 1px 2px var(--scrim);
   --float-drop: 0 12px 32px var(--scrim);

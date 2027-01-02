@@ -6,7 +6,7 @@ const GAP = 8;
 const MAX_WIDTH = 320;
 
 /**
- * 차트 값 상자의 자리(DESIGN.md §4.2): 기준점(x, y, 위치가 정해진 부모 기준 px) 오른쪽 아래에 두고, 카드(`data-layout-card`, 없으면 부모)를
+ * 차트 값 상자의 자리(DESIGN.md §4.2): 기준점(x, y, 위치가 정해진 부모 기준 px) 오른쪽 아래에 두고, 카드(`data-layout-card`, 메트릭 패널, 없으면 보드나 부모)를
  * 넘으면 왼쪽·위로 뒤집고, 그래도 넘치면 카드 안쪽 끝에 붙인다. 폭은 내용만큼, 최대 20rem(카드가 더 좁으면 카드 폭)이다.
  * 이전에는 커서 옆 넓은 쪽 폭(플롯의 50~100%)이 상한이라 좁은 카드에서 넉넉한 이름도 잘렸고, recharts 상자는 낮은 단 아래로 카드 밖까지 넘쳤다.
  */
@@ -16,7 +16,7 @@ export function CardBoundBox({ x, y, children }: { x: number; y?: number; childr
     const el = ref.current;
     const parent = el?.offsetParent;
     if (!el || !parent) return;
-    const card = (el.closest('[data-layout-card]') ?? parent).getBoundingClientRect();
+    const card = (el.closest('[data-layout-card], [data-target-panel], [data-metrics-board]') ?? parent).getBoundingClientRect();
     const origin = parent.getBoundingClientRect();
     el.style.maxWidth = `${Math.min(MAX_WIDTH, card.width - 2 * GAP)}px`;
     const { width, height } = el.getBoundingClientRect();

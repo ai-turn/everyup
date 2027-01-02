@@ -3,30 +3,25 @@ import { Button, Input, SearchInput, Select, SegmentedControl } from '../../comp
 import { Tooltip } from '../../components/common/Tooltip';
 import type { MetricQueryResult } from '../../services/api';
 import { metricSeriesLabel } from './metricSeries';
-import { useMetricQuery } from './useMetricQuery';
+import { readFilters, type MetricChanges, type MetricFilter } from './useMetricQuery';
 import { Check, ChevronDown, Info, Plus, X } from 'lucide-react';
 
-function readFilters(raw: string): Record<string, unknown> {
-  try {
-    const value: unknown = JSON.parse(raw || '{}');
-    return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
-  } catch { return {}; }
-}
-
-export function MetricExplorerControls({ data, pending, sum, mode }: { data: MetricQueryResult | null; pending: boolean; sum: boolean; mode: 'raw' | 'rate' }) {
-  const query = useMetricQuery();
+/** 펼친 그래프의 `필터`: 값 표시, Attribute 필터, 시리즈 고르기. */
+export function MetricExplorerControls({ data, pending, sum, mode, filter: query, onChange }: {
+  data: MetricQueryResult | null; pending: boolean; sum: boolean; /** 지금 그린 값 표시. */ mode: 'raw' | 'rate'; filter: MetricFilter; onChange: (changes: MetricChanges) => void;
+}) {
   const [key, setKey] = useState('');
   const [value, setValue] = useState('');
   const [valueType, setValueType] = useState('string');
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const filters = readFilters(query.attributes);
-  const setFilters = (next: Record<string, unknown>) => query.update({ metricAttributes: Object.keys(next).length ? JSON.stringify(next) : null, metricSeries: null });
+  const setFilters = (next: Record<string, unknown>) => onChange({ metricAttributes: Object.keys(next).length ? JSON.stringify(next) : null, metricSeries: null });
   const selected = data?.selectedSeries ?? [];
   const [open, setOpen] = useState<'filter' | 'series' | null>(null);
   const panelId = useId();
   const errorId = useId();
-  const filterCount = Object.keys(filters).length;
+  const conditions = Object.keys(filters).length;
   const toggle = (panel: 'filter' | 'series') => ({
     variant: open === panel ? 'secondary' as const : 'ghost' as const,
     'aria-expanded': open === panel,
@@ -36,20 +31,20 @@ export function MetricExplorerControls({ data, pending, sum, mode }: { data: Met
   const chevron = (panel: 'filter' | 'series') => <ChevronDown className={`text-text-faint transition-transform motion-reduce:transition-none ${open === panel ? 'rotate-180' : ''}`} />;
   const visible = data?.series.filter(item => metricSeriesLabel(item.attributes, item.streamKey, item.streamLabel).toLowerCase().includes(search.toLowerCase())) ?? [];
 
-  // 차트 제목 아래 한 줄: 값 표시 · 필터 · 시리즈 버튼과 적용한 필터 칩. 필터·시리즈 목록은 그 아래로 펼친다.
+  // 한 줄: 값 표시 · 필터 · 시리즈 버튼과 적용한 필터 칩. 필터·시리즈 목록은 그 아래로 펼친다.
   return <div className="space-y-label">
     <div className="flex flex-wrap items-center gap-2" role="group" aria-label="조회 조건">
       {sum && <>
-        <SegmentedControl size="md" ariaLabel="메트릭 값 표시" value={mode} options={[{ value: 'raw', label: '원본 값' }, { value: 'rate', label: '초당 증가량' }]} onChange={next => query.update({ metricMode: next })} />
+        <SegmentedControl size="md" ariaLabel="메트릭 값 표시" value={mode} options={[{ value: 'raw', label: '원본 값' }, { value: 'rate', label: '초당 증가량' }]} onChange={next => onChange({ metricMode: next })} />
         {mode === 'rate' && <Tooltip content="monotonic sum만 계산합니다. 시작 시각이 없거나 재시작된 지점은 비워 둡니다. 알림 임계값은 원본 값과 비교합니다." focusable>
           <span role="img" aria-label="초당 증가량 계산 기준" className="inline-flex h-11 w-8 items-center justify-center rounded-md text-text-muted sm:h-9"><Info /></span>
         </Tooltip>}
       </>}
       {/* 줄 맨 앞의 ghost 버튼은 안쪽 여백(14px)만큼 당겨 글자가 위 줄 글자와 같은 선에서 시작한다. */}
-      <Button size="md" className={sum ? undefined : '-ml-3.5'} {...toggle('filter')}>Attribute 필터{filterCount ? ` (${filterCount})` : ''}{chevron('filter')}</Button>
+      <Button size="md" className={sum ? undefined : '-ml-3.5'} {...toggle('filter')}>Attribute 필터{conditions ? ` (${conditions})` : ''}{chevron('filter')}</Button>
       <Button size="md" {...toggle('series')}>시리즈 선택 ({selected.length}/{data?.series.length ?? 0}{data?.seriesTruncated ? '+' : ''}){chevron('series')}</Button>
       {Object.entries(filters).map(([name, val]) => <Button key={name} variant="secondary" size="md" className="max-w-full" aria-label={`${name} 필터 제거`} onClick={() => { const next = { ...filters }; delete next[name]; setFilters(next); }}><span className="min-w-0 truncate font-mono">{name}={JSON.stringify(val)}</span><X /></Button>)}
-      {(query.attributes || query.series || query.mode !== null) && <Button variant="ghost" size="md" onClick={() => query.update({ metricAttributes: null, metricSeries: null, metricMode: null })}>조회 조건 초기화</Button>}
+      {(query.attributes || query.series || query.mode !== null) && <Button variant="ghost" size="md" onClick={() => onChange({ metricAttributes: null, metricSeries: null, metricMode: null })}>조회 조건 초기화</Button>}
     </div>
     {open === 'filter' && <div id={panelId} className="space-y-label surface-sunken p-4">
         <p className="type-body text-text-muted">모든 조건에 정확히 일치하는 시리즈를 조회합니다. 문자열과 숫자를 구분합니다.</p>
@@ -79,12 +74,12 @@ export function MetricExplorerControls({ data, pending, sum, mode }: { data: Met
         {error && <p id={errorId} role="alert" className="type-body text-crit-text">{error}</p>}
     </div>}
     {open === 'series' && <div id={panelId} className="space-y-label surface-sunken p-4">
-        <div className="flex flex-wrap items-center gap-3"><p className="type-body text-text-muted">차트와 분포에 최대 6개를 함께 표시합니다.</p><Button variant="ghost" size="sm" onClick={() => query.update({ metricSeries: null })}>기본값으로 되돌리기</Button></div>
+        <div className="flex flex-wrap items-center gap-3"><p className="type-body text-text-muted">차트와 분포에 최대 6개를 함께 표시합니다.</p><Button variant="ghost" size="sm" onClick={() => onChange({ metricSeries: null })}>기본값으로 되돌리기</Button></div>
         <SearchInput aria-label="Attribute 조합으로 시리즈 검색" placeholder="Attribute 조합 검색" value={search} onChange={event => setSearch(event.target.value)} onClear={() => setSearch('')} />
         <div className="-m-1 max-h-64 space-y-label overflow-y-auto p-1" aria-label="시리즈 목록" aria-busy={pending}>
           {visible.map(item => <Button key={item.id} variant={selected.includes(item.id) ? 'secondary' : 'quiet'} size="md" className="w-full justify-start" title={metricSeriesLabel(item.attributes, item.streamKey, item.streamLabel)} aria-pressed={selected.includes(item.id)} disabled={pending || (!selected.includes(item.id) && selected.length >= 6)} onClick={() => {
             const next = selected.includes(item.id) ? selected.filter(id => id !== item.id) : [...selected, item.id];
-            query.update({ metricSeries: JSON.stringify(next) });
+            onChange({ metricSeries: JSON.stringify(next) });
           }}>{selected.includes(item.id) ? <Check /> : <Plus />}<span className="min-w-0 truncate text-left font-mono">{metricSeriesLabel(item.attributes, item.streamKey, item.streamLabel)}</span></Button>)}
           {visible.length === 0 && <p className="type-body text-text-muted">일치하는 시리즈가 없습니다.</p>}
         </div>

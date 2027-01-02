@@ -117,7 +117,7 @@ function TabContent({ tab, onOpenTab, recent, ...props }: { tab: DetailTab; rece
   if (tab === 'logs')     return <AgentServiceLogsTab agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} traceId={traceId} incidents={incidents} />;
   if (tab === 'requests') return <AgentServiceRequestsTab agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} traceId={traceId} runtime={service.runtime} incidents={incidents} />;
   if (tab === 'traces')   return <AgentServiceTracesTab agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} />;
-  if (tab === 'metrics')  return <AgentServiceMetricsTab agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} />;
+  if (tab === 'metrics')  return <AgentServiceMetricsTab agentId={agentId} serviceKey={serviceKey} serverId={serverId} service={service} refreshKey={refreshKey} range={range} />;
   if (tab === 'infra')    return <ContainerInfraTab service={service} serverName={props.serverName} refreshKey={refreshKey} range={range} incidents={incidents} />;
   return <UptimeContent {...props} incidents={history} recent={recent} onOpenTab={onOpenTab} />;
 }

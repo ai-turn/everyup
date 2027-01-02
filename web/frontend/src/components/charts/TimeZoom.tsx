@@ -46,8 +46,7 @@ export function TimeZoom() {
       root.setPointerCapture(pointer);
       root.dataset.zooming = '';
       getSelection()?.removeAllRanges();
-      const scope = plot.el.closest('dialog') ?? document;
-      const others = [...scope.querySelectorAll<HTMLElement>(PLOT)].filter((el) => el !== plot.el && el.offsetParent).flatMap((el) => measure(el) ?? []);
+      const others = [...document.querySelectorAll<HTMLElement>(PLOT)].filter((el) => el !== plot.el && el.offsetParent).flatMap((el) => measure(el) ?? []);
       drag!.bands = [plot, ...others].map((each) => {
         const band = document.createElement('div');
         band.className = `pointer-events-none absolute z-raised ${each === plot ? 'bg-text/10 shadow-[inset_0_0_0_1px_var(--control-border)]' : 'bg-text/6'}`;
@@ -122,7 +121,7 @@ export function TimeZoom() {
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || !drag?.label) return;
-      // 상세 보기(대화 상자) 안에서 끌다가 취소해도 대화 상자는 남는다.
+      // 끌다가 취소한 Esc로 고정한 시각까지 풀리지 않는다.
       event.preventDefault();
       event.stopImmediatePropagation();
       stop();

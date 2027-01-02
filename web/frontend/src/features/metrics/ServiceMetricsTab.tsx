@@ -1,33 +1,38 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, ButtonLink, ContainerName, EmptyState, IconButton, LoadErrorBanner, StatusLight, TimeRangePicker, type GlobalTimeRange } from '../../components/common';
+import { ChartLine, ChevronUp, CircleAlert, Search } from 'lucide-react';
+import { ContainerName, EmptyState, IconButton, LoadErrorBanner, StatusLight, type GlobalTimeRange } from '../../components/common';
 import { AdminOnly } from '../../contexts/AuthContext';
 import { Skeleton } from '../../components/skeleton';
 import { SharedTimeCursor } from '../../components/charts/SharedTimeCursor';
-import { ChartSkeleton, metricDisplayUnit } from '../../components/charts';
+import { metricDisplayUnit } from '../../components/charts';
+import type { ChartIncident } from '../../components/charts/incidentSpans';
 import { StatusShape } from '../../components/common/StatusShape';
-import { SCRIM_MODAL_DIALOG, backdropDismiss } from '../../hooks/useOverlay';
-import { useModalDialog } from '../../hooks/useModalDialog';
+import { useHeldQuery } from '../../hooks/useHeldQuery';
 import { useRetentionNote } from '../../hooks/useRetentionNote';
 import { isPast, rangeName } from '../../components/common/timeRange';
-import { alertRuleNewPath, type AlertTarget } from '../alerts/alertTarget';
-import type { OtelMetricName } from '../../services/api';
+import { alertRuleNewPath } from '../alerts/alertTarget';
+import { nearLimit } from '../docker/containerUsage';
+import { api, type AgentServiceFlat, type ObservedService, type OtelMetricName } from '../../services/api';
 import { formatClock, withUnit } from '../../utils/incidentFormat';
-import { CONTAINER_CPU, metricFormat, thresholdText } from './metricFigure';
-import { MetricChart, type MetricSource } from './MetricChart';
-import { MetricSearch, RulesFailed } from './MetricBoardNotes';
+import { BigMetric } from './BigMetric';
+import { CONTAINER_CPU, CONTAINER_MEMORY, metricFormat, thresholdText } from './metricFigure';
+import { MetricChart } from './MetricChart';
+import { MetricNotice, MetricSearch, RulesFailed } from './MetricBoardNotes';
+import { outagesOf, restartTimes } from './metricOverview';
 import { useMetricPins } from './metricPins';
-import { useMetricQuery, useMetricWindow, type MetricWindow } from './useMetricQuery';
+import { useMetricQuery, useMetricWindow, type MetricChanges, type MetricWindow } from './useMetricQuery';
 import { useMetricRules } from './useMetricRules';
+import { useOpenedPlace } from './useOpenedPlace';
 import {
-  MAX_PINS, TARGET_NOUN, matchesMetric, metricCardId, metricHealthCollection, metricIdentity, metricKind, metricTitle, orderMetrics,
+  MAX_PINS, TARGET_NOUN, matchOpened, matchesMetric, metricCardId, metricHealthCollection, metricIdentity, metricTitle, openedFirst, orderMetrics,
   MAX_UNSEARCHED, openMetricChanges, seriesLimitText, summaryHeadline, targetReport, type MetricBoardTarget,
 } from './metricPresentation';
 import { exceeds, judgeTarget } from './metricStatus';
 import { useMetricBoardData } from './useMetricBoardData';
-import { Bell, ChartLine, CircleAlert, Search, X } from 'lucide-react';
+import type { MetricSource } from './useMetricRead';
 
-interface CommonProps { refreshKey?: number; range: GlobalTimeRange; active?: boolean }
+interface CommonProps { refreshKey?: number; range: GlobalTimeRange }
 
 /** 보드의 대상. empty는 대상이 하나일 때 메트릭이 없으면 보일 안내다(앱 상세의 `메트릭 수신 대기`). */
 export interface MetricTarget extends MetricBoardTarget { empty?: ReactNode }
@@ -37,7 +42,7 @@ const HEADLINE_TONE = { attn: 'text-attn-text', ok: 'text-ok-text', neutral: 'te
 
 /**
  * 메트릭 보드(DESIGN.md §4.2 메트릭 탐색): 대상 하나의 메트릭 차트를 격자로 그린다. 앱·컨테이너 상세의 메트릭 탭과, 대상 하나로 좁힌
- * 서버 메트릭 탭, 문제가 없는 대상 하나뿐인 서버가 같이 쓴다(그 밖의 전체 보기는 MetricsOverview). 맨 위는 상태 한 줄이고, 차트의 `상세 보기`는 보드 위 대화 상자다.
+ * 서버 메트릭 탭, 문제가 없는 대상 하나뿐인 서버가 같이 쓴다(그 밖의 전체 보기는 MetricsOverview). 맨 위는 상태 한 줄이고, 카드를 누르면 그 카드가 격자의 전체 폭으로 커진다(BigMetric).
  */
 export function MetricsBoard({ target, range, refreshKey }: CommonProps & { target: MetricTarget }) {
   const window = useMetricWindow(range, refreshKey);
@@ -48,9 +53,10 @@ export function MetricsBoard({ target, range, refreshKey }: CommonProps & { targ
 }
 
 /** 보드가 그리는 자료. 서버의 전체 보기는 이미 읽은 것을 그대로 넘긴다. */
-export interface BoardFeed { window: MetricWindow; rules: ReturnType<typeof useMetricRules>; data: ReturnType<typeof useMetricBoardData>; pins: ReturnType<typeof useMetricPins> }
+export interface BoardFeed { window: MetricWindow; rules: ReturnType<typeof useMetricRules>; data: ReturnType<typeof useMetricBoardData>; pins: ReturnType<typeof useMetricPins>;
+  /** 재시작과 장애. 없으면 카드를 펼칠 때 읽는다. */ marks?: TargetMarks }
 
-export function MetricsBoardView({ target, range, refreshKey, feed }: CommonProps & { target: MetricTarget; feed: BoardFeed }) {
+export function MetricsBoardView({ target, range, refreshKey = 0, feed }: CommonProps & { target: MetricTarget; feed: BoardFeed }) {
   const { source, active = true, empty } = target;
   const noun = TARGET_NOUN[target.kind];
   const query = useMetricQuery();
@@ -95,17 +101,36 @@ export function MetricsBoardView({ target, range, refreshKey, feed }: CommonProp
   const unsetMetric = report.count === report.unset ? metrics.find(meta => !meta.conflicting) : undefined;
 
   const names = orderMetrics(metrics, item => statuses.get(metricIdentity(item))?.rank, pins);
-  const openMetric = (meta: OtelMetricName) => query.update(openMetricChanges(meta));
-  const chart = (meta: OtelMetricName, expanded = false) => {
+  const found = query.metric === null || !health || !names.length ? undefined : matchOpened(names, query);
+  const openedMeta = found?.length === 1 ? found[0] : undefined;
+  const opened = openedMeta ? metricIdentity(openedMeta) : null;
+  const { root, hold } = useOpenedPlace(opened);
+  const marks = useTargetMarks(target, window, Boolean(openedMeta) && !feed.marks, refreshKey);
+  const { restarts, outages } = feed.marks ?? marks;
+  const openMetric = (meta: OtelMetricName, extra?: MetricChanges) => { hold(metricCardId(target.id, meta)); query.open({ ...openMetricChanges(meta), ...extra }); };
+  const [columns, grid] = useColumns();
+  // 대상 머리(h2)가 없으면(앱·컨테이너 상세) 카드 제목이 h2다. 탭 h1 아래가 h3로 건너뛰었다.
+  const headingAs = target.to ? 'h3' as const : 'h2' as const;
+  const chart = (meta: OtelMetricName) => {
     const id = metricIdentity(meta);
-    return <MetricChart key={id} source={source} meta={meta} window={window} refreshKey={refreshKey} cores={health?.cores}
-      id={expanded ? undefined : metricCardId(target.id, meta)}
-      rules={rulesOf(meta)} expanded={expanded} onExpand={() => openMetric(meta)} read={reads.get(id)} status={statuses.get(id)!}
-      // 대상 머리(h2)가 없으면(앱·컨테이너 상세) 카드 제목이 h2다. 탭 h1 아래가 h3로 건너뛰었다.
-      headingAs={expanded || target.to ? 'h3' : 'h2'}
-      pinned={pins.includes(id)} onPin={() => toggle(source, id)} pinDisabled={!pins.includes(id) && pins.length >= MAX_PINS} />;
+    const cardId = metricCardId(target.id, meta);
+    const status = statuses.get(id)!;
+    const pinned = pins.includes(id);
+    if (id !== opened) return <MetricChart id={cardId} cellKey={id} meta={meta} cores={health?.cores} rules={rulesOf(meta)} onOpen={() => openMetric(meta)} read={reads.get(id)!} status={status} headingAs={headingAs} pinned={pinned} />;
+    const over = past ? status.hit !== undefined : Boolean(meta.breached);
+    const samples = reads.get(id)?.data?.points ?? [];
+    const memory = meta.metricName === CONTAINER_MEMORY && !past ? samples[samples.length - 1]?.value : undefined;
+    return <section id={cardId} tabIndex={-1} aria-label={metricTitle(meta)} data-layout-card className="col-span-full row-span-2 flex surface-card p-4 sm:p-5">
+      <BigMetric target={target} meta={meta} read={reads.get(id)} rules={rulesOf(meta)} status={status} trouble={over ? 'breach' : nearLimit(memory, target.service?.memoryLimit) ? 'limit' : undefined} cores={health?.cores}
+        now={past || !health ? undefined : Date.parse(health.checkedAt)} window={window} refreshKey={refreshKey} restarts={restarts} outages={outages} opened={id} onOpen={extra => openMetric(meta, extra)} headingAs={headingAs}
+        pin={{ on: pinned, full: !pinned && pins.length >= MAX_PINS, toggle: () => toggle(source, id) }}
+        actions={<>
+          <AdminOnly><Link className="link-underline type-body text-text-muted" to={alertRuleNewPath(alertTarget, { category: 'metric', metricName: meta.metricName })}>알림 규칙 추가</Link></AdminOnly>
+          <IconButton icon={ChevronUp} label="접기" tone="quiet" size="sm" onClick={() => { hold(cardId); query.close(); }} />
+        </>} />
+    </section>;
   };
-  const clearSearch = () => query.update({ metricSearch: null }, true);
+  const clearSearch = () => query.setSearch(null);
 
   // 대상 이름(h2 링크) · 앱/컨테이너 · 정상이 아닌 수집 상태 · 마지막 수신. 앱·컨테이너 상세는 머리말이 상태를 보여 두지 않는다
   // (컨테이너 상세에만 `수집 중` 줄이 남아 머리말의 `장애`와 엇갈렸다).
@@ -125,11 +150,16 @@ export function MetricsBoardView({ target, range, refreshKey, feed }: CommonProp
     }
     if (names.length === 0) return empty ?? <EmptyState icon={ChartLine} title="아직 수집된 메트릭이 없습니다" description="OpenTelemetry SDK가 메트릭을 보내면 여기에 표시됩니다." />;
     if (visible.length === 0) return <EmptyState icon={Search} title={`'${query.search.trim()}'에 맞는 메트릭이 없습니다`} action={{ label: '검색어 지우기', onClick: clearSearch }} />;
-    return <div className="metric-grid" data-sparse={visible.length <= 2 || undefined}>{ordering ? visible.map(meta => <div key={metricIdentity(meta)}><Skeleton className="h-89 w-full rounded-card" /></div>)
-      : names.map(meta => <div key={metricIdentity(meta)} hidden={!shown.has(metricIdentity(meta))} className="contents">{chart(meta)}</div>)}</div>;
+    // 펼친 카드는 그 줄의 맨 앞으로 온다: 앞줄에 빈칸이 남지 않고, 나머지는 순서대로 뒤를 잇는다. 검색에서 뺀 카드는 맨 뒤에 숨겨 둔다.
+    const ordered = [...openedFirst(names.filter(meta => shown.has(metricIdentity(meta))), meta => metricIdentity(meta) === opened, columns), ...names.filter(meta => !shown.has(metricIdentity(meta)))];
+    return <div ref={grid} className="metric-grid" data-sparse={visible.length <= 2 || undefined}>{ordering ? visible.map(meta => <div key={metricIdentity(meta)}><Skeleton className="h-89 w-full rounded-card" /></div>)
+      // 카드는 어디를 눌러도 커진다. 안의 그래프를 끌면 확대다: 끈 뒤의 click은 오지 않는다(TimeZoom). 키보드는 제목 옆 버튼이다.
+      : ordered.map(meta => <div key={metricIdentity(meta)} hidden={!shown.has(metricIdentity(meta))} className="contents"
+        onClick={event => { if (metricIdentity(meta) !== opened && !(event.target as Element).closest('a, button')) openMetric(meta); }}>{chart(meta)}</div>)}</div>;
   };
 
-  return <SharedTimeCursor><div className="space-y-group" data-metrics-board>
+  return <SharedTimeCursor><div ref={root} className="space-y-group" data-metrics-board>
+    {found && !openedMeta && <MetricNotice found={found} onOpen={openMetric} onClose={query.close} />}
     {/* 상태 한 줄의 자리. 첫 목록이 온 뒤에 줄이 생기면 차트가 밀려 내려간다. */}
     {report.count === 0 && loading && !health && <Skeleton className="h-5 w-72 max-w-full" />}
     {report.count > 0 && <p className="flex flex-wrap items-baseline gap-x-4 gap-y-intra type-body text-text-muted">
@@ -166,7 +196,6 @@ export function MetricsBoardView({ target, range, refreshKey, feed }: CommonProp
       {health?.seriesLimit && <p role="status" className="type-body text-text-muted">{seriesLimitText(health.seriesLimit)}</p>}
       {body()}
     </section>
-    {query.metric !== null && health && names.length > 0 && <MetricDetail metrics={names} alertTarget={alertTarget} chart={meta => chart(meta, true)} onOpen={openMetric} />}
   </div></SharedTimeCursor>;
 }
 
@@ -178,64 +207,40 @@ function focusCard(card: HTMLElement | null) {
   card.focus();
 }
 
-/**
- * 차트 하나의 상세 보기(시리즈별 통계·분포·탐색 조건). 보드 위 대화 상자라 뒤의 차트는 그대로다.
- * 주소의 metric·metricType·metricUnit(+metricTarget)으로 열려 링크로 바로 열리고, 뒤로 가기·Esc·닫기로 닫힌다.
- */
-export function MetricDetail({ metrics, loading = false, targetName, alertTarget, chart, onOpen }: {
-  metrics: OtelMetricName[];
-  /** 대상의 메트릭 목록을 아직 받지 못했다. */
-  loading?: boolean;
-  targetName?: string; alertTarget: AlertTarget;
-  chart: (meta: OtelMetricName) => ReactNode; onOpen: (meta: OtelMetricName) => void;
-}) {
-  const query = useMetricQuery();
-  const close = query.closeDetail;
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
-  useModalDialog(true, dialogRef);
-  // 앱이 만드는 링크는 단위가 있으면 항상 넣는다. 단위가 없는 링크는 단위 없는 메트릭을 먼저 고르고,
-  // 그런 메트릭이 없으면(손으로 쓴 링크) 단위를 비교하지 않는다.
-  const candidates = metrics.filter(item => item.metricName === query.metric && (!query.metricType || item.metricType === query.metricType));
-  const unitless = candidates.filter(item => !item.unit);
-  const matches = query.metricUnit !== null ? candidates.filter(item => (item.unit ?? '') === query.metricUnit)
-    : query.metricType && candidates.length > 1 && unitless.length > 0 ? unitless : candidates;
-  const opened = matches.length === 1 ? matches[0] : null;
-  return (
-    // react-doctor-disable-next-line no-noninteractive-element-interactions
-    <dialog ref={dialogRef} aria-labelledby={titleId}
-      onCancel={(event) => { event.preventDefault(); event.stopPropagation(); close(); }}
-      onKeyDown={(event) => { if (event.key === 'Escape') event.stopPropagation(); }}
-      {...backdropDismiss(close)}
-      className={`m-auto w-full max-w-6xl rounded-card surface-float ${SCRIM_MODAL_DIALOG}`}>
-      {/* 좁으면 기간·알림 추가·닫기가 제목 아래 줄로 간다(제목이 50px로 눌리지 않게). */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-6 sm:py-4">
-        <div className="min-w-0 flex-1 basis-60">
-          <h2 id={titleId} className="type-section-title text-text wrap-anywhere">{metricTitle(opened ?? { metricName: query.metric ?? '' })}</h2>
-          {/* 원래 OTel 이름은 여기 한 곳에만 mono로 보인다(카드 제목은 표시 이름). */}
-          <p className="mt-intra type-caption text-text-muted wrap-anywhere">{targetName && `${targetName} · `}<span className="font-mono">{opened?.metricName ?? query.metric}</span></p>
-        </div>
-        <div className="flex flex-wrap items-center justify-end gap-2 max-sm:w-full">
-          {/* 보드와 같은 기간(주소). 바꾸면 뒤의 보드도 같은 기간으로 바뀐다. */}
-          <TimeRangePicker size="sm" />
-          {/* 이 메트릭과 대상을 채운 규칙 폼을 연다. 임계값은 비워 두고 사용자가 정한다. */}
-          {opened && <AdminOnly><ButtonLink variant="secondary" size="sm" collapseLabel to={alertRuleNewPath(alertTarget, { category: 'metric', metricName: opened.metricName })}><Bell />알림 규칙 추가</ButtonLink></AdminOnly>}
-          <IconButton icon={X} label="닫기" tone="quiet" size="sm" onClick={close} />
-        </div>
-      </div>
-      <div className="modal-body p-4 sm:p-6">
-        {opened ? chart(opened) : loading ? <ChartSkeleton /> : matches.length > 1
-          ? <div className="space-y-label"><p className="type-body text-text-muted">이름이 같은 메트릭이 여러 개입니다. 타입과 단위를 보고 선택하세요.</p><div className="flex flex-wrap gap-2">{matches.map(meta => <Button key={metricIdentity(meta)} variant="secondary" onClick={() => onOpen(meta)} className="h-auto min-h-11 flex-wrap gap-x-3 py-2"><span className="min-w-0 break-all">{meta.metricName}</span><span>{metricKind(meta.metricType)}</span><span>{meta.unit || '단위 없음'}</span></Button>)}</div></div>
-          : <EmptyState icon={Search} title="메트릭을 찾을 수 없습니다" description="이 앱이나 컨테이너에는 선택한 메트릭이 없습니다." action={{ label: '닫기', onClick: close }} />}
-      </div>
-    </dialog>
-  );
+/** 격자의 열 수. 화면 폭에 따라 CSS(`.metric-grid`)가 정한 것을 읽는다. */
+function useColumns() {
+  const [columns, setColumns] = useState(1);
+  const ref = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    const measure = () => setColumns(getComputedStyle(el).gridTemplateColumns.split(' ').length);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return [columns, ref] as const;
 }
 
-export function AgentServiceMetricsTab({ agentId, serviceKey, ...common }: CommonProps & { agentId: string; serviceKey: string }) {
-  const source: MetricSource = { kind: 'agent', agentId, serviceKey };
-  return <MetricsBoard {...common} target={{ id: JSON.stringify(source), kind: 'container', source, name: '' }} />;
+interface TargetMarks { restarts: number[]; outages: ChartIncident[] }
+/** 펼친 그래프에 겹쳐 그릴 컨테이너의 재시작과 장애. 카드를 펼치기 전에는 읽지 않는다. 부가 정보라 실패하면 그리지 않는다. */
+function useTargetMarks({ source, service }: MetricTarget, window: MetricWindow, enabled: boolean, refreshKey: number): TargetMarks {
+  const agentId = enabled && source.kind === 'agent' ? source.agentId : '';
+  const load = useCallback(async () => {
+    const past = isPast(window.range);
+    const [events, incidents] = agentId ? await Promise.all([
+      api.getAgentDeploys(agentId, { from: window.from, to: window.to, restarts: true }).then(rows => rows ?? [], () => []),
+      past ? api.getAgentIncidentsIn(agentId, window).then(rows => rows ?? [], () => []) : [],
+    ]) : [[], []];
+    return { events, incidents, past, to: Date.parse(window.to) };
+  }, [agentId, window]);
+  const { data } = useHeldQuery(load, agentId, window.range, refreshKey);
+  return useMemo(() => ({ restarts: restartTimes(data?.events ?? [], service?.key), outages: data ? outagesOf(service, data.past, data.incidents, data.to) : [] }), [data, service]);
 }
-export function DirectServiceMetricsTab({ observedServiceId, empty, ...common }: CommonProps & { observedServiceId: string; empty?: ReactNode }) {
-  return <MetricsBoard {...common} target={{ id: observedServiceId, kind: 'app', source: { kind: 'direct', observedServiceId }, name: '', active: common.active, empty }} />;
+
+export function AgentServiceMetricsTab({ agentId, serviceKey, serverId, service, ...common }: CommonProps & { agentId: string; serviceKey: string; serverId: string; service: AgentServiceFlat }) {
+  const source: MetricSource = { kind: 'agent', agentId, serviceKey };
+  return <MetricsBoard {...common} target={{ id: JSON.stringify(source), kind: 'container', source, name: '', serverId, service }} />;
+}
+export function DirectServiceMetricsTab({ app, empty, ...common }: CommonProps & { app: ObservedService; empty?: ReactNode }) {
+  return <MetricsBoard {...common} target={{ id: app.id, kind: 'app', source: { kind: 'direct', observedServiceId: app.id }, name: '', active: app.isActive, serverId: app.serverId, signals: app.signals, empty }} />;
 }

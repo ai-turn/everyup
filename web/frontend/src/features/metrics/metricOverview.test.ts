@@ -121,3 +121,13 @@ describe('values and scales', () => {
     expect(restartMarks([50, 10, 10.5, 999], [0, 100], String)).toEqual([{ t: 10, label: '재시작 10' }, { t: 50, label: '50' }]);
   });
 });
+
+describe('a metric drawn large', () => {
+  it('keeps every series on its own line instead of a total', () => {
+    const at = (s: number) => new Date(s * 1000).toISOString();
+    const points = ['a', 'b', 'c'].flatMap((worker, i) => [60, 120].map((s, j) => ({ id: i * 2 + j, metricName: 'm', metricType: 'sum', value: i + 1, attributes: { worker }, createdAt: at(s) })));
+    const read = { data: { points, series: [] }, displayedWindow: { from: at(0), to: at(180) }, error: null, options: null } as never;
+    const figure = metricFigure({ meta: metric('m', { metricType: 'sum' }), read, rules: [], status: unset, now: 180_000, whole: { mode: null } });
+    expect(figure?.labels).toHaveLength(3);
+  });
+});

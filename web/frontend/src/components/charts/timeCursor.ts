@@ -1,4 +1,4 @@
-import { createContext, useContext, type PointerEvent } from 'react';
+import { createContext, useContext, type MouseEvent } from 'react';
 import { CHART_MARGIN } from './chartTheme';
 
 /*
@@ -9,6 +9,12 @@ import { CHART_MARGIN } from './chartTheme';
 export const CursorTime = createContext<number | null>(null);
 export const SetTime = createContext<((time: number | null) => void) | null>(null);
 
+/**
+ * 눌러서 고정한 시각. 고정된 동안에는 마우스를 움직여도 모든 그래프의 커서가 그 시각에 머문다. `owner`는 누른 그래프다.
+ */
+export interface Moment { t: number; owner: string }
+export const PinnedMoment = createContext<{ moment: Moment | null; pin: (next: (now: Moment | null) => Moment | null) => void }>({ moment: null, pin: () => {} });
+
 const noop = () => {};
 export const useTimeCursor = () => useContext(SetTime) ?? noop;
 
@@ -18,7 +24,7 @@ export const plotInset = (margin: { top: number; right: number; left: number; bo
 export type PlotInset = ReturnType<typeof plotInset>;
 
 /** 포인터 x → 플롯 위 시각. 플롯 밖(Y축 눈금 위)이면 null. */
-export function pointerTime(event: PointerEvent<HTMLElement>, inset: PlotInset, [from, to]: [number, number]) {
+export function pointerTime(event: MouseEvent<HTMLElement>, inset: PlotInset, [from, to]: [number, number]) {
   const rect = event.currentTarget.getBoundingClientRect();
   const width = rect.width - inset.left - inset.right;
   const fraction = (event.clientX - rect.left - inset.left) / width;

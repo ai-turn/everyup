@@ -5,7 +5,7 @@ import { cpuFigure, memoryFigure, type Figure } from '../docker/containerUsage';
 import { buildMetricSeries, pointIdentity } from './metricSeries';
 import { exceeds, worstOf, type MetricJudgement } from './metricStatus';
 
-// 메트릭 하나의 선과 대표 수치. 메트릭 카드·상세 보기(MetricChart)와 서버 전체 보기(metricOverview)가 같은 계산을 쓴다.
+// 메트릭 하나의 선과 대표 수치. 메트릭 카드(MetricChart)와 큰 그래프·서버 전체 보기(metricOverview)가 같은 계산을 쓴다.
 
 export type Row = { t: number } & Record<string, number>;
 export const hasFinite = (chartData: Row[], series: { key: string }[]) => chartData.some(row => series.some(item => Number.isFinite(row[item.key])));

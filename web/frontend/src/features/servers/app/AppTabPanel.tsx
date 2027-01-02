@@ -84,7 +84,7 @@ export function AppTabPanel({ tab, app, range, token: refreshToken, traceId, onR
     {tab === 'logs' ? <DirectServiceLogsTab incidents={monitorIncidents(app.serverId, monitors)} observedServiceId={app.id} refreshKey={token} range={range} traceId={traceId} emptyState={waiting} />
       : tab === 'traces' ? <AppTraces app={app} range={range} token={token} />
       : tab === 'requests' ? <AppRequests app={app} range={range} token={token} traceId={traceId} onChanged={onChanged} monitors={monitors} emptyState={waiting} />
-      : <DirectServiceMetricsTab observedServiceId={app.id} refreshKey={token} range={range} active={app.isActive} empty={waiting} />}
+      : <DirectServiceMetricsTab app={app} refreshKey={token} range={range} empty={waiting} />}
   </>;
 }
 

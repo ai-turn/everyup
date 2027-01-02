@@ -6,7 +6,7 @@ import { useLiveSearchParams } from './useLiveSearchParams';
 // 고른 시간마다 그 앞의 시간. 탭을 옮긴 뒤에는 브라우저의 앞 기록이 다른 탭이라, `되돌리기`가 여기서 찾는다.
 const before = new Map<GlobalTimeRange, GlobalTimeRange>();
 
-interface RangeState { rangeStep?: true; metricDepth?: number }
+interface RangeState { rangeStep?: true }
 
 /**
  * 주소에 남긴 시간(DESIGN.md §4.16). 기간을 고르거나 그래프를 끌면 기록이 하나 쌓여 뒤로 가기가 앞의 시간으로 돌아간다.
@@ -18,8 +18,6 @@ export function useTimeRange(fallback: GlobalTimeRange = DEFAULT_RANGE) {
   const state = useLocation().state as RangeState | null;
   const range = readRange(params) ?? fallback;
   const past = isPast(range);
-  // 메트릭 상세 보기를 닫을 때 뒤로 갈 기록 수(useMetricQuery)에 이 기록도 센다.
-  const metricDepth = state?.metricDepth;
 
   const setRange = useCallback((next: GlobalTimeRange) => {
     if (next === range) return;
@@ -29,8 +27,8 @@ export function useTimeRange(fallback: GlobalTimeRange = DEFAULT_RANGE) {
       // 쪽 번호와 고른 구간은 앞의 시간의 것이다.
       for (const key of ['page', 'logPage', 'at']) current.delete(key);
       return current;
-    }, { state: { rangeStep: true, ...(metricDepth && { metricDepth: metricDepth + 1 }) } satisfies RangeState });
-  }, [range, metricDepth, setParams]);
+    }, { state: { rangeStep: true } satisfies RangeState });
+  }, [range, setParams]);
 
   /** 한 단계 앞의 시간. 시간을 바꾼 바로 다음이면 뒤로 가기와 같고, 앞 단계를 모르면 최근 6시간이다. */
   const undo = () => { if (state?.rangeStep) navigate(-1); else setRange(before.get(range) ?? DEFAULT_RANGE); };
