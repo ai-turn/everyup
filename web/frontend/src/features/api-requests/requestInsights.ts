@@ -1,5 +1,5 @@
 import { stepOf } from '../../components/common/timeRange';
-import type { UptimeMonitor } from '../../services/api';
+import type { TrafficOwner, UptimeMonitor } from '../../services/api';
 import { ongoingOutage } from '../uptime/uptimeState';
 import { monitorPath } from '../servers/serverPaths';
 import type { RequestWindow } from './useRequestQuery';
@@ -101,12 +101,15 @@ export function fillSlots<T extends { time: string }, V>(points: T[] | undefined
 /** 표를 펼치는 버튼. 서버가 앞의 일부만 줬으면 `모두`라 하지 않고 실제로 보이는 수를 말한다. */
 export const expandLabel = (shown: number, total: number) => total > shown ? `상위 ${shown.toLocaleString()}개 보기` : `모두 보기 (${total.toLocaleString()}개)`;
 
-/** 오류 유형 하나의 정확한 키: Endpoint + 상태 코드 + 메시지(빈 메시지도 구별한다). */
-export interface ErrorGroupKey { method: string; path: string; statusCode: number; message: string }
-export const groupKey = (group: ErrorGroupKey) => JSON.stringify([group.method, group.path, group.statusCode, group.message]);
+/** 서버 전체의 표에서 줄을 가르는 키의 앞부분. 같은 경로라도 앱이 다르면 다른 줄이다. 앱 하나의 표에서는 비어 있다. */
+export const ownerKey = ({ serviceId, agentId, serviceName }: TrafficOwner) => serviceId ?? (agentId ? `${agentId}/${serviceName}` : '');
+
+/** 오류 유형 하나의 정확한 키: 대상 + Endpoint + 상태 코드 + 메시지(빈 메시지도 구별한다). */
+export interface ErrorGroupKey extends TrafficOwner { method: string; path: string; statusCode: number; message: string }
+export const groupKey = (group: ErrorGroupKey) => ownerKey(group) + JSON.stringify([group.method, group.path, group.statusCode, group.message]);
 
 /** 펼친 행의 요청을 고르는 조건. 상태 코드와 메시지가 없으면 그 Endpoint의 모든 요청이다. */
-export type RequestGroup = Pick<ErrorGroupKey, 'method' | 'path'> & Partial<Pick<ErrorGroupKey, 'statusCode' | 'message'>>;
+export type RequestGroup = Omit<ErrorGroupKey, 'statusCode' | 'message'> & Partial<Pick<ErrorGroupKey, 'statusCode' | 'message'>>;
 
 /** 차트의 장애 띠 하나: 업타임 모니터의 진행 중 장애. 누르면 그 모니터 페이지(장애 이력)로 간다. */
 export interface RequestIncident { id: string; name: string; startedAt: string; to: string }

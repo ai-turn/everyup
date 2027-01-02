@@ -115,6 +115,7 @@ export type {
   ApiRequestErrorGroups,
   ApiRequestStatBucket,
   ApiRequestStats,
+  ApiRequestTargetCount,
   ApiRequestStatusSummary,
   MetricExemplar,
   ObservedServiceMetricName,
@@ -174,7 +175,7 @@ export type {
   ObservedServiceSetup,
   LogQuery,
   DirectMetricPointQuery,
-  DirectApiRequestQuery,
+  ApiRequestQuery,
 } from './observedServices';
 export type {
   InviteInput,

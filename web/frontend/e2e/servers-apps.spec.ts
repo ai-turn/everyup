@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { API_URL } from './fixtures/ports';
 import { menuItem } from './fixtures/menu';
-import { appPicker, appScope, logTargetPicker, metricTargetPicker, pickMetricTarget } from './fixtures/appScope';
+import { requestTargetPicker, appScope, logTargetPicker, metricTargetPicker, pickMetricTarget } from './fixtures/appScope';
 import type { ObservedService, Server } from '../src/services/api';
 
 // 서버 구성은 src/mocks/SCENARIOS.md의 "Demo servers" 표를 따른다. mock은 쓰기 요청을 메모리에 반영하지만
@@ -16,10 +16,10 @@ const appTabs = (page: Page) => page.getByRole('tablist', { name: '앱 데이터
 
 test('the API requests tab shows the requests of its one app right away and names the app', async ({ page }) => {
   await page.goto(`./servers/${INVENTORY}/api`);
-  // 앱이 하나라 앱 선택 없이 이름만 있다.
+  // 앱이 하나라 대상 선택기 없이 이름만 있다.
   await expect(page.getByRole('table', { name: 'API 요청 목록' })).toBeVisible();
   await expect(appScope(page).getByRole('link', { name: 'inventory-api' })).toBeVisible();
-  await expect(appPicker(page)).toHaveCount(0);
+  await expect(requestTargetPicker(page)).toHaveCount(0);
   // 앱 이름 옆은 수집 상태만 말한다.
   await expect(appScope(page).getByText('수집 중', { exact: true })).toBeVisible();
   await expect(appScope(page).getByText(/오류율|확인 필요/)).toHaveCount(0);

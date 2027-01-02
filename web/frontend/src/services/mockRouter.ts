@@ -35,6 +35,7 @@ import type {
   CreateNotificationChannelData,
   NotificationHistory,
   AppSettings,
+  TrafficOwner,
   ApiRequest,
   ApiRequestCount,
   TraceDetail,
@@ -761,7 +762,12 @@ function mockRequestStats(endpoint: string) {
     const [p50, p95, p99] = [percentile(0.5), percentile(0.95), percentile(0.99)];
     return { time: new Date(start).toISOString(), count, errorCount, ...statusClassCounts(batch), p50, p95, p99, timed: values.length };
   });
-  return { stepSeconds: width / 1000, buckets };
+  if (!endpoint.startsWith('/servers/')) return { stepSeconds: width / 1000, buckets };
+  const targets = [...groupRows(rows, row => mockOwnerKey(endpoint, row)).values()].map(batch => {
+    const { errorCount, p95, timed } = mockLatency(batch);
+    return { ...mockOwner(endpoint, batch[0]), count: batch.length, errorCount, p95, timed };
+  });
+  return { stepSeconds: width / 1000, buckets, targets };
 }
 
 // 쌓은 막대의 분류별 건수. 백엔드 countRequest와 같다.
@@ -771,8 +777,8 @@ function statusClassCounts(rows: ApiRequest[]) {
 }
 
 // 오류 유형: Endpoint + 상태 코드 + 메시지. 5xx 먼저, 많은 순, 최근 순(백엔드 ErrorGroups와 같다).
-const errorKey = (row: ApiRequest) => `${row.method} ${row.pathTemplate || row.path} ${row.statusCode} ${row.error ?? ''}`;
 function mockRequestErrors(endpoint: string) {
+  const errorKey = (row: ApiRequest) => `${mockOwnerKey(endpoint, row)} ${row.method} ${row.pathTemplate || row.path} ${row.statusCode} ${row.error ?? ''}`;
   const { width } = mockBuckets(endpoint);
   const failures = endpointRequests(endpoint).filter(row => row.isError || row.statusCode >= 400);
   const groups = groupRows(failures, errorKey);
@@ -782,7 +788,7 @@ function mockRequestErrors(endpoint: string) {
     const series = new Map<number, number>();
     trends.get(key)?.forEach(row => { const slot = Math.floor(Date.parse(row.createdAt) / width) * width; series.set(slot, (series.get(slot) ?? 0) + 1); });
     return {
-      method: rows[0].method, path: rows[0].pathTemplate || rows[0].path, statusCode: rows[0].statusCode, message: rows[0].error ?? '',
+      ...mockOwner(endpoint, rows[0]), method: rows[0].method, path: rows[0].pathTemplate || rows[0].path, statusCode: rows[0].statusCode, message: rows[0].error ?? '',
       count: rows.length, firstAt: times[0], lastAt: times[times.length - 1],
       series: [...series.entries()].sort(([a], [b]) => a - b).map(([time, count]) => ({ time: new Date(time).toISOString(), count })),
     };
@@ -1298,7 +1304,26 @@ function endpointTelemetry(endpoint: string): DemoTelemetry | undefined {
   return key === undefined ? undefined : telemetryOf(key);
 }
 
+/** 서버의 요청은 그 앱(트레이스를 연결한 것)과 컨테이너의 요청을 합친 것이고, 누구의 것인지 적혀 있다. */
+function serverRequests(serverId: string): ApiRequest[] {
+  const scenario = getDemoScenario();
+  const agents = new Set(scenarioAgents(scenario).filter(agent => agent.serverId === serverId).map(agent => agent.id));
+  return [
+    ...scenarioObservedServices(scenario).filter(app => app.serverId === serverId && app.signals.includes('traces'))
+      .flatMap(app => (telemetryOf(app.id)?.requests ?? []).map(row => ({ ...row, serviceId: app.id, agentId: undefined, serviceName: app.name }))),
+    ...scenarioServices(scenario).filter(service => agents.has(service.agentId))
+      .flatMap(service => (telemetryOf(`${service.agentId}/${service.key}`)?.requests ?? []).map(row => ({ ...row, serviceId: '', agentId: service.agentId, serviceName: service.name }))),
+  ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/** 서버를 물었을 때만 줄마다 대상을 붙인다(백엔드와 같다). */
+const mockOwner = (endpoint: string, row: ApiRequest): TrafficOwner => !endpoint.startsWith('/servers/') ? {}
+  : row.serviceId ? { serviceId: row.serviceId } : { agentId: row.agentId, serviceName: row.serviceName };
+const mockOwnerKey = (endpoint: string, row: ApiRequest) => Object.values(mockOwner(endpoint, row)).join('/');
+
 function endpointRequests(endpoint: string): ApiRequest[] {
+  const server = endpoint.match(/^\/servers\/([^/]+)\//)?.[1];
+  if (server) return filterMockRequests(serverRequests(server), endpoint);
   const scoped = endpointTelemetry(endpoint);
   if (scoped) return filterMockRequests(scoped.requests, endpoint);
   if (endpoint.includes('/services/')) return [];
@@ -1345,7 +1370,7 @@ function mockLatency(rows: ApiRequest[]) {
 
 // Endpoint table: group by method + template, problem first (errors, then p95).
 function mockRequestEndpoints(endpoint: string) {
-  const key = (row: ApiRequest) => `${row.method} ${row.pathTemplate || row.path}`;
+  const key = (row: ApiRequest) => `${mockOwnerKey(endpoint, row)} ${row.method} ${row.pathTemplate || row.path}`;
   const all = endpointRequests(endpoint);
   const trends = groupRows(seriesRequests(endpoint), key);
   // Endpoint마다 구간별 오류·p95(스파크라인). 백엔드처럼 요청이 있던 구간만이다.
@@ -1356,7 +1381,7 @@ function mockRequestEndpoints(endpoint: string) {
     return { series: [...slots.entries()].sort(([a], [b]) => a - b).map(([time, batch]) => ({ time: new Date(time).toISOString(), count: batch.length, errorCount: batch.filter(row => row.isError).length, p95: mockLatency(batch).p95 })) };
   };
   const endpoints = [...groupRows(all, key)].map(([name, rows]) => ({
-    method: rows[0].method, path: rows[0].pathTemplate || rows[0].path, count: rows.length, ...mockLatency(rows),
+    ...mockOwner(endpoint, rows[0]), method: rows[0].method, path: rows[0].pathTemplate || rows[0].path, count: rows.length, ...mockLatency(rows),
     ...series(trends.get(name) ?? []),
   })).sort((a, b) => b.errorCount - a.errorCount || b.p95 - a.p95 || b.count - a.count);
   return { stepSeconds: width / 1000, endpoints: endpoints.slice(0, 200), total: endpoints.length, count: all.length, errorCount: all.filter(row => row.isError).length };
@@ -2401,14 +2426,12 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
   if (/^\/observed-services\/[^/]+\/otel-metrics\/quantiles/.test(endpoint)) return (endpointTelemetry(endpoint) ? telemetryQuantiles(endpointTelemetry(endpoint)!, new URLSearchParams(endpoint.split('?')[1]).get('name') ?? '', new URLSearchParams(endpoint.split('?')[1])) : null) as T;
   if (/^\/observed-services\/[^/]+\/otel-metrics\/points/.test(endpoint)) return (endpointTelemetry(endpoint)?.metricPoints[new URLSearchParams(endpoint.split('?')[1]).get('name') ?? ''] ?? []) as T;
   if (/^\/observed-services\/[^/]+\/otel-metrics/.test(endpoint)) return (endpointTelemetry(endpoint)?.metricNames ?? []) as T;
-  const observedRequestsMatch = endpoint.match(/^\/observed-services\/([^/]+)\/requests(?:\?|$)/);
-  if (observedRequestsMatch) {
-    return pageMockRows(endpointRequests(endpoint), endpoint) as T;
-  }
-  if (/^\/observed-services\/[^/]+\/request-stats/.test(endpoint)) return mockRequestStats(endpoint) as T;
-  if (/^\/observed-services\/[^/]+\/request-status-summary/.test(endpoint)) return mockRequestStatusSummary(endpoint) as T;
-  if (/^\/(observed-services|agents\/[^/]+\/services)\/[^/]+\/request-endpoints/.test(endpoint)) return mockRequestEndpoints(endpoint) as T;
-  if (/^\/(observed-services|agents\/[^/]+\/services)\/[^/]+\/request-errors/.test(endpoint)) return mockRequestErrors(endpoint) as T;
+  const trafficRequests = endpoint.match(/^\/(?:servers|observed-services|agents(?:\/[^/]+\/services)?)\/[^/]+\/(requests|request-stats|request-status-summary|request-endpoints|request-errors)(?:\?|$)/)?.[1];
+  if (trafficRequests === 'requests') return pageMockRows(endpointRequests(endpoint), endpoint) as T;
+  if (trafficRequests === 'request-stats') return mockRequestStats(endpoint) as T;
+  if (trafficRequests === 'request-status-summary') return mockRequestStatusSummary(endpoint) as T;
+  if (trafficRequests === 'request-endpoints') return mockRequestEndpoints(endpoint) as T;
+  if (trafficRequests === 'request-errors') return mockRequestErrors(endpoint) as T;
 
   const observedApiExclusionsMatch = endpoint.match(/^\/observed-services\/([^/]+)\/api-exclusions$/);
   if (observedApiExclusionsMatch) return { paths: mockDirectApiExclusions.get(observedApiExclusionsMatch[1]) ?? [] } as T;
@@ -2487,17 +2510,6 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
   // /agents/:agentId/services/:key/log-filter
   if (/^\/agents\/[^/]+\/services\/[^/]+\/log-filter$/.test(endpoint))
     return { levels: ['error', 'warn', 'info'] } as T;
-  // /agents/:agentId/services/:key/request-stats
-  if (/^\/agents\/[^/]+\/services\/[^/]+\/request-stats/.test(endpoint))
-    return mockRequestStats(endpoint) as T;
-  // /agents/:agentId/request-stats — project-level rollup (all services)
-  if (/^\/agents\/[^/]+\/request-stats/.test(endpoint))
-    return mockRequestStats(endpoint) as T;
-  // status-class distribution + top 5xx (service + agent level)
-  if (/^\/agents\/[^/]+(\/services\/[^/]+)?\/request-status-summary/.test(endpoint))
-    return mockRequestStatusSummary(endpoint) as T;
-  if (/^\/agents\/[^/]+\/services\/[^/]+\/requests/.test(endpoint))
-    return pageMockRows(endpointRequests(endpoint), endpoint) as unknown as T;
   // /agents/:agentId/services/:key/traces
   if (/^\/agents\/[^/]+\/services\/[^/]+\/traces/.test(endpoint))
     return scopedTraceList(endpoint) as T;

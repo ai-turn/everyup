@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, type ApiRequestStatusSummary } from '../../services/api';
+import { api, type ApiRequestStatusSummary, type TrafficSource } from '../../services/api';
 import type { MetricCell } from '../../components/common';
 import { errorRateFigure, fewRequestsText, judgeRecent, recentWindow, type Baseline, type RecentStats, type RecentVerdict } from './requestInsights';
 import type { RequestWindow } from './useRequestQuery';
@@ -7,10 +7,12 @@ import type { RequestWindow } from './useRequestQuery';
 export type SummaryFetch = (window: RequestWindow) => Promise<ApiRequestStatusSummary>;
 export interface RecentRequestStatus { recent: RecentStats; baseline: Baseline }
 
-/** 직접 연결 앱 하나의 요청 요약. */
-export const directSummary = (observedServiceId: string): SummaryFetch => (window) => api.getObservedServiceRequestStatusSummary(observedServiceId, window);
-/** Docker Collector의 요청 요약. serviceKey가 없으면 그 Collector가 모으는 모든 컨테이너의 합이다. */
-export const agentSummary = (agentId: string, serviceKey?: string): SummaryFetch => (window) => api.getRequestStatusSummary(agentId, serviceKey, window);
+/** 앱 하나, 컨테이너 하나, 또는 서버 전체의 요청 요약. */
+export const requestSummary = (source: TrafficSource): SummaryFetch => (window) => api.getRequestStatusSummary(source, window);
+export const directSummary = (observedServiceId: string) => requestSummary({ kind: 'direct', observedServiceId });
+/** serviceKey가 없으면 그 Docker Collector가 모으는 모든 컨테이너의 합이다. */
+export const agentSummary = (agentId: string, serviceKey?: string): SummaryFetch =>
+  serviceKey ? requestSummary({ kind: 'agent', agentId, serviceKey }) : (window) => api.getAgentRequestStatusSummary(agentId, window);
 
 const NO_VERDICT: RecentVerdict = { verdict: null, on: null, errorRate: null, attention: false };
 const WEEK_MS = 7 * 24 * 3600_000;

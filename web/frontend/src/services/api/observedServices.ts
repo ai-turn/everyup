@@ -71,7 +71,7 @@ export interface DirectMetricPointQuery {
   limit?: number;
 }
 
-export interface DirectApiRequestQuery {
+export interface ApiRequestQuery {
   search?: string;
   errorsOnly?: boolean;
   traceId?: string;
@@ -102,7 +102,7 @@ function logQuery(params?: LogQuery): URLSearchParams {
   return query;
 }
 
-function apiRequestQuery(params?: DirectApiRequestQuery): URLSearchParams {
+function apiRequestQuery(params?: ApiRequestQuery): URLSearchParams {
   const query = new URLSearchParams();
   query.set('limit', String(params?.limit ?? 100));
   if (params?.offset) query.set('offset', String(params.offset));
@@ -118,6 +118,8 @@ function apiRequestQuery(params?: DirectApiRequestQuery): URLSearchParams {
   if (params?.errorMessage !== undefined) query.set('errorMessage', params.errorMessage);
   return query;
 }
+
+interface RequestSpan { from: string; to: string }
 
 export const observedServicesApi = {
   getObservedServices: (signal?: TelemetrySignal) =>
@@ -205,40 +207,22 @@ export const observedServicesApi = {
   getObservedServiceOtelMetricQuantiles: (id: string, params: MetricQuery, signal?: AbortSignal) =>
     request<OtelHistogramQuantiles | null>(`/observed-services/${id}/otel-metrics/quantiles?${metricQueryString(params)}`, { signal }),
 
-  getObservedServiceRequests: (id: string, params?: DirectApiRequestQuery) =>
-    request<{ data: ApiRequest[]; total: number }>(`/observed-services/${id}/requests?${apiRequestQuery(params)}`),
+  // 앱, 컨테이너, 서버(그 앱과 컨테이너 모두)의 요청도 로그처럼 같은 조건을 받고 같은 모양으로 답한다.
+  getRequests: (source: TrafficSource, params?: ApiRequestQuery) =>
+    request<{ data: ApiRequest[]; total: number }>(`${trafficPath(source)}/requests?${apiRequestQuery(params)}`),
 
-  getObservedServiceRequestStats: (
-    id: string,
-    params?: { from?: string; to?: string; bucketMins?: number },
-  ) => {
-    const query = new URLSearchParams();
-    if (params?.from) query.set('from', params.from);
-    if (params?.to) query.set('to', params.to);
-    if (params?.bucketMins) query.set('bucketMins', String(params.bucketMins));
-    return request<ApiRequestStats>(`/observed-services/${id}/request-stats?${query}`);
-  },
+  getRequestStats: (source: TrafficSource, { from, to }: RequestSpan) =>
+    request<ApiRequestStats>(`${trafficPath(source)}/request-stats?${new URLSearchParams({ from, to })}`),
 
-  getObservedServiceRequestStatusSummary: (
-    id: string,
-    params?: { from?: string; to?: string },
-  ) => {
-    const query = new URLSearchParams();
-    if (params?.from) query.set('from', params.from);
-    if (params?.to) query.set('to', params.to);
-    return request<ApiRequestStatusSummary>(`/observed-services/${id}/request-status-summary?${query}`);
-  },
+  getRequestStatusSummary: (source: TrafficSource, { from, to }: RequestSpan) =>
+    request<ApiRequestStatusSummary>(`${trafficPath(source)}/request-status-summary?${new URLSearchParams({ from, to })}`),
 
-  getObservedServiceRequestEndpoints: (id: string, params: RequestGroupParams) => {
-    const query = requestGroupQuery(params);
-    return request<ApiEndpointStats>(`/observed-services/${id}/request-endpoints?${query}`);
-  },
+  getRequestEndpoints: (source: TrafficSource, params: RequestGroupParams) =>
+    request<ApiEndpointStats>(`${trafficPath(source)}/request-endpoints?${requestGroupQuery(params)}`),
 
-  // 오류 유형(Endpoint + 상태 코드 + 메시지), 5xx 먼저 많은 순.
-  getObservedServiceRequestErrors: (id: string, params: RequestGroupParams) => {
-    const query = requestGroupQuery(params);
-    return request<ApiRequestErrorGroups>(`/observed-services/${id}/request-errors?${query}`);
-  },
+  /** 오류 유형(Endpoint + 상태 코드 + 메시지), 5xx 먼저 많은 순. */
+  getRequestErrors: (source: TrafficSource, params: RequestGroupParams) =>
+    request<ApiRequestErrorGroups>(`${trafficPath(source)}/request-errors?${requestGroupQuery(params)}`),
 
   // Per data type receipts; the list and detail read 'traces' from it.
   getObservedServiceSetupStatus: (id: string) =>

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { API_URL } from './fixtures/ports';
 import { menuItem } from './fixtures/menu';
-import { appOptions, appScope, logTargetPicker, pickApp } from './fixtures/appScope';
+import { appScope, logTargetPicker, pickRequestTarget, requestTargetPicker } from './fixtures/appScope';
 import type { ObservedService, ObservedServiceMetricName, Server, UptimeMonitor } from '../src/services/api';
 import { deferred, monitor, uptimeFixture } from './fixtures/uptime';
 
@@ -474,15 +474,15 @@ test('a failed app refresh leaves the app lists and the app page unverified', as
   const second: ObservedService = { ...app, id: 'a2', name: 'billing-api', signals: ['logs', 'traces', 'metrics'] };
   const state = await mockServer(page, { apps: [second] });
   await page.goto('./servers/s1/api');
-  expect(await appOptions(page)).toEqual(['billing-api', 'orders-api']);
+  await pickRequestTarget(page, 'billing-api · 앱');
   await expect(appScope(page).getByText('수집 중', { exact: true })).toBeVisible();
   state.failures.add('/observed-services');
   await refresh(page).click();
   await expect(page.getByText('일부 정보를 불러오지 못했습니다', { exact: true })).toBeVisible();
   // 이전 앱이 남고 고른 앱의 상태는 확인 불가다.
-  expect(await appOptions(page)).toEqual(['billing-api', 'orders-api']);
+  await expect(requestTargetPicker(page)).toHaveText('billing-api · 앱');
   await expect(appScope(page).getByText('확인 불가', { exact: true })).toBeVisible();
-  await pickApp(page, 'orders-api');
+  await pickRequestTarget(page, 'orders-api · 앱');
   await expect(appScope(page).getByText('확인 불가', { exact: true })).toBeVisible();
   // 메트릭 탭에는 고른 앱이 없어 전체를 보인다. 로그 탭으로 가면 고른 앱이 그대로다.
   await tablist(page).getByRole('tab', { name: /^메트릭/ }).click();

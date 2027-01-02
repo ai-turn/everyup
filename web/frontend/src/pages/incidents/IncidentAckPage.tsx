@@ -14,7 +14,7 @@ import { hostMoment, useDatabaseMoment } from '../../features/targets/momentTarg
 import { partialFailureMessage, useServers } from '../../features/servers/useServers';
 import { AckControl } from '../../features/incidents/AckControl';
 import { IncidentTimeline } from '../../features/incidents/IncidentTimeline';
-import { AgentServiceRequestTrends, DirectServiceRequestTrends } from '../../features/api-requests/ServiceRequestTrends';
+import { ServiceRequestTrends } from '../../features/api-requests/ServiceRequestTrends';
 import { ApiErrorGroupTable } from '../../features/api-requests/ApiErrorGroupTable';
 import { ALL_REQUESTS_HASH, useRequestWindow } from '../../features/api-requests/useRequestQuery';
 import { DatabaseTrendCards, TrendCardsSkeleton } from '../../features/databases/DatabaseTrendCards';
@@ -219,9 +219,7 @@ function RequestEvidence({ source, path, range, incident }: { source: TraceTarge
   const [traceId, setTraceId] = useState<string | null>(null);
   const shared = { range, window, incidents: [incident], controls: <TimeRangePicker value={range} /> };
   return <>
-    {source.kind === 'direct'
-      ? <DirectServiceRequestTrends observedServiceId={source.observedServiceId} {...shared} />
-      : <AgentServiceRequestTrends agentId={source.agentId} serviceKey={source.serviceKey} {...shared} />}
+    <ServiceRequestTrends source={source} {...shared} />
     <ApiErrorGroupTable source={source} window={window} series={window} refreshKey={0} onOpenTrace={setTraceId}
       onShowAll={({ method, path: pathTemplate, statusCode, message = '' }) => navigate(`${withRange(path, range)}&${new URLSearchParams({ method, pathTemplate, status: String(statusCode), errorMessage: message })}${ALL_REQUESTS_HASH}`)} />
     {traceId && <TracePanel traceId={traceId} target={source} range={range} onClose={() => setTraceId(null)} />}

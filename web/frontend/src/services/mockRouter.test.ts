@@ -6,12 +6,12 @@ import { MOCK_ROUTE_MISSING, mockRouter } from './mockRouter';
 import { ApiError } from '../utils/errors';
 import type { AlertRule, ApiRequest, ApiRequestErrorGroups, NotificationChannel } from './api';
 
-test('both request clients preserve exact messages, including the explicit empty filter', async () => {
+test('requests of an app and a container preserve exact messages, including the explicit empty filter', async () => {
   const fetch = vi.fn(async (_url: RequestInfo | URL) => new Response(JSON.stringify({ success: true, data: { data: [], total: 0 } })));
   vi.stubGlobal('fetch', fetch);
   for (const errorMessage of ['upstream timeout & retry', '']) {
-    await api.getObservedServiceRequests('orders', { errorMessage });
-    await api.getAgentServiceRequests('host', 'orders', { errorMessage });
+    await api.getRequests({ kind: 'direct', observedServiceId: 'orders' }, { errorMessage });
+    await api.getRequests({ kind: 'agent', agentId: 'host', serviceKey: 'orders' }, { errorMessage });
     for (const [url] of fetch.mock.calls.slice(-2)) {
       expect(new URL(String(url), 'http://localhost').searchParams.get('errorMessage')).toBe(errorMessage);
     }
@@ -32,6 +32,13 @@ test('demo message groups return their own rows and clearing the filter restores
     expect(mockRouter<{ total: number }>(`${base}/requests?${q}`).total).toBe(failures.reduce((sum, g) => sum + g.count, 0));
   }
   expect(mockRouter<{ total: number }>(`${base}/requests?errorMessage=`).total).toBe(0);
+});
+
+test('the demo requests of a server are those of its apps', () => {
+  const total = (base: string) => mockRouter<{ total: number }>(`${base}/requests`).total;
+  const sum = total('/observed-services/observed_mock_orders') + total('/observed-services/observed_mock_checkout');
+  expect(sum).toBeGreaterThan(0);
+  expect(total('/servers/server_mock_edge_host_01')).toBe(sum);
 });
 
 afterEach(() => { vi.unstubAllGlobals(); });

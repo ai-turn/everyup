@@ -22,7 +22,7 @@ import { useBreakpoint } from '../../../hooks/useMediaQuery';
 import { api, type LogEntry, type LogHistogramBucket, type LogLevel, type LogPattern, type LogQuery, type LogTargetCount, type TrafficSource } from '../../../services/api';
 import { staleClass, useHeldQuery } from '../../../hooks/useHeldQuery';
 import { TracePanel, type TraceTarget } from '../../traces/components/TracePanel';
-import { ownerOf, type ServerTarget } from '../../servers/serverTargets';
+import { ownerName, ownerOf, type ServerTarget } from '../../servers/serverTargets';
 import { LOG_LIST } from './LogLine';
 import { LogPatternTable } from './LogPatternTable';
 import { LogRow } from './LogRow';
@@ -340,12 +340,6 @@ function ServiceLogsPanel(props: BaseProps & { source: TrafficSource; server?: S
 
   const retention = useRetentionNote('logs', useMemo(() => windowOf(range), [range]));
   const ownerTarget = (log: LogEntry) => server && ownerOf(server.targets, log);
-  // 목록에서 막 사라진 컨테이너는 로그에 적힌 이름으로 부른다.
-  const rowOwner = (log: LogEntry) => {
-    if (!server) return undefined;
-    const target = ownerTarget(log);
-    return { name: target?.name ?? log.serviceName ?? '', container: target ? target.kind === 'container' : Boolean(log.agentId) };
-  };
   // 자주 발생한 오류의 행을 누르면 그 행이 사라진다. 잃은 포커스는 보기 버튼이 받는다.
   const viewRef = useRef<HTMLDivElement>(null);
   const wasFrequent = useRef(frequent);
@@ -528,7 +522,7 @@ function ServiceLogsPanel(props: BaseProps & { source: TrafficSource; server?: S
                 // 새 로그는 묶음의 앞에 붙는다. 가장 오래된 로그를 key로 써야 펼친 행이 닫히지 않는다.
                 key={group[group.length - 1].id}
                 logs={group}
-                owner={rowOwner(group[0])}
+                owner={server && ownerName(server.targets, group[0])}
                 dated={dated}
                 withRequest={withRequest}
                 onOpenTrace={(id) => openTrace(group[0], id)}
@@ -583,10 +577,8 @@ function FrequentLogs({ result, range, server, linkTo, onClear }: {
               action={onClear && { label: '필터 해제', onClick: onClear }} />
           ) : (
             <div aria-busy={stale} className={staleClass(stale)}>
-              <LogPatternTable range={range} span={data.window} items={data.patterns.map((pattern) => {
-                const target = server && ownerOf(server.targets, pattern);
-                return { pattern, to: linkTo(pattern.fingerprint), owner: server && { name: target?.name ?? pattern.serviceName, container: target ? target.kind === 'container' : Boolean(pattern.agentId) } };
-              })} />
+              <LogPatternTable range={range} span={data.window} items={data.patterns.map((pattern) => (
+                { pattern, to: linkTo(pattern.fingerprint), owner: server && ownerName(server.targets, pattern) }))} />
             </div>
           )}
     </div>

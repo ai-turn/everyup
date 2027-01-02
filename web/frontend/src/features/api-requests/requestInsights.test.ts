@@ -8,6 +8,12 @@ test('error selection distinguishes messages, including an absent message', () =
   expect(groupKey({ ...endpoint, message: '' })).not.toBe(groupKey({ ...endpoint, message: 'timeout' }));
 });
 
+test('the same failure of two apps or containers is two error types', () => {
+  const failure = { method: 'POST', path: '/v1/orders', statusCode: 503, message: 'timeout' };
+  const keys = [{ serviceId: 'a1' }, { serviceId: 'a2' }, { agentId: 'h1', serviceName: 'api' }, { agentId: 'h1', serviceName: 'web' }].map((owner) => groupKey({ ...failure, ...owner }));
+  expect(new Set(keys).size).toBe(4);
+});
+
 test.each([[1, 5000, '0.1% 미만'], [1, 2000, '0.1%'], [0, 5000, '0.0%'], [0, 0, '0.0%'], [30, 73, '41.1%'], [20, 20, '100.0%']])(
   'the error rate of %i in %i requests reads %s', (errors, count, text) => { expect(errorRateText(errors, count)).toBe(text); });
 
