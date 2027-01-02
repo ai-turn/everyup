@@ -151,7 +151,7 @@ interface ChartTooltipProps {
   /** 동시 커서의 값 상자 — 여러 차트에 한꺼번에 뜨므로 작게(글자 12px, 최소 폭 없음). */
   compact?: boolean;
   /** 누르면 시각을 고정하는 그래프다. 안내 줄이 그것도 알린다. */
-  pressable?: boolean;
+  press?: 'logs' | 'pin';
 }
 
 const finite = (values: number[]) => values.filter(Number.isFinite);
@@ -253,10 +253,10 @@ export function ChartTooltip({
   labelFormatter,
   footer,
   compact = false,
-  pressable = false,
+  press,
 }: ChartTooltipProps) {
   if (!active || !payload?.length) return null;
-  const hint = plotHint(pressable);
+  const hint = plotHint(press);
 
   const seen = new Set<string>();
   const rows = payload.filter((item) => {
