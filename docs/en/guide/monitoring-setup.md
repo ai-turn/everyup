@@ -547,13 +547,19 @@ Each app and container page also has its own **메트릭** tab.
 
 ### Look at one metric closely
 
-Click a small chart, or the expand button of a larger one, to open that metric on its own and adjust these controls:
+Click a small chart or a card and it grows in place. To shrink it again, click **접기** (Collapse) or go back in your browser.
+With two or more series, a table under the chart lists the current, minimum, maximum and average value of each. The info button next to the title shows the original metric name and when it was last received.
+
+Click a moment on the large chart to keep its value on screen. **이 시각의 로그 보기** (Logs at this time) and **이 시각의 API 요청 보기** (API requests at this time) open what was recorded within five minutes of that moment.
+On the keyboard, choose a moment with the left and right arrow keys and press Enter.
+
+Click **필터** (Filter) to adjust these controls:
 
 - **Attribute 필터** (Attribute filters): enter a key, value and value type, then click **필터 적용** (Apply filter). All conditions must match, with up to eight conditions. String `"1"` and number `1` are distinct.
 - **시리즈 선택** (Series selection): search attribute combinations and select up to six series. The list shows the first 200 matches; narrow the attribute filters to find others. **기본값으로 되돌리기** (Reset to default) selects the first six series matching the current filters.
-- **원값** (Raw value) and **초당 증가량** (Increase per second): available in the individual view of a sum, which opens with the increase per second. The increase is calculated only for monotonic sums. Delta values are divided by their collection interval in seconds; cumulative values use the difference between consecutive points of the same stream divided by elapsed seconds.
+- **원값** (Raw value) and **초당 증가량** (Increase per second): available for a sum, which starts with the increase per second. The increase is calculated only for monotonic sums. Delta values are divided by their collection interval in seconds; cumulative values use the difference between consecutive points of the same stream divided by elapsed seconds.
 
-The target, individual view, filters, series selection and value mode are stored in the URL with the [time you chose](#time-range).
+The target, enlarged metric, filters, series selection and value mode are stored in the URL with the [time you chose](#time-range).
 Periods are relative to the time the page opens.
 
 ### Histogram distributions
