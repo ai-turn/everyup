@@ -16,7 +16,7 @@ const unset = { rank: 0, label: '기준 미설정' } as never;
 
 describe('which targets go on top', () => {
   it('ranks an outage over a breach over memory near its limit, and keeps the order among equals', () => {
-    const grades = [3, 2, 1, 0, 1, 3].map((grade, i) => ({ id: i, grade: grade as Grade }));
+    const grades = [3, 2, 1, 0, 1, 3].map((grade, i) => ({ id: i, grade: grade as Grade, cells: [1] }));
     const { panels, rows } = arrange(grades);
     expect(panels.map(item => item.id)).toEqual([3, 2]);
     // 셋째 문제부터는 줄이지만 정상보다 위다.
@@ -24,7 +24,11 @@ describe('which targets go on top', () => {
   });
 
   it('draws no panel when nothing is wrong', () => {
-    expect(arrange([{ grade: 3 as Grade }, { grade: 3 as Grade }]).panels).toEqual([]);
+    const calm = { grade: 3 as Grade, cells: [1] };
+    expect(arrange([calm, calm]).panels).toEqual([]);
+    // 대상이 하나뿐이면 문제가 없어도 패널이다. 아직 메트릭이 없으면 줄이다.
+    expect(arrange([calm])).toEqual({ panels: [calm], rows: [] });
+    expect(arrange([{ ...calm, cells: [] }]).panels).toEqual([]);
   });
 
   it('grades a target by its worst cell', () => {
@@ -55,10 +59,21 @@ describe('cells of a target', () => {
   });
 
   it('draws large the breached metric, then memory near its limit, then memory, then the first', () => {
-    expect(mainCell(cells([metric('app.b', { breached: true })], { near: true }))?.meta.metricName).toBe('app.b');
-    expect(mainCell(cells([metric('app.b')], { near: true }))).toMatchObject({ usage: 'memory', trouble: 'limit' });
-    expect(mainCell(cells([metric('app.b')]))?.usage).toBe('memory');
-    expect(mainCell(cells([metric('app.a'), metric('app.b')], { app: true }))?.meta.metricName).toBe('app.a');
+    expect(mainCell(cells([metric('app.b', { breached: true })], { near: true }), 1)?.meta.metricName).toBe('app.b');
+    expect(mainCell(cells([metric('app.b')], { near: true }), 2)).toMatchObject({ usage: 'memory', trouble: 'limit' });
+    expect(mainCell(cells([metric('app.b')]), 3)?.usage).toBe('memory');
+    expect(mainCell(cells([metric('app.a'), metric('app.b')], { app: true }), 3)?.meta.metricName).toBe('app.a');
+  });
+
+  it('draws the API response time large when nothing is wrong', () => {
+    const http = metric('http.server.request.duration');
+    expect(mainCell(cells([http]), 3)?.meta.metricName).toBe('http.server.request.duration');
+    expect(mainCell(cells([metric('http.server.duration')], { app: true }), 3)?.meta.metricName).toBe('http.server.duration');
+    // 나가는 요청의 시간은 API 응답 시간이 아니다.
+    expect(mainCell(cells([metric('http.client.request.duration')]), 3)?.usage).toBe('memory');
+    // 장애가 났으면 메모리, 문제가 있으면 그 메트릭이다.
+    expect(mainCell(cells([http]), 0)?.usage).toBe('memory');
+    expect(mainCell(cells([http, metric('app.b', { breached: true })]), 1)?.meta.metricName).toBe('app.b');
   });
 
   it('keeps up to four metrics beside the large chart and never leaves one alone below it', () => {

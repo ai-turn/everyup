@@ -2,7 +2,7 @@ import { useMergedServerRedirect } from '../../features/servers/useMergedServerR
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { LoadErrorBanner, Tabs, tabId, tabPanelId } from '../../components/common';
+import { LoadErrorBanner, TabRow, Tabs, TimeRangePicker, tabId, tabPanelId } from '../../components/common';
 import { AppHeader } from '../../features/servers/app/AppHeader';
 import { AppTabBody } from '../../features/servers/app/AppTabPanel';
 import { LogRangeControl } from '../../features/logs/logRangeControl';
@@ -90,8 +90,10 @@ function AppDetail({ row, app, stale, refresh, refreshToken, onChanged, forgetTa
   const location = useLocation();
   const serverId = row.server.id;
   const { tab, current, range, openTab, traceId } = useAppTabState(app);
+  // 넓은 화면의 기간은 탭 줄의 오른쪽 끝이다. 태블릿의 로그 탭만 필터 줄에 둔다.
   const wide = useBreakpoint('sm');
-  const logsRangeInFilters = wide && current.key === 'logs';
+  const desktop = useBreakpoint('lg');
+  const logsRangeInFilters = wide && !desktop && current.key === 'logs';
   const connected = app.signals.includes(current.signal);
   // 목록에서 열었으면 복귀 링크가 그 목록이다. 탭을 바꾸면 state가 사라지므로 처음 것을 기억한다.
   // 서버의 로그·API 요청·메트릭 탭은 앱 목록이 아니라 그 앱의 데이터라(크럼과 뒤로 가기가 돌아간다) 여기에 없다.
@@ -142,7 +144,9 @@ function AppDetail({ row, app, stale, refresh, refreshToken, onChanged, forgetTa
         range={connected && !logsRangeInFilters ? range : undefined} refresh={refresh} requestsShown={connected && tab === 'requests'} onStartSetup={setup.startSetup} onStartMove={() => startMove(app.id)} />
       {banner}
       <div className="page-stack">
-        <div className="min-w-0"><Tabs items={tabs} active={tab} onChange={openTab} ariaLabel="앱 데이터" idPrefix={ID_PREFIX} /></div>
+        <TabRow label={`${current.label} 탭 조작`} tabs={<Tabs items={tabs} active={tab} onChange={openTab} ariaLabel="앱 데이터" idPrefix={ID_PREFIX} />}>
+          {desktop && connected && <TimeRangePicker size="sm" value={range} />}
+        </TabRow>
         <div ref={panelRef} tabIndex={-1} role="tabpanel" id={tabPanelId(ID_PREFIX, tab)} aria-labelledby={tabId(ID_PREFIX, tab)}>
           <LogRangeControl.Provider value={logsRangeInFilters}>
             <AppTabBody tab={current} connected={connected} onConnect={() => setup.openSetup(current)}

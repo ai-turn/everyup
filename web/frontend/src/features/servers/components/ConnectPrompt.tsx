@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 import { EmptyState } from '../../../components/common';
 import { useIsAdmin } from '../../../contexts/AuthContext';
 import { connectSubject, type ConnectTarget } from '../../connections/connectCopy';
@@ -20,11 +19,6 @@ export function ConnectPrompt({ target, title, description, children }: { target
   return admin
     ? <EmptyState icon={ICON[target]} title={title} description={description} headingLevel="h2">{children}</EmptyState>
     : <EmptyState icon={ICON[target]} title={`아직 ${verb}한 ${connectSubject(target)} 없습니다`} description={`관리자가 ${verb}하면 여기에 표시됩니다.`} headingLevel="h2" />;
-}
-
-/** 탭 줄 오른쪽의 조작 자리(ServerDetailPage)에 그린다. 자리가 아직 없으면 그리지 않는다. */
-export function TabAction({ slot, children }: { slot?: HTMLElement | null; children: ReactNode }) {
-  return slot ? createPortal(children, slot) : null;
 }
 
 /** 탭 본문의 자리 표시. 다른 화면으로 옮겨 가는 중이다. */

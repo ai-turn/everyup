@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useLiveSearchParams } from '../../../hooks/useLiveSearchParams';
+import { LOG_RANGE } from '../../../components/common/timeRange';
 import { useTimeRange } from '../../../hooks/useTimeRange';
 import type { ObservedService } from '../../../services/api';
 import type { AppTab } from '../serverPaths';
@@ -14,7 +15,7 @@ export function useAppTabState(app: ObservedService) {
   const requested = searchParams.get('tab');
   const tab: AppTab = isAppTab(requested) ? requested : DEFAULT_APP_TAB[appCapability(app)];
   const current = APP_TABS.find((item) => item.key === tab)!;
-  const { range } = useTimeRange();
+  const { range } = useTimeRange(tab === 'logs' ? LOG_RANGE : undefined);
 
   // 화살표 키로 탭을 연달아 옮기면 기록 하나를 덮어쓴다(서버 상세, Docker 서비스 상세와 같다).
   const pendingKeyboard = useRef(false);

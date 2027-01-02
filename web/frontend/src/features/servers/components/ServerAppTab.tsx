@@ -1,12 +1,12 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, ContainerName, EmptyState, LoadErrorBanner, OverflowMenu, Select, StatusLight, TimeRangePicker, type GlobalTimeRange, type StatusTone } from '../../../components/common';
+import { Button, ContainerName, EmptyState, LoadErrorBanner, OverflowMenu, Select, StatusLight, TabRangePicker, type GlobalTimeRange, type StatusTone } from '../../../components/common';
 import type { ObservedService, TelemetrySignal, UptimeMonitor } from '../../../services/api';
 import { formatDateTime } from '../../../utils/incidentFormat';
 import { useHeldToken } from '../../../hooks/useHeldToken';
 import { useLiveSearchParams } from '../../../hooks/useLiveSearchParams';
 import { useTimeRange } from '../../../hooks/useTimeRange';
-import { readRange, withRange, writeRange } from '../../../components/common/timeRange';
+import { LOG_RANGE, readRange, withRange, writeRange } from '../../../components/common/timeRange';
 import { useDirectServicePanel } from '../../telemetry/useDirectServicePanel';
 import { CONNECT_APP, connectName, connectSubject } from '../../connections/connectCopy';
 import { DockerRequestsSection } from '../../docker/DockerDataSections';
@@ -64,8 +64,7 @@ export function ServerAppTab({ row, onChanged, unknown, stale, onRetry, capabili
   // 주소의 앱이 이 탭에 없으면(옮겼거나 이 데이터를 보내지 않는 앱) 맨 위 앱이다.
   const [firstId] = useState(() => items[0]?.app.id);
   const selected = items.find(({ app }) => app.id === searchParams.get('app')) ?? items.find(({ app }) => app.id === firstId) ?? items[0];
-  // 로그는 하루를 먼저 본다(오류 건수와 자주 발생한 오류를 세는 기간). 나머지는 공통 기본 기간이다.
-  const fallback = capability === 'logs' ? '24h' : undefined;
+  const fallback = capability === 'logs' ? LOG_RANGE : undefined;
   const { range } = useTimeRange(fallback);
 
   // 앱을 바꾸면 앞 앱의 필터와 쪽 번호는 버리고 기간만 남긴다.
@@ -181,7 +180,8 @@ function ServerLogs({ row, items, agentId, range, fallback, action, refreshToken
 }
 
 /**
- * 범위 줄의 틀: 왼쪽에 대상(선택기·이름)과 그 상태(meta), 오른쪽에 기간과 연결 조작. 로그·API 요청·메트릭 탭이 같이 쓴다.
+ * 범위 줄의 틀: 왼쪽에 대상(선택기·이름)과 그 상태(meta), 오른쪽에 연결 조작. 로그·API 요청·메트릭·DB 탭이 같이 쓴다.
+ * 기간은 넓은 화면에서 탭 줄의 오른쪽 끝이고, 좁은 화면에서만 연결 조작 앞이다(TabRangePicker).
  * 휴대폰에서는 대상과 기간·조작이 44px 한 줄이고, 상태는 그 아래 줄이다. 대상·상태·기간이 한 줄씩이면 첫 로그가 첫 화면 밖으로 밀렸다(2026-12-18 점검).
  */
 export function ScopeBar({ children, meta, fallback, action }: {
@@ -197,7 +197,7 @@ export function ScopeBar({ children, meta, fallback, action }: {
       <div className="flex min-w-0 max-w-full items-center type-body max-sm:min-w-28 max-sm:flex-1">{children}</div>
       {meta && <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 type-body max-sm:order-last max-sm:w-full">{meta}</div>}
       <div className="ml-auto flex min-w-0 max-w-full items-center justify-end gap-2">
-        <TimeRangePicker value={fallback} />
+        <TabRangePicker value={fallback} />
         {action}
       </div>
     </div>
@@ -205,7 +205,7 @@ export function ScopeBar({ children, meta, fallback, action }: {
 }
 
 /**
- * 앱 범위 줄: 앱이 둘 이상이면 앱 선택(하나면 앱 이름), 고른 앱의 수집 상태와 마지막 수신, 오른쪽에 기간과 연결 버튼.
+ * 앱 범위 줄: 앱이 둘 이상이면 앱 선택(하나면 앱 이름), 고른 앱의 수집 상태와 마지막 수신, 오른쪽에 연결 버튼.
  * API 요청 탭이 쓴다. 앱 이름(둘 이상이면 `앱 정보`)은 그 앱의 페이지(연결 정보, 알림 규칙, 옮기기)로 간다.
  */
 export function AppScopeBar({ serverId, capability, items, selected, onSelect, action }: {

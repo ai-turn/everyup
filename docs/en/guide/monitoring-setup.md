@@ -513,7 +513,8 @@ install command. Logs written between the reissue and the new command wait on th
 
 ## Choose the time range {#time-range}
 
-Pick the time to look at in the top right of any screen with charts. The default is the last 6 hours, or the last 24 hours on a server's **로그** (Logs) tab.
+On server, app, and container screens, pick the time to look at on the right end of the tab row. On screens without tabs, it is to the right of
+the chart title. The default is the last 6 hours, or the last 24 hours on a **로그** (Logs) tab.
 
 - **Recent**: click **1시간** (1 hour), **6시간** (6 hours), **24시간** (24 hours), or **7일** (7 days), or open the calendar button for a list
   from **최근 15분** (Last 15 minutes) to **어제** (Yesterday). Server resource screens go up to **최근 1년** (Last year).
@@ -541,13 +542,13 @@ If the start of a range has no records, the empty part says how many days that d
 
 A server's **메트릭** (Metrics) tab shows all of its apps and containers on one page. Anything that is down, over an
 alert threshold, or using 90% or more of its memory limit comes first, the first two with a large chart. The rest get one row each.
-If there is only one app or container and nothing is wrong, each metric gets its own card.
 Pick an app or container in the select box at the top left to narrow the tab to it.
 Each app and container page also has its own **메트릭** tab.
+A single app or container always gets a large chart, even when nothing is wrong: its API response time, or its memory if it does not send that metric.
 
 ### Look at one metric closely
 
-Click a small chart or a card and it grows in place. To shrink it again, click **접기** (Collapse) or go back in your browser.
+Click a small chart and it grows in place. To shrink it again, go back in your browser. If a row opened up, **접기** (Collapse) works too.
 With two or more series, a table under the chart lists the current, minimum, maximum and average value of each. The info button next to the title shows the original metric name and when it was last received.
 
 Click a moment on the large chart to keep its value on screen. **이 시각의 로그 보기** (Logs at this time) and **이 시각의 API 요청 보기** (API requests at this time) open what was recorded within five minutes of that moment.

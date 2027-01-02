@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { NowBlock, Section, Tabs, tabId, tabPanelId, type GlobalTimeRange, type TabItem } from '../../components/common';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { NowBlock, Section, TabRow, Tabs, tabId, tabPanelId, type GlobalTimeRange, type TabItem } from '../../components/common';
 import { isPast, rangeName, rangeParams } from '../../components/common/timeRange';
 import type { RequestWindow } from '../api-requests/useRequestQuery';
 import { api, type AgentServiceFlat, type InfrastructureResource, type TimelineIncident } from '../../services/api';
@@ -124,7 +124,9 @@ function TabContent({ tab, onOpenTab, recent, ...props }: { tab: DetailTab; rece
 
 // Tab bar + content for a single agent service. Resets to the uptime tab when
 // the selected service changes (key={serviceKey} at the call site).
-export function ContainerTabs({ initialTab = 'uptime', tab, onTabChange, ...props }: ContainerTabsProps & {
+export function ContainerTabs({ initialTab = 'uptime', tab, onTabChange, rangePicker, ...props }: ContainerTabsProps & {
+  /** 탭 줄 오른쪽 끝의 기간 고르기. 기간을 쓰지 않는 탭과 좁은 화면에는 없다. */
+  rangePicker?: ReactNode;
   initialTab?: DetailTab;
   tab?: DetailTab;
   /** source는 키보드(화살표, Home, End)로 바꾼 경우에만 'keyboard'다. */
@@ -152,8 +154,8 @@ export function ContainerTabs({ initialTab = 'uptime', tab, onTabChange, ...prop
   return (
     // 탭 → 패널 24px(group).
     <div className="page-stack">
-      {/* Tabs는 포커스 링 자리로 -m-1을 가져 부모의 간격이 닿지 않는다. 한 겹 감싸 page-stack이 간격을 준다. */}
-      <div className="min-w-0"><Tabs items={tabs} active={activeTab} onChange={changeTab} ariaLabel="컨테이너 데이터" idPrefix={idPrefix} /></div>
+      <TabRow label={`${TABS.find(({ key }) => key === activeTab)!.label} 탭 조작`}
+        tabs={<Tabs items={tabs} active={activeTab} onChange={changeTab} ariaLabel="컨테이너 데이터" idPrefix={idPrefix} />}>{rangePicker}</TabRow>
       <div role="tabpanel" id={tabPanelId(idPrefix, activeTab)} aria-labelledby={tabId(idPrefix, activeTab)}>
         <TabContent tab={activeTab} recent={recent} {...props} onOpenTab={changeTab} />
       </div>

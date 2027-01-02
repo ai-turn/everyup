@@ -6,35 +6,30 @@ import { metricTargetPicker } from './fixtures/appScope';
 // 서버 화면의 메트릭 탭. 이 서버에는 메트릭 앱이 둘이라 주소에 앱을 둔다.
 const detail = `${API_URL}servers/server-1/metrics/metrics-service`;
 
-test('a breached metric leads a large grid and pins survive reload', async ({ page }) => {
+test('a breached metric is the large chart among many and pins survive reload', async ({ page }) => {
   const state = await metricsFixture(page);
   for (let i = 0; i < 20; i++) state.names.push({ metricName: `custom.${String(i).padStart(2, '0')}`, metricType: 'gauge', lastAt: state.service.createdAt, lastReceivedAt: state.service.createdAt, breached: i === 19 });
   await page.goto(detail);
-  const cards = page.locator('[data-metrics-board] [data-layout-card]');
-  await expect(cards).toHaveCount(22);
-  // 메트릭이 12개를 넘으면 검색창이 있다.
-  await expect(page.getByRole('textbox', { name: '메트릭 이름 또는 설명 검색' })).toBeVisible();
-  // 이름순으로 맨 끝인 custom.19가 기준을 넘어 맨 앞이고, 카드의 상태 표지와 맨 위 상태 줄이 그 메트릭을 말한다.
-  await expect(cards.first().getByRole('heading')).toHaveText('Custom 19');
-  await expect(page.getByText('기준 초과', { exact: true })).toHaveCount(1);
-  await page.getByRole('link', { name: 'Custom 19', exact: true }).click();
-  await expect(cards.first()).toBeFocused();
-  await expect(page.getByRole('button', { name: / 고정$/ })).toHaveCount(0);
-  await cards.first().getByRole('button', { name: 'Custom 19 크게 보기', exact: true }).click();
+  const panel = page.locator('[data-target-panel]');
+  const cells = panel.getByRole('button', { name: / 크게 보기/ });
+  const big = (title: string) => panel.getByRole('group', { name: `${title} 추이` });
+  // 이름순으로 맨 끝인 custom.19가 기준을 넘어 크게 나온다. 22개는 한 화면에서 훑으므로 검색창이 없다.
+  await expect(big('Custom 19')).toBeVisible();
+  await expect(cells).toHaveCount(21);
+  await expect(page.getByRole('textbox', { name: '메트릭 이름 또는 설명 검색' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Custom 19 고정', exact: true }).click();
   await page.reload();
   await expect(page.getByRole('button', { name: 'Custom 19 고정 해제', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  const collapse = page.getByRole('button', { name: '접기', exact: true });
-  await collapse.click();
-  await expect(cards.first().getByText('고정됨')).toBeAttached();
   // 한도는 늘 붙은 안내 문구가 아니라 다 찼을 때 꺼진 고정 버튼의 툴팁이 말한다.
-  for (const name of ['Custom 00', 'Custom 01', 'Custom 02']) {
-    await page.getByRole('button', { name: `${name} 크게 보기`, exact: true }).click();
+  for (const name of ['Custom 05', 'Custom 06', 'Custom 07']) {
+    await panel.getByRole('button', { name: new RegExp(`^${name} 크게 보기`) }).click();
     await page.getByRole('button', { name: `${name} 고정`, exact: true }).click();
-    await collapse.click();
   }
-  await expect(cards.getByText('고정됨')).toHaveCount(4);
-  await page.getByRole('button', { name: 'Custom 03 크게 보기', exact: true }).click();
+  await panel.getByRole('button', { name: /^Custom 03 크게 보기/ }).click();
+  await expect(big('Custom 03')).toBeVisible();
+  // 고정한 메트릭이 작은 칸의 맨 앞이다.
+  await expect(panel.getByRole('button', { name: /고정됨$/ })).toHaveCount(4);
+  await expect(cells.first()).toHaveAccessibleName(/^Custom 05 .*고정됨$/);
   const unpinned = page.getByRole('button', { name: 'Custom 03 고정', exact: true });
   await expect(unpinned).toHaveAttribute('aria-disabled', 'true');
   await unpinned.hover();
@@ -51,7 +46,7 @@ test('duplicate names require an explicit type and unit and preserve them in the
   await page.getByRole('button', { name: 'jvm.memory.used 현재 값 MB', exact: true }).click();
   await expect(page).toHaveURL(/metricUnit=MB/);
   await page.reload();
-  await expect(page.getByRole('region', { name: 'JVM 메모리' }).locator('[data-metric-open]')).toBeVisible();
+  await expect(page.locator('[data-metric-open]').getByRole('heading', { name: /^JVM 메모리/ })).toBeVisible();
 });
 
 test('a new receipt does not disguise an old measurement and health failures stay visible', async ({ page }) => {

@@ -192,7 +192,7 @@ function layoutProblems(page: Page) {
 // hover 때만 보이는 차트 값 상자는 화면마다 하지 않고 두 곳에서 한 번씩 본다: 커서를 나눠 가진 메트릭 보드의 시리즈 여럿인 차트,
 // syncId로 묶인 요청 추이의 아래 단(p95). 값 상자(`data-chart-readout`)는 하나만 보이고, 카드 안에 있고, 최대 폭에 닿지 않았는데 이름이 잘리지 않는다.
 const HOVER: Record<string, (page: Page) => ReturnType<Page['locator']>> = {
-  [`./servers/${EDGE}/apps/observed_mock_orders?tab=metrics`]: (page) => page.locator('[data-layout-card]', { has: page.getByText('/v1/orders/:id') }).locator('[data-plot]'),
+  [`./servers/${EDGE}/apps/observed_mock_orders?tab=metrics`]: (page) => page.locator('[data-target-panel] [data-plot]'),
   [`./servers/${EDGE}/api`]: (page) => page.locator('div', { has: page.getByText('응답 시간(ms)', { exact: true }) }).last().locator('.recharts-wrapper'),
 };
 
@@ -206,7 +206,7 @@ function readoutProblems(page: Page) {
     if (shown.length !== 1) found.push(`${shown.length} readouts visible`);
     for (const el of shown) {
       const box = el.getBoundingClientRect();
-      const card = el.closest('[data-layout-card]')?.getBoundingClientRect();
+      const card = el.closest('[data-layout-card], [data-target-panel]')?.getBoundingClientRect();
       if (!card) found.push('readout outside a card');
       else if (box.left < card.left - 1 || box.right > card.right + 1 || box.top < card.top - 1 || box.bottom > card.bottom + 1) found.push(`readout leaves the card: box ${[box.left, box.top, box.right, box.bottom].map(Math.round)} card ${[card.left, card.top, card.right, card.bottom].map(Math.round)}`);
       // 상자 최대 폭은 20rem(카드가 더 좁으면 카드 안쪽 폭)이다. 그보다 좁은 상자 안에서 잘린 이름은 상자가 넓어지지 못한 것이다.

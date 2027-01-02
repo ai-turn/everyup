@@ -36,6 +36,7 @@ export { withRange, type GlobalTimeRange } from './timeRange';
 export { SegmentedControl } from './SegmentedControl';
 export { SELECTED_CELL } from './selectedCell';
 export { Tabs, type TabItem } from './Tabs';
+export { TabRow, TabAction, TabRangePicker } from './TabRow';
 export { tabId, tabPanelId } from './tabIds';
 export { Pagination } from './Pagination';
 export { ContainerName } from './ContainerName';

@@ -38,7 +38,7 @@ interface RefreshProps {
 
 /**
  * 대상(업타임 모니터, 직접 연결 앱, Docker 서비스) 상세의 머리말 하나(DESIGN.md §4.7 대상 상세). 연결 방식과 상관없이 같은 모양이다:
- * 제목 → 상태 줄, 제목 줄 오른쪽에 주 조작과 더보기, 머리말 오른쪽 칸에 기간 선택.
+ * 제목 → 상태 줄, 제목 줄 오른쪽에 주 조작과 더보기. 기간 선택은 좁은 화면에서만 여기에 있고, 넓은 화면은 탭 줄의 오른쪽 끝이다.
  * 좁은 화면의 갱신 상태는 기간 선택과 같은 44px 한 줄(없으면 복귀 링크와 같은 줄)이다.
  */
 export function TargetHeader({ title, crumbs, back: backLink, status, connection, fields, fieldsLabel, actions, range, longRange, refresh }: {
@@ -68,14 +68,10 @@ export function TargetHeader({ title, crumbs, back: backLink, status, connection
   const refreshStatus = <RefreshStatus {...refresh} />;
   return (
     <header>
-      {/* 넓은 화면의 상단 줄 오른쪽: 갱신 상태 → 기간 → 목록 복귀(G안). */}
+      {/* 넓은 화면의 상단 줄 오른쪽: 갱신 상태 → 목록 복귀(G안). 기간은 탭 줄의 오른쪽 끝이다(TabRow). */}
       <HeaderSlot>
-        {/* 지난 시간의 이름(`12월 31일 22:10 ~ 1월 1일 09:51`)이 길어 크럼의 이름이 잘리므로, 그동안 갱신은 짧은 꼴이고 복귀 링크는 화살표만 둔다. */}
-        <RefreshStatus {...refresh} short={refresh.past} />
-        {range && <TimeRangePicker size="sm" value={range} long={longRange} />}
-        {backLink && <Tooltip content={refresh.past ? backLink.label : undefined}>
-          <Link to={backLink.to} className={`${linkClass} sm:min-h-6`}><ArrowLeft /><span className={refresh.past ? 'sr-only' : undefined}>{backLink.label}</span></Link>
-        </Tooltip>}
+        {refreshStatus}
+        {backLink && <Link to={backLink.to} className={`${linkClass} sm:min-h-6`}><ArrowLeft />{backLink.label}</Link>}
       </HeaderSlot>
       {/* 좁은 화면(lg 미만)의 첫 줄: 복귀 링크와, 그 오른쪽 끝에 연결 방식(아이콘 + 방식 + 조작)을 한 줄로 둔다. 연결 줄을 따로 두면
           탭 줄이 52px 더 내려갔다(2026-11-21). 세부(환경 이름, 모니터 주소)는 상태 줄 아래에 둔다. 갱신 상태는 기간 선택과

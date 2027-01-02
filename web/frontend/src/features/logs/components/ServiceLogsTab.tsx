@@ -432,7 +432,7 @@ function ServiceLogsPanel(props: BaseProps & { source: TrafficSource; server?: S
         {/* Live tail: 5s silent polling while on. 눌림은 Button의 aria-pressed 모양(SELECTED_CELL)과 점의 모양(꽉 찬 원 / 점선 원)으로 말한다. 점 색만으로는 갈리지 않았다. */}
         {/* 기간은 줄이 바뀌어도 오른쪽 끝이다. */}
         <div className="contents sm:ml-auto sm:flex sm:items-center sm:gap-3">
-        {wide && rangeInFilters && <TimeRangePicker />}
+        {wide && rangeInFilters && <TimeRangePicker value={range} />}
         <Button variant="secondary" className="max-sm:order-3" aria-pressed={live} onClick={() => { setLive(!live); if (past) goRecent(); else update(); }} title="5초마다 자동 갱신">
           <StatusShape tone={live ? 'healthy' : 'idle'} size={8} />
           실시간
