@@ -19,7 +19,7 @@ export function SharedTimeCursor({ children, inherit = false }: { children: Reac
  * 커서 세로선과 값 상자. 상자는 선 옆 넓은 쪽에 붙어 카드 밖으로 잘리지 않고, 선 너머의 그래프를 가리지 않는다.
  * 화면 낭독은 키보드 줄(ChartKeyboardReadout)이 맡으므로 이 오버레이는 aria-hidden이다.
  */
-export function TimeReadout({ from, to, rows, series, theme, unit, format, inset, tolerance, showBox = true, pinned, pressable }: {
+export function TimeReadout({ from, to, rows, series, theme, unit, format, inset, tolerance, showBox = true, pinned, press }: {
   from: number; to: number; rows: ({ t: number } & Record<string, number>)[];
   series: { key: string; label: string; color: string; dash?: string }[]; theme: ChartTheme; unit: string; format: (n: number) => string;
   inset: PlotInset; tolerance: number;
@@ -27,8 +27,8 @@ export function TimeReadout({ from, to, rows, series, theme, unit, format, inset
   showBox?: boolean;
   /** 다른 그래프에서 시각을 고정했을 때: `own`이면 이 그래프가 고정했고, `value`면 그 시각의 값 상자를 계속 보인다. */
   pinned?: 'own' | 'value';
-  /** 누르면 시각을 고정하는 그래프다(값 상자의 안내). */
-  pressable?: boolean;
+  /** 누르면 시각을 고정하는 그래프다(값 상자의 안내). `logs`면 그 시각의 로그로 가는 링크가 있다. */
+  press?: 'logs' | 'pin';
 }) {
   const time = useContext(CursorTime);
   const { moment } = useContext(PinnedMoment);
@@ -41,7 +41,7 @@ export function TimeReadout({ from, to, rows, series, theme, unit, format, inset
     {/* 상자 자리는 CardBoundBox가 정한다: 선 오른쪽, 카드를 넘으면 왼쪽이고 폭은 내용만큼(최대 20rem). */}
     {(showBox || (moment && pinned === 'value')) && <div className="absolute top-1 w-0" style={{ left: `${at}%` }}>
       <CardBoundBox x={0}>
-        {payload.length ? <ChartTooltip active label={row?.t} payload={payload} unit={unit} theme={theme} valueFormatter={format} labelFormatter={t => formatTimeIn(Number(t), [from, to])} compact pressable={pressable} />
+        {payload.length ? <ChartTooltip active label={row?.t} payload={payload} unit={unit} theme={theme} valueFormatter={format} labelFormatter={t => formatTimeIn(Number(t), [from, to])} compact press={press} />
           : <span className="block rounded-lg surface-float px-2 py-1 type-caption tabular-nums text-text-muted">{formatTimeIn(time, [from, to])} · 수집 기록 없음</span>}
       </CardBoundBox>
     </div>}

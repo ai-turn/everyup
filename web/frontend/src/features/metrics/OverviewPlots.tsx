@@ -95,7 +95,7 @@ const EVENT_TEXT: Record<string, string> = { critical: 'text-crit-text', warning
  * `links`는 고정한 시각에서 갈 곳이다(`step`은 점 하나가 나타내는 시간). `onReach`는 마우스나 포커스가 처음 들어올 때다.
  */
 export function BigPlot({ title, figure, restarts, outages, links, onReach }: FigureProps & {
-  title: string; links: (t: number, step: number) => { label: string; to: string }[]; onReach?: () => void;
+  title: string; links: (t: number, step: number) => { signal: string; label: string; to: string }[]; onReach?: () => void;
 }) {
   const theme = useChartTheme();
   const gradientId = useId().replace(/[^\w-]/g, '');
@@ -178,7 +178,7 @@ export function BigPlot({ title, figure, restarts, outages, links, onReach }: Fi
       lines={rules.map(({ rule, label }) => ({ id: rule.id, y: rule.threshold, text: label, tone: ruleColor(rule) === 'var(--crit)' ? 'crit' : ruleColor(rule) === 'var(--attn)' ? 'attn' : 'muted' }))}
       spans={[...(gap ? [gap] : []), ...labelsAbove]}
       event={hit && !labelsAbove.length ? { time: hit.t, label: hit.label, className: EVENT_TEXT[hit.rule?.severity ?? ''] ?? 'text-text' } : undefined} />
-    <TimeReadout from={from} to={to} rows={readable.rows} series={series} theme={theme} unit="" format={figure.text} inset={INSET} tolerance={readable.tolerance} showBox={pinned === undefined && (over || kbd.index !== null)} pinned={pinned === undefined ? 'value' : 'own'} pressable />
+    <TimeReadout from={from} to={to} rows={readable.rows} series={series} theme={theme} unit="" format={figure.text} inset={INSET} tolerance={readable.tolerance} showBox={pinned === undefined && (over || kbd.index !== null)} pinned={pinned === undefined ? 'value' : 'own'} press={links(to, readable.step).some(link => link.signal === 'logs') ? 'logs' : 'pin'} />
     <ChartKeyboardReadout srOnly>
       {kbdRow && `${formatTimeLabel(kbdRow.t)} · ${series.map(item => `${item.label} ${Number.isFinite(kbdRow[item.key]) ? figure.text(kbdRow[item.key]) : '-'}`).join(', ')}`}
     </ChartKeyboardReadout>
