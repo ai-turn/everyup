@@ -9,8 +9,8 @@ import { ownerOf, type ServerTarget } from '../../servers/serverTargets';
 import { LevelLabel } from './LevelLabel';
 
 const LEVELS = ['error', 'warn'] as const;
-/** 옆의 차트와 키가 같은 줄 수. 나머지는 그 자리에서 펼친다(상자 안에 스크롤을 두지 않는다). */
-const PREVIEW = 4;
+/** 옆의 차트와 키가 같은 줄 수(`더 보기`도 한 줄이다). 나머지는 그 자리에서 펼친다. 상자 안에 스크롤을 두지 않는다. */
+const ROWS = 4;
 
 /**
  * 대상별 로그: 로그 발생량과 같은 로그를 앱과 컨테이너마다 센 error·warn 건수. 많은 순이고, 누르면 그 대상으로 좁힌다.
@@ -31,12 +31,12 @@ export function LogTargets({ targets, counts, level, filtered, onPick }: {
   const countOf = new Map(counts?.map((count) => [ownerOf(targets, count)?.id, count]));
   const rows = targets.map((target) => ({ target, count: countOf.get(target.id) }))
     .sort((a, b) => (b.count?.error ?? -1) - (a.count?.error ?? -1) || (b.count?.warn ?? -1) - (a.count?.warn ?? -1) || a.target.name.localeCompare(b.target.name));
-  // 하나만 남기고 접지 않는다. `1개 더 보기`가 그 한 줄만큼 자리를 쓴다.
-  const shown = all || rows.length <= PREVIEW + 1 ? rows : rows.slice(0, PREVIEW);
+  const fits = rows.length <= ROWS;
+  const shown = all || fits ? rows : rows.slice(0, ROWS - 1);
   const expanded = wide || open;
   const title = '대상별 로그';
   return (
-    <section className={`min-w-0 self-start max-sm:py-2 sm:min-h-full sm:py-4 ${chartCardClass}`} aria-label={title}>
+    <section className={`min-w-0 self-start max-sm:py-2 sm:min-h-full sm:pt-5 sm:pb-3 ${chartCardClass}`} aria-label={title}>
       <div className="flex items-center gap-3 px-5 type-caption text-text-faint">
         <h2 className="mr-auto type-card-title text-text">
           {wide ? title : (
@@ -49,7 +49,7 @@ export function LogTargets({ targets, counts, level, filtered, onPick }: {
       </div>
       {expanded && (
         <ul className="mt-1 px-3">
-          {!counts ? Array.from({ length: Math.min(PREVIEW, targets.length) }, (_, i) => <li key={i} className="flex h-9 items-center px-2"><Skeleton className="h-4 w-full rounded" /></li>)
+          {!counts ? Array.from({ length: Math.min(ROWS, targets.length) }, (_, i) => <li key={i} className="flex h-9 items-center px-2"><Skeleton className="h-4 w-full rounded" /></li>)
             : shown.map(({ target, count }) => (
               <li key={target.id}>
                 <Tooltip content={target.name} overflow>
@@ -68,7 +68,7 @@ export function LogTargets({ targets, counts, level, filtered, onPick }: {
             ))}
         </ul>
       )}
-      {expanded && counts && rows.length > PREVIEW + 1 && <div className="px-1"><ListMore expanded={all} label={all ? '접기' : `${rows.length - PREVIEW}개 더 보기`} onToggle={() => setAll(!all)} /></div>}
+      {expanded && counts && !fits && <div className="px-1"><ListMore expanded={all} label={all ? '접기' : `${rows.length - shown.length}개 더 보기`} onToggle={() => setAll(!all)} /></div>}
     </section>
   );
 }

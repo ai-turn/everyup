@@ -153,6 +153,8 @@ function ServerLogs({ row, items, agentId, range, fallback, action, refreshToken
     for (const [name, value] of targetParams(new URLSearchParams(), id)) current.set(name, value);
     return current;
   });
+  // 누른 줄은 상자와 함께 사라지므로 포커스를 선택기로 옮긴다.
+  const pickFromBox = (id: string) => { pick(id); document.querySelector<HTMLElement>('[data-app-scope] [role="combobox"]')?.focus(); };
   const app = items.find((item) => selected?.id === targetKey('app', item.app.id));
   const picked = readRange(params);
   const page = (path: string) => picked ? withRange(path, picked) : path;
@@ -160,19 +162,18 @@ function ServerLogs({ row, items, agentId, range, fallback, action, refreshToken
     : selected?.source.kind === 'agent' ? page(`${containerPath(serverId, selected.source.serviceKey)}?tab=logs`) : undefined;
   const link = (children: ReactNode, name = '') => <Link to={to!} className={`${name} text-text link-underline max-sm:min-h-11 max-sm:content-center`}>{children}</Link>;
   return (
-    <div className="space-y-group">
+    <div className="space-y-heading">
       <ScopeBar fallback={fallback} action={action} meta={selected && <>
         {app && <AppScopeState item={app} />}
         {!only && link(`${TARGET_NOUN[selected.kind]} 정보`)}
       </>}>
         {only ? link(only.kind === 'container' ? <ContainerName name={only.name} wrap /> : only.name, 'min-w-0 wrap-anywhere font-medium')
-          : targets.length > 1 ? <TargetSelect label="로그 대상" targets={targets} value={selected?.id} onChange={pick} />
-            : <span className="text-text">전체</span>}
+          : targets.length > 0 ? <TargetSelect label="로그 대상" targets={targets} value={selected?.id} onChange={pick} /> : null}
       </ScopeBar>
       {missing}
       {app ? <AppScopeData key={app.app.id} app={app.app} capability="logs" range={range} refreshToken={refreshToken} traceId={traceId} onChanged={onChanged} monitors={row.targets.monitors} />
         : selected?.source.kind === 'agent' ? <AgentServiceLogsTab key={selected.id} agentId={selected.source.agentId} serviceKey={selected.source.serviceKey} refreshKey={refreshToken} range={range} traceId={traceId} incidents={incidents} />
-          : targets.length > 0 ? <ServerLogsTab serverId={serverId} targets={targets} onPickTarget={pick} refreshKey={refreshToken} range={range} traceId={traceId} incidents={incidents} />
+          : targets.length > 0 ? <ServerLogsTab serverId={serverId} targets={targets} onPickTarget={pickFromBox} refreshKey={refreshToken} range={range} traceId={traceId} incidents={incidents} />
             // 컨테이너가 없으면(설치 전) 빈 목록 대신 기다리는 것을 말한다.
             : !missing && <EmptyState icon={ScrollText} title="아직 수집된 컨테이너 로그가 없습니다" description="Docker Collector가 컨테이너를 감지하면 로그가 여기에 표시됩니다." headingLevel="h2" />}
     </div>

@@ -67,7 +67,7 @@ const LOG_LEVELS: { value: LogLevel | ''; label: string }[] = [
 
 const PAGE_SIZE = 25;
 /** 서버 전체에서는 차트 옆에 대상별 로그가 선다. */
-const BESIDE_TARGETS = 'grid gap-4 xl:grid-cols-[minmax(0,1fr)_21rem]';
+const BESIDE_TARGETS = 'grid items-start gap-4 [&>:first-child]:h-auto xl:grid-cols-[minmax(0,1fr)_21rem]';
 const VOLUME_INSET = plotInset(CHART_MARGIN);
 
 /** 조회할 시간. 최근이면 끝을 보내지 않아 방금 온 로그도 받는다. */
@@ -346,6 +346,13 @@ function ServiceLogsPanel(props: BaseProps & { source: TrafficSource; server?: S
     const target = ownerTarget(log);
     return { name: target?.name ?? log.serviceName ?? '', container: target ? target.kind === 'container' : Boolean(log.agentId) };
   };
+  // 자주 발생한 오류의 행을 누르면 그 행이 사라진다. 잃은 포커스는 보기 버튼이 받는다.
+  const viewRef = useRef<HTMLDivElement>(null);
+  const wasFrequent = useRef(frequent);
+  useEffect(() => {
+    if (wasFrequent.current && !frequent && document.activeElement === document.body) viewRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
+    wasFrequent.current = frequent;
+  }, [frequent]);
   const openTrace = (log: LogEntry, id: string) => {
     const target = props.source.kind === 'server' ? ownerTarget(log)?.source : props.source;
     if (target) setActiveTrace({ traceId: id, target });
@@ -466,6 +473,7 @@ function ServiceLogsPanel(props: BaseProps & { source: TrafficSource; server?: S
         </div>
       )}
 
+      <div ref={viewRef} className="space-y-label">
       <SegmentedControl ariaLabel="로그 보기" value={frequent ? 'frequent' : 'time'} onChange={(view) => update({ logView: view === 'frequent' ? view : null })} options={[
         { value: 'time', label: '시간순' },
         // 새 조건의 개수가 올 때까지 앞 조건의 개수를 말하지 않는다.
@@ -543,6 +551,7 @@ function ServiceLogsPanel(props: BaseProps & { source: TrafficSource; server?: S
         )}
       </div>
       </>}
+      </div>
       {activeTrace && <TracePanel {...activeTrace} onClose={() => setActiveTrace(null)} />}
     </div>
   );
@@ -561,7 +570,8 @@ function FrequentLogs({ result, range, server, linkTo, onClear }: {
   const loading = error === null && (!data || (stale && data.patterns.length === 0));
   return (
     <div className="space-y-label">
-      <p role="status" className={`type-caption tabular-nums text-text-faint ${loading || stale || data?.total ? '' : 'sr-only'}`}>
+      <p role="status" className={`type-caption tabular-nums text-text-faint ${loading || stale || (data && data.total > data.patterns.length) ? '' : 'sr-only'}`}>
+        {/* 개수는 바로 위 버튼이 보이므로 모두 보일 때는 화면 낭독기에만 말한다. */}
         {loading || (stale && error === null) ? '자주 발생한 오류·경고를 불러오는 중…'
           : !data?.total ? '' : data.total > data.patterns.length ? `${data.total.toLocaleString()}개 중 횟수가 많은 ${data.patterns.length}개` : `${data.total.toLocaleString()}개`}
       </p>

@@ -65,9 +65,9 @@ for (const mode of ['modifier', 'middle'] as const) {
 }
 
 test('dragging row text selects it without opening the detail', async ({ page }) => {
-  await page.goto('./servers/agent_demo_01/logs');
+  await page.goto('./servers/agent_demo_01/containers');
   const listUrl = page.url();
-  const row = page.getByRole('table', { name: '로그 표' }).getByRole('row').filter({ has: page.getByRole('link', { name: 'shop/payment-worker', exact: true }) });
+  const row = page.getByRole('table', { name: '컨테이너 표', exact: true }).getByRole('row').filter({ has: page.getByRole('link', { name: 'shop/payment-worker', exact: true }) });
   const subtitle = row.locator('td').first().locator('p').first();
   const box = await subtitle.boundingBox();
   if (!box) throw new Error('Subtitle is not visible');
@@ -75,6 +75,6 @@ test('dragging row text selects it without opening the detail', async ({ page })
   await page.mouse.down();
   await page.mouse.move(box.x + 90, box.y + box.height / 2, { steps: 8 });
   await page.mouse.up();
-  await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toContain('java');
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toContain('ghcr.io');
   await expect(page).toHaveURL(listUrl);
 });
