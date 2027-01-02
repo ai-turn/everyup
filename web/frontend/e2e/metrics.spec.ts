@@ -20,7 +20,7 @@ test('the metric judgement links its value and threshold to the chart', async ({
 test('a chart far below the fold is drawn when it is scrolled near', async ({ page }) => {
   await page.setViewportSize({ width: 1000, height: 400 });
   await page.goto('./servers/server_mock_db_primary_01/metrics?range=24h');
-  const cards = page.locator('[data-metrics-board]').getByRole('button', { name: / 상세 보기, / });
+  const cards = page.locator('[data-metrics-board]').getByRole('button', { name: / 크게 보기, / });
   await expect(page.locator('[data-metrics-board] .recharts-wrapper').first()).toBeVisible();
   const last = cards.last();
   await expect(last.locator('.recharts-wrapper')).toHaveCount(0);
@@ -38,19 +38,79 @@ test('the overview puts the container in an outage on top and the rest in rows',
   await expect(panel).toContainText('재시작 4회');
   await expect(panel).toContainText(/한도 1\sGB의 9\d%/);
   await expect(panel.getByRole('link', { name: '로그 보기' })).toHaveAttribute('href', /containers\/shop%3Apayment-worker\?tab=logs/);
-  await expect(panel.getByRole('button', { name: / 상세 보기/ })).toHaveCount(4);
+  await expect(panel.getByRole('button', { name: / 크게 보기/ })).toHaveCount(3);
   await expect(board.getByRole('region')).toHaveCount(1);
   await expect(board.locator('[data-layout-card]')).toHaveCount(0);
-
-  // 칸 전체가 상세 보기를 여는 버튼이다. 사용량 목록만으로 그린 컨테이너도 상세에는 표본이 있다.
-  await board.getByRole('button', { name: /^postgres 메모리 상세 보기/ }).click();
-  const dialog = page.getByRole('dialog', { name: '메모리' });
-  await expect(dialog.locator('.recharts-wrapper')).toBeVisible();
-  await page.keyboard.press('Escape');
 
   // 하나로 좁히면 카드 격자다.
   await pickMetricTarget(page, 'shop/payment-worker · 컨테이너');
   await expect(board.locator('[data-layout-card]')).toHaveCount(4);
+});
+
+// 데모: 장애 패널에서 다른 메트릭을 누르면 그 자리에서 커지고 재시작과 장애 이름표가 남는다. 여러 번 바꿔도 뒤로 가기는 한 번이다.
+test('a small chart grows in place and one back press folds it', async ({ page }) => {
+  await page.goto('./servers/agent_demo_01/metrics');
+  const board = page.locator('[data-metrics-board]');
+  const panel = board.getByRole('region', { name: 'shop/payment-worker 메트릭' });
+  const big = board.locator('[data-metric-open]');
+  await panel.getByRole('button', { name: /^shop\/payment-worker CPU 크게 보기/ }).click();
+  const plot = big.getByRole('group', { name: /^shop\/payment-worker CPU 추이/ });
+  await expect(plot).toBeFocused();
+  await expect(plot).toContainText(/재시작 \d\d:\d\d/);
+  await expect(plot).toContainText('장애');
+  // 크던 메모리는 작은 칸으로 돌아간다.
+  await expect(panel.getByRole('button', { name: /^shop\/payment-worker 메모리 크게 보기/ })).toBeVisible();
+  // 누른 칸은 pointerleave 없이 사라진다. 공유 시각선이 남지 않는다.
+  await page.mouse.move(2, 2);
+  await expect(board.locator('[data-time-cursor]')).toHaveCount(0);
+
+  // 정상인 대상의 줄도 그 자리에서 펼쳐진다. 펼친 그래프는 하나고 화면 안에 있다.
+  await board.getByRole('button', { name: /^postgres 메모리 크게 보기/ }).click();
+  await expect(board.getByRole('region', { name: 'postgres 메트릭' }).locator('[data-metric-open]')).toBeInViewport({ ratio: 0.99 });
+  await expect(big).toHaveCount(1);
+  await page.reload();
+  await expect(board.getByRole('region', { name: 'postgres 메트릭' }).locator('[data-metric-open]')).toBeInViewport({ ratio: 0.99 });
+  await page.goBack();
+  await expect(big).toHaveCount(0);
+  await expect(page).not.toHaveURL(/metric=/);
+});
+
+test('pressing a moment pins its value with links to that time, and dragging still zooms', async ({ page }) => {
+  await page.goto('./servers/agent_demo_01/metrics');
+  const panel = page.getByRole('region', { name: 'shop/payment-worker 메트릭' });
+  const plot = panel.getByRole('group', { name: /메모리 추이/ });
+  const moment = page.locator('[data-moment]');
+  const logs = moment.getByRole('link', { name: '이 시각의 로그 보기' });
+  await expect(plot.locator('.recharts-wrapper')).toBeVisible();
+  const box = (await plot.boundingBox())!;
+  await plot.click({ position: { x: box.width * 0.6, y: 90 } });
+  await expect(moment).toContainText(/\d+\sMB/);
+  await expect(logs).toHaveAttribute('href', /containers\/shop%3Apayment-worker\?tab=logs&from=[^&]+&to=[^&]+$/);
+  await expect(moment.getByRole('link', { name: '이 시각의 API 요청 보기' })).toHaveAttribute('href', /tab=requests&from=/);
+  // 고정된 동안에는 마우스를 움직여도 모든 그래프의 선이 그 시각에 머문다.
+  const times = () => page.locator('[data-time-cursor]').evaluateAll(lines => [...new Set(lines.map(line => (line as HTMLElement).dataset.timeCursor))]);
+  const pinned = await times();
+  expect(pinned).toHaveLength(1);
+  await plot.hover({ position: { x: box.width * 0.2, y: 150 } });
+  expect(await times()).toEqual(pinned);
+  await page.keyboard.press('Escape');
+  await expect(moment).toHaveCount(0);
+
+  // 키보드: 방향키로 읽던 시점에서 Enter로 고정하면 첫 링크로 가고, Esc는 그래프로 돌아온다.
+  await plot.focus();
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Enter');
+  await expect(logs).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(moment).toHaveCount(0);
+  await expect(plot).toBeFocused();
+
+  await page.mouse.move(box.x + box.width * 0.4, box.y + 100);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.6, box.y + 100, { steps: 4 });
+  await page.mouse.up();
+  await expect(page).toHaveURL(/[?&]from=[^&]+&to=/);
+  await expect(moment).toHaveCount(0);
 });
 
 // 패널의 링크는 보고 있던 기간과 대상, 큰 그래프의 메트릭을 가지고 간다.
@@ -58,7 +118,7 @@ test('the panel opens the logs of the same period and a rule form filled with it
   await page.goto('./servers/agent_demo_03/metrics?range=24h');
   // 메트릭 13개는 한 화면에서 훑으므로 검색창이 없다.
   const panel = page.getByRole('region', { name: 'jobs/notification-worker 메트릭' });
-  await expect(panel.getByRole('button', { name: / 상세 보기/ })).toHaveCount(5);
+  await expect(panel.getByRole('button', { name: / 크게 보기/ })).toHaveCount(4);
   await expect(page.getByRole('textbox', { name: '메트릭 이름 또는 설명 검색' })).toHaveCount(0);
   await panel.getByRole('link', { name: '로그 보기' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'jobs/notification-worker', exact: true })).toBeVisible();
@@ -81,13 +141,13 @@ test('a server with one healthy target shows the cards', async ({ page }) => {
 
 // 데모: db-primary-01은 앱(catalog-worker)과 합친 Docker Collector의 컨테이너(pgbouncer, backup-runner)가 메트릭을 보낸다(SCENARIOS.md).
 // 서버의 메트릭 탭은 기본이 전체라 대상마다 묶어 차트를 바로 그린다. 컨테이너도 대표값 표를 거치지 않는다.
-test('the server metrics tab shows every target, narrows to one in the address and opens a metric in a dialog', async ({ page }) => {
+test('the server metrics tab shows every target, narrows to one in the address and widens a card in place', async ({ page }) => {
   await page.goto('./servers/server_mock_db_primary_01/metrics?range=24h');
   await expect(metricTargetPicker(page)).toHaveText('전체');
   const board = page.getByRole('tabpanel');
   await expect(board.getByRole('heading', { level: 2, name: 'catalog-worker', exact: true })).toBeVisible();
   await expect(board.getByRole('heading', { level: 2, name: 'db/pgbouncer', exact: true })).toBeVisible();
-  await expect(board.getByRole('button', { name: /^catalog-worker 처리 중인 요청 상세 보기/ })).toBeVisible();
+  await expect(board.getByRole('button', { name: /^catalog-worker 처리 중인 요청 크게 보기/ })).toBeVisible();
   // 넘은 값은 그 자리에서 한 번만 말한다. 맨 위에 개수를 되풀이하지 않는다.
   await expect(board.getByText(/^기준 500\sms 초과$/)).toBeVisible();
   await expect(board.getByText(/^기준 초과/)).toHaveCount(0);
@@ -100,28 +160,31 @@ test('the server metrics tab shows every target, narrows to one in the address a
   await expect(page.getByRole('textbox', { name: '메트릭 이름 또는 설명 검색' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '24시간', exact: true })).toHaveAttribute('aria-pressed', 'true');
 
-  // 상세 보기는 대화 상자다. Esc·닫기·뒤로 가기로 닫히고 뒤의 차트는 그대로다.
-  const open = () => board.getByRole('button', { name: '응답 시간 상세 보기', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: '응답 시간' });
+  // 카드 어디를 눌러도 그 자리에서 넓어진다. 접기와 뒤로 가기로 줄고, 포커스는 누른 카드로 돌아온다.
+  const card = board.locator('[data-layout-card]').filter({ has: page.getByRole('heading', { name: '응답 시간', exact: true }) });
+  const big = board.locator('[data-metric-open]');
+  const open = () => card.locator('[data-plot]').click();
   await open();
   await expect(page).toHaveURL(/[?&]metric=http\.server\.request\.duration(&|$)/);
-  // 원래 OTel 이름은 대화 상자 머리의 부제(mono)에 한 번 보인다.
-  await expect(dialog.getByText('http.server.request.duration', { exact: true })).toBeVisible();
-  await expect(dialog.getByText('선택한 시리즈의 값 분포', { exact: true })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(dialog).toHaveCount(0);
+  await expect(big.getByRole('group', { name: /추이/ })).toBeFocused();
+  await expect(big.getByRole('group', { name: '값 분포', exact: true })).toBeVisible();
+  // 원래 이름과 수집 정보는 눌러야 보인다.
+  await expect(big.getByText('http.server.request.duration', { exact: true })).toHaveCount(0);
+  await big.getByRole('button', { name: /정보$/ }).click();
+  await expect(big.getByText('http.server.request.duration', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '접기', exact: true }).click();
+  await expect(big).toHaveCount(0);
+  await expect(card.getByRole('button', { name: '응답 시간 크게 보기', exact: true })).toBeFocused();
   await expect(page).not.toHaveURL(/metric=/);
   await open();
-  await dialog.getByRole('button', { name: '닫기', exact: true }).click();
-  await expect(dialog).toHaveCount(0);
-  await open();
+  await expect(big).toBeVisible();
   await page.goBack();
-  await expect(dialog).toHaveCount(0);
+  await expect(big).toHaveCount(0);
   await expect(page).toHaveURL(/\?range=24h&app=observed_mock_catalog$/);
-  // 닫은 뒤 뒤로 가기는 상세를 다시 열지 않고 전체로 돌아간다.
+  // 접은 뒤 뒤로 가기는 그래프를 다시 펼치지 않고 전체로 돌아간다.
   await page.goBack();
   await expect(metricTargetPicker(page)).toHaveText('전체');
-  await expect(dialog).toHaveCount(0);
+  await expect(big).toHaveCount(0);
 });
 
 test('a failed first load of the apps is not shown as an empty tab', async ({ page }) => {
@@ -172,12 +235,12 @@ test('histogram distribution failure is explicit and retries without hiding the 
   const state = await metricsFixture(page);
   state.failures.add('/observed-services/metrics-service/otel-metrics/quantiles');
   await page.goto(`${API_URL}servers/server-1/metrics/metrics-service?metric=http.server.request.duration`);
-  await expect(page.getByText('선택한 시리즈의 값 분포를 불러오지 못했습니다', { exact: true })).toBeVisible();
-  await expect(page.getByRole('dialog').locator('.recharts-wrapper')).toBeVisible();
+  await expect(page.getByText('값 분포를 불러오지 못했습니다')).toBeVisible();
+  await expect(page.locator('[data-metric-open]').locator('.recharts-wrapper')).toBeVisible();
   state.failures.clear();
   await page.getByRole('button', { name: '값 분포 다시 불러오기' }).click();
-  await expect(page.getByText('선택한 시리즈의 값 분포', { exact: true })).toBeVisible();
-  await expect(page.getByText('선택한 시리즈의 값 분포를 불러오지 못했습니다', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('group', { name: '값 분포', exact: true })).toBeVisible();
+  await expect(page.getByText('값 분포를 불러오지 못했습니다')).toHaveCount(0);
 });
 
 // 데모: payments-api 서버에는 메트릭 앱이 없다(SCENARIOS.md).
