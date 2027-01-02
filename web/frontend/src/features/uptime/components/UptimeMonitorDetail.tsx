@@ -13,6 +13,7 @@ import { tableRowLinkHandlers } from '../../../utils/tableRowLink';
 import { readLatest, TargetGoneError } from '../../../utils/readLatest';
 import { formatDate, formatDuration, formatFullDateTime, formatTableTime, hasDatedTimes } from '../../../utils/incidentFormat';
 import { alertRulesPath, thresholdRules } from '../../alerts/alertTarget';
+import type { ServerRow } from '../../servers/serverStatus';
 import { HeaderTextAction, TargetHeader } from '../../targets/TargetHeader';
 import { monitorInput } from '../monitorInput';
 import { useUptimeMonitorDetail } from '../useUptimeMonitorDetail';
@@ -205,8 +206,10 @@ function ActiveToggleButton({ active, disabled, loading, onClick }: { active: bo
 }
 
 /** 업타임 모니터 하나의 페이지 본문(DESIGN.md §4.7 대상 상세). 머리말은 다른 대상과 같은 TargetHeader다. */
-export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefresh, range, notice, onDeleted, menuItems = [], onChanged, refreshToken = 0, autoRefresh = true, compare }: {
+export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefresh, range, notice, onDeleted, menuItems = [], onChanged, refreshToken = 0, autoRefresh = true, compare, server }: {
   monitorId: string;
+  /** 이 모니터의 서버. 차트에서 고정한 시각이 갈 곳을 정한다. */
+  server: ServerRow;
   /** 위 단계(서버). 모니터 이름이 이 뒤에 붙는다. */
   crumbs: { label: string; to: string }[];
   /** 좁은 화면의 복귀 링크. 목록에서 열었으면 그 목록이다. */
@@ -438,7 +441,7 @@ export function UptimeMonitorDetail({ monitorId, crumbs, back, refresh: pageRefr
                 value={cert.status ? <span className={cert.status.tone === 'error' ? 'text-crit-text' : 'text-attn-text'}>{cert.value}</span> : cert.value} />}
             </div>
           </div>,
-          !push && <MonitorResponseTimeChart key="response" monitorId={monitor.id} incidents={incidents ?? []}
+          !push && <MonitorResponseTimeChart key="response" monitorId={monitor.id} server={server} incidents={incidents ?? []}
             failures={(failures ?? []).map(failureEvent)} range={range ?? (outage ? incidentRange(outage.startedAt, openedAt, null) : '6h')}
             refreshKey={refreshKey + token} />,
         ]}>

@@ -6,14 +6,11 @@ import { incidentBands } from './incidentSpans';
 import { ChartAnnotations } from './ChartAnnotations';
 import { areaGradient, lineOf, thresholdStroke } from './chartMarks';
 import { areaProps, CHART_INITIAL_DIMENSION, lineDot, tierLine, tierStyle, useChartTheme } from './chartTheme';
-import { plotInset } from './timeCursor';
+import { TREND_INSET, TREND_MARGIN } from './timeCursor';
 import type { SparkTrend } from './Sparkline';
 
-// 위 6px은 0~100% 축의 70% 선 위에 이름표(20px)가 들어가는 여백이다.
-const TREND_MARGIN = { top: 6, right: 2, left: 0, bottom: 4 } as const;
 /** 칸을 꽉 채운 그림(flush). 선이 칸의 위아래 선에 잘리지 않을 만큼만 비운다. */
 const FLUSH_MARGIN = { top: 1, right: 2, left: 0, bottom: 0 } as const;
-const TREND_INSET = plotInset(TREND_MARGIN, 0, 0);
 
 // recharts를 품은 본체. Sparkline이 lazy로 불러온다 — 목록 페이지가 스파크라인 하나 때문에 recharts를 먼저 받지 않게.
 export default function SparklineChart({ points, window, yMax, base, limit, marks = [], outages = [], flush = false }: SparkTrend) {

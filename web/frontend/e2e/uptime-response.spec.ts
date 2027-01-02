@@ -11,7 +11,7 @@ const bucket = (t: number, latencyMs: number, uptimePct = 100, total = 1) => ({ 
 
 async function hoverTime(page: Page, card: Locator, t: number) {
   await card.scrollIntoViewIfNeeded();
-  await expect.poll(() => card.getByRole('application').evaluate((element) => element.getBoundingClientRect().width)).toBeGreaterThan(200);
+  await expect.poll(() => card.getByRole('group', { name: /체크 응답 시간 추이/ }).evaluate((element) => element.getBoundingClientRect().width)).toBeGreaterThan(200);
   const grid = await card.locator('.recharts-cartesian-grid-horizontal').evaluate((element) => {
     const box = element.getBoundingClientRect();
     return { x: box.x, y: box.y, width: box.width, height: box.height };
@@ -20,7 +20,7 @@ async function hoverTime(page: Page, card: Locator, t: number) {
   const to = Date.now();
   const from = Math.floor((to - 6 * 3_600_000) / step) * step;
   await page.mouse.move(grid.x + (t - from) / (to - from) * grid.width, grid.y + grid.height / 2);
-  await expect(card.locator('[data-response-tooltip]')).toBeVisible();
+  await expect(card.locator('[data-chart-readout]')).toBeVisible();
 }
 
 test('weighted summary and tooltips preserve partial failures, all-failed buckets and valid zero latency', async ({ page }) => {
@@ -39,12 +39,12 @@ test('weighted summary and tooltips preserve partial failures, all-failed bucket
   await expect(card.locator('.response-failure')).toHaveCount(2);
   await expect(card.locator('[data-response-point]')).toHaveCount(1);
   await hoverTime(page, card, end - 5 * step);
-  await expect(card.locator('[data-response-tooltip]')).toContainText('0 ms');
+  await expect(card.locator('[data-chart-readout]')).toContainText(/평균 응답0\s?ms/);
   await hoverTime(page, card, end - 4 * step);
-  await expect(card.locator('[data-response-tooltip]')).toContainText('100 ms');
-  await expect(card.locator('[data-response-tooltip]')).toContainText('체크 4회 중 실패 2회');
+  await expect(card.locator('[data-chart-readout]')).toContainText(/100\s?ms/);
+  await expect(card.locator('[data-chart-readout]')).toContainText('체크 4회 중 실패 2회');
   await hoverTime(page, card, end - 2 * step);
-  await expect(card.locator('[data-response-tooltip]')).toContainText('응답 없음');
+  await expect(card.locator('[data-chart-readout]')).toContainText('응답 없음');
   await expect(card).not.toContainText('30,000');
 });
 
@@ -65,8 +65,8 @@ test('collection gaps break the line and only confirmed incidents receive outage
   expect(((await curve.getAttribute('d')) ?? '').match(/M/g)).toHaveLength(2);
   await expect(card.locator('.response-outage')).toHaveCount(1);
   await hoverTime(page, card, end - 6 * step);
-  await expect(card.locator('[data-response-tooltip]')).toContainText('수집 기록 없음');
-  await expect(card.locator('[data-response-tooltip]')).not.toContainText('실패');
+  await expect(card.locator('[data-chart-readout]')).toContainText('수집 기록 없음');
+  await expect(card.locator('[data-chart-readout]')).not.toContainText('실패');
 });
 
 test('6h is the default and 1h / 24h use their own server ranges and aggregation labels', async ({ page }) => {
@@ -102,7 +102,7 @@ test('failures in the window are marked on the chart, and their message is in th
   await expect(stat(card, '체크 32회 중 실패')).toHaveText('16회');
   await expect(card.locator('.response-failure')).toHaveCount(1);
   await hoverTime(page, card, end - 19 * step);
-  await expect(card.locator('[data-response-tooltip]')).toContainText('connection refused');
+  await expect(card.locator('[data-chart-readout]')).toContainText('connection refused');
   await hoverTime(page, card, end - 10 * step);
-  await expect(card.locator('[data-response-tooltip]')).toContainText('upstream connect error');
+  await expect(card.locator('[data-chart-readout]')).toContainText('upstream connect error');
 });

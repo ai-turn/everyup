@@ -23,6 +23,10 @@ export const plotInset = (margin: { top: number; right: number; left: number; bo
   ({ left: yWidth + margin.left, right: margin.right, top: margin.top, bottom: xAxisHeight + (margin.bottom ?? 0) });
 export type PlotInset = ReturnType<typeof plotInset>;
 
+/** 작은 추세선(Sparkline의 `trend`)의 여백. 위 6px은 0~100% 축의 70% 선 위에 이름표(20px)가 들어가는 자리다. */
+export const TREND_MARGIN = { top: 6, right: 2, left: 0, bottom: 4 } as const;
+export const TREND_INSET = plotInset(TREND_MARGIN, 0, 0);
+
 /** 포인터 x → 플롯 위 시각. 플롯 밖(Y축 눈금 위)이면 null. */
 export function pointerTime(event: MouseEvent<HTMLElement>, inset: PlotInset, [from, to]: [number, number]) {
   const rect = event.currentTarget.getBoundingClientRect();

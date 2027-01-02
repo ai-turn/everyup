@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { Section, Stat } from '../../components/common';
-import { Sparkline, TREND_HEIGHT } from '../../components/charts/Sparkline';
+import { MomentPlot, SharedTimeCursor, Sparkline, TREND_HEIGHT, tierStyle, type MomentTarget } from '../../components/charts';
+import { TREND_INSET } from '../../components/charts/timeCursor';
 import { splitGaps } from '../../components/charts/chartTheme';
 import { isPast, rangeName } from '../../components/common/timeRange';
 import type { DatabaseStatus } from '../../services/api';
@@ -35,7 +36,7 @@ function growthText({ sizeGrowth }: DatabaseStatus): string | undefined {
 }
 
 /** 그 밖의 지표: 그 DB가 주는 값만. 디스크 읽기가 있으면 캐시 적중률은 그 아래 한 줄이고, 없으면(Redis) 자기 카드다. */
-export const DatabaseStateCards = memo(function DatabaseStateCards({ db, history }: { db: DatabaseStatus; history: DatabaseHistory }) {
+export const DatabaseStateCards = memo(function DatabaseStateCards({ db, history, target }: { db: DatabaseStatus; history: DatabaseHistory; /** 고정한 시각에서 갈 곳 */ target?: MomentTarget }) {
   const { now } = db;
   const { points, range, window, step } = history;
   const past = isPast(range);
@@ -55,7 +56,7 @@ export const DatabaseStateCards = memo(function DatabaseStateCards({ db, history
   if (cards.length === 0) return null;
   return (
     <Section title="그 밖의 지표">
-      <div className={`grid grid-cols-1 gap-tile ${cards.length === 3 ? 'md:grid-cols-3' : cards.length < 3 ? 'sm:grid-cols-2' : 'sm:grid-cols-2 xl:grid-cols-4'}`}>
+      <SharedTimeCursor inherit><div className={`grid grid-cols-1 gap-tile ${cards.length === 3 ? 'md:grid-cols-3' : cards.length < 3 ? 'sm:grid-cols-2' : 'sm:grid-cols-2 xl:grid-cols-4'}`}>
         {cards.map(({ key, label, figure, kind, detail, top }) => {
           const summary = summaryOf(points, key);
           const last = lastPoint(points, key);
@@ -67,11 +68,12 @@ export const DatabaseStateCards = memo(function DatabaseStateCards({ db, history
           return (
             <div key={key} data-layout-card className="flex min-w-0 flex-col justify-between gap-title surface-card p-4 sm:p-5">
               <Stat label={past && kind === 'avg' ? `${label} · 평균` : label} value={shown?.value ?? '-'} unit={shown?.unit || undefined} detail={note || '\u00a0'} />
-              {series.length > 0 ? <Sparkline trend={{ points: series, window, yMax: Math.max(top ?? 0, (summary?.max ?? 0) * 1.15) || 1 }} /> : <div className={TREND_HEIGHT} />}
+              {series.length > 0 ? <MomentPlot below title={label} window={window} inset={TREND_INSET} rows={series} minStep={step} target={target} format={(at) => text(figure(at))}
+                series={[{ key: 'v', label, color: tierStyle('lead').color }]}><Sparkline trend={{ points: series, window, yMax: Math.max(top ?? 0, (summary?.max ?? 0) * 1.15) || 1 }} /></MomentPlot> : <div className={TREND_HEIGHT} />}
             </div>
           );
         })}
-      </div>
+      </div></SharedTimeCursor>
     </Section>
   );
 });

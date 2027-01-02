@@ -82,7 +82,7 @@ function UptimeContent({ service, serverId, agentId, serviceKey, refreshKey, ran
       <div className="flex flex-col gap-section">
         <ContainerRequests service={service} recent={recent} period={isPast(range) ? rangeName(range) : undefined} onOpen={() => onOpenTab('requests')} />
         {/* 컨테이너 상태만 확인하는 체크는 응답 시간을 재지 않는다. */}
-        {service.checkType !== 'docker' && <AgentResponseTimeChart agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} incidents={outages} />}
+        {service.checkType !== 'docker' && <AgentResponseTimeChart service={service} serverId={serverId} refreshKey={refreshKey} range={range} incidents={outages} />}
         <div className="grid gap-x-10 gap-y-section xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <RecentContainerLogs agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} onOpenLogs={() => onOpenTab('logs')} />
           <AgentFailureHistory agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} incidents={down ? incidents : []} />
@@ -118,7 +118,7 @@ function TabContent({ tab, onOpenTab, recent, ...props }: { tab: DetailTab; rece
   if (tab === 'requests') return <AgentServiceRequestsTab agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} traceId={traceId} runtime={service.runtime} incidents={incidents} />;
   if (tab === 'traces')   return <AgentServiceTracesTab agentId={agentId} serviceKey={serviceKey} refreshKey={refreshKey} range={range} />;
   if (tab === 'metrics')  return <AgentServiceMetricsTab agentId={agentId} serviceKey={serviceKey} serverId={serverId} service={service} refreshKey={refreshKey} range={range} />;
-  if (tab === 'infra')    return <ContainerInfraTab service={service} serverName={props.serverName} refreshKey={refreshKey} range={range} incidents={incidents} />;
+  if (tab === 'infra')    return <ContainerInfraTab service={service} serverId={serverId} serverName={props.serverName} refreshKey={refreshKey} range={range} incidents={incidents} />;
   return <UptimeContent {...props} incidents={history} recent={recent} onOpenTab={onOpenTab} />;
 }
 

@@ -2,11 +2,12 @@ import { useCallback } from 'react';
 import type { GlobalTimeRange } from '../../../components/common';
 import { useAlertThresholds } from '../../alerts/useAlertThresholds';
 import { BucketedResponseTimeChart } from './BucketedResponseTimeChart';
-import { api, type TimelineIncident } from '../../../services/api';
+import { useContainerMoment } from '../../targets/momentTarget';
+import { api, type AgentServiceFlat, type TimelineIncident } from '../../../services/api';
 
 interface AgentResponseTimeChartProps {
-  agentId: string;
-  serviceKey: string;
+  service: AgentServiceFlat;
+  serverId: string;
   refreshKey?: number;
   /** Shared chart range from the page-header picker. */
   range: GlobalTimeRange;
@@ -14,8 +15,10 @@ interface AgentResponseTimeChartProps {
   incidents: TimelineIncident[];
 }
 
-export function AgentResponseTimeChart({ agentId, serviceKey, refreshKey, range, incidents }: AgentResponseTimeChartProps) {
+export function AgentResponseTimeChart({ service, serverId, refreshKey, range, incidents }: AgentResponseTimeChartProps) {
+  const { agentId, key: serviceKey } = service;
+  const target = useContainerMoment(serverId, service);
   const load = useCallback((next: GlobalTimeRange) => api.getAgentServiceResponseHistory(agentId, serviceKey, next), [agentId, serviceKey]);
   const thresholds = useAlertThresholds({ kind: 'agent', agentId, serviceKey }, 'response_time');
-  return <BucketedResponseTimeChart key={`${agentId}/${serviceKey}`} load={load} range={range} thresholds={thresholds} incidents={incidents} refreshKey={refreshKey} />;
+  return <BucketedResponseTimeChart key={`${agentId}/${serviceKey}`} load={load} range={range} thresholds={thresholds} incidents={incidents} refreshKey={refreshKey} target={target} />;
 }

@@ -187,6 +187,6 @@ test('failed bucket requests keep range controls available and another range can
   await expect(ranges.getByRole('button', { name: '6시간', exact: true })).toHaveAttribute('aria-pressed', 'true');
   state.failures.delete('GET /services/http-monitor/metrics/response-history');
   await ranges.getByRole('button', { name: '1시간', exact: true }).click();
-  await expect(page.getByRole('application', { name: /응답 시간 추이/ })).toBeVisible();
+  await expect(page.getByRole('group', { name: /응답 시간 추이/ })).toBeVisible();
   await expect(page.getByText('체크 기록을 불러오지 못했습니다', { exact: true })).toHaveCount(0);
 });

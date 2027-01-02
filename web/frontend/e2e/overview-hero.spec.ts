@@ -92,7 +92,7 @@ test('line names stand in a column right of the plot at their line ends, apart w
   state.monitors = [monitor('http-monitor', { uptime90d: 99.5 }), monitor('tcp-monitor', { name: long, type: 'tcp', uptime90d: 99.9 })];
   state.responses.set('GET /metrics/history', { 'http-monitor': points([100, 100, 100]), 'tcp-monitor': points([101, 101, 101]) });
   await page.goto('./');
-  const labels = hero(page).locator('[data-plot] > [data-chart-label]');
+  const labels = hero(page).locator('[data-plot] [data-chart-label]');
   await expect(labels).toHaveCount(2);
   const boxes = await labels.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().toJSON() as DOMRect));
   // 같은 왼쪽 정렬선, 겹치지 않는다.

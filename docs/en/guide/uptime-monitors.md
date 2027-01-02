@@ -138,7 +138,7 @@ every 5 minutes. [Choose another time](./monitoring-setup#time-range) in the car
 The summary shows failed checks out of the total, plus the mean and p95 for successful responses.
 
 Hover over the chart, or focus it and use the left and right arrow keys, to inspect a bucket's
-average and check/failure counts. Outages have a shaded background. Where no data was collected,
+average and check/failure counts. Click a point to open [the logs and API requests of that time](./monitoring-setup#time-range). Outages have a shaded background. Where no data was collected,
 the line breaks and the tooltip shows **수집 기록 없음** (No data collected).
 
 ## Heartbeat: watch scheduled jobs {#heartbeat}
