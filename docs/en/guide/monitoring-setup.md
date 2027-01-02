@@ -541,6 +541,7 @@ If the start of a range has no records, the empty part says how many days that d
 
 A server's **메트릭** (Metrics) tab shows all of its apps and containers on one page. Anything that is down, over an
 alert threshold, or using 90% or more of its memory limit comes first, the first two with a large chart. The rest get one row each.
+If there is only one app or container and nothing is wrong, each metric gets its own card.
 Pick an app or container in the select box at the top left to narrow the tab to it.
 Each app and container page also has its own **메트릭** tab.
 
