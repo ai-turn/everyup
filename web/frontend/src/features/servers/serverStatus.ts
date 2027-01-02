@@ -11,7 +11,7 @@ import { containerPath } from '../docker/dockerPaths';
 import { containerOutage } from '../docker/containerValues';
 import { databaseState } from '../databases/databaseValues';
 import { uptimeState, UPTIME_STATE_LIGHT } from '../uptime/uptimeState';
-import { SERVER_CAPABILITIES, appPath, databasePath, monitorPath, serverPath, type ServerCapability } from './serverPaths';
+import { SERVERS_PATH, SERVER_CAPABILITIES, appPath, databasePath, monitorPath, serverPath, type ServerCapability } from './serverPaths';
 import type { ForgetTarget } from './useServers';
 
 // 서버 목록, 서버 개요, 개요 화면이 같은 판정을 쓴다. 따로 계산하면 목록은 "정상"인데 개요는 "장애"인 대상이 생긴다.
@@ -108,6 +108,37 @@ export interface TargetIssue {
   observedAt?: string;
   /** 사용률이나 API 오류율 때문에 확인 필요일 때 그 기준(%) */
   threshold?: number;
+}
+
+/**
+ * 개요의 `진행 중 장애`가 가는 곳. 하나면 그 장애 화면(장애 기록이 없는 컨테이너는 그 페이지), 한 서버에 모여 있으면 그 서버의 개요,
+ * 여러 서버면 장애만 거른 서버 목록이다. 없으면 undefined.
+ */
+export function outagesPath(rows: ServerRow[], episodes: { targetPath: string; id?: number }[]): string | undefined {
+  const down = rows.flatMap((row) => row.issues.filter((issue) => issue.state === 'error').map((issue) => ({ issue, serverId: row.server.id })));
+  if (down.length === 0) return undefined;
+  if (down.length === 1) {
+    const id = episodes.find((episode) => episode.targetPath === down[0].issue.to)?.id;
+    return id === undefined ? down[0].issue.to : `/incidents/${id}`;
+  }
+  return down.every(({ serverId }) => serverId === down[0].serverId) ? serverPath(down[0].serverId) : `${SERVERS_PATH}?status=error`;
+}
+
+/** 대상의 장애가 보이는 서버 탭. */
+const ISSUE_TAB: Partial<Record<TargetIssue['kind'], 'uptime' | 'infrastructure' | 'containers'>> = { monitor: 'uptime', infrastructure: 'infrastructure', container: 'containers' };
+/**
+ * 서버 머리말의 `원인 보기`가 가는 곳. 장애가 하나면 그 대상의 페이지, 여럿이면 서버 개요의 장애 안내다.
+ * 장애가 아니거나 지금 화면이 원인을 이미 보이면(개요, 원인이 모두 있는 탭) undefined.
+ */
+export function causePath(row: ServerRow, pathname: string): string | undefined {
+  const overview = serverPath(row.server.id);
+  const down = row.issues.filter((issue) => issue.state === 'error');
+  if (row.state !== 'error' || pathname === overview) return undefined;
+  const here = down.length > 0 && down.every((issue) => {
+    const tab = ISSUE_TAB[issue.kind];
+    return tab !== undefined && pathname === serverPath(row.server.id, tab);
+  });
+  return here ? undefined : down.length === 1 ? down[0].to : overview;
 }
 
 export interface ServerRow {

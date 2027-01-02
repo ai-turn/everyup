@@ -10,15 +10,15 @@ import { formatDuration, formatIncidentTime } from '../../utils/incidentFormat';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh';
 import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
 import { useSpinAction } from '../../hooks/useSpinAction';
-import { ALL_LOGS_PATH, NEW_SERVER_PATH, monitorPath, serverPath } from '../../features/servers/serverPaths';
-import { STATE_LABEL, withThreshold, type ServerRow } from '../../features/servers/serverStatus';
+import { ALL_LOGS_PATH, NEW_SERVER_PATH, SERVERS_PATH, monitorPath, serverPath } from '../../features/servers/serverPaths';
+import { STATE_LABEL, outagesPath, withThreshold, type ServerRow } from '../../features/servers/serverStatus';
 import { partialFailureMessage, useServers } from '../../features/servers/useServers';
 import { SameHostSuggestions } from '../../features/servers/components/SameHostSuggestions';
 import { uptimeFigure } from '../../features/uptime/monitorKind';
 import { useMonitorBuckets } from '../../features/uptime/useMonitorBuckets';
 import { UPTIME_STATE_LIGHT, uptimeState } from '../../features/uptime/uptimeState';
 import { ackNote, incidentTone } from '../../features/incidents/ackText';
-import { ChevronRight, CircleCheck, Plus, Radar, RefreshCwOff } from 'lucide-react';
+import { CircleCheck, Plus, Radar, RefreshCwOff } from 'lucide-react';
 import { HeroResponseCard, type HeroPeriod } from './HeroResponseCard';
 import { MonitorsCard } from './MonitorsCard';
 import { pickHero } from './heroMonitor';
@@ -228,7 +228,7 @@ export function OverviewPage() {
             <div className="flex flex-col gap-summary">
               {/* '지금 상태' 덩어리: 수치 카드 줄 → 주인공 줄(사이 16px). 그 아래 40px 뒤에 제목 있는 구역이 온다(§3.7 summary). */}
               <div className="flex flex-col gap-tile">
-                <SummaryCards rows={servers.rows} monitors={monitors.map(({ monitor }) => monitor)}
+                <SummaryCards rows={servers.rows} monitors={monitors}
                   outageCount={outageCount} activeEpisodes={activeEpisodes} logSummary={logSummary} statusUnknown={statusUnknown}
                   noServerList={noServerList} monitorsUnknown={monitorsUnknown} />
                 {/* 모니터가 하나도 없으면 주인공 줄을 그리지 않는다. 모니터 목록을 모르면 업타임 카드가 그렇다고 말한다. */}
@@ -342,7 +342,7 @@ function Unknown({ text, row = false }: { text: string; /** 목록 자리: 첫 �
 
 function SummaryCards({ rows, monitors, outageCount, activeEpisodes, logSummary, statusUnknown, noServerList, monitorsUnknown }: {
   rows: ServerRow[];
-  monitors: UptimeMonitor[];
+  monitors: { monitor: UptimeMonitor; row: ServerRow }[];
   outageCount: number;
   activeEpisodes: TimelineIncident[];
   logSummary: LogServiceSummary[] | null;
@@ -352,30 +352,32 @@ function SummaryCards({ rows, monitors, outageCount, activeEpisodes, logSummary,
   monitorsUnknown: boolean;
 }) {
   // 대표 업타임은 90일이다(DESIGN.md §4.7). 보조 줄은 그 모니터의 이름과 24시간 업타임이고, 기록이 90일보다 짧으면 며칠의 값인지도 적는다.
-  const lowestMonitor = monitors.reduce<UptimeMonitor | undefined>((lowest, monitor) =>
-    monitor.uptime90d !== undefined && (lowest?.uptime90d === undefined || monitor.uptime90d < lowest.uptime90d) ? monitor : lowest, undefined);
+  const lowest = monitors.reduce<(typeof monitors)[number] | undefined>((low, item) =>
+    item.monitor.uptime90d !== undefined && (low?.monitor.uptime90d === undefined || item.monitor.uptime90d < low.monitor.uptime90d) ? item : low, undefined);
+  const lowestMonitor = lowest?.monitor;
   const minUptime = lowestMonitor?.uptime90d;
   const longest = activeEpisodes.reduce((max, episode) => Math.max(max, episode.durationSec), 0);
   const errorTotal = logSummary?.reduce((sum, s) => sum + s.error, 0);
   const lastHour = logSummary?.reduce((sum, s) => sum + s.errorLastHour, 0) ?? 0;
 
   // 순서는 늘 진행 중 장애 → (정상 서버) → 최저 업타임 → 오류 로그다(칸 순서가 상태에 따라 바뀌지 않는다).
+  // 카드마다 그 수의 내용으로 가고, 갈 곳이 없으면(0건, 기록 없음, 확인 불가) 누를 수 없는 카드다.
   // 조회에 실패한 칸은 0이나 "없음"이 아니라 `-`와 `확인 불가`다. 확인된 장애는 일부 목록을 불러오지 못해도 센다(§2.8).
   return (
     <section aria-label="요약" className={CARDS}>
-      <StatCard label="진행 중 장애"
+      <StatCard label="진행 중 장애" to={outagesPath(rows, activeEpisodes)}
         value={statusUnknown && outageCount === 0 ? '-' : <span className={outageCount > 0 ? 'text-crit-text' : undefined}>{outageCount}</span>}
         unit={statusUnknown && outageCount === 0 ? undefined : '건'}
         detail={outageFoot(statusUnknown, outageCount, longest)} />
       {/* 사이드바가 보이면 그 `서버 상태`가 같은 수를 말한다. */}
       <div className="contents lg:hidden"><ServersCard rows={rows} statusUnknown={statusUnknown} noServerList={noServerList} /></div>
-      <StatCard label="최저 업타임 · 90일"
+      <StatCard label="최저 업타임 · 90일" to={lowest && !monitorsUnknown ? monitorPath(lowest.row.server.id, lowest.monitor.id) : undefined}
         value={monitorsUnknown ? '-' : minUptime === undefined ? <NoValue reason={monitors.length === 0 ? '업타임 모니터 없음' : '아직 체크 기록 없음'} /> : uptimeFigure(minUptime)} unit={monitorsUnknown || minUptime === undefined ? undefined : '%'}
         detail={monitorsUnknown ? '확인 불가' : [lowestMonitor?.name, lowestMonitor?.uptime !== undefined ? `24시간 ${uptimeFigure(lowestMonitor.uptime)}%` : null,
           lowestMonitor?.uptimeDays !== undefined && lowestMonitor.uptimeDays < 90 ? `90일 중 ${lowestMonitor.uptimeDays}일 기록` : null].filter(Boolean).join(' · ') || undefined} />
-      {/* 라벨이 전체 로그로 가는 링크다. 도착한 화면의 합이 이 수와 같다. 누르는 자리는 휴대폰에서 위아래로 44px까지 넓히되 칸의 줄 간격은 바꾸지 않는다(::before).
+      {/* 도착한 화면의 합이 이 수와 같다.
           시간별 막대는 없다: 수치 카드에는 그림을 넣지 않고, 정상 화면에서 유일한 빨강이 그 막대였다(§4.8, 진단 F3). */}
-      <StatCard label={<Link to={ALL_LOGS_PATH} className="relative inline-flex items-center gap-0.5 hover:text-text hover:underline hover:underline-offset-4 before:absolute before:-inset-x-1 before:-inset-y-3.5 before:content-[''] sm:before:-inset-y-1">오류 로그 · 24시간<ChevronRight aria-hidden="true" className="size-3.5" /></Link>}
+      <StatCard label="오류 로그 · 24시간" to={errorTotal ? ALL_LOGS_PATH : undefined}
         value={errorTotal ?? '-'} unit={errorTotal === undefined ? undefined : '건'}
         detail={errorTotal === undefined ? '확인 불가' : `최근 1시간 ${lastHour.toLocaleString()}건`} />
     </section>
@@ -388,7 +390,7 @@ function ServersCard({ rows, statusUnknown, noServerList }: { rows: ServerRow[];
   const count = (tone: StatusTone) => rows.filter((row) => row.state === tone).length;
   const parts = (['error', 'warn', 'idle'] as const).filter((tone) => count(tone) > 0).map((tone) => `${STATE_LABEL[tone]} ${count(tone)}대`);
   return (
-    <StatCard label="정상 서버"
+    <StatCard label="정상 서버" to={SERVERS_PATH}
       // 분모는 단위와 같은 크기다(DESIGN.md §2.2 Stat 단위).
       value={<>{statusUnknown ? '-' : count('healthy')}<span className="type-stat text-text-faint"> / {rows.length}대</span></>}
       detail={[...parts, statusUnknown ? '일부 확인 불가' : parts.length === 0 ? '모두 정상' : ''].filter(Boolean).join(', ')} />
