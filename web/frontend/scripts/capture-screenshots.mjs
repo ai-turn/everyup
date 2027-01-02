@@ -33,8 +33,9 @@ const SLIDES = [
   // 업타임 모니터는 자기 페이지가 있고(대상 상세), 인프라는 서버의 탭이다(ADR 0011). 옛 주소(`/uptime`, `/servers/:s/uptime/:id`)는 넘어가므로 쓰지 않는다.
   { name: 'uptime', url: '/servers/server_mock_edge_host_01/monitors/uptime_mock_store' },
   { name: 'logs', url: '/logs' },
-  // 상세 화면은 헤더를 넘기고 본문(게이지·탭 내용)부터 보여준다.
-  { name: 'infra', url: '/servers/server_mock_edge_host_01/infrastructure', scrollTo: '[role="tabpanel"]' },
+  // 상세 화면은 헤더를 넘기고 본문부터 보여준다. 인프라는 기간이 탭 줄에만 있어 탭 줄부터 찍는다. 휴대폰은 기간이 본문에 있고,
+  // 탭 줄을 넣으면 그래프가 잘려 본문부터다. API 요청은 카드에 `최근 6시간`이 있고, 탭 줄을 넣으면 응답 시간 그래프가 잘린다.
+  { name: 'infra', url: '/servers/server_mock_edge_host_01/infrastructure', scrollTo: '[role="tablist"]', scrollToMobile: '[role="tabpanel"]' },
   // 컨테이너는 서버 아래 자기 페이지가 있다(ADR 0012). 옛 `/services/:agentId/:key`는 넘어가므로 쓰지 않는다.
   { name: 'api', url: '/servers/agent_demo_01/containers/shop%3Aapi?tab=requests', scrollTo: '[role="tabpanel"]' },
   // 결제 트레이스는 shop/payment-worker 컨테이너에 있다(docs/index.md 대체 텍스트가 이 화면을 설명한다).
@@ -51,8 +52,15 @@ const server = spawn(
   { cwd: path.resolve(here, '..'), stdio: 'ignore', shell: true },
 );
 
+// 데모 값은 지금 시각에서 계산한다(밤과 주말에는 요청이 적다). 새벽에 찍었더니 API 요청의 지난주 비교가 비었다.
+// 언제 찍어도 같은 모양이 나오게 가장 최근 평일의 오전 11시로 맞춘다.
+const SHOT_AT = new Date();
+SHOT_AT.setHours(11, 0, 0, 0);
+while (SHOT_AT > new Date() || SHOT_AT.getDay() % 6 === 0) SHOT_AT.setDate(SHOT_AT.getDate() - 1);
+
 // 데모 사이트 전용 UI(시나리오 스위처·배너)는 실제 설치본에 없으므로 제외한다.
 async function open(page, url) {
+  await page.clock.setSystemTime(SHOT_AT);
   await page.goto(BASE + url, { waitUntil: 'networkidle' });
   await page.addStyleTag({ content: '[data-demo-chrome] { display: none !important; }' });
 }
@@ -151,8 +159,9 @@ async function captureSlidesMobile(browser, converter, scheme) {
   const page = await browser.newPage({ viewport: { width: 390, height: 520 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: scheme });
   for (const slide of SLIDES.filter((s) => wanted(s.name))) {
     await open(page, slide.url);
-    if (slide.scrollTo) {
-      await page.locator(slide.scrollTo).first().evaluate((el) => {
+    const scrollTo = slide.scrollToMobile ?? slide.scrollTo;
+    if (scrollTo) {
+      await page.locator(scrollTo).first().evaluate((el) => {
         const scroller = el.closest('.overflow-y-auto');
         const top = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
         scroller.scrollTo({ top: top - 16 /* py-4 */, behavior: 'instant' });
@@ -244,6 +253,7 @@ async function captureConnectDialog(browser, converter, scheme) {
 // 가이드 본문 화면(docs/guide, docs/en/guide). Quick Start 표와 같은 1024px @2x로 라이트·다크 두 벌을 찍는다.
 // 문서는 두 벌을 `{.only-light}`·`{.only-dark}` 짝으로 싣는다(라이트판만 있으면 다크 문서에서 눈부셨다).
 // `clip`은 잘라 낼 요소('content'는 본문 내용, 'shell'은 사이드바 오른쪽 전체), `maxHeight`는 긴 목록을 자르는 높이,
+// `from`은 잘라 낼 요소보다 위에서 시작할 때의 첫 요소다.
 // `width`는 1024px에서 한 칸으로 접히는 화면의 뷰포트 폭, `height`는 요소가 1000px 창의 아래로 넘칠 때의 창 높이다. 알트 텍스트가 화면 내용을
 // 설명하므로 데모 데이터나 문구가 바뀌면 함께 고친다.
 const GUIDE_SHOTS = [
@@ -253,8 +263,8 @@ const GUIDE_SHOTS = [
   { name: 'server-add-panel', url: '/servers/new', clip: 'shell', width: 1280, maxHeight: 620 },
   { name: 'maintenance-windows', url: '/settings/maintenance', clip: 'content' },
   { name: 'versions', url: '/versions', clip: 'content', maxHeight: 620 },
-  // DB: 막힌 쿼리, 그래프, 쿼리 목록의 첫 줄까지
-  { name: 'databases', url: '/servers/server_mock_db_primary_01/databases?db=db_mock_orders', clip: '[role="tabpanel"]', width: 1280, height: 1400, maxHeight: 1060 },
+  // DB: 탭 줄(기간), 막힌 쿼리, 그래프, 쿼리 목록의 첫 줄까지
+  { name: 'databases', url: '/servers/server_mock_db_primary_01/databases?db=db_mock_orders', from: '[role="tablist"]', clip: '[role="tabpanel"]', width: 1280, height: 1400, maxHeight: 1030 },
   { name: 'users-roles', url: '/settings/users', clip: 'content' },
   { name: 'api-tokens', url: '/settings/api-tokens', clip: 'content', maxHeight: 560 },
   { name: 'audit-log', url: '/settings/audit', clip: 'content', maxHeight: 620 },
@@ -286,7 +296,7 @@ async function captureGuides(browser, converter, scheme) {
       await page.mouse.move(0, 0);
       await page.waitForTimeout(400); // 펼침 화살표와 hover 바탕이 멈춘 뒤에 찍는다
     }
-    await el.scrollIntoViewIfNeeded();
+    await (shot.from ? page.locator(shot.from).first() : el).scrollIntoViewIfNeeded();
     const r = await el.evaluate((node, { content, shell }) => {
       if (shell) {
         const left = node.getBoundingClientRect().right;
@@ -298,6 +308,11 @@ async function captureGuides(browser, converter, scheme) {
       const main = node.closest('main')?.getBoundingClientRect() ?? { left: 0, right: innerWidth };
       return { x, y, width, height, left: main.left + 1, right: main.right - 1, bottom: innerHeight };
     }, { content, shell });
+    if (shot.from) {
+      const y = await page.locator(shot.from).first().evaluate((node) => node.getBoundingClientRect().top);
+      r.height += r.y - y;
+      r.y = y;
+    }
     const pad = shell ? 0 : 16;
     const left = Math.max(r.x - pad, r.left);
     const right = Math.min(r.x + r.width + pad, r.right);

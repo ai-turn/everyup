@@ -6,8 +6,8 @@ Linux나 Windows 서버에서 접속할 수 있는 MySQL, MariaDB, PostgreSQL, S
 DB와, 그 서버에서 접속할 수 있는 다른 서버나 클라우드의 DB가 대상입니다. [컨테이너로 실행하는 DB](#container)는
 포트를 밖에 열지 않았어도 연결할 수 있습니다.
 
-![DB 탭. 위쪽에 막힌 쿼리 2개와 막고 있는 쿼리가 보이고, 그 아래 초당 쿼리, 평균 응답 시간, 접속 수 그래프와 시간을 많이 쓴 쿼리 목록이 이어집니다.](/images/guide/databases-light.webp){.only-light width=969 height=1060}
-![DB 탭. 위쪽에 막힌 쿼리 2개와 막고 있는 쿼리가 보이고, 그 아래 초당 쿼리, 평균 응답 시간, 접속 수 그래프와 시간을 많이 쓴 쿼리 목록이 이어집니다.](/images/guide/databases-dark.webp){.only-dark width=969 height=1060}
+![DB 탭. 탭 줄 오른쪽 끝에 기간 선택이 있습니다. 그 아래에 막힌 쿼리 2개와 막고 있는 쿼리가 보이고, 이어서 초당 쿼리, 평균 응답 시간, 접속 수 그래프와 시간을 많이 쓴 쿼리 목록이 나옵니다.](/images/guide/databases-light.webp){.only-light width=969 height=1030}
+![DB 탭. 탭 줄 오른쪽 끝에 기간 선택이 있습니다. 그 아래에 막힌 쿼리 2개와 막고 있는 쿼리가 보이고, 이어서 초당 쿼리, 평균 응답 시간, 접속 수 그래프와 시간을 많이 쓴 쿼리 목록이 나옵니다.](/images/guide/databases-dark.webp){.only-dark width=969 height=1030}
 
 ## 연결하기 {#connect}
 
