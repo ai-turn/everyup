@@ -24,9 +24,10 @@ test('the API requests tab shows the requests of its one app right away and name
   await expect(appScope(page).getByText('수집 중', { exact: true })).toBeVisible();
   await expect(appScope(page).getByText(/오류율|확인 필요/)).toHaveCount(0);
   await expect(appScope(page).getByText(/^마지막 수신 /)).toBeVisible();
-  // 연결 버튼은 상태와 같은 줄에 있고, 탭 줄의 조작 자리는 비어 있다.
+  // 연결 버튼은 상태와 같은 줄에 있고, 탭 줄의 조작 자리에는 기간만 있다.
   await expect(appScope(page).getByRole('button', { name: '앱 연결' })).toBeVisible();
-  await expect(page.getByRole('group', { name: '탭 조작' })).toBeHidden();
+  await expect(page.getByRole('group', { name: '탭 조작' }).getByRole('group', { name: '기간' })).toBeVisible();
+  await expect(page.getByRole('group', { name: '탭 조작' }).getByRole('button', { name: '앱 연결' })).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
 
   // 앱 이름은 그 앱의 페이지(연결 정보, 알림 규칙, 옮기기)로 간다.

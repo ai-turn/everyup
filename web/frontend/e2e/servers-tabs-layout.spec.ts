@@ -66,13 +66,14 @@ test.describe('at 1440x1000', () => {
     await page.goto(`./servers/${EDGE}/uptime`);
     await expect(actionSlot(page).getByRole('button', { name: '업타임 모니터 추가', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: '업타임 모니터 추가', exact: true })).toHaveCount(1);
-    // 로그·API 요청·메트릭은 앱 범위 줄에 연결 버튼을 한 번 둔다.
+    // 로그·API 요청·메트릭은 앱 범위 줄에 연결 버튼을, 탭 줄에 기간을 한 번 둔다.
     const label = '앱 연결';
     for (const path of ['logs', 'api', 'metrics']) {
       await page.goto(`./servers/${EDGE}/${path}`);
       await expect(panel(page).locator('[data-app-scope]').getByRole('button', { name: label, exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: label, exact: true })).toHaveCount(1);
-      await expect(actionSlot(page)).toBeHidden();
+      await expect(actionSlot(page).getByRole('group', { name: '기간' })).toBeVisible();
+      await expect(page.getByRole('group', { name: '기간' })).toHaveCount(1);
     }
     // 업타임 목록의 보기 전환도 이 자리다.
     await page.goto(`./servers/${EDGE}/uptime`);
@@ -101,15 +102,15 @@ test.describe('at 1440x1000', () => {
     await expect(page.getByRole('heading', { name: 'edge-host-01' })).toHaveCount(1);
     await expect(panel(page).getByRole('heading', { name: '인프라 추이' })).toHaveCount(0);
 
-    await panel(page).getByRole('button', { name: '24시간', exact: true }).click();
+    await page.getByRole('button', { name: '24시간', exact: true }).click();
     await expect(page).toHaveURL(/[?&]range=24h/);
     await page.reload();
-    await expect(panel(page).getByRole('button', { name: '24시간', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: '24시간', exact: true })).toHaveAttribute('aria-pressed', 'true');
     // 고른 기간은 기간이 없는 탭을 거쳐도 남는다.
     await tablist(page).getByRole('tab', { name: /^업타임/ }).click();
     await tablist(page).getByRole('tab', { name: /^로그/ }).click();
     await expect(page).toHaveURL(/\/logs\?.*range=24h/);
-    await expect(panel(page).getByRole('button', { name: '24시간', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: '24시간', exact: true })).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('the server logs tab calls its targets apps', async ({ page }) => {

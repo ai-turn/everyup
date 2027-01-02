@@ -69,7 +69,7 @@ function DatabaseView({ db, items, row, range, refreshKey, action, onSelect, onD
 }) {
   const uptime = db.now?.uptimeSeconds;
   const kind = kindText(db);
-  // 지난 시간을 볼 때는 지금의 사실을 뺀다. 날짜가 든 기간 이름이 길어 1440px에서 줄이 나뉘고 아래가 밀렸다.
+  // 지난 시간을 볼 때는 지금의 사실을 뺀다.
   const facts = isPast(range) ? [] : [kind !== db.name && kind, uptime !== undefined && `실행 시간 ${formatDuration(uptime >= 86_400 ? Math.floor(uptime / 86_400) * 86_400 : uptime)}`].filter(Boolean);
   const bar = (
     <ScopeBar action={action} meta={<>

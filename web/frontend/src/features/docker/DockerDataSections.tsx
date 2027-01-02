@@ -2,7 +2,7 @@ import type { ChartIncident } from '../../components/charts/incidentSpans';
 import { useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useTimeRange } from '../../hooks/useTimeRange';
-import { ButtonLink, ContainerName, DetailMeta, EmptyState, ListSkeleton, ListViewToggle, LoadErrorBanner, NoValue, ResourceTable, ResourceTableSkeleton, Section, StatusLight, TimeRangePicker, Tooltip, withRange, type GlobalTimeRange } from '../../components/common';
+import { ButtonLink, ContainerName, DetailMeta, EmptyState, ListSkeleton, ListViewToggle, LoadErrorBanner, NoValue, ResourceTable, ResourceTableSkeleton, Section, StatusLight, TabRangePicker, Tooltip, withRange, type GlobalTimeRange } from '../../components/common';
 import { staleClass, useHeldQuery } from '../../hooks/useHeldQuery';
 import { useInfraMetrics } from '../../hooks/useInfra';
 import { useListView } from '../../hooks/useListView';
@@ -26,7 +26,7 @@ import { Bell, ChartLine, Gauge, ScrollText } from 'lucide-react';
 // 값이 없는 까닭은 셋이다(DESIGN.md §2.8): 불러오는 중(자리 표시 + role=status), 실패(다시 시도), 받은 것이 없음(안내).
 
 /**
- * Docker Collector가 수집한 호스트 메트릭. 일반 서버의 인프라 탭과 같은 상태 줄(상태 · 마지막 수신 | 기간 · 알림 규칙)과 2×2 추세다
+ * Docker Collector가 수집한 호스트 메트릭. 일반 서버의 인프라 탭과 같은 상태 줄(상태 · 마지막 수신 | 알림 규칙)과 2×2 추세다
  * (DESIGN.md §4.7). 수치 타일만 두면 같은 이름의 탭이 서버 종류에 따라 다른 화면이었다. 키·이동·연결 중지는 서버 머리말의 Docker 조작이다.
  */
 export function DockerHostInfra({ resource, status, refreshKey, incidents, containersPath }: { containersPath: string; resource: InfrastructureResource; status: PanelStatus; refreshKey: number; incidents?: ChartIncident[] }) {
@@ -44,7 +44,7 @@ export function DockerHostInfra({ resource, status, refreshKey, incidents, conta
           {!status.stale && resource.lastSeenAt && <span className="tabular-nums">마지막 수신 {formatDateTime(resource.lastSeenAt)}</span>}
         </span>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-lead max-sm:w-full">
-          <div className="min-w-0 max-sm:mr-auto"><TimeRangePicker long /></div>
+          <div className="min-w-0 empty:hidden max-sm:mr-auto"><TabRangePicker long /></div>
           <ButtonLink collapseLabel variant="secondary" to={alertRulesPath({ kind: 'infrastructure', resourceId: resource.id })}><Bell />알림 규칙</ButtonLink>
         </div>
       </>} />

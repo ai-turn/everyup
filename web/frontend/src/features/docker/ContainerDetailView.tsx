@@ -1,5 +1,6 @@
 import { useTimeRange } from '../../hooks/useTimeRange';
-import { Button, ButtonLink, STATUS_GROUP, Truncate } from '../../components/common';
+import { LOG_RANGE } from '../../components/common/timeRange';
+import { Button, ButtonLink, STATUS_GROUP, TimeRangePicker, Truncate } from '../../components/common';
 import { TargetHeader } from '../targets/TargetHeader';
 import { LogIngestLevels } from '../logs/components/LogIngestLevels';
 import { RESTART_ATTENTION } from './ContainerRestarts';
@@ -58,14 +59,16 @@ function checkLine(service: AgentServiceFlat): string {
 const collected = (agent: ConnectedAgent) => enabledCapabilities(agent).map((capability) => DOCKER_CAPABILITY_NAME[capability]).join('·');
 
 export function ContainerDetailView(props: ContainerDetailViewProps) {
+  // 넓은 화면의 기간은 탭 줄의 오른쪽 끝이다. 태블릿의 로그 탭만 필터 줄에 둔다.
   const wide = useBreakpoint('sm');
-  const logsRangeInFilters = wide && props.tab === 'logs';
+  const desktop = useBreakpoint('lg');
+  const logsRangeInFilters = wide && !desktop && props.tab === 'logs';
   const { service, agent, serverId, serviceKey } = props;
   // 응답 시간 차트가 없는 개요는 지금의 값뿐이라 기간을 고르지 않는다. 지난 시간으로 열었으면 카드와 로그가 그 시간을 따른다.
   const rangeUnused = props.tab === 'uptime' && service.checkType === 'docker' && !props.past;
   const agentId = agent.id;
   // 모든 탭이 같은 기간을 쓴다. 기간은 주소(`?range=`)에 있다: 앱 상세·서버 탭과 같고, 메트릭 상세 대화 상자의 기간 선택이 주소를 바꾸면 차트도 따라간다.
-  const { range } = useTimeRange();
+  const { range } = useTimeRange(props.tab === 'logs' ? LOG_RANGE : undefined);
   // 마지막 체크 하나의 응답이라 `체크 응답`이다(요청 지연 `p95`와 가른다). 시각은 다른 화면과 같은 표기다(`05:21:53`, 어제 이전은 `11월 17일 05:21:53`). 첫 체크 전에는 상태(`확인 대기`)가 말하므로 적지 않는다.
   const latency = containerLatency(service);
   // 장애 중에는 개요의 장애 카드가 재시작 횟수를 말한다.
@@ -118,6 +121,7 @@ export function ContainerDetailView(props: ContainerDetailViewProps) {
           serviceKey={serviceKey}
           refreshKey={props.refreshKey}
           range={range}
+          rangePicker={desktop && !rangeUnused && <TimeRangePicker size="sm" value={range} long={props.tab === 'infra'} />}
           tab={props.tab}
           traceId={props.traceId}
           onTabChange={props.onTabChange}

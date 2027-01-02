@@ -30,9 +30,9 @@ test('a server with several log apps shows the first app\'s logs at once and off
   // 다른 서버의 앱은 고를 수 없다.
   expect(await appOptions(page)).toEqual(['checkout-api', 'orders-api']);
   await expect(appScope(page).getByText('수집 중', { exact: true })).toBeVisible();
-  // 연결과 조회 기간은 다른 탭처럼 범위 줄에 한 번 둔다. 로그는 하루를 먼저 본다.
+  // 연결은 다른 탭처럼 범위 줄에, 조회 기간은 탭 줄에 한 번 둔다. 로그는 하루를 먼저 본다.
   await expect(appScope(page).getByRole('button', { name: '앱 연결' })).toBeVisible();
-  await expect(appScope(page).getByRole('button', { name: '24시간', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: '24시간', exact: true })).toHaveAttribute('aria-pressed', 'true');
   // 서버 이름이 유일한 h1이고, 새로고침은 머리말에만 있다.
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
   await expect(panel(page).getByRole('button', { name: '새로고침' })).toHaveCount(0);
@@ -44,15 +44,13 @@ test('choosing another app shows its logs, and the app link opens its own page',
   await expect(page).toHaveURL(new RegExp(`/servers/${EDGE}/logs\\?app=observed_mock_orders&range=24h$`));
   await expect(logCount(page)).toBeVisible();
   // 기간을 바꿔도 고른 앱은 그대로다.
-  await panel(page).getByRole('button', { name: '6시간' }).click();
+  await page.getByRole('button', { name: '6시간', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/servers/${EDGE}/logs\\?app=observed_mock_orders&range=6h$`));
   await expect(appPicker(page)).toHaveText('orders-api');
 
   await appScope(page).getByRole('link', { name: '앱 정보' }).click();
   await expect(page).toHaveURL(new RegExp(`/servers/${EDGE}/apps/observed_mock_orders\\?tab=logs&range=6h$`));
   await expect(appTitle(page, 'orders-api')).toBeVisible();
-  const appRange = panel(page).getByRole('button', { name: '24시간', exact: true });
-  await expect(appRange).toBeVisible();
   await expect(page.getByRole('button', { name: '24시간', exact: true })).toHaveCount(1);
   await expect(page.getByRole('navigation', { name: '현재 위치' })).toContainText('orders-api');
   await page.goBack();

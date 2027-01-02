@@ -121,3 +121,30 @@ test('the time picked on a CPU chart leads through the containers to that contai
   await expect(page).not.toHaveURL(/from=/);
   await expect(page.getByText(/CPU와 메모리는/)).toHaveCount(0);
 });
+
+// 기간 버튼은 탭 줄의 오른쪽 끝 한 자리다. 기간이 없는 탭으로 옮겨도 탭과 본문은 움직이지 않는다.
+for (const [name, url, tabs] of [
+  ['server', './servers/server_mock_db_primary_01', ['개요', 'DB', '메트릭']],
+  ['app', './servers/server_mock_edge_host_01/apps/observed_mock_orders?tab=requests', ['API 요청', '트레이스', '로그', '메트릭']],
+  ['container', './servers/agent_demo_01/containers/shop%3Aapi', ['개요', 'API 요청', '트레이스', '로그', '메트릭', '인프라']],
+] as const) {
+  test(`the range stays at the end of the tab row on every ${name} tab`, async ({ page }) => {
+    await page.goto(url);
+    const places = new Set<string>();
+    for (const label of tabs) {
+      const tab = page.getByRole('tab', { name: new RegExp(`^${label}`) });
+      await tab.click();
+      await expect(tab).toHaveAttribute('aria-selected', 'true');
+      const ranged = !(name === 'server' && label === '개요');
+      await expect(range(page)).toHaveCount(ranged ? 1 : 0);
+      if (label === '로그') await expect(range(page).getByRole('button', { name: '24시간' })).toHaveAttribute('aria-pressed', 'true');
+      const row = page.getByRole('group', { name: `${label} 탭 조작` });
+      if (ranged) {
+        const box = (await row.boundingBox())!;
+        places.add(`기간 ${Math.round(box.x + box.width)},${Math.round(box.y)}`);
+      }
+      places.add(`본문 ${Math.round((await page.getByRole('tabpanel').boundingBox())!.y)}`);
+    }
+    expect([...places]).toHaveLength(2);
+  });
+}
