@@ -27,19 +27,22 @@ test('period, search and the open metric survive reload and browser history', as
   await expect(page.getByRole('button', { name: '24시간', exact: true })).toHaveAttribute('aria-pressed', 'true');
   const search = page.getByRole('textbox', { name: '메트릭 이름 또는 설명 검색' });
   await expect(search).toHaveValue('JVM');
-  await expect(page.getByRole('heading', { name: 'JVM 메모리', exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: '응답 시간', exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: 'JVM 메모리 크게 보기', exact: true }).click();
-  await expect(page).toHaveURL(/metric=jvm\.memory\.used/);
+  // 검색해도 패널이다. 맞는 메트릭만 남는다.
+  const panel = page.locator('[data-target-panel]');
+  await expect(panel.getByRole('heading', { name: /^JVM 메모리/ })).toBeVisible();
+  await expect(panel).not.toContainText('응답 시간');
+  await search.fill('m');
+  await panel.getByRole('button', { name: /^Custom metric 7 크게 보기/ }).click();
+  await expect(page).toHaveURL(/metric=custom\.metric\.7/);
   const big = page.locator('[data-metric-open]');
   await big.getByRole('button', { name: /정보$/ }).click();
   const metadata = big.locator('dl[aria-label="메트릭 정보"]');
-  await expect(metadata.locator('time').first()).toHaveAttribute('datetime', '2026-10-01T00:00:00Z');
+  await expect(metadata.locator('time').first()).toHaveAttribute('datetime', state.service.createdAt);
   await page.reload();
   await expect(big.locator('.recharts-wrapper')).toBeVisible();
-  await page.getByRole('button', { name: '접기', exact: true }).click();
+  await page.goBack();
   await expect(big).toHaveCount(0);
-  await expect(search).toHaveValue('JVM');
+  await expect(search).toHaveValue('m');
   await expect(page).toHaveURL(/keep=value/);
   await expect(page).toHaveURL(/range=24h/);
   await expect(page).not.toHaveURL(/metric=/);
@@ -51,14 +54,13 @@ test('period, search and the open metric survive reload and browser history', as
   // 빈 상태는 보드가 한 번만 그린다(대상 묶음마다 겹치지 않는다).
   await expect(page.getByRole('heading', { name: "'no-such-metric'에 맞는 메트릭이 없습니다", exact: true })).toBeVisible();
   await page.getByRole('button', { name: '검색어 지우기', exact: true }).last().click();
-  await expect(page.getByRole('heading', { name: '응답 시간', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^응답 시간/ })).toBeVisible();
 });
 
 test('all chart and histogram reads share the same exact window, including retries', async ({ page }) => {
   const state = await metricsFixture(page);
   await page.goto(`${detail}?range=24h`);
   await expect(page.locator('.recharts-wrapper')).toHaveCount(2);
-  await page.getByRole('button', { name: '응답 시간 크게 보기', exact: true }).click();
   await expect(page.getByRole('group', { name: '값 분포', exact: true })).toBeVisible();
   const windows = state.reads.filter(read => read.path.endsWith('/query') || read.path.endsWith('/quantiles'));
   expect(windows.length).toBeGreaterThanOrEqual(3);
@@ -94,7 +96,7 @@ test('full attribute names retain separate chart lines and per-series statistics
 
 test('Docker metric search does not reuse the log or request search', async ({ page }) => {
   await page.goto('./servers/agent_demo_03/containers/jobs%3Acatalog-worker?tab=metrics&range=24h&q=log-only-filter');
-  await expect(page.getByRole('heading', { name: 'JVM 메모리', exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: '응답 시간', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^JVM 메모리 크게 보기/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^응답 시간/ })).toBeVisible();
   await expect(page.getByRole('button', { name: '24시간', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
