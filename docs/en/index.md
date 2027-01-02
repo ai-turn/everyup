@@ -31,7 +31,7 @@ carousel:
     alt: Logs from every app and container ordered by errors, with each one’s 24-hour error and warning counts and trend and its latest error message.
   - title: Infrastructure
     image: infra
-    alt: The infrastructure tab of the edge-host-01 server. Usage trend charts for CPU 67.4%, memory 72.8% (needs a check, threshold 70%) and disk 41.2%, plus network received and sent. Each usage chart marks the 70% check threshold, and the CPU chart also shows the 80% alert rule line.
+    alt: The infrastructure tab of the edge-host-01 server. Usage charts for the last 6 hours show CPU at 67.4% and memory at 72.8% (needs a check, threshold 70%), followed by disk usage at 41.2% and network received and sent rates. Both charts mark the 70% check threshold, and the CPU chart also shows the 80% alert rule line.
   - title: API requests
     image: api
     alt: The API requests tab of the shop/api container on the prod-server server. Tiles compare requests, errors, and p95 response time in the last 10 minutes with last week. The trend below draws requests by status code, error rate, and response time on one time axis and marks a deploy.

@@ -70,6 +70,17 @@ test('an outage label sits fully inside its band or fully outside it', () => {
   expect(left.left + left.width).toBeLessThanOrEqual(edge(5));
 });
 
+test('an outage label inside its band moves below the data line, and stays put when no spot is clear', () => {
+  const top = (curves: Point[][]) => placeLabels({ ...frame, width: 600, curves, spans: [{ id: 'o', x1: 7, x2: 10, text: '장애', tone: 'crit', band: true }] }).spans[0].top;
+  // 띠 안에서 9.5까지 오른 선이 맨 위 줄을 지난다.
+  const rising: Point[] = [[0, 7], [7, 7], [7.3, 9.5], [10, 9.5]];
+  expect(top([])).toBe(2);
+  expect(top([rising])).toBeGreaterThan(frame.height * 0.05);
+  expect(top([rising])).toBeLessThan(frame.height / 2);
+  // 위아래를 오가는 선이 띠를 다 채우면 옮기지 않는다.
+  expect(top([Array.from({ length: 101 }, (_, i) => [i / 10, i % 2 ? 10 : 0])])).toBe(2);
+});
+
 /** 이름표 상자(위아래 2px 포함)가 평평한 선을 덮는가. */
 const crosses = (box: { top: number }, y: number) => box.top - 2 < y && box.top + LABEL_H + 2 > y;
 

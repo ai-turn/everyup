@@ -6,8 +6,8 @@ You can connect MySQL, MariaDB, PostgreSQL, SQL Server, Oracle, MongoDB, Elastic
 server, or one on another server or in the cloud. A [database in a container](#container) can
 be connected without publishing its port.
 
-![The DB tab. Two blocked queries and the query that blocks them are at the top, followed by charts for queries per second, average response time and connections, and the list of queries that used the most time.](/images/guide/databases-light.webp){.only-light width=969 height=1060}
-![The DB tab. Two blocked queries and the query that blocks them are at the top, followed by charts for queries per second, average response time and connections, and the list of queries that used the most time.](/images/guide/databases-dark.webp){.only-dark width=969 height=1060}
+![The DB tab. The period choice is at the right end of the tab row. Below it are two blocked queries and the query that blocks them, followed by charts for queries per second, average response time and connections, and the list of queries that used the most time.](/images/guide/databases-light.webp){.only-light width=969 height=1030}
+![The DB tab. The period choice is at the right end of the tab row. Below it are two blocked queries and the query that blocks them, followed by charts for queries per second, average response time and connections, and the list of queries that used the most time.](/images/guide/databases-dark.webp){.only-dark width=969 height=1030}
 
 ## Connect a database {#connect}
 
