@@ -522,6 +522,10 @@ the chart title. The default is the last 6 hours, or the last 24 hours on a **�
 - **Step back and forward**: the arrows on either side move by the length you are viewing.
 - **Zoom in on a chart**: drag across the part you want with a mouse. Every chart and list on the screen changes to that time. The shortest
   range is 5 minutes, and Esc cancels a drag.
+- **Go from a chart to the logs of one moment**: click a point on a chart to keep its value on screen. **이 시각의 로그 보기** (Logs at this time) and
+  **이 시각의 API 요청 보기** (API requests at this time) open what was recorded within five minutes of it. On a Docker server, the **인프라**
+  (Infrastructure) tab also has **이 시각의 컨테이너 보기** (Containers at this time). On the keyboard, choose a point with the left and right arrow
+  keys and press Enter.
 
 While you view a past time, automatic refresh and live logs are off, and cards show the average and maximum of that time instead of current
 values. **되돌리기** (Undo) returns to the time you viewed before, and turning automatic refresh on returns to now.
@@ -561,8 +565,7 @@ A single app or container always gets a large chart, even when nothing is wrong:
 Click a small chart and it grows in place. To shrink it again, go back in your browser. If a row opened up, **접기** (Collapse) works too.
 With two or more series, a table under the chart lists the current, minimum, maximum and average value of each. The info button next to the title shows the original metric name and when it was last received.
 
-Click a moment on the large chart to keep its value on screen. **이 시각의 로그 보기** (Logs at this time) and **이 시각의 API 요청 보기** (API requests at this time) open what was recorded within five minutes of that moment.
-On the keyboard, choose a moment with the left and right arrow keys and press Enter.
+Click a point on the large chart to open [the logs and API requests of that time](#time-range).
 
 Click **필터** (Filter) to adjust these controls:
 

@@ -2,24 +2,12 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { NoValue, Tooltip, withRange } from '../../components/common';
 import { Skeleton } from '../../components/skeleton';
-import { api, type IncidentCompare, type IncidentSourceChange, type IncidentUsageChange } from '../../services/api';
-import { containerPath } from '../docker/dockerPaths';
-import { appPath, serverPath } from '../servers/serverPaths';
+import type { IncidentCompare, IncidentUsageChange } from '../../services/api';
+import { serverPath } from '../servers/serverPaths';
 import type { ServerRow } from '../servers/serverStatus';
-import { comparedLogs, comparedRequests, comparedSpan, type Compared } from './incidentCompare';
+import { comparedLogs, comparedRequests, comparedSpan, namedSources, type Compared, type NamedSource } from './incidentCompare';
 import { incidentRange } from './incidentRange';
-
-type Source = IncidentSourceChange & { name: string; path: (tab: 'requests' | 'logs') => string };
-
-/** 응답의 앱과 컨테이너에 이름과 주소를 붙인다. 그 사이에 지운 것은 뺀다. */
-function named({ server, targets }: ServerRow, changes: IncidentSourceChange[]): Source[] {
-  return changes.flatMap((change): Source[] => {
-    const app = targets.apps.find(({ id }) => id === change.serviceId);
-    if (app) return [{ ...change, name: app.name, path: (tab) => appPath(server.id, app.id, tab) }];
-    const container = targets.containers.find(({ agentId, key }) => agentId === change.agentId && key === change.serviceKey);
-    return container ? [{ ...change, name: container.name, path: (tab) => `${containerPath(server.id, container.key)}?tab=${tab}` }] : [];
-  });
-}
+import { fetchCompare } from './sharedCompare';
 
 /** 라벨(그 데이터의 화면) → 앞뒤 값 → 무엇의 값인지. 불러오는 동안에도 세 줄이라 아래 카드가 움직이지 않는다. */
 function Cell({ label, to, note, children }: { label: string; to: string; note?: string; children: ReactNode }) {
@@ -56,7 +44,7 @@ export function IncidentCompareRow({ row, incidentId, startedAt, ended = false, 
   useEffect(() => {
     if (!connected) return;
     let alive = true;
-    (full.current ? Promise.resolve(full.current) : api.getIncidentCompare(incidentId)).then((next) => {
+    (full.current ? Promise.resolve(full.current) : fetchCompare(incidentId)).then((next) => {
       if (next.seconds >= FULL && !next.failed.length) full.current = next;
       if (alive) { setData(next); setAt(Date.now()); }
     }, () => { if (alive) setData('failed'); });
@@ -77,7 +65,7 @@ export function IncidentCompareRow({ row, incidentId, startedAt, ended = false, 
     if (!result.seconds) return ended ? <NoValue reason="장애가 2분 안에 끝나 비교하지 않습니다" /> : <span className="text-text-muted">집계 중</span>;
     return ready(result);
   };
-  const traffic = (part: 'requests' | 'logs', label: string, compared: Compared<Source> | null | undefined, serverTab: string) => {
+  const traffic = (part: 'requests' | 'logs', label: string, compared: Compared<NamedSource> | null | undefined, serverTab: string) => {
     const to = link(compared?.source?.path(part) ?? serverTab);
     return (
       <Cell key={part} label={compared?.label ?? label} to={part === 'logs' ? `${to}&level=error` : to} note={compared ? compared.source?.name ?? '서버 전체' : undefined}>
@@ -100,8 +88,8 @@ export function IncidentCompareRow({ row, incidentId, startedAt, ended = false, 
       </div>
       {/* 윗줄의 원인·알림이 두 칸씩, 담당자가 한 칸이다(IncidentCard). 넓은 카드에서는 다섯 칸이라 첫 칸은 원인, 셋째 칸은 알림과 같은 자리에서 시작한다. */}
       <div className="grid min-w-0 flex-1 grid-cols-2 gap-x-group gap-y-heading @2xl:grid-cols-4 @5xl:grid-cols-5">
-        {requests !== null && traffic('requests', 'API 오류율', requestRows && comparedRequests(named(row, requestRows)), serverPath(serverId, 'api'))}
-        {logs !== null && traffic('logs', '오류 로그', logRows && comparedLogs(named(row, logRows)), serverPath(serverId, 'logs'))}
+        {requests !== null && traffic('requests', 'API 오류율', requestRows && comparedRequests(namedSources(row, requestRows)), serverPath(serverId, 'api'))}
+        {logs !== null && traffic('logs', '오류 로그', logRows && comparedLogs(namedSources(row, logRows)), serverPath(serverId, 'logs'))}
         {infrastructure !== null && [usage('CPU', result?.cpu), usage('메모리', result?.memory)]}
       </div>
     </dl>

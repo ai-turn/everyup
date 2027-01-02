@@ -1,6 +1,21 @@
 import type { IncidentCompare, IncidentCounts, IncidentSourceChange } from '../../services/api';
 import { formatDuration } from '../../utils/incidentFormat';
 import { errorRateText, MIN_RATE_REQUESTS } from '../api-requests/requestInsights';
+import { containerPath } from '../docker/dockerPaths';
+import { appPath } from '../servers/serverPaths';
+import type { ServerRow } from '../servers/serverStatus';
+
+export type NamedSource = IncidentSourceChange & { name: string; path: (tab: 'requests' | 'logs') => string };
+
+/** 응답의 앱과 컨테이너에 이름과 주소를 붙인다. 그 사이에 지운 것은 뺀다. */
+export function namedSources({ server, targets }: ServerRow, changes: IncidentSourceChange[]): NamedSource[] {
+  return changes.flatMap((change): NamedSource[] => {
+    const app = targets.apps.find(({ id }) => id === change.serviceId);
+    if (app) return [{ ...change, name: app.name, path: (tab) => appPath(server.id, app.id, tab) }];
+    const container = targets.containers.find(({ agentId, key }) => agentId === change.agentId && key === change.serviceKey);
+    return container ? [{ ...change, name: container.name, path: (tab) => `${containerPath(server.id, container.key)}?tab=${tab}` }] : [];
+  });
+}
 
 type Split = Pick<IncidentSourceChange, 'before' | 'after'>;
 /** 라벨과 앞뒤 값. `source`가 없으면 서버 전체의 합이다. */

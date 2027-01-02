@@ -19,10 +19,12 @@ export { placeLabels, type LineLabel, type SpanLabel, type EndLabel, type Point 
 export { SharedTimeCursor, TimeReadout } from './SharedTimeCursor';
 export { CardBoundBox, CardTooltip } from './CardBoundBox';
 export { cardTooltipProps, useHoverOwner } from './cardTooltip';
-export { PinnedMoment, useTimeCursor, plotInset, pointerTime, nearestRow, type PlotInset } from './timeCursor';
+export { plotInset, nearestRow, type PlotInset } from './timeCursor';
+export { QUIET_PLOT, momentLinks, momentRange, usePointerCursor, useReadable, type MomentPaths, type MomentTarget, type ReadRow } from './moment';
+export { MomentPlot } from './MomentPlot';
 export { Sparkline, TREND_HEIGHT, type SparkTrend } from './Sparkline';
 export { TrendCells } from './TrendCells';
-export { markPressed, plotWindow } from './zoomHint';
+export { plotWindow } from './zoomHint';
 export { useChartKeyboard } from './useChartKeyboard';
 export { LEVEL_MARK, levelRect, levelBarShape, levelPatterns, levelPatternId, type LevelMark } from './levelMarks';
 export { LevelBlock } from './LevelBlock';

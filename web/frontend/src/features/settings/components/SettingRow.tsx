@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import { Button, LoadErrorBanner, SegmentedControl, Toggle } from '../../../components/common';
+import { ROW_HOVER } from '../../../components/common/cardLink';
 import { Skeleton } from '../../../components/skeleton/SkeletonBase';
 import type { AppSettings } from '../../../services/api';
 import {
@@ -46,7 +47,7 @@ export function ValueRow({ id, label, scope, note, value, saved = false, open = 
   if (!onToggle) return <div className={`${LINE} ${inset}`}>{body}{chevronSpace && CHEVRON_SPACE}</div>;
   return <>
     <button type="button" id={id} aria-expanded={open} aria-controls={`${id}-edit`} onClick={onToggle}
-      className={`${LINE} ${inset} row-inset cursor-pointer transition-colors hover:bg-surface-hover active:bg-surface-active focus-visible:relative`}>
+      className={`${LINE} ${inset} row-inset cursor-pointer ${ROW_HOVER} focus-visible:relative`}>
       {body}
       <ChevronDown className={`shrink-0 text-text-faint transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />
     </button>

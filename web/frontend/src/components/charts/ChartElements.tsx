@@ -146,6 +146,8 @@ interface ChartTooltipProps {
   compact?: boolean;
   /** 누르면 시각을 고정하는 그래프다. 안내 줄이 그것도 알린다. */
   press?: 'logs' | 'pin';
+  /** 끌면 확대되지 않는 그래프면 false다. */
+  zoom?: boolean;
 }
 
 const finite = (values: number[]) => values.filter(Number.isFinite);
@@ -248,9 +250,10 @@ export function ChartTooltip({
   footer,
   compact = false,
   press,
+  zoom = true,
 }: ChartTooltipProps) {
   if (!active || !payload?.length) return null;
-  const hint = plotHint(press);
+  const hint = plotHint(press, zoom);
 
   const seen = new Set<string>();
   const rows = payload.filter((item) => {
@@ -287,9 +290,9 @@ export function ChartTooltip({
           </div>
         ))}
       </div>
-      {footer && <p className="mt-2 border-t border-border pt-1.5 type-caption text-text-faint">{footer}</p>}
-      {/* 끌어서 확대할 수 있는 그래프(plotWindow) 안에서만 보인다. 한 번 해 본 뒤에는 없다. */}
-      {hint && <p className={`hidden type-caption text-text-faint in-[[data-plot*=',']]:pointer-fine:block ${footer ? '' : `${compact ? 'mt-1' : 'mt-2'} border-t border-border pt-1.5`}`}>{hint}</p>}
+      {footer && <div className="mt-2 border-t border-border pt-1.5 type-caption text-text-faint">{footer}</div>}
+      {/* 끌거나 누를 수 있는 그래프 안에서만 보인다. 한 번 해 본 뒤에는 없다. */}
+      {hint && <p className={`hidden type-caption text-text-faint ${zoom ? "in-[[data-plot*=',']]:pointer-fine:block" : 'pointer-fine:block'} ${footer ? '' : `${compact ? 'mt-1' : 'mt-2'} border-t border-border pt-1.5`}`}>{hint}</p>}
     </div>
   );
 }

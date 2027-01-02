@@ -2,8 +2,8 @@ import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { connectionText } from '../serverText';
 import { ContainerName, DetailMeta, HeaderSlot, IconButton, OverflowMenu, PageHeader, RefreshStatus, StatusLight, Tooltip, type OverflowMenuItem } from '../../../components/common';
-import { SERVERS_PATH, serverPath, versionsPath } from '../serverPaths';
-import { STATE_LABEL, type ServerRow } from '../serverStatus';
+import { SERVERS_PATH, versionsPath } from '../serverPaths';
+import { STATE_LABEL, causePath, type ServerRow } from '../serverStatus';
 import { ArrowLeft, ChevronRight, Settings } from 'lucide-react';
 import { MaintenanceNote } from '../../maintenance/MaintenanceNote';
 import { ViewerLock } from '../../../components/common/ViewerLock';
@@ -39,14 +39,7 @@ export function ServerHeader({ row, onRefresh, refreshing, onSettings, updatedAt
   // 원인 대상을 이미 보고 있으면 같은 화면으로 가는 링크를 두지 않는다.
   // 대상(모니터, 앱)은 자기 페이지가 있어 서버 화면에서 원인 대상을 보는 경우는 인프라 탭뿐이다. 그 탭에서는 링크를 두지 않는다.
   const causeLink = cause?.to && cause.to !== pathname ? cause.to : undefined;
-  const overview = serverPath(row.server.id);
-  const issueTabs: Partial<Record<(typeof row.issues)[number]['kind'], 'uptime' | 'infrastructure' | 'containers'>> = { monitor: 'uptime', infrastructure: 'infrastructure', container: 'containers' };
-  const incidents = row.issues.filter(issue => issue.state === 'error');
-  const causesHere = pathname === overview || (incidents.length > 0 && incidents.every(issue => {
-    const tab = issueTabs[issue.kind];
-    return tab !== undefined && pathname === serverPath(row.server.id, tab);
-  }));
-  const causeAt = row.state === 'error' && !causesHere ? overview : undefined;
+  const causeAt = causePath(row, pathname);
   return (
     <header>
       {/* 넓은 화면의 갱신 상태는 상단 줄 오른쪽이다(G안, 메뉴 첫 화면과 같은 자리). */}
@@ -73,7 +66,7 @@ export function ServerHeader({ row, onRefresh, refreshing, onSettings, updatedAt
           <DetailMeta
             status={<span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2 md:flex-nowrap">
               {/* 상태는 어느 탭에서나 맨 앞 같은 자리다. 장애의 원인은 개요(Docker 서버는 컨테이너 탭도)의 배너 한 곳이고,
-                  다른 탭에서는 줄 끝의 `원인 보기 ›`가 그 배너로 간다. 2026-12-18까지는 상태 바로 뒤에 붙어 있어
+                  다른 탭에서는 줄 끝의 `원인 보기 ›`가 장애 대상(여럿이면 그 배너)으로 간다. 2026-12-18까지는 상태 바로 뒤에 붙어 있어
                   그 탭에서만 뒤 항목(연결 방식)이 오른쪽으로 64px 밀렸다. 배너가 있는 탭에서는 바로 아래라 링크를 두지 않는다. */}
               <StatusLight tone={row.state} label={STATE_LABEL[row.state]} pulse={row.state === 'error' || Boolean(causeAt)} />
               {/* 원인은 좁은 화면에서 줄을 바꾸고, 넓은 화면의 한 줄에서는 먼저 줄어든다. 잘리면 힌트(hover·포커스·탭)로 전체를 읽는다. */}

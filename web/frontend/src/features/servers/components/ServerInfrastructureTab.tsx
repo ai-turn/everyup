@@ -9,6 +9,7 @@ import { InfrastructurePanel } from '../../infrastructure/components/Infrastruct
 import { InfrastructureCollectorSetupDialog } from '../../infrastructure/components/InfrastructureCollectorSetupDialog';
 import { connectAction, connectDone } from '../../connections/connectCopy';
 import { serverPath } from '../serverPaths';
+import { hostMoment } from '../../targets/momentTarget';
 import { useConnectRequested } from '../useConnectRequested';
 import { infrastructurePanelStatus, type ServerCapabilityTabProps } from '../serverStatus';
 import { ConnectPrompt, PanelPlaceholder } from './ConnectPrompt';
@@ -110,9 +111,9 @@ export function ServerInfrastructureTab({ row, onChanged, unknown, stale, onRetr
       );
     }
     // Docker Collector가 수집하는 호스트(ADR 0012)는 Docker Collector가 관리한다. 키·이동·연결 중지는 서버 머리말의 Docker 조작이다.
-    if (resource.adapter === 'everyup-agent') return <DockerHostInfra containersPath={serverPath(serverId, 'containers')} incidents={monitorIncidents(serverId, row.targets.monitors)} resource={resource} status={infrastructurePanelStatus(resource, Boolean(stale))} refreshKey={refreshToken} />;
+    if (resource.adapter === 'everyup-agent') return <DockerHostInfra moment={{ paths: hostMoment(row) }} incidents={monitorIncidents(serverId, row.targets.monitors)} resource={resource} status={infrastructurePanelStatus(resource, Boolean(stale))} refreshKey={refreshToken} />;
     return (
-      <InfrastructurePanel containersPath={row.targets.docker && serverPath(serverId, 'containers')} incidents={monitorIncidents(serverId, row.targets.monitors)} key={resource.id} resource={resource} status={infrastructurePanelStatus(resource, Boolean(stale))} serverName={row.server.name} refreshToken={refreshToken}
+      <InfrastructurePanel moment={{ paths: hostMoment(row) }} incidents={monitorIncidents(serverId, row.targets.monitors)} key={resource.id} resource={resource} status={infrastructurePanelStatus(resource, Boolean(stale))} serverName={row.server.name} refreshToken={refreshToken}
         onChanged={onChanged} onDeleted={() => void removed(resource.id)}
         menuItems={[
           { label: '다른 서버로 옮기기', icon: ArrowRight, onSelect: () => startMove(resource.id) },

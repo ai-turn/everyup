@@ -137,7 +137,9 @@ test.describe('at 1440x1000', () => {
       await expect(serverHeader(page).getByRole('link', { name: '장애 원인 보기' })).toHaveCount(path === '/logs' ? 1 : 0);
     }
     await serverHeader(page).getByRole('link', { name: '장애 원인 보기' }).click();
-    await expect(page).toHaveURL(new RegExp(`/servers/${EDGE}$`));
+    // 원인이 하나라 개요를 거치지 않고 그 모니터로 간다.
+    await expect(page.getByRole('heading', { level: 1, name: 'Checkout API' })).toBeVisible();
+    await page.goto(`./servers/${EDGE}`);
     await page.getByRole('region', { name: '진행 중 장애' }).getByRole('link', { name: /Checkout API 응답 없음/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Checkout API' })).toBeVisible();
   });

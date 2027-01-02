@@ -1,4 +1,4 @@
-import { SELECTED_CELL } from './selectedCell';
+import { SELECTED_CELL, SELECTED_HOVER } from './selectedCell';
 import { StatusShape } from './StatusShape';
 import type { StatusMark, StatusTone } from './statusTone';
 
@@ -24,7 +24,7 @@ export function FilterChips<T extends string>({ ariaLabel, options, value, onCha
   total?: number;
 }) {
   if (variant === 'tabs') {
-    const tab = (selected: boolean) => `inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border-b-2 type-label transition-colors sm:h-9.5 ${selected
+    const tab = (selected: boolean) => `inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 type-label transition-colors sm:h-9.5 ${selected
       ? 'border-text text-text forced-colors:border-[Highlight]'
       : 'border-transparent text-text-muted hover:text-text'}`;
     return (
@@ -33,7 +33,7 @@ export function FilterChips<T extends string>({ ariaLabel, options, value, onCha
       <div role="group" aria-label={ariaLabel} className="flex min-w-0 flex-wrap items-center gap-x-3 sm:gap-x-5">
         {/* `전체`는 개수를 줄 때만 있다. 점검 시간처럼 탭 하나가 늘 고르는 목록은 전체가 없다. */}
         {total !== undefined && (
-          <button type="button" aria-pressed={value === null} onClick={() => onChange(null)} className={tab(value === null)}>
+          <button type="button" aria-pressed={value === null} onClick={() => onChange(null)} className={`${tab(value === null)} ${value === null ? 'cursor-default' : ''}`}>
             <span>전체</span>
             <span className="type-caption tabular-nums text-text-faint">{total}</span>
           </button>
@@ -58,8 +58,9 @@ export function FilterChips<T extends string>({ ariaLabel, options, value, onCha
         return (
           <button key={option.value} type="button" aria-pressed={selected} onClick={() => onChange(selected ? null : option.value)}
             className={`inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full forced-colors:border px-2.5 type-body transition-colors sm:h-10 sm:gap-1.5 sm:px-3 ${selected
-              ? `${SELECTED_CELL} not-forced-colors:hover:bg-none not-forced-colors:hover:bg-surface-hover not-forced-colors:active:bg-surface-active`
-              : 'inset-ring inset-ring-border bg-surface text-text hover:bg-surface-hover active:bg-surface-active'}`}>
+              ? `${SELECTED_CELL} ${SELECTED_HOVER}`
+              // 쉴 때 채움이 없다: 바탕 위의 목록 행과 같은 대비로 바뀐다(§3.6).
+              : 'inset-ring inset-ring-border text-text hover:inset-ring-border-strong hover:bg-surface-hover active:bg-surface-active'}`}>
             {option.tone && <StatusShape tone={option.tone} mark={option.mark} muted={option.count === 0} size={8} />}
             <span>{option.label}</span>
             <span className="font-medium tabular-nums text-text">{option.count}</span>

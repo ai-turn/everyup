@@ -1,12 +1,12 @@
 import { useId, useLayoutEffect, useState, type ComponentProps, type ReactNode } from 'react';
 // recharts는 상세 화면과 개요의 라우트 lazy 청크(App.tsx)에만 들어간다. 개요는 주인공 차트가 첫 화면이다(DESIGN.md §4.8).
 // react-doctor-disable-next-line prefer-dynamic-import
-import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, XAxis, YAxis } from 'recharts';
 import type { ServiceHistoryPoint, UptimeMonitor } from '../../services/api';
 import {
-  CHART_HEIGHT, CHART_INITIAL_DIMENSION, CHART_MARGIN, ChartAnnotations, areaGradient, areaProps, ChartCard, ChartEmpty, ChartKeyboardReadout, ChartSkeleton, ChartTooltip, HeroGlow,
-  compareTier, formatAxisValue, formatTimeLabel, gridProps, niceYAxis, plotInset, tierLabel, tierLine, timeXAxisProps, tooltipCursor, useChartKeyboard, useChartTheme, yAxisProps,
-  type ChartTheme, type Point,
+  CHART_INITIAL_DIMENSION, CHART_MARGIN, ChartAnnotations, areaGradient, areaProps, ChartCard, ChartEmpty, ChartSkeleton, HeroGlow, MomentPlot, SharedTimeCursor,
+  compareTier, formatAxisValue, gridProps, niceYAxis, plotInset, tierLabel, tierLine, tierStyle, timeXAxisProps, useChartTheme, yAxisProps,
+  type MomentTarget, type Point, type ReadRow,
 } from '../../components/charts';
 import { incidentBands, incidentSpans, type ChartIncident } from '../../components/charts/incidentSpans';
 import { LABEL_H } from '../../components/charts/chartLabels';
@@ -33,7 +33,7 @@ const ms = (value: number) => withUnit(Math.round(value).toLocaleString(), 'ms')
  * 장애 띠와 그 시작의 crit 파선, 모든 선 끝의 이름표. 머리는 대표 값(장애 중이면 `응답 없음`) → 보조 줄 → 오른쪽 기간이다.
  * `buckets`가 없으면 아직 이 기간을 불러오지 않았다(뼈대). 일시정지한 모니터뿐이면 `hero`가 없고 까닭을 말한다.
  */
-export function HeroResponseCard({ hero, monitors, period, onPeriodChange, buckets, failed, incidents, now }: {
+export function HeroResponseCard({ hero, monitors, period, onPeriodChange, buckets, failed, incidents, now, target }: {
   hero?: UptimeMonitor;
   monitors: readonly UptimeMonitor[];
   period: HeroPeriod;
@@ -43,6 +43,8 @@ export function HeroResponseCard({ hero, monitors, period, onPeriodChange, bucke
   /** 주인공 모니터의 장애(진행 중 + 이 기간에 끝난 것). */
   incidents: ChartIncident[];
   now: number;
+  /** 고정한 시각에서 갈 곳 */
+  target: MomentTarget;
 }) {
   const id = useId().replace(/[^\w-]/g, '');
   const { label: periodLabel, ms: periodMs, step } = PERIODS.find((item) => item.value === period) ?? PERIODS[0];
@@ -72,7 +74,7 @@ export function HeroResponseCard({ hero, monitors, period, onPeriodChange, bucke
           message={buckets ? '이전에 불러온 기록입니다.' : undefined} />}
         {!hero ? <ChartEmpty text="모든 모니터가 일시정지 중입니다. 모니터를 재개하면 응답 시간이 표시됩니다." />
           : !buckets ? !failed && <ChartSkeleton />
-          : <HeroPlot id={id} hero={hero} compares={compares} rows={rows} curves={curves} yAxis={yAxis} spans={spans} ends={ends} domain={domain}
+          : <HeroPlot id={id} hero={hero} compares={compares} rows={rows} curves={curves} yAxis={yAxis} spans={spans} ends={ends} domain={domain} target={target}
             caption={`${hero.name} 체크 응답 시간, ${periodLabel}. ${value}.`} down={down} sparse={sparse && `${periodLabel} 동안 체크 기록이 부족해 추이를 그릴 수 없습니다.`} />}
       </div>
     </ChartCard>
@@ -110,7 +112,7 @@ function headSub(hero: UptimeMonitor | undefined, down: boolean, last: number | 
 }
 
 /** 주인공 차트의 플롯: 장애 띠와 시작 파선, 비교 선(중립 단계), 주인공 채움·번짐·선, 선 끝 이름표. */
-function HeroPlot({ id, hero, compares, rows, curves, yAxis, spans, ends, domain, caption, down, sparse }: {
+function HeroPlot({ id, hero, compares, rows, curves, yAxis, spans, ends, domain, caption, down, sparse, target }: {
   id: string;
   hero: UptimeMonitor;
   compares: UptimeMonitor[];
@@ -125,10 +127,9 @@ function HeroPlot({ id, hero, compares, rows, curves, yAxis, spans, ends, domain
   down: boolean;
   /** 체크 기록이 부족하면 그 까닭(선 대신 이 문장). */
   sparse: string | false;
+  target: MomentTarget;
 }) {
   const theme = useChartTheme();
-  const kbd = useChartKeyboard(rows.length);
-  const picked = kbd.index === null ? undefined : rows[kbd.index];
   const [ref, size] = useBox<HTMLDivElement>();
   if (sparse) return <ChartEmpty text={sparse} />;
   // 넓으면 오른쪽 이름표 자리에 선 끝 높이로 왼쪽 정렬해 둔다(시안). 장애로 먼저 끊긴 선은 그 자리에서 멀어 선 위에 그대로 단다.
@@ -140,19 +141,20 @@ function HeroPlot({ id, hero, compares, rows, curves, yAxis, spans, ends, domain
   const inGutter = (id: string) => wide && !(down && id === hero.id);
   const gutter = (ends ?? []).filter((end) => inGutter(end.id));
   const onPlot = (ends ?? []).filter((end) => !inGutter(end.id));
+  const step = Number(rows[1]?.t) - Number(rows[0]?.t);
   const plotHeight = size.height - inset.top - inset.bottom;
   const [y0, y1] = yAxis.domain;
   const lastValue = (points: Point[]) => last(points)?.[1] ?? y0;
   const tops = stackLabels(gutter.map((end) => plotHeight * (1 - (lastValue(end.points) - y0) / (y1 - y0 || 1)) - LABEL_H / 2), plotHeight, LABEL_H);
+  const series = [hero, ...compares].map((monitor, s) => { const { color, dash } = tierStyle(s === 0 ? 'hero' : compareTier(s - 1)); return { key: `s${s}`, label: monitor.name, color, dash }; });
+  // 장애 동안에는 성공한 체크가 없어 선이 끊긴다. 체크하지 않은 것이 아니다.
+  const empty = (row?: ReadRow) => row && spans.some((span) => row.t <= span.x2 && row.t + step > span.x1) ? '응답 없음' : '수집 기록 없음';
+  // 비교 모니터의 값만 남으면 정작 응답이 없는 모니터가 상자에서 빠진다.
+  const silent = (row: ReadRow) => !Number.isFinite(row.s0) && series.some(({ key }) => Number.isFinite(row[key])) && empty(row) === '응답 없음' ? `${hero.name} 응답 없음` : undefined;
   return (
-  // 방향키로 시간대를 옮긴다. recharts의 accessibilityLayer는 숫자(시간) 축에서 방향키가 먹지 않는다(useChartKeyboard).
-  <div ref={ref} className="relative flex-1 rounded-lg" style={{ minHeight: CHART_HEIGHT }} role="group" tabIndex={0} data-plot onKeyDown={kbd.onKeyDown} onBlur={kbd.onBlur}
-    aria-label={`${hero.name} 체크 응답 시간 추이. 좌우 방향키로 시간대 이동`} aria-describedby={`${id}-caption`}>
-    <p id={`${id}-caption`} className="sr-only">
-      {caption}
-      {compares.length > 0 && ` 비교: ${compares.map((monitor) => monitor.name).join(', ')}.`}
-      {spans.length > 0 && ` 장애 ${spans.length}건.`}
-    </p>
+  <SharedTimeCursor><MomentPlot fill zoom={false} every title={`${hero.name} 체크 응답 시간`} describedBy={`${id}-caption`} window={domain} inset={inset} rows={rows as { t: number }[]} series={series}
+    format={(value) => Math.round(value).toLocaleString()} unit="ms" target={target} empty={empty} note={silent}>
+  <div ref={ref} className="absolute inset-0">
     <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
       <ComposedChart data={rows} margin={margin} accessibilityLayer={false}>
         {areaGradient(`${id}-fill`)}
@@ -164,8 +166,6 @@ function HeroPlot({ id, hero, compares, rows, curves, yAxis, spans, ends, domain
         {spans.filter((span) => span.x1 > domain[0]).map((span) => (
           <ReferenceLine key={`${span.id}-start`} x={span.x1} stroke="var(--crit)" strokeDasharray="3 3" ifOverflow="hidden" />
         ))}
-        <Tooltip cursor={tooltipCursor(theme)} isAnimationActive={false} wrapperStyle={{ zIndex: 1 }}
-          content={(props) => <ChartTooltip {...(props as object)} unit="ms" theme={theme as ChartTheme} valueFormatter={(v) => Math.round(v).toLocaleString()} />} />
         {/* 뒤에 그린 선이 위에 온다: 비교 선 → 번짐 → 주인공. */}
         {[...compares.keys()].reverse().map((k) => (
           <Line key={compares[k].id} {...tierLine(compareTier(k), theme)} dataKey={`s${k + 1}`} name={compares[k].name} />
@@ -174,7 +174,6 @@ function HeroPlot({ id, hero, compares, rows, curves, yAxis, spans, ends, domain
         <Area {...areaProps(`${id}-fill`)} dataKey="s0" />
         <HeroGlow id={`${id}-glow`} dataKey="s0" />
         <Line {...tierLine('hero', theme)} dataKey="s0" name={hero.name} />
-        {picked && <ReferenceLine x={picked.t as number} stroke="var(--control-border)" strokeDasharray="3 3" />}
       </ComposedChart>
     </ResponsiveContainer>
     <ChartAnnotations inset={inset} x={domain} y={yAxis.domain} curves={curves} spans={spans} ends={onPlot} />
@@ -187,10 +186,13 @@ function HeroPlot({ id, hero, compares, rows, curves, yAxis, spans, ends, domain
         </span>
       </Hint>
     ))}
-    <ChartKeyboardReadout>
-      {picked && `${formatTimeLabel(picked.t as number)}, ${[hero, ...compares].map((monitor, s) => `${monitor.name} ${picked[`s${s}`] === null ? '기록 없음' : ms(picked[`s${s}`]!)}`).join(', ')}`}
-    </ChartKeyboardReadout>
   </div>
+  </MomentPlot>
+  <p id={`${id}-caption`} className="sr-only">
+      {caption}
+      {compares.length > 0 && ` 비교: ${compares.map((monitor) => monitor.name).join(', ')}.`}
+      {spans.length > 0 && ` 장애 ${spans.length}건.`}
+  </p></SharedTimeCursor>
   );
 }
 

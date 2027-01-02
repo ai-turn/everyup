@@ -12,9 +12,9 @@ test('uptime response chart shows realistic samples, an outage and keyboard tool
   await expect(terms).toHaveText([/^체크 [\d,]+회 중 실패$/, '평균 응답', 'p95']);
   await expect(card.locator('[data-response-failed]')).toHaveText('17');
   await expect(card.locator('[data-response-average] dd').nth(1)).toContainText('ms');
-  const plot = card.getByRole('application', { name: /체크 응답 시간 추이/ });
+  const plot = card.getByRole('group', { name: /체크 응답 시간 추이/ });
   await plot.focus(); await plot.press('ArrowRight');
-  await expect(card.locator('[data-response-tooltip]')).toContainText('평균 응답');
+  await expect(card.locator('[data-chart-readout]')).toContainText('평균 응답');
   await expect(page.getByRole('heading', { name: '장애 이력', exact: true })).toBeVisible();
 });
 
