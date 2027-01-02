@@ -109,10 +109,10 @@ export function formatFullDateTime(value: string | number | Date): string {
 
 /**
  * 숫자와 단위 사이 간격의 규칙 하나(DESIGN.md §2.2): `%`와 한글 단위(`건`, `개`, `일 남음`, `건/s`)는 숫자에 붙이고,
- * 영문 단위(`ms`, `MiB`, `MB/s`)는 띄운다. 글자로 이을 때는 줄이 갈리지 않는 공백(withUnit), 단위를 따로 그릴 때는 4px(unitGap)이다.
+ * 영문 단위(`ms`, `MB/s`)는 띄운다. 글자로 이을 때는 줄이 갈리지 않는 공백(withUnit), 단위를 따로 그릴 때는 4px(unitGap)이다.
  */
 export const unitAttaches = (unit: string) => unit === '%' || /^[가-힣]/.test(unit);
-/** 숫자와 단위를 글자 하나로(`72.8%`, `584건`, `120 ms`, `3.2 MiB/s`). 단위가 없으면 숫자만 쓴다. */
+/** 숫자와 단위를 글자 하나로(`72.8%`, `584건`, `120 ms`, `3.2 MB/s`). 단위가 없으면 숫자만 쓴다. */
 export const withUnit = (value: string, unit: string) => !unit ? value : unitAttaches(unit) ? `${value}${unit}` : `${value}\u00a0${unit}`;
 /** 따로 그린 단위 앞의 간격 클래스. withUnit과 같은 규칙이다. */
 export const unitGap = (unit: string) => unitAttaches(unit) ? '' : 'ml-1';

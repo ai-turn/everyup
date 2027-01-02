@@ -334,7 +334,7 @@ func apiRequestSentence(method, path string, statusCode int, durationMs float64)
 }
 
 // otelMetricWording is the sentence and the criterion of a metric rule, in the unit the metric screens
-// show (chartTheme.ts metricDisplayUnit): bytes as MiB, short seconds as ms, a ratio as a percentage.
+// show (chartTheme.ts metricDisplayUnit): bytes as MB, short seconds as ms, a ratio as a percentage.
 func otelMetricWording(rule models.AlertRule, name string, value float64) (sentence, limit string) {
 	unit, factor := metricDisplayUnit(rule.MetricUnit, max(math.Abs(value), math.Abs(rule.Threshold)))
 	show := func(v float64) string { return formatValue(v*factor) + unit }
@@ -347,8 +347,8 @@ var eventCounts = regexp.MustCompile(`^\{(request|message|job|command|event|erro
 func metricDisplayUnit(unit string, largest float64) (string, float64) {
 	switch {
 	case unit == "By" || unit == "By/s":
-		factor, names := 1.0, []string{"B", "KiB", "MiB", "GiB", "TiB"}
-		for len(names) > 1 && largest*factor >= 1000 {
+		factor, names := 1.0, []string{"B", "KB", "MB", "GB", "TB"}
+		for len(names) > 1 && math.Round(largest*factor) >= 1024 {
 			factor, names = factor/1024, names[1:]
 		}
 		return " " + names[0] + strings.TrimPrefix(unit, "By"), factor
