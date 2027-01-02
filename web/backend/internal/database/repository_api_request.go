@@ -81,7 +81,7 @@ func (r *ApiRequestRepository) Create(req *models.ApiRequest) error {
 	}
 	id, _ := result.LastInsertId()
 	req.ID = id
-	checkedHours.changed("api_requests", req.ServiceID, req.AgentID, req.ServiceName, req.CreatedAt)
+	checkedTraffic.changed("api_requests", req.ServiceID, req.AgentID, req.ServiceName, req.CreatedAt)
 	return nil
 }
 
@@ -140,7 +140,7 @@ func (r *ApiRequestRepository) CreateBatch(reqs []models.ApiRequest) (stored []m
 		return nil, err
 	}
 	for i := range stored {
-		checkedHours.changed("api_requests", stored[i].ServiceID, stored[i].AgentID, stored[i].ServiceName, stored[i].CreatedAt)
+		checkedTraffic.changed("api_requests", stored[i].ServiceID, stored[i].AgentID, stored[i].ServiceName, stored[i].CreatedAt)
 	}
 	return stored, nil
 }

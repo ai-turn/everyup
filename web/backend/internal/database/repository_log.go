@@ -41,7 +41,7 @@ func (r *LogRepository) CreateBatch(logs []*models.Log) error {
 		return err
 	}
 	for _, entry := range logs {
-		checkedHours.changed("logs", entry.ServiceID, entry.AgentID, entry.ServiceName, entry.CreatedAt)
+		checkedTraffic.changed("logs", entry.ServiceID, entry.AgentID, entry.ServiceName, entry.CreatedAt)
 	}
 	return nil
 }

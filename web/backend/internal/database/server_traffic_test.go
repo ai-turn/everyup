@@ -21,7 +21,7 @@ func seedServers(t *testing.T) (end time.Time, targets []models.TrafficTarget) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { Close() })
-	checkedHours.reset()
+	checkedTraffic.reset()
 	exec := func(statement string, args ...any) {
 		t.Helper()
 		if _, err := DB.Exec(statement, args...); err != nil {

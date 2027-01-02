@@ -74,7 +74,7 @@ func (r *SpanRepository) CreateBatch(spans []models.Span) (int, error) {
 		return 0, err
 	}
 	for i := range spans {
-		checkedHours.changed("spans", spans[i].ServiceID, spans[i].AgentID, spans[i].ServiceName, spans[i].CreatedAt)
+		checkedTraffic.changed("spans", spans[i].ServiceID, spans[i].AgentID, spans[i].ServiceName, spans[i].CreatedAt)
 	}
 	return count, nil
 }

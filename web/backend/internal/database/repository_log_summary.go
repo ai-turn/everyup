@@ -1,9 +1,11 @@
 package database
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"maps"
 	"regexp"
 	"slices"
 	"sort"
@@ -365,40 +367,62 @@ func (r *LogRepository) FilteredPatterns(filter models.LogFilter, limit int) (mo
 // logPatterns groups the error/warn logs matching where by fingerprint. Stored fingerprints already mask
 // the variable parts.
 func logPatterns(from, to time.Time, where string, args []any, limit int) (out models.LogPatterns, err error) {
-	where, args = windowPart{from: from, to: to, toIncluded: true}.within(where, args)
-	// With a single MAX() aggregate SQLite takes the bare columns from that row,
-	// so id and created_at are the newest occurrence's. The bare created_at
-	// also keeps its DATETIME type — the driver returns MAX(created_at) as text.
-	// The message is read below: here idx_logs_problems has everything.
-	rows, err := Reader.Query(`
-		SELECT fingerprint, level, COALESCE(service_id, ''), COALESCE(agent_id, ''), COALESCE(service_name, ''),
-			COUNT(*) AS n, MAX(created_at), created_at, id, COUNT(*) OVER ()
-		FROM logs
-		WHERE level IN ('error', 'warn') AND fingerprint != '' `+where+`
-		GROUP BY fingerprint
-		ORDER BY level = 'error' DESC, n DESC
-		LIMIT ?`, append(args, limit)...)
-	if err != nil {
-		return out, err
+	// A busy server has half a million of them in a week: the window is counted in parts side by side.
+	type pattern struct {
+		models.LogPattern
+		id int64
 	}
-	out.Patterns = []models.LogPattern{}
-	var ids []int64
-	for rows.Next() {
-		var p models.LogPattern
-		var newest interface{}
-		var id int64
-		if err := rows.Scan(&p.Fingerprint, &p.Level, &p.ServiceID, &p.AgentID, &p.ServiceName,
-			&p.Count, &newest, &p.LastSeen, &id, &out.Total); err != nil {
-			rows.Close()
-			return out, err
+	parts := splitWindow(from, to, windowParts)
+	found := make([][]pattern, len(parts))
+	if err := InParallel(len(parts), func(i int) error {
+		where, args := parts[i].within(where, args)
+		// With a single MAX() aggregate SQLite takes the bare columns from that row,
+		// so id and created_at are the newest occurrence's. The bare created_at
+		// also keeps its DATETIME type — the driver returns MAX(created_at) as text.
+		// The message is read below: here idx_logs_problems has everything.
+		rows, err := Reader.Query(`
+			SELECT fingerprint, level, COALESCE(service_id, ''), COALESCE(agent_id, ''), COALESCE(service_name, ''),
+				COUNT(*), MAX(created_at), created_at, id
+			FROM logs
+			WHERE level IN ('error', 'warn') AND fingerprint != '' `+where+`
+			GROUP BY fingerprint`, args...)
+		if err != nil {
+			return err
 		}
-		out.Patterns = append(out.Patterns, p)
-		ids = append(ids, id)
-	}
-	err = rows.Err()
-	rows.Close()
-	if err != nil {
+		defer rows.Close()
+		for rows.Next() {
+			var p pattern
+			var newest any
+			if err := rows.Scan(&p.Fingerprint, &p.Level, &p.ServiceID, &p.AgentID, &p.ServiceName,
+				&p.Count, &newest, &p.LastSeen, &p.id); err != nil {
+				return err
+			}
+			found[i] = append(found[i], p)
+		}
+		return rows.Err()
+	}); err != nil {
 		return out, err
+	}
+	byFingerprint := map[string]*pattern{}
+	for _, part := range found { // newest first
+		for i := range part {
+			if newer := byFingerprint[part[i].Fingerprint]; newer != nil {
+				newer.Count += part[i].Count
+			} else {
+				byFingerprint[part[i].Fingerprint] = &part[i]
+			}
+		}
+	}
+	top := slices.SortedFunc(maps.Values(byFingerprint), func(a, b *pattern) int {
+		if a.Level != b.Level {
+			return cmp.Compare(a.Level, b.Level) // error before warn
+		}
+		return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Fingerprint, b.Fingerprint))
+	})
+	out.Patterns, out.Total = []models.LogPattern{}, len(top)
+	top = top[:min(limit, len(top))]
+	for _, p := range top {
+		out.Patterns = append(out.Patterns, p.LogPattern)
 	}
 
 	// First seen looks past the window, so a pattern that started inside it is
@@ -409,7 +433,7 @@ func logPatterns(from, to time.Time, where string, args []any, limit int) (out m
 			p.Fingerprint).Scan(&p.FirstSeen); err != nil {
 			return out, err
 		}
-		if err := Reader.QueryRow(`SELECT message FROM logs WHERE id = ?`, ids[i]).Scan(&p.Message); err != nil {
+		if err := Reader.QueryRow(`SELECT message FROM logs WHERE id = ?`, top[i].id).Scan(&p.Message); err != nil {
 			return out, err
 		}
 	}

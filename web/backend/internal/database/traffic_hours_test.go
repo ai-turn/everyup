@@ -43,7 +43,7 @@ func TestKeptHoursFollowTheirRows(t *testing.T) {
 		t.Fatalf("%d hours kept, want 3", n)
 	}
 	check("kept and compared")
-	checkedHours.reset() // as after a restart
+	checkedTraffic.reset() // as after a restart
 	check("kept")
 
 	late := end.Add(-150 * time.Minute)
@@ -54,27 +54,31 @@ func TestKeptHoursFollowTheirRows(t *testing.T) {
 	if _, err := DB.Exec(`DELETE FROM api_requests WHERE path = '/late'`); err != nil {
 		t.Fatal(err)
 	}
-	checkedHours.changed("api_requests", "busy", "", "", late)
+	checkedTraffic.changed("api_requests", "busy", "", "", late)
 	check("one deleted")
 }
 
-// A row written while an hour is being compared makes the comparison void, for its own container and for
-// all containers of its Docker Collector.
-func TestHourChecksOfAChangedHour(t *testing.T) {
-	var h hourChecks
+// A row written while a slot or an hour is being compared makes the comparison void, for its own container
+// and for all containers of its Docker Collector.
+func TestTrafficChecksOfAChangedStretch(t *testing.T) {
+	var h trafficChecks
 	h.reset()
 	hour := time.Now().UTC().Truncate(time.Hour).Add(-5 * time.Hour)
 	scopes := []trafficScope{{source: "logs", agentID: "a", serviceName: "web"}, {source: "logs", agentID: "a"}, {source: "logs", agentID: "a", serviceName: "db"}, {source: "spans", agentID: "a"}}
-	var checks []hourCheck
+	lengths := []time.Duration{slotLength, time.Hour}
+	var checks []trafficCheck
 	for _, s := range scopes {
-		checks = append(checks, h.begin(s, hour))
+		for _, length := range lengths {
+			checks = append(checks, h.begin(s.key(length), hour))
+		}
 	}
-	h.changed("logs", "", "a", "web", hour.Add(59*time.Minute))
-	for i, s := range scopes {
-		h.done(checks[i], 100, 1234)
-		h.end(checks[i])
-		if _, ok := h.get(s, hour); ok != (i >= 2) {
-			t.Errorf("scope %d: checked = %v", i, ok)
+	h.changed("logs", "", "a", "db", hour.Add(-time.Minute)) // another hour
+	h.changed("logs", "", "a", "web", hour.Add(9*time.Minute))
+	for i, check := range checks {
+		h.done(check, 100, 1234)
+		h.end(check)
+		if _, ok := h.get(check.key, hour); ok != (i/len(lengths) >= 2) {
+			t.Errorf("%+v: checked = %v", check.key, ok)
 		}
 	}
 	h.changed("logs", "", "a", "db", hour)

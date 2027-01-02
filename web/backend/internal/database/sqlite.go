@@ -56,7 +56,7 @@ func Connect(dbPath string) error {
 		return fmt.Errorf("failed to run migrations: %w", err)
 	}
 
-	checkedHours.reset()
+	checkedTraffic.reset()
 	Reader = DB
 	if dbPath != ":memory:" {
 		Reader, err = sql.Open("sqlite", fmt.Sprintf("file:%s?_pragma=busy_timeout(5000)&_pragma=query_only(1)", dbPath))
