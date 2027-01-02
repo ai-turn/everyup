@@ -10,7 +10,7 @@ export type LabelTone = 'crit' | 'attn' | 'strong' | 'muted';
 export interface LineLabel { id: string; y: number; text: string; tone: LabelTone }
 /** 시각에 붙는 이름표 — 띠(`x2`가 있으면 띠 안 위쪽), 세로선(선 꼭대기 가운데), 공백. 플롯 맨 위 줄에 놓이고, `bottom`은 맨 아래 줄의 선 오른쪽이다(재시작). */
 export interface SpanLabel { id: string; x1: number; x2?: number; text: string; tone: LabelTone; band?: boolean; bottom?: boolean;
-  /** 플롯 위 여백 줄에 둔다(메트릭 전체 보기의 재시작·장애). 겹치면 띠가 남고 세로선의 이름표를 뺀다. */ above?: boolean; to?: string; hint?: string }
+  /** 플롯 위 여백 줄에 둔다(메트릭 큰 그래프의 재시작·장애). 겹치면 띠가 남고 세로선의 이름표를 뺀다. */ above?: boolean; to?: string; hint?: string }
 /**
  * 선 하나의 이름표(지난주, 수신·송신) — 선 끝(안 되면 시작)에 단다. `swatch`는 글자 앞에 그 선의 색·파선을 그린 견본이다:
  * 120px 작은 차트에서는 이름표가 다른 선 옆에 놓이기도 해서, 선 모양으로 짝을 맞춘다. 끝 값은 `text`에 붙인다(`수신 3.20`).

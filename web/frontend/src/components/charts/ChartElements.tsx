@@ -18,12 +18,10 @@ export function ChartCard({
   unit,
   description,
   right,
-  titleClassName = '',
   as: Heading = 'h3',
   className = '',
   alignRows = false,
   compactHeader = false,
-  rightOnTitleRow = false,
   fill = false,
   id,
   children,
@@ -33,8 +31,6 @@ export function ChartCard({
   /** 제목 아래 한 줄 설명(코어 수, 용량, 원본 메트릭 이름). 제목 줄 → 설명 4px(intra)이고 머리에 속한다. */
   description?: ReactNode;
   right?: ReactNode;
-  /** 제목 글자만의 모양(누를 수 있는 카드의 hover). */
-  titleClassName?: string;
   as?: 'h2' | 'h3';
   className?: string;
   /**
@@ -44,8 +40,6 @@ export function ChartCard({
   alignRows?: boolean;
   /** 수치만 있는 머리는 조작용 40px 줄 대신 24px 줄을 쓴다. 좁은 화면에서도 플롯을 먼저 읽게 한다. */
   compactHeader?: boolean;
-  /** 오른쪽 칸이 작은 아이콘이면 좁은 카드에서도 제목 줄에 남고, 설명은 늘 그 아래 줄이다. */
-  rightOnTitleRow?: boolean;
   /** 본문이 카드의 남는 높이를 채운다(같은 줄의 옆 카드가 더 높을 때 플롯이 늘어난다, 개요 주인공 차트). */
   fill?: boolean;
   /** 다른 자리에서 이 카드로 옮겨 올 때의 기준(인프라 상태 줄의 `메모리 72.8%` → 메모리 차트). */
@@ -58,7 +52,7 @@ export function ChartCard({
     // 폭 기준(@container)은 카드가 아니라 머리와 본문 칸이 갖는다: 컨테이너는 레이아웃을 격리해 subgrid를 끈다.
     // 카드에 두었을 때 alignRows가 동작하지 않아, 설명 줄이 없는 네트워크 카드의 플롯이 옆 카드보다 11px 높았다.
     // 같은 줄 카드는 높이가 같다(DESIGN.md §4.2): 격자 칸을 채운다(h-full, alignRows는 subgrid 두 칸). 범례·표는 플롯 아래에 붙고 남는 높이는 카드 맨 아래가 갖는다.
-    <section id={id} tabIndex={id ? -1 : undefined} data-layout-card className={`scroll-mt-5 data-arrived:outline-2 data-arrived:outline-offset-2 data-arrived:outline-focus p-4 sm:p-5 ${chartCardClass} ${alignRows ? 'row-span-2 grid grid-rows-subgrid gap-y-heading' : `flex h-full flex-col ${compactHeader ? 'gap-label sm:gap-heading' : 'gap-heading'}`} ${className}`}>
+    <section id={id} tabIndex={id ? -1 : undefined} data-layout-card className={`scroll-mt-5 p-4 sm:p-5 ${chartCardClass} ${alignRows ? 'row-span-2 grid grid-rows-subgrid gap-y-heading' : `flex h-full flex-col ${compactHeader ? 'gap-label sm:gap-heading' : 'gap-heading'}`} ${className}`}>
       {/* 제목 줄은 오른쪽 조작(기간 선택 40px)이 있든 없든, 좁은 폭에서 오른쪽 값이 다음 줄로 내려가든 40px 한 높이다.
           제목이 그 줄의 세로 가운데에 서서 나란히 놓인 차트 카드의 제목 선이 같다(DESIGN.md §4.2). 이전에는
           items-baseline min-h-6이라 조작이 있는 카드만 제목이 8px 내려갔다. */}
@@ -66,16 +60,16 @@ export function ChartCard({
           제목 → 요약 → 기준선 이름표로 지그재그로 읽히지 않고, 제목과 그 설명이 붙어 있다. */}
       {/* 행을 맞추는 카드(alignRows)는 머리 줄이 행 높이를 따라 설명 줄이 없는 카드의 머리→본문이 16px보다 길다(의도). */}
       <div className={`@container flex flex-wrap items-center justify-between gap-x-4 gap-y-intra ${alignRows ? 'self-start' : ''}`}>
-        <div className={`flex ${compactHeader ? 'min-h-6' : 'min-h-10'} min-w-0 items-center ${rightOnTitleRow ? 'flex-1' : description && right ? '@md:min-w-40 @md:flex-1' : ''}`}>
+        <div className={`flex ${compactHeader ? 'min-h-6' : 'min-h-10'} min-w-0 items-center ${description && right ? '@md:min-w-40 @md:flex-1' : ''}`}>
           <div className="flex min-w-0 items-baseline gap-2">
             {/* 잘린 제목은 hover·포커스로 전체를 읽는다(§9.19). */}
-            <Tooltip content={typeof title === 'string' ? title : undefined} overflow><Heading className={`truncate type-card-title text-text-muted ${titleClassName}`}>{title}</Heading></Tooltip>
+            <Tooltip content={typeof title === 'string' ? title : undefined} overflow><Heading className="truncate type-card-title text-text-muted">{title}</Heading></Tooltip>
             {unit && <span className="shrink-0 type-caption text-text-faint">{unit}</span>}
           </div>
         </div>
         {/* 문서 순서는 제목 → 설명 → 오른쪽 값이다. 넓으면 설명이 순서상 맨 뒤(@md:order-last)로 가 오른쪽 값이 제목 줄에 선다. */}
-        {description && <div className={`type-caption-stack text-text-muted basis-full ${rightOnTitleRow ? 'order-last' : '@md:order-last'}`}>{description}</div>}
-        {right && <div className={rightOnTitleRow ? 'shrink-0' : `min-w-0 ${description ? 'basis-full max-sm:mt-label @md:basis-auto' : ''}`}>{right}</div>}
+        {description && <div className="type-caption-stack text-text-muted basis-full @md:order-last">{description}</div>}
+        {right && <div className={`min-w-0 ${description ? 'basis-full max-sm:mt-label @md:basis-auto' : ''}`}>{right}</div>}
       </div>
       <div className={`@container min-w-0 ${fill ? 'flex flex-1 flex-col' : ''}`}>{children}</div>
     </section>

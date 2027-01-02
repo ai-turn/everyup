@@ -5,7 +5,7 @@ import { cpuFigure, memoryFigure, type Figure } from '../docker/containerUsage';
 import { buildMetricSeries, pointIdentity } from './metricSeries';
 import { exceeds, worstOf, type MetricJudgement } from './metricStatus';
 
-// 메트릭 하나의 선과 대표 수치. 메트릭 카드(MetricChart)와 큰 그래프·서버 전체 보기(metricOverview)가 같은 계산을 쓴다.
+// 메트릭 하나의 선과 대표 수치. 큰 그래프와 작은 그래프(metricOverview)가 같은 계산을 쓴다.
 
 export type Row = { t: number } & Record<string, number>;
 export const hasFinite = (chartData: Row[], series: { key: string }[]) => chartData.some(row => series.some(item => Number.isFinite(row[item.key])));
@@ -61,29 +61,23 @@ export const axisText = (unit: string, factor: number, format: (value: number) =
   isByteUnit(unit) ? bytesText(value / factor, unit.endsWith('/s') ? '/s' : '') : withUnit(format(value), unit);
 
 type Built = ReturnType<typeof buildMetric>;
-const low = (rules: AlertRule[]) => rules.length > 0 && rules.every(rule => rule.operator === 'lt' || rule.operator === 'lte');
+
 
 /**
  * 대표 수치: 시리즈가 하나면 그 최신 값, 여럿이면 메트릭 종류에 맞는 집계다(DESIGN.md §4.2 메트릭 탐색).
  * sum(처리량·처리 중인 수)은 더할 수 있어 모든 시리즈의 최신 값 합, 그 밖(지연·대기열·사용률)은 가장 나쁜 시리즈다(`worstOf`, 규칙 방향).
  * 첫 시리즈를 보이면 worker 8개 중 하나의 처리량(0.33건/s)이나 덜 느린 쪽(419 ms)이 메트릭 전체처럼 읽혔다.
  */
-export function metricHead({ chartData, series, truncatedSeries }: Pick<Built, 'chartData' | 'series' | 'truncatedSeries'>, { additive, rules, status, seriesCount = 0 }: {
-  additive: boolean; rules: AlertRule[]; status: MetricJudgement; /** 서버가 아는 시리즈 수(표본을 줄여 받았으면 그린 것보다 많다). */ seriesCount?: number;
-}) {
+export function metricHead({ chartData, series }: Pick<Built, 'chartData' | 'series'>, { additive, rules, status }: { additive: boolean; rules: AlertRule[]; status: MetricJudgement }) {
   const latest = series.flatMap(item => { const row = lastRow(chartData, item.key); return row ? [{ item, t: row.t, value: row[item.key] }] : []; });
-  const totalSeries = Math.max(seriesCount, series.length + truncatedSeries);
   const single = series.length === 1;
   // 기준을 넘은 메트릭은 판정이 고른 시리즈(기준에서 가장 멀리 벗어난 것)를 따른다.
   const breached = status.rank === 2 && status.lead ? latest.find(entry => entry.item.signature === pointIdentity(status.lead!)) : undefined;
   const head = single || !latest.length ? latest[0]
     : additive ? { t: Math.max(...latest.map(entry => entry.t)), value: latest.reduce((sum, entry) => sum + entry.value, 0) } : breached ?? worstOf(latest, rules);
-  const aggregate = single || !head ? undefined
-    : additive ? (totalSeries > latest.length ? `시리즈 ${totalSeries}개 중 ${latest.length}개 합계` : '합계')
-    : low(rules) ? '최소' : '최대';
   /** 가장 나쁜(규칙이 없으면 가장 큰) 시리즈부터. */
   const ranked = [...latest].sort((a, b) => (worstOf([a, b], rules) === a ? -1 : 1));
-  return { latest, head, aggregate, ranked, totalSeries };
+  return { head, ranked };
 }
 
 /** 지난 시간의 평균과 최대. 합계로 읽는 여러 시리즈는 시각이 어긋나 최대를 더할 수 없다(`max`가 없다). */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AgentServiceFlat, ObservedService, OtelMetricName } from '../../services/api';
 import {
-  matchOpened, momentLinks, momentRange, openedFirst, summaryHeadline, metricKind, metricRole, metricTitle, orderMetrics, serverMetricTargets, targetFromParams, targetParams,
+  matchOpened, momentLinks, momentRange, metricKind, metricRole, metricTitle, orderMetrics, serverMetricTargets, targetFromParams, targetParams,
 } from './metricPresentation';
 
 describe('metric labels', () => {
@@ -64,27 +64,6 @@ describe('metric board order', () => {
   });
 });
 
-describe('summary headline counts only metrics that have a threshold', () => {
-  it('no threshold anywhere is neutral, not "0 over"', () => {
-    expect(summaryHeadline({ count: 2, breached: 0, unset: 2, unknown: 0 })).toEqual({ text: '기준이 설정된 메트릭 없음', tone: 'neutral' });
-  });
-  it('all within thresholds is green', () => {
-    expect(summaryHeadline({ count: 3, breached: 0, unset: 0, unknown: 0 })).toEqual({ text: '모든 메트릭 기준 이내', tone: 'ok' });
-    expect(summaryHeadline({ count: 5, breached: 0, unset: 2, unknown: 0 })).toEqual({ text: '기준이 있는 메트릭 3개 모두 기준 이내', tone: 'ok', rest: '기준 미설정 2개' });
-  });
-  // 기준 초과는 서버 판정과 같은 확인 필요(attn)다. 기준 미설정 개수는 판정 글자에서 뗀다.
-  it('breaches name the judged total and the unset rest', () => {
-    expect(summaryHeadline({ count: 9, breached: 1, unset: 5, unknown: 0 })).toEqual({ text: '기준 초과 1개', tone: 'attn', rest: '기준 미설정 5개' });
-    expect(summaryHeadline({ count: 4, breached: 2, unset: 0, unknown: 0 })).toEqual({ text: '기준 초과 2개', tone: 'attn' });
-  });
-  it('undecided metrics never read as all clear', () => {
-    expect(summaryHeadline({ count: 3, breached: 0, unset: 0, unknown: 1 }).tone).toBe('neutral');
-  });
-  it('failed thresholds never read as nothing over', () => {
-    expect(summaryHeadline({ count: 3, breached: 0, unset: 0, unknown: 3, rulesFailed: true })).toEqual({ text: '기준 초과 여부 확인 불가', tone: 'neutral' });
-  });
-});
-
 describe('the moment pinned on a large chart', () => {
   const MIN = 60_000;
   const noon = Date.parse('2027-01-02T12:00:00Z');
@@ -120,10 +99,5 @@ describe('the metric opened in place', () => {
     const list: Pick<OtelMetricName, 'metricName' | 'metricType' | 'unit'>[] = [{ metricName: 'm', metricType: 'gauge', unit: 'By' }, { metricName: 'm', metricType: 'gauge', unit: 'MB' }, { metricName: 'm', metricType: 'sum', unit: '' }];
     const match = (metric: string, metricType: string | null = null, metricUnit: string | null = null) => matchOpened(list, { metric, metricType, metricUnit }).length;
     expect([match('m'), match('m', 'gauge'), match('m', 'gauge', 'MB'), match('m', 'sum'), match('x')]).toEqual([3, 2, 1, 1, 0]);
-  });
-
-  it('moves the opened card to the start of its row, so no gap is left before it', () => {
-    const open = (at: string, columns: number) => openedFirst('abcdef'.split(''), item => item === at, columns).join('');
-    expect([open('c', 3), open('e', 3), open('a', 3), open('x', 3), open('e', 1)]).toEqual(['cabdef', 'abcedf', 'abcdef', 'abcdef', 'abcdef']);
   });
 });
