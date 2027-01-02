@@ -11,6 +11,10 @@ export const SELECTED_CELL =
   'bg-raised bg-linear-to-b from-raised-top to-raised text-text shadow-[inset_0_0_0_1px_var(--selected-line,var(--control-border)),inset_0_1px_0_0_var(--highlight),var(--raised-drop)] ' +
   'forced-colors:forced-color-adjust-none forced-colors:bg-none forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:**:text-[HighlightText] forced-colors:shadow-none forced-colors:outline-[CanvasText]';
 
+/** 다시 눌러 풀 수 있는 고른 칸(필터 칩, 눌린 토글 버튼)의 hover와 누름. 올라온 면 위에 카드의 hover 채움을 겹친다. */
+export const SELECTED_HOVER =
+  'pressable:hover:from-hover-fill pressable:hover:to-hover-fill pressable:active:from-press-fill pressable:active:to-press-fill';
+
 /** SegmentedControl 한 칸의 크기. 터치 화면은 44px이다. */
 export const SEGMENT_SIZES = {
   sm: 'h-11 px-3 type-label sm:h-7 sm:type-label-sm',

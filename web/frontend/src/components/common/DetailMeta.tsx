@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useBreakpoint } from '../../hooks/useMediaQuery';
+import { ROW_HOVER } from './cardLink';
 import { ControlDefaultsContext } from './controlSize';
 
 // 상세 화면 PageHeader의 `meta` 정본 (DESIGN.md §4.1 상세 헤더).
@@ -99,7 +100,7 @@ export const STATUS_GROUP = 'max-w-full min-w-0 border-l border-border';
  * 접고 펴는 줄(`<details>`의 summary, DetailMeta의 버튼): 13/500 한 줄 + 오른쪽 꺾쇠, hover 채움. 브라우저 기본 ▼ 표지는 쓰지 않는다.
  * DetailMeta와 API 제외 경로처럼 상세 안의 접힘이 같은 모양이다. 꺾쇠는 `group`이 붙은 details에서 돌고, 버튼은 `open`을 넘긴다.
  */
-export const FOLD_SUMMARY = '-mx-2 flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 rounded-md px-2 type-label text-text transition-colors hover:bg-hover-fill active:bg-press-fill sm:min-h-8 [&::-webkit-details-marker]:hidden';
+export const FOLD_SUMMARY = `-mx-2 flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 rounded-md px-2 type-label text-text ${ROW_HOVER} sm:min-h-8 [&::-webkit-details-marker]:hidden`;
 
 export function FoldChevron({ open = false }: { open?: boolean }) {
   return <ChevronDown className={`shrink-0 text-text-faint transition-transform group-open:rotate-180 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />;

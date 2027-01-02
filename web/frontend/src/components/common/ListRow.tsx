@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown } from 'lucide-react';
 import { Tooltip } from './Tooltip';
+import { ROW_HOVER } from './cardLink';
 
 // 두 줄 목록 — 개요의 현재 확인 필요·최근 장애 이력, Docker 환경의 장애 이력, 로그의 반복 패턴이 같이 쓴다.
 // 세로 위계(DESIGN.md §3.7): 항목 안 4 < 라벨 → 항목 8 < 제목 → 내용 16 < 항목 사이 20 ≤ 그룹 사이 24.
@@ -37,7 +38,7 @@ export function ListRow({ to, marker, title, detail, detailSize = 'body', traili
 }) {
   // 표지는 그리드로 앞 칸에 세우고 문서 순서는 제목 뒤에 둔다. 링크의 이름이 상태 단어(`장애 api-server …`)가 아니라 대상 이름으로 시작한다.
   const link = (
-    <Link to={to} className={`row-inset grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 ${detail == null ? 'py-3' : 'py-2.5'} transition-colors hover:bg-surface-hover active:bg-surface-active focus-visible:relative`}>
+    <Link to={to} className={`row-inset grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 ${detail == null ? 'py-3' : 'py-2.5'} ${ROW_HOVER} focus-visible:relative`}>
       <span className="col-start-2 row-start-1 flex items-baseline gap-3">
         <span className="min-w-0 flex-1 wrap-anywhere type-label text-text">{title}</span>
         {trailing != null && <span className="shrink-0 whitespace-nowrap type-caption tabular-nums text-text-muted has-[>svg]:-me-1.5 has-[>svg]:flex has-[>svg]:h-5 has-[>svg]:items-center has-[>svg]:self-start">{trailing}</span>}
@@ -62,7 +63,7 @@ export function ListRow({ to, marker, title, detail, detailSize = 'body', traili
  */
 export function ListMore({ expanded, label, onToggle }: { expanded: boolean; label: string; onToggle: () => void }) {
   return (
-    <button type="button" aria-expanded={expanded} onClick={onToggle} className="flex min-h-11 w-full items-center gap-3 rounded-md px-4 py-2.5 text-left type-label-sm text-text transition-colors hover:bg-surface-hover active:bg-surface-active sm:min-h-0">
+    <button type="button" aria-expanded={expanded} onClick={onToggle} className={`flex min-h-11 w-full items-center gap-3 rounded-md px-4 py-2.5 text-left type-label-sm text-text ${ROW_HOVER} sm:min-h-0`}>
       <span className="flex h-5 min-w-5 shrink-0 items-center justify-center"><ChevronDown className={`transition-transform motion-reduce:transition-none ${expanded ? 'rotate-180' : ''}`} /></span>
       {label}
     </button>
