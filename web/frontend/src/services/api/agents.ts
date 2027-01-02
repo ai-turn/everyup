@@ -1,9 +1,5 @@
-import { metricQueryString, requestGroupQuery, unpackMetricQuery, type MetricQuery, type PackedMetricQueryResult, type RequestGroupParams } from './telemetry';
-import type { ApiRequest } from './services';
-import type { DirectApiRequestQuery } from './observedServices';
+import { metricQueryString, unpackMetricQuery, type MetricQuery, type PackedMetricQueryResult } from './telemetry';
 import type {
-  ApiEndpointStats,
-  ApiRequestErrorGroups,
   ApiRequestStats,
   ApiRequestStatusSummary,
   TraceListQuery,
@@ -301,67 +297,11 @@ export const agentsApi = {
     request<ServiceUptimeDay[]>(`/agents/${agentId}/services/${encodeURIComponent(key)}/uptime?days=${days}`),
   getAgentServiceKeyEvents: (agentId: string, key: string, limit = 50) =>
     request<AgentEvent[]>(`/agents/${agentId}/services/${encodeURIComponent(key)}/events?limit=${limit}`),
-  getAgentServiceRequests: (
-    agentId: string, key: string,
-    params?: Omit<DirectApiRequestQuery, 'limit'> & { limit?: number },
-  ) => {
-    const p = new URLSearchParams();
-    p.set('limit', String(params?.limit ?? 100));
-    if (params?.offset) p.set('offset', String(params.offset));
-    if (params?.search) p.set('search', params.search);
-    if (params?.errorsOnly) p.set('errorsOnly', 'true');
-    if (params?.traceId) p.set('traceId', params.traceId);
-    if (params?.from) p.set('from', params.from);
-    if (params?.to) p.set('to', params.to);
-    if (params?.minStatus) p.set('minStatus', String(params.minStatus));
-    if (params?.maxStatus) p.set('maxStatus', String(params.maxStatus));
-    if (params?.method) p.set('method', params.method);
-    if (params?.pathTemplate) p.set('pathTemplate', params.pathTemplate);
-    if (params?.errorMessage !== undefined) p.set('errorMessage', params.errorMessage);
-    return request<{ data: ApiRequest[]; total: number }>(`/agents/${agentId}/services/${encodeURIComponent(key)}/requests?${p}`);
-  },
-  getAgentServiceRequestEndpoints: (agentId: string, key: string, params: RequestGroupParams) => {
-    const p = requestGroupQuery(params);
-    return request<ApiEndpointStats>(`/agents/${agentId}/services/${encodeURIComponent(key)}/request-endpoints?${p}`);
-  },
-  getAgentServiceRequestErrors: (agentId: string, key: string, params: RequestGroupParams) => {
-    const p = requestGroupQuery(params);
-    return request<ApiRequestErrorGroups>(`/agents/${agentId}/services/${encodeURIComponent(key)}/request-errors?${p}`);
-  },
-  getAgentServiceRequestStats: (
-    agentId: string, key: string,
-    params?: { from?: string; to?: string; bucketMins?: number },
-  ) => {
-    const p = new URLSearchParams();
-    if (params?.from) p.set('from', params.from);
-    if (params?.to) p.set('to', params.to);
-    if (params?.bucketMins) p.set('bucketMins', String(params.bucketMins));
-    return request<ApiRequestStats>(`/agents/${agentId}/services/${encodeURIComponent(key)}/request-stats?${p}`);
-  },
-  // Project-level Requests trend: rolls up all of an agent's services.
-  getAgentRequestStats: (
-    agentId: string,
-    params?: { from?: string; to?: string; bucketMins?: number },
-  ) => {
-    const p = new URLSearchParams();
-    if (params?.from) p.set('from', params.from);
-    if (params?.to) p.set('to', params.to);
-    if (params?.bucketMins) p.set('bucketMins', String(params.bucketMins));
-    return request<ApiRequestStats>(`/agents/${agentId}/request-stats?${p}`);
-  },
-  // Status-class distribution + top 5xx endpoint. Omit key for the agent rollup.
-  getRequestStatusSummary: (
-    agentId: string, key?: string,
-    params?: { from?: string; to?: string },
-  ) => {
-    const p = new URLSearchParams();
-    if (params?.from) p.set('from', params.from);
-    if (params?.to) p.set('to', params.to);
-    const base = key
-      ? `/agents/${agentId}/services/${encodeURIComponent(key)}/request-status-summary`
-      : `/agents/${agentId}/request-status-summary`;
-    return request<ApiRequestStatusSummary>(`${base}?${p}`);
-  },
+  // 그 Docker Collector가 받은 모든 컨테이너 요청의 합계(서버 개요의 API 칸).
+  getAgentRequestStats: (agentId: string, { from, to }: { from: string; to: string }) =>
+    request<ApiRequestStats>(`/agents/${agentId}/request-stats?${new URLSearchParams({ from, to })}`),
+  getAgentRequestStatusSummary: (agentId: string, { from, to }: { from: string; to: string }) =>
+    request<ApiRequestStatusSummary>(`/agents/${agentId}/request-status-summary?${new URLSearchParams({ from, to })}`),
   // Project-level uptime rollup across all of the agent's services.
   getAgentUptime: (agentId: string, days = 90) =>
     request<ServiceUptimeDay[]>(`/agents/${agentId}/uptime?days=${days}`),

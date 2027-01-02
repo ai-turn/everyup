@@ -13,7 +13,7 @@ import {
   cardTooltipProps, CardTooltip, useHoverOwner, useChartKeyboard, useChartTheme, yAxisProps, type LevelMark, type TooltipPayloadItem,
   plotInset, plotWindow, type Point, type SpanLabel, HeroGlow, tierLabel, tierLine, tierStyle, SELECTED_AREA,
 } from '../../components/charts';
-import { api, type AgentEvent, type ApiRequestStatBucket } from '../../services/api';
+import { api, type AgentEvent, type ApiRequestStatBucket, type ApiRequestTargetCount, type TrafficSource } from '../../services/api';
 import { ContainerName, LoadErrorBanner, type GlobalTimeRange } from '../../components/common';
 import { isPast, rangeName } from '../../components/common/timeRange';
 import { useRetentionNote } from '../../hooks/useRetentionNote';
@@ -22,7 +22,7 @@ import { formatDateTimeRange, formatDuration, formatTableTime, hasDatedTimes, wi
 import { deployEvent } from '../docker/containerValues';
 import { useRequestWindow, type RequestWindow } from './useRequestQuery';
 import { requestStep, errorRateFigure, errorRateText, fewRequestsText } from './requestInsights';
-import { agentSummary, directSummary, type SummaryFetch } from './recentRequestStatus';
+import { requestSummary } from './recentRequestStatus';
 import { RecentRequestStrip } from './RecentRequests';
 import { X } from 'lucide-react';
 
@@ -64,7 +64,8 @@ const LINE_MARGIN = CHART_MARGIN;
 const BAR_INSET = plotInset(BAR_MARGIN, Y_WIDTH, 0);
 const LINE_INSET = plotInset(LINE_MARGIN, Y_WIDTH);
 
-interface SharedProps {
+interface TrendProps {
+  source: TrafficSource;
   refreshKey?: number;
   range: GlobalTimeRange;
   /** 기간 고르기를 이 카드의 머리에 두는 화면(장애)에서 넘긴다. 합계는 제목 아래로 내려간다. */
@@ -77,21 +78,9 @@ interface SharedProps {
   /** 차트에서 고른 구간의 시작(epoch ms). 아래 목록이 이 구간으로 좁아진다. */
   selectedAt?: number;
   onSelectBucket?: (at: number | undefined) => void;
+  /** 서버 전체를 볼 때: 배포와 재시작을 기록하는 Docker Collector와, 차트 오른쪽의 대상별 요청. */
+  server?: { agentId?: string; targets: (counts: ApiRequestTargetCount[] | undefined) => ReactNode };
 }
-
-interface AgentProps extends SharedProps {
-  agentId: string;
-  /** Omit for a project-level rollup across all of the agent's services. */
-  serviceKey?: string;
-}
-
-interface DirectProps extends SharedProps {
-  observedServiceId: string;
-}
-
-type RequestTrendSource =
-  | { kind: 'agent'; agentId: string; serviceKey?: string }
-  | { kind: 'direct'; observedServiceId: string };
 
 interface ChartPoint {
   t: number;
@@ -111,8 +100,11 @@ interface ChartPoint {
 }
 
 const NO_BUCKETS: ApiRequestStatBucket[] = [];
+/** 서버 전체에서는 차트 옆에 대상별 요청이 선다. 대상을 펼쳐도 차트의 높이는 그대로다. */
+const BESIDE_TARGETS = 'grid items-start gap-4 [&>:first-child]:h-auto xl:grid-cols-[minmax(0,1fr)_25rem]';
 
-function ServiceRequestTrends({
+/** 요청 추이: 수치 세 개와 요청 수, 오류율, 응답 시간 그래프. 앱, 컨테이너, 서버 전체, 장애 화면이 같이 쓴다. */
+export function ServiceRequestTrends({
   source,
   refreshKey,
   range,
@@ -122,38 +114,33 @@ function ServiceRequestTrends({
   incidents = [],
   selectedAt,
   onSelectBucket,
-}: SharedProps & { source: RequestTrendSource }) {
+  server,
+}: TrendProps) {
   const fallbackWindow = useRequestWindow(range, refreshKey);
   const window = controlledWindow ?? fallbackWindow;
   const patterns = useId().replace(/[^\w-]/g, '');
   const syncId = useId();
   const hover = useHoverOwner<'count' | 'errors' | 'latency'>();
-  const sourceKind = source.kind;
-  const agentId = source.kind === 'agent' ? source.agentId : '';
+  const subject = JSON.stringify(source);
+  const fetchSummary = useMemo(() => requestSummary(JSON.parse(subject)), [subject]);
+  const deployAgent = source.kind === 'agent' ? source.agentId : server?.agentId;
   const serviceKey = source.kind === 'agent' ? source.serviceKey : undefined;
-  const observedServiceId = source.kind === 'direct' ? source.observedServiceId : '';
-  const fetchSummary = useMemo<SummaryFetch>(() => sourceKind === 'direct' ? directSummary(observedServiceId) : agentSummary(agentId, serviceKey),
-    [sourceKind, observedServiceId, serviceKey, agentId]);
 
   const load = useCallback(async () => {
     const { from, to } = window;
-    const stats = (params: { from: string; to: string }) => sourceKind === 'direct'
-      ? api.getObservedServiceRequestStats(observedServiceId, params)
-      : serviceKey
-        ? api.getAgentServiceRequestStats(agentId, serviceKey, params)
-        : api.getAgentRequestStats(agentId, params);
+    const stats = (params: { from: string; to: string }) => api.getRequestStats(JSON.parse(subject), params);
     const lastWeek = (time: string) => new Date(Date.parse(time) - WEEK_MS).toISOString();
     // 지난주와 배포는 없어도 차트를 그린다. 함께 기다려야 기간을 바꿀 때 막대·지난주·배포가 한꺼번에 바뀐다.
     const [current, previous, deploys] = await Promise.all([
       stats({ from, to }),
       // 7일이 넘으면 지난주가 이번 기간과 겹친다.
       Date.parse(to) - Date.parse(from) > WEEK_MS ? NO_BUCKETS : stats({ from: lastWeek(from), to: lastWeek(to) }).then(result => result.buckets, () => NO_BUCKETS),
-      // Deploy markers: "did this start before or after the rollout?" Agent sources only.
-      sourceKind === 'agent' ? api.getAgentDeploys(agentId, { from, to, key: serviceKey }).then(d => d ?? [], (): AgentEvent[] => []) : [],
+      // Deploy markers: "did this start before or after the rollout?" Containers only.
+      deployAgent ? api.getAgentDeploys(deployAgent, { from, to, key: serviceKey }).then(d => d ?? [], (): AgentEvent[] => []) : [],
     ]);
-    return { buckets: current.buckets, prevBuckets: previous, deploys, window, range };
-  }, [agentId, serviceKey, observedServiceId, sourceKind, window, range]);
-  const { data: held, stale, error, retry, retrying } = useHeldQuery(load, JSON.stringify([sourceKind, agentId, serviceKey, observedServiceId]), range);
+    return { buckets: current.buckets, targets: current.targets, prevBuckets: previous, deploys, window, range };
+  }, [subject, deployAgent, serviceKey, window, range]);
+  const { data: held, stale, error, retry, retrying } = useHeldQuery(load, subject, range);
   const plotRef = useRef<HTMLDivElement>(null);
 
   // 축·간격·기간 이름은 지금 고른 기간이 아니라 받은 자료의 것이다. 응답을 기다리는 동안 이전 합계에 새 기간 이름이 붙었다.
@@ -202,6 +189,8 @@ function ServiceRequestTrends({
     if (event.key === 'Enter' && kbdPoint && pick) { event.preventDefault(); pick(kbdPoint.t); return; }
     kbd.onKeyDown(event);
   };
+  // recharts는 그림에 화살표 커서를 직접 넣는다. 감싼 요소에 준 커서는 보이지 않는다.
+  const chartStyle = pick && { cursor: 'pointer' };
   // 차트 어디를 눌러도 그 열의 구간이다(막대 사이 빈 자리 포함). activeLabel은 그 열의 시각이다.
   const onChartClick = pick && ((next: { activeLabel?: unknown } | null | undefined) => {
     const t = Number(next?.activeLabel);
@@ -213,8 +202,9 @@ function ServiceRequestTrends({
   const failure = error !== null && <LoadErrorBanner inline title={held ? '최신 요청 추이를 불러오지 못했습니다' : '요청 추이를 불러오지 못했습니다'} message={held ? '이전에 불러온 정보입니다.' : error}
     retryLabel="요청 추이 다시 불러오기" onRetry={retry} retrying={retrying} />;
   // 이전 기간에 요청이 없었으면 남길 그림이 없다. 새 기간도 비었다고 말하지 않게 자리만 둔다.
+  const beside = (card: ReactNode, counts?: ApiRequestTargetCount[]) => server ? <div className={BESIDE_TARGETS}>{card}{server.targets(counts)}</div> : card;
   if (!held || (stale && buckets.length === 0)) {
-    return <div className="page-stack">{nowLine}<ChartCard as="h2" title={title} right={controls}>{failure || <ChartSkeleton height={PANES_HEIGHT} />}</ChartCard></div>;
+    return <div className="page-stack">{nowLine}{beside(<ChartCard as="h2" title={title} right={controls}>{failure || <ChartSkeleton height={PANES_HEIGHT} />}</ChartCard>)}</div>;
   }
   if (buckets.length === 0) {
     // 자기 기간 선택을 가진 차트(장애 화면)는 비어도 선택을 남긴다. 선택이 차트와 함께 사라져 6시간이 비면 넓혀 볼 길이 없었다.
@@ -293,7 +283,7 @@ function ServiceRequestTrends({
           valueFormatter={(v) => (Math.round(v * 10) / 10).toLocaleString('en-US')}
           footer={(pick || deployFooter(point(payload), deploys, bucketMs, !serviceKey)) && <>
             {deployFooter(point(payload), deploys, bucketMs, !serviceKey)}
-            {pick && <span className="block">{selectedAt === Number(label) ? '누르면 구간 선택을 해제합니다' : '누르면 이 구간만 표시합니다'}</span>}
+            {pick && <span className="block">{selectedAt === Number(label) ? '누르면 구간 선택을 해제합니다' : '누르면 이 구간의 요청만 표시합니다'}</span>}
           </>}
         /></CardTooltip>
       )}
@@ -315,12 +305,12 @@ function ServiceRequestTrends({
   return (
     <div className="page-stack">
       {nowLine}
-      <ChartCard as="h2" title={title} compactHeader={!controls} unit={`건 / ${formatDuration(bucketMs / 1000)}`} right={controls || selection || stats}
+      {beside(<ChartCard as="h2" title={title} compactHeader={!controls} unit={`건 / ${formatDuration(bucketMs / 1000)}`} right={controls || selection || stats}
         description={controls ? stats : undefined}>
         <div className="space-y-label">
           {failure}
           <div ref={plotRef} tabIndex={0} role="group" aria-busy={stale} aria-label={`요청 추이. 좌우 방향키로 시점별 값을 읽습니다.${pick ? ' Enter로 그 구간만 표시합니다.' : ''}`}
-            className={`relative rounded-lg ${staleClass(stale)}`} style={pick ? { cursor: 'pointer' } : undefined} onKeyDown={onKeyDown} onBlur={kbd.onBlur}>
+            className={`relative rounded-lg ${staleClass(stale)}`} onKeyDown={onKeyDown} onBlur={kbd.onBlur}>
             <div className={`${PANE_TITLE_CLASS} flex flex-wrap gap-x-3`} style={{ marginLeft: Y_WIDTH + BAR_MARGIN.left }}>
               <p>요청(건)</p>
               {shownClasses.map((cls) => <span key={cls.key} className={`inline-flex items-center gap-1 ${cls.key === 'c5' ? 'text-crit-text' : cls.key === 'c4' ? 'text-attn-text' : ''}`}>
@@ -330,7 +320,7 @@ function ServiceRequestTrends({
             {spans.length > 0 && <ChartSpanRow left={Y_WIDTH + BAR_MARGIN.left} right={BAR_MARGIN.right} x={timeWindow} spans={spans} />}
             <div className="relative h-28 sm:h-[120px]" {...plotWindow(timeWindow)} {...hover.bind('count')}>
             <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
-              <ComposedChart data={data} margin={BAR_MARGIN} syncId={syncId} accessibilityLayer={false} onClick={onChartClick}>
+              <ComposedChart data={data} margin={BAR_MARGIN} syncId={syncId} accessibilityLayer={false} onClick={onChartClick} style={chartStyle}>
                 {levelPatterns(patterns, STATUS_MARK)}
                 <CartesianGrid {...gridProps(theme)} />
                 <XAxis {...timeXAxisProps(theme, timeWindow)} hide />
@@ -352,7 +342,7 @@ function ServiceRequestTrends({
               <p className={PANE_TITLE_CLASS} style={{ marginLeft: Y_WIDTH + LINE_MARGIN.left }}>오류율(%)</p>
               <div className="relative" {...plotWindow(timeWindow)}>
                 <ResponsiveContainer width="100%" height={anyLatency ? ERROR_HEIGHT : LINE_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
-                  <ComposedChart data={data} margin={anyLatency ? BAR_MARGIN : LINE_MARGIN} syncId={syncId} accessibilityLayer={false} onClick={onChartClick}>
+                  <ComposedChart data={data} margin={anyLatency ? BAR_MARGIN : LINE_MARGIN} syncId={syncId} accessibilityLayer={false} onClick={onChartClick} style={chartStyle}>
                     <CartesianGrid {...gridProps(theme)} />
                     <XAxis {...timeXAxisProps(theme, timeWindow)} hide={anyLatency} />
                     <YAxis {...yAxisProps(theme, Y_WIDTH)} domain={[0, maxErrorRate]} ticks={[0, maxErrorRate]} interval={0} />
@@ -369,7 +359,7 @@ function ServiceRequestTrends({
               <p className={PANE_TITLE_CLASS} style={{ marginLeft: Y_WIDTH + LINE_MARGIN.left }}>응답 시간(ms)</p>
               <div className="relative" {...plotWindow(timeWindow)}>
               <ResponsiveContainer width="100%" height={LINE_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
-                <ComposedChart data={data} margin={LINE_MARGIN} syncId={syncId} accessibilityLayer={false} onClick={onChartClick}>
+                <ComposedChart data={data} margin={LINE_MARGIN} syncId={syncId} accessibilityLayer={false} onClick={onChartClick} style={chartStyle}>
                   <CartesianGrid {...gridProps(theme)} />
                   <XAxis {...timeXAxisProps(theme, timeWindow)} />
                   {/* 낮은 단이라 눈금은 셋(0·중간·최대)이다. 넷이면 글자가 겹쳤다.
@@ -399,7 +389,7 @@ function ServiceRequestTrends({
             <ChartKeyboardReadout>{kbdPoint && pointText(kbdPoint, pick && (selectedAt === kbdPoint.t ? 'Enter로 구간 선택 해제' : 'Enter로 이 구간만 보기'))}</ChartKeyboardReadout>
           </div>
         </div>
-      </ChartCard>
+      </ChartCard>, held.targets ?? [])}
     </div>
   );
 }
@@ -472,12 +462,4 @@ function bucketRows(row: ChartPoint | undefined): TooltipPayloadItem[] {
   if (row.prevP95 !== null) latency.push({ name: 'p95 · 지난주', value: row.prevP95, unit: 'ms', color: tierStyle('past').color, indicator: 'dashed', dash: tierStyle('past').dash });
   if (latency.length) latency[0].divider = true;
   return [...rows, ...latency].map((item) => ({ ...item, dataKey: item.name }));
-}
-
-export function AgentServiceRequestTrends({ agentId, serviceKey, ...props }: AgentProps) {
-  return <ServiceRequestTrends {...props} source={{ kind: 'agent', agentId, serviceKey }} />;
-}
-
-export function DirectServiceRequestTrends({ observedServiceId, ...props }: DirectProps) {
-  return <ServiceRequestTrends {...props} source={{ kind: 'direct', observedServiceId }} />;
 }

@@ -51,6 +51,17 @@ type ApiRequestStatBucket struct {
 type ApiRequestStats struct {
 	StepSeconds int                    `json:"stepSeconds"` // the length of a bucket
 	Buckets     []ApiRequestStatBucket `json:"buckets"`
+	// Targets is, for a server, the same requests counted for each app and container that received any.
+	Targets []ApiRequestTargetCount `json:"targets,omitempty"`
+}
+
+// ApiRequestTargetCount is what one app or container has of a server's requests.
+type ApiRequestTargetCount struct {
+	TrafficTarget
+	Count      int `json:"count"`
+	ErrorCount int `json:"errorCount"`
+	P95        int `json:"p95"`
+	Timed      int `json:"timed"`
 }
 
 // ApiRequestStatusSummary aggregates status-code classes over a window.
@@ -90,14 +101,15 @@ type ApiEndpointPoint struct {
 // ApiEndpointStat aggregates one method + path template over a window.
 // Path is the raw path when the request had no template.
 type ApiEndpointStat struct {
-	Method     string `json:"method"`
-	Path       string `json:"path"`
-	Count      int    `json:"count"`
-	ErrorCount int    `json:"errorCount"`
-	P50        int    `json:"p50"`
-	P95        int    `json:"p95"`
-	P99        int    `json:"p99"`
-	Timed      int    `json:"timed"`
+	TrafficTarget        // for a server: whose endpoint it is
+	Method        string `json:"method"`
+	Path          string `json:"path"`
+	Count         int    `json:"count"`
+	ErrorCount    int    `json:"errorCount"`
+	P50           int    `json:"p50"`
+	P95           int    `json:"p95"`
+	P99           int    `json:"p99"`
+	Timed         int    `json:"timed"`
 	// The trend, one per bucket of the answer.
 	Series []ApiEndpointPoint `json:"series,omitempty"`
 }
@@ -114,13 +126,14 @@ type ApiEndpointStats struct {
 // ApiRequestErrorGroup is one "same failure" bucket: an endpoint failing with the
 // same status code and message. Answers "which API failed, with what, when".
 type ApiRequestErrorGroup struct {
-	Method     string    `json:"method"`
-	Path       string    `json:"path"` // template, or the raw path without one
-	StatusCode int       `json:"statusCode"`
-	Message    string    `json:"message"` // span status message, empty when none
-	Count      int       `json:"count"`
-	FirstAt    time.Time `json:"firstAt"`
-	LastAt     time.Time `json:"lastAt"`
+	TrafficTarget           // for a server: whose endpoint it is
+	Method        string    `json:"method"`
+	Path          string    `json:"path"` // template, or the raw path without one
+	StatusCode    int       `json:"statusCode"`
+	Message       string    `json:"message"` // span status message, empty when none
+	Count         int       `json:"count"`
+	FirstAt       time.Time `json:"firstAt"`
+	LastAt        time.Time `json:"lastAt"`
 	// Counts per time bucket (only non-empty buckets); the client fills gaps.
 	Series []ApiRequestErrorPoint `json:"series"`
 }
@@ -143,6 +156,8 @@ type ApiRequestErrorGroups struct {
 
 // ApiRequestFilter holds query parameters for listing captured requests.
 type ApiRequestFilter struct {
+	// ServerID asks for the requests of all apps and containers of a server.
+	ServerID    string
 	ServiceID   string
 	AgentID     string
 	ServiceName string

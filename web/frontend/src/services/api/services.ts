@@ -98,6 +98,7 @@ export interface LogEntry {
 export interface ApiRequest {
   id: number;
   serviceId: string;
+  agentId?: string;
   requestId: string;
   method: string;
   path: string;

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { appScope, pickRequestTarget } from './fixtures/appScope';
 import { API_URL } from './fixtures/ports';
 import type { ObservedService, Server, UptimeMonitor } from '../src/services/api';
 import { monitor } from './fixtures/uptime';
@@ -120,10 +121,10 @@ test('a server whose API card needs attention needs attention everywhere, until 
   await page.goto('./');
   await expect(page.getByRole('list', { name: '살펴볼 서버' })).toContainText(cause);
 
-  // 서버의 API 요청 탭은 기준을 넘은 앱을 먼저 보인다(이름순으로는 billing-api가 앞이다). 앱 이름 옆은 수집 상태만이고 확인 필요는 오류율 칸이 말한다.
+  // 서버의 API 요청 탭에서 고른 앱 이름 옆은 수집 상태만이고 확인 필요는 오류율 칸이 말한다.
   await page.goto('./servers/api/api');
-  const scope = page.locator('[data-app-scope]');
-  await expect(scope.getByRole('combobox', { name: '앱' })).toContainText('orders-api');
+  await pickRequestTarget(page, 'orders-api · 앱');
+  const scope = appScope(page);
   await expect(scope.getByText('수집 중', { exact: true })).toBeVisible();
   await expect(scope.getByText(/오류율|확인 필요/)).toHaveCount(0);
   await expect(page.getByRole('region', { name: '최근 10분 요청' }).getByText('확인 필요', { exact: true })).toBeVisible();

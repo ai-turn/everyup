@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { menuItem } from './fixtures/menu';
-import { appPicker, appScope, logTargetPicker, metricTargetPicker, pickLogTarget } from './fixtures/appScope';
+import { appScope, logTargetPicker, metricTargetPicker, pickLogTarget, requestTargetPicker } from './fixtures/appScope';
 
 // 서버 구성은 src/mocks/SCENARIOS.md의 "Demo servers" 표를 따른다. mock은 쓰기 요청을 메모리에 반영하지만
 // page.goto는 앱을 새로 띄워 그 메모리를 버린다. 변경 뒤에는 앱 안에서(뒤로 가기, 링크) 이동한다.
@@ -68,7 +68,7 @@ test('the chosen target follows to the other tabs, and a tab without it shows al
   await tab(/^메트릭/).click();
   await expect(metricTargetPicker(page)).toHaveText('orders-api · 앱');
   await tab(/^API 요청/).click();
-  await expect(appPicker(page)).toHaveText('orders-api');
+  await expect(requestTargetPicker(page)).toHaveText('orders-api · 앱');
   // checkout-api는 메트릭을 보내지 않는다. 메트릭 탭은 전체이고, 로그 탭으로 돌아오면 고른 앱이 그대로다.
   await tab(/^로그/).click();
   await pickLogTarget(page, 'checkout-api · 앱');
@@ -80,6 +80,7 @@ test('the chosen target follows to the other tabs, and a tab without it shows al
 });
 
 test('the target box narrows to a target, and the picked bar and the list view survive a reload', async ({ page }) => {
+  await page.clock.setFixedTime(new Date()); // 데모의 로그 시각은 지금을 따라 움직인다.
   await page.goto(`./servers/${EDGE}/logs`);
   const box = panel(page).getByRole('region', { name: '대상별 로그' });
   const total = async () => Number((await logCount(page).innerText()).replace(/[^\d].*$/, ''));

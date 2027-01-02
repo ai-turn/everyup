@@ -7,6 +7,8 @@ import { tableRowLinkHandlers } from '../../utils/tableRowLink';
 import { staleClass, type useHeldQuery } from '../../hooks/useHeldQuery';
 import { Globe } from 'lucide-react';
 import { Skeleton } from '../../components/skeleton';
+import { OwnerName } from '../servers/components/OwnerName';
+import type { ServerTarget } from '../servers/serverTargets';
 
 /** 요청의 메서드와 경로. 트레이스가 있으면 경로가 트레이스 패널을 여는 버튼이다. 트레이스 링크(버튼 높이)가 없는 행도 같은 높이 — 행마다 높이가 달라 목록이 들쭉날쭉했다. */
 export function RequestPath({ request: req, onSelect }: { request: ApiRequest; onSelect: (traceId: string) => void }) {
@@ -34,7 +36,7 @@ export function RequestDuration({ request }: { request: ApiRequest }) {
   return request.durationMs > 0 ? withUnit(request.durationMs.toLocaleString(), 'ms') : <NoValue reason="측정하지 않음" />;
 }
 
-function ApiRequestRow({ request: req, onSelect }: { request: ApiRequest; onSelect: (traceId: string) => void }) {
+function ApiRequestRow({ request: req, targets, onSelect }: { request: ApiRequest; targets?: ServerTarget[]; onSelect: (traceId: string) => void }) {
   const traceId = req.traceId;
   const time = formatDateTime(req.createdAt);
   // 칸은 위쪽 맞춤이다. 숫자는 첫 칸의 첫 줄(버튼 높이 32px)과 같은 높이의 줄 가운데에 서서 오류 문장이 붙은 행에서도 첫 줄이 한 높이다.
@@ -50,28 +52,31 @@ function ApiRequestRow({ request: req, onSelect }: { request: ApiRequest; onSele
         <span className={`@xl:hidden ${statusClass(req.statusCode)}`}>{req.statusCode}</span>
         <span className="@xl:hidden">응답 시간 <RequestDuration request={req} /></span>
         <span>{time}</span>
+        {targets && <OwnerName targets={targets} row={req} />}
       </div>
     </td>
+    {targets && <td className="hidden min-w-0 px-4 py-1.5 text-text-muted @3xl:table-cell"><span className="flex min-h-8 items-center"><OwnerName targets={targets} row={req} /></span></td>}
     <td className={`${numberCell} ${statusClass(req.statusCode)}`}><span className={firstLine}>{req.statusCode}</span></td>
     <td className={`${numberCell} text-text`}><span className={firstLine}><RequestDuration request={req} /></span></td>
     <td className="hidden whitespace-nowrap px-4 py-1.5 text-right tabular-nums text-text-muted @3xl:table-cell"><span className={firstLine}>{time}</span></td>
   </tr>;
 }
 
-export function ApiRequestResults({ result, page, filtered, emptyState, toolbar, headingRef, fillScreen, onClear, onPageChange, onSelect }: {
+export function ApiRequestResults({ result, page, filtered, emptyState, toolbar, headingRef, fillScreen, targets, onClear, onPageChange, onSelect }: {
   result: ReturnType<typeof useHeldQuery<{ rows: ApiRequest[]; total: number; page: number; pageSize: number }>>;
   /** 고른 쪽. 받은 목록의 쪽(`result.data.page`)은 응답이 온 뒤에 바뀐다. */
   page: number; filtered: boolean;
   /** 트레이스를 한 번도 받지 않은 앱의 안내. 한산한 앱의 "이 기간에 없음"과 구분한다. */
   emptyState?: ReactNode;
-  /** 빈 상태가 말하는 기간(`최근 6시간`). */
   /** 이 목록을 거르는 검색·필터 — 제목 아래, 표 위에 놓인다. */
   toolbar?: ReactNode;
   /** 오류 유형·Endpoint의 `모두 보기`가 내려오는 제목. */
   headingRef?: RefObject<HTMLHeadingElement | null>;
   /** 링크가 이 목록에서 시작한다. 요청이 적어도 제목이 화면 위쪽까지 올라오도록 높이를 잡는다. */
   fillScreen?: boolean;
-  onClear: () => void; onPageChange: (page: number) => void; onSelect: (traceId: string) => void;
+  onClear: () => void; onPageChange: (page: number) => void; onSelect: (request: ApiRequest, traceId: string) => void;
+  /** 서버 전체의 목록일 때 그 서버의 대상. 줄마다 대상 이름을 보인다. */
+  targets?: ServerTarget[];
 }) {
   const { data: held, stale, error, retry, retrying } = result;
   const { rows: requests, total, page: shownPage, pageSize } = held ?? { rows: [], total: 0, page: 1, pageSize: 1 };
@@ -96,11 +101,12 @@ export function ApiRequestResults({ result, page, filtered, emptyState, toolbar,
           <table aria-label="API 요청 목록" className="w-full table-fixed border-b border-border type-caption">
             <thead><tr>
               <th scope="col" className={HEAD_CELL}>요청</th>
+              {targets && <th scope="col" className={`hidden w-44 @3xl:table-cell @5xl:w-56 ${HEAD_CELL}`}>대상</th>}
               <th scope="col" className={`hidden w-20 @xl:table-cell ${HEAD_CELL_END}`}>상태 코드</th>
               <th scope="col" className={`hidden w-24 @xl:table-cell ${HEAD_CELL_END}`}>응답 시간</th>
               <th scope="col" className={`hidden w-44 @3xl:table-cell ${HEAD_CELL_END}`}>시작</th>
             </tr></thead>
-            <tbody>{requests.map(req => <ApiRequestRow key={req.id} request={req} onSelect={onSelect} />)}</tbody>
+            <tbody>{requests.map(req => <ApiRequestRow key={req.id} request={req} targets={targets} onSelect={(traceId) => onSelect(req, traceId)} />)}</tbody>
           </table>
           {totalPages > 1 && <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
             <p className="type-caption tabular-nums text-text-muted">{total.toLocaleString()}건 중 {((shownPage - 1) * pageSize + 1).toLocaleString()}~{Math.min(shownPage * pageSize, total).toLocaleString()}</p>

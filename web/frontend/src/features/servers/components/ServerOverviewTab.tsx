@@ -267,9 +267,9 @@ export function ServerOverviewTab({ row, onConnectApp, onInstallDocker, onRetry,
     : apiId?.startsWith('docker:') && !worstContainer ? '컨테이너 전체 합계'
       : compared > 1 ? `${compared}개 중 최대` : undefined;
   const trendSource = useMemo<TrendSource | undefined>(() => apiId ? { id: apiId, fetch: (params) => {
-    if (!apiId.startsWith('docker:')) return api.getObservedServiceRequestStats(apiId, params);
+    if (!apiId.startsWith('docker:')) return api.getRequestStats({ kind: 'direct', observedServiceId: apiId }, params);
     const [agentId, key] = dockerSource(apiId);
-    return key ? api.getAgentServiceRequestStats(agentId, key, params) : api.getAgentRequestStats(agentId, params);
+    return key ? api.getRequestStats({ kind: 'agent', agentId, serviceKey: key }, params) : api.getAgentRequestStats(agentId, params);
   } } : undefined, [apiId]);
   const apiTrend = useTrendBuckets(trendSource, refreshToken);
 

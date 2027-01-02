@@ -552,6 +552,15 @@ Click a bar of the chart to keep only the logs of that time. **자주 발생한 
 that differ only in numbers or IDs as one, the most frequent first; click a row to see its logs. The **로그** tab of an app or container
 page works the same way.
 
+## Explore API requests
+
+A server's **API 요청** (API requests) tab shows the requests that all its apps and containers received. **요청 추이** (Request trend) shows when
+errors rose or responses slowed down, and **대상별 요청** (Requests by target) next to it shows which app or container is behind it. Click a name there,
+or pick one in the select box at the top left, to see only its requests.
+
+Click one interval of the chart, and **오류 유형** (Error types), **Endpoint**, and **전체 요청** (All requests) below keep only the requests of that time.
+Click an error type or an endpoint to open its latest requests in place. Click a request that has a trace to see which step was slow.
+
 ## Explore metrics
 
 A server's **메트릭** (Metrics) tab shows all of its apps and containers on one page. Anything that is down, over an

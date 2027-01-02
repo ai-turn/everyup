@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Button, HEAD_CELL, HEAD_CELL_END, LoadErrorBanner } from '../../components/common';
 import { Skeleton } from '../../components/skeleton';
-import { api, type ApiRequest } from '../../services/api';
+import { api, type ApiRequest, type TrafficSource } from '../../services/api';
 import { getErrorMessage } from '../../utils/errors';
 import { formatDateTime } from '../../utils/incidentFormat';
 import { tableRowLinkHandlers } from '../../utils/tableRowLink';
-import type { TraceTarget } from '../traces/components/TracePanel';
 import { RequestDuration, RequestPath } from './ApiRequestResults';
 import type { RequestGroup } from './requestInsights';
 import { statusClass, type RequestWindow } from './useRequestQuery';
@@ -18,7 +17,7 @@ const LIMIT = 5;
  * 눌러도 아무 일이 없는 것처럼 보인다. 오류 유형은 상태 코드가 모두 같으므로 Endpoint에서만 상태 코드 열을 둔다.
  */
 export function GroupRequests({ source, window, group, count, onOpenTrace, onShowAll }: {
-  source: TraceTarget;
+  source: TrafficSource;
   /** 부모 표의 건수와 같은 창(고른 구간이 있으면 그 구간). */
   window: RequestWindow;
   group: RequestGroup;
@@ -30,9 +29,7 @@ export function GroupRequests({ source, window, group, count, onOpenTrace, onSho
   const [result, setResult] = useState<{ rows: ApiRequest[]; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
-  const agentId = source.kind === 'agent' ? source.agentId : '';
-  const serviceKey = source.kind === 'agent' ? source.serviceKey : '';
-  const observedServiceId = source.kind === 'direct' ? source.observedServiceId : '';
+  const subject = JSON.stringify(source);
   const { method, path, statusCode, message } = group;
 
   // 자동 갱신은 창(window)을 바꾼다. 새 값이 올 때까지 이전 줄을 그대로 둔다.
@@ -41,9 +38,7 @@ export function GroupRequests({ source, window, group, count, onOpenTrace, onSho
     const load = async () => {
       try {
         const params = { method, pathTemplate: path, minStatus: statusCode, maxStatus: statusCode, errorMessage: message, ...window, limit: LIMIT };
-        const { data, total } = await (observedServiceId
-          ? api.getObservedServiceRequests(observedServiceId, params)
-          : api.getAgentServiceRequests(agentId, serviceKey, params));
+        const { data, total } = await api.getRequests(JSON.parse(subject), params);
         if (active) { setResult({ rows: data, total }); setError(null); }
       } catch (cause) {
         if (active) setError(getErrorMessage(cause));
@@ -51,7 +46,7 @@ export function GroupRequests({ source, window, group, count, onOpenTrace, onSho
     };
     void load();
     return () => { active = false; };
-  }, [agentId, serviceKey, observedServiceId, method, path, statusCode, message, window, retryKey]);
+  }, [subject, method, path, statusCode, message, window, retryKey]);
 
   const failure = error !== null && <div className="border-t border-border p-4"><LoadErrorBanner inline title={result ? '최신 요청을 불러오지 못했습니다' : '최근 요청을 불러오지 못했습니다'} message={result ? '이전에 불러온 정보입니다.' : error} retryLabel="최근 요청 다시 불러오기"
     onRetry={() => { if (!result) setError(null); setRetryKey(key => key + 1); }} /></div>;

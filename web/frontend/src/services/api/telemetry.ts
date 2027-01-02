@@ -1,3 +1,5 @@
+import type { TrafficOwner } from './services';
+
 /** 로그와 요청을 읽을 곳: 앱 하나, 컨테이너 하나, 또는 서버의 모든 앱과 컨테이너. 셋의 주소는 끝이 같다. */
 export type TrafficSource =
   | { kind: 'direct'; observedServiceId: string }
@@ -168,7 +170,11 @@ export interface ApiRequestStatBucket {
 
 export interface ApiRequestStats {
   buckets: ApiRequestStatBucket[];
+  /** 서버를 물었을 때만: 같은 요청을 앱과 컨테이너마다 센 것. 요청이 없던 대상은 오지 않는다. */
+  targets?: ApiRequestTargetCount[];
 }
+
+export interface ApiRequestTargetCount extends TrafficOwner { count: number; errorCount: number; p95: number; timed: number }
 
 export interface ApiRequestStatusSummary {
   count2xx: number;
@@ -203,7 +209,8 @@ export interface ApiEndpointPoint {
 }
 
 // One method + path template over a window; path is the raw path when there is no template.
-export interface ApiEndpointStat {
+// 서버를 물었으면 누구의 Endpoint인지도 온다. 같은 경로라도 앱이 다르면 다른 줄이다.
+export interface ApiEndpointStat extends TrafficOwner {
   method: string;
   path: string;
   count: number;
@@ -216,8 +223,8 @@ export interface ApiEndpointStat {
   series?: ApiEndpointPoint[];
 }
 
-/** 오류 유형: 같은 Endpoint가 같은 상태 코드·메시지로 실패한 요청들. */
-export interface ApiRequestErrorGroup {
+/** 오류 유형: 같은 Endpoint가 같은 상태 코드·메시지로 실패한 요청들. 서버를 물었으면 누구의 것인지도 온다. */
+export interface ApiRequestErrorGroup extends TrafficOwner {
   method: string;
   path: string;
   statusCode: number;
