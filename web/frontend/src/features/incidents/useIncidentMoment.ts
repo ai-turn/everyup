@@ -1,10 +1,11 @@
 import { useCallback, useState } from 'react';
 import type { MomentPaths, MomentTarget } from '../../components/charts';
 import { windowOf, type GlobalTimeRange } from '../../components/common/timeRange';
-import { api, type IncidentCompare, type TimelineIncident } from '../../services/api';
+import type { IncidentCompare, TimelineIncident } from '../../services/api';
 import type { ServerRow } from '../servers/serverStatus';
 import { serverMoment } from '../targets/momentTarget';
 import { comparedLogs, comparedRequests, namedSources } from './incidentCompare';
+import { sharedCompare } from './sharedCompare';
 
 /** 그 기간의 가장 최근 장애. */
 export const lastIncident = (incidents: readonly TimelineIncident[], range: GlobalTimeRange, now = Date.now()): number | undefined => {
@@ -29,7 +30,7 @@ export function useIncidentMoment(row: ServerRow | undefined, incidentId?: numbe
   const reach = useCallback(() => {
     if (incidentId === undefined || held?.id === incidentId) return;
     setHeld({ id: incidentId });
-    api.getIncidentCompare(incidentId).then((compare) => setHeld({ id: incidentId, compare }), () => {});
+    sharedCompare(incidentId).then((compare) => setHeld({ id: incidentId, compare }), () => {});
   }, [incidentId, held?.id]);
   return { paths: row ? incidentMoment(row, held?.id === incidentId ? held?.compare : undefined) : {}, reach };
 }

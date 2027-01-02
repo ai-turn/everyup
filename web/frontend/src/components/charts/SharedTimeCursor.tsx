@@ -26,7 +26,7 @@ export function TimeReadout({ from, to, rows, series, theme, unit, format, inset
   inset: PlotInset; tolerance: number;
   /** 값 상자를 그린다. 한 커서를 나눠 가진 차트 묶음에서는 마우스(또는 방향키)가 있는 차트만 상자를 그리고 나머지는 선만 그린다. */
   showBox?: boolean;
-  /** 상자를 그림 아래에 둔다(상자보다 낮은 그래프). */
+  /** 상자를 그림 아래에 둔다(좁거나 낮아 상자가 선을 가리는 그래프). */
   below?: boolean;
   /** 다른 그래프에서 시각을 고정했을 때: `own`이면 이 그래프가 고정했고, `value`면 그 시각의 값 상자를 계속 보인다. */
   pinned?: 'own' | 'value';

@@ -143,7 +143,7 @@ function TrendCard({ db, trend, history, incident, target }: {
         unit={figure === undefined ? undefined : key === 'connections' && limit !== undefined ? ` / ${formatCount(limit)}` : unit || undefined}
         detail={<span className="flex min-h-4.5 items-center">{detail}</span>} />
       {top === 0 && rows.length === 0 ? <ChartEmpty height={PLOT} /> : (
-        <MomentPlot title={title} window={window} inset={INSET} rows={rows} minStep={history.step} series={series} format={format} unit={unit} target={target}>
+        <MomentPlot below title={title} window={window} inset={INSET} rows={rows} minStep={history.step} series={series} format={format} unit={unit} target={target}>
             <ResponsiveContainer width="100%" height={PLOT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
               <ComposedChart data={rows} margin={MARGIN} accessibilityLayer={false}>
                 <CartesianGrid {...gridProps(theme)} />

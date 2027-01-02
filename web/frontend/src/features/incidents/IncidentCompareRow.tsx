@@ -2,11 +2,12 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { NoValue, Tooltip, withRange } from '../../components/common';
 import { Skeleton } from '../../components/skeleton';
-import { api, type IncidentCompare, type IncidentUsageChange } from '../../services/api';
+import type { IncidentCompare, IncidentUsageChange } from '../../services/api';
 import { serverPath } from '../servers/serverPaths';
 import type { ServerRow } from '../servers/serverStatus';
 import { comparedLogs, comparedRequests, comparedSpan, namedSources, type Compared, type NamedSource } from './incidentCompare';
 import { incidentRange } from './incidentRange';
+import { fetchCompare } from './sharedCompare';
 
 /** 라벨(그 데이터의 화면) → 앞뒤 값 → 무엇의 값인지. 불러오는 동안에도 세 줄이라 아래 카드가 움직이지 않는다. */
 function Cell({ label, to, note, children }: { label: string; to: string; note?: string; children: ReactNode }) {
@@ -43,7 +44,7 @@ export function IncidentCompareRow({ row, incidentId, startedAt, ended = false, 
   useEffect(() => {
     if (!connected) return;
     let alive = true;
-    (full.current ? Promise.resolve(full.current) : api.getIncidentCompare(incidentId)).then((next) => {
+    (full.current ? Promise.resolve(full.current) : fetchCompare(incidentId)).then((next) => {
       if (next.seconds >= FULL && !next.failed.length) full.current = next;
       if (alive) { setData(next); setAt(Date.now()); }
     }, () => { if (alive) setData('failed'); });

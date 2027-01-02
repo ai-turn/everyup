@@ -37,7 +37,7 @@ export function MomentPlot({ title, window, inset, rows, series, format, unit = 
   zoom?: boolean;
   /** 부모의 높이까지 늘어난다. */
   fill?: boolean;
-  /** 상자보다 낮은 그래프는 상자를 그림 아래에 둔다. */
+  /** 좁거나 낮아 상자가 선을 가리는 그래프는 상자를 그림 아래에 둔다. */
   below?: boolean;
   describedBy?: string;
   children: ReactNode;
