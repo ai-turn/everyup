@@ -97,6 +97,9 @@ type LogTargetCount struct {
 	Count int `json:"count"` // of any level
 	Error int `json:"error"`
 	Warn  int `json:"warn"`
+	// The errors and warnings of each bucket of the answer, in the same order.
+	Errors []int `json:"errors"`
+	Warns  []int `json:"warns"`
 }
 
 // LogSample is one log line quoted on the logs page (a service's newest error).
@@ -170,4 +173,6 @@ type LogFilter struct {
 	To        time.Time `json:"to,omitempty"`
 	Limit     int       `json:"limit,omitempty"`
 	Offset    int       `json:"offset,omitempty"`
+	// Deadline is when a query that is still going through logs gives up. Zero: never.
+	Deadline time.Time `json:"-"`
 }

@@ -443,7 +443,7 @@ function ServiceLogsPanel(props: BaseProps & { source: TrafficSource; server?: S
 
       {/* Volume histogram — stacked per-level counts over the header range */}
       {volume.error !== null && (
-        <LoadErrorBanner role="status" title={volume.data ? '최신 로그 발생량을 불러오지 못했습니다' : '로그 발생량을 불러오지 못했습니다'} message={volume.data ? '이전에 불러온 정보입니다.' : undefined} retryLabel="로그 발생량 다시 불러오기" onRetry={volume.retry} retrying={volume.retrying} />
+        <LoadErrorBanner role="status" title={volume.data ? '최신 로그 발생량을 불러오지 못했습니다' : '로그 발생량을 불러오지 못했습니다'} message={volume.data ? '이전에 불러온 정보입니다.' : volume.error === (frequent ? patterns : list).error ? undefined : volume.error} retryLabel="로그 발생량 다시 불러오기" onRetry={volume.retry} retrying={volume.retrying} />
       )}
       {/* 첫 로드: 차트 자리를 미리 둔다. 장애가 있으면 플롯 위 이름표 줄(22px)까지다. 휴대폰은 접힌 한 줄이라 두지 않는다. */}
       {!volume.data && volume.error === null && !traceId && (
@@ -463,7 +463,7 @@ function ServiceLogsPanel(props: BaseProps & { source: TrafficSource; server?: S
             activeBucket={activeBucket}
             onPick={volume.stale ? undefined : (from) => update({ logAt: String(from) })}
           />
-          {server && <LogTargets targets={server.targets} counts={volume.data.targets} level={level} filtered={hasConditions} onPick={server.onPickTarget} />}
+          {server && <LogTargets targets={server.targets} counts={volume.data.targets} picked={activeBucket === null || volume.stale ? undefined : volume.data.buckets.findIndex(({ time }) => Date.parse(time) === activeBucket)} level={level} filtered={hasConditions} onPick={server.onPickTarget} />}
         </div>
       )}
 

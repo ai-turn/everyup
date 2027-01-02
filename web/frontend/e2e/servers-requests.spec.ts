@@ -75,11 +75,16 @@ test('a press on the chart narrows everything below it, also after a reload', as
   const count = panel(page).getByText(/^조건에 맞는 요청 \d+건$/);
   await expect(count).toBeVisible();
   const picked = await count.innerText();
-  // 차트와 대상별 요청은 기간 전체의 것으로 남는다.
-  await expect(box(page).getByRole('button')).toHaveCount(2);
+  // 대상별 요청의 수치도 그 구간의 것이다: 대상들의 요청을 더하면 차트 머리의 요청 수다.
+  await expect(box(page)).toContainText('선택한 구간');
+  const inBox = (await box(page).getByRole('button').allInnerTexts()).map((text) => Number(text.match(/요청\s*([\d,]+)/)?.[1].replace(',', '') ?? 0));
+  const inChart = (await panel(page).getByRole('group', { name: '선택한 구간' }).innerText()).match(/요청\s*([\d,]+)/)![1];
+  expect(inBox.reduce((sum, n) => sum + n, 0)).toBe(Number(inChart.replace(',', '')));
   await page.reload();
   await expect(panel(page).getByRole('group', { name: '선택한 구간' })).toBeVisible();
   await expect(count).toHaveText(picked);
+  await panel(page).getByRole('button', { name: '구간 선택 해제' }).click();
+  await expect(box(page)).toContainText('기간 전체');
 });
 
 test('a row opens its own target\'s requests, and all of them open under that target', async ({ page }) => {

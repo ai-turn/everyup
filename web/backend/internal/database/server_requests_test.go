@@ -88,6 +88,7 @@ func TestServerRequestsAreItsTargetsTogether(t *testing.T) {
 			server := filter
 			server.ServerID = "here"
 			buckets := map[time.Time]models.ApiRequestStatBucket{}
+			ofTarget := map[models.TrafficTarget]map[time.Time]models.ApiRequestStatBucket{}
 			var counts []models.ApiRequestTargetCount
 			var endpoints []models.ApiEndpointStat
 			var failures []models.ApiRequestErrorGroup
@@ -105,7 +106,9 @@ func TestServerRequestsAreItsTargetsTogether(t *testing.T) {
 					t.Fatal(err)
 				}
 				count := models.ApiRequestTargetCount{TrafficTarget: target, ErrorCount: summary.ErrorCount, P95: summary.P95, Timed: summary.Timed}
+				ofTarget[target] = map[time.Time]models.ApiRequestStatBucket{}
 				for _, b := range stats.Buckets {
+					ofTarget[target][b.Time] = b
 					sum := buckets[b.Time]
 					sum.Count += b.Count
 					sum.ErrorCount += b.ErrorCount
@@ -158,6 +161,17 @@ func TestServerRequestsAreItsTargetsTogether(t *testing.T) {
 			slices.SortStableFunc(counts, func(a, b models.ApiRequestTargetCount) int {
 				return cmp.Or(cmp.Compare(b.ErrorCount, a.ErrorCount), cmp.Compare(b.Count, a.Count))
 			})
+			for i, target := range stats.Targets {
+				var want models.ApiRequestTargetSeries
+				for _, b := range stats.Buckets {
+					own := ofTarget[target.TrafficTarget][b.Time]
+					want.Count, want.ErrorCount, want.P95 = append(want.Count, own.Count), append(want.ErrorCount, own.ErrorCount), append(want.P95, own.P95)
+				}
+				if !reflect.DeepEqual(target.Series, want) {
+					t.Errorf("series of %+v: %+v, want %+v", target.TrafficTarget, target.Series, want)
+				}
+				stats.Targets[i].Series = models.ApiRequestTargetSeries{}
+			}
 			if !reflect.DeepEqual(stats.Targets, counts) {
 				t.Errorf("targets %+v, want %+v", stats.Targets, counts)
 			}

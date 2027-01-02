@@ -174,7 +174,11 @@ export interface ApiRequestStats {
   targets?: ApiRequestTargetCount[];
 }
 
-export interface ApiRequestTargetCount extends TrafficOwner { count: number; errorCount: number; p95: number; timed: number }
+export interface ApiRequestTargetCount extends TrafficOwner {
+  count: number; errorCount: number; p95: number; timed: number;
+  /** 구간별 값. 순서와 길이가 `buckets`와 같다. p95가 0이면 측정한 요청이 없다. */
+  series: { count: number[]; errorCount: number[]; p95: number[] };
+}
 
 export interface ApiRequestStatusSummary {
   count2xx: number;

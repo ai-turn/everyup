@@ -410,20 +410,34 @@ func (r *ApiRequestRepository) RequestStats(f *models.ApiRequestFilter, bucket t
 	err = walkTraffic(scopes, f.From, f.To, bucket, countRequests, func(at time.Time, pieces []counted[requestPiece]) {
 		b := models.ApiRequestStatBucket{Time: at}
 		took := make([][]int32, 0, len(pieces))
-		for _, p := range pieces {
-			piece := p.piece
-			b.Count += piece.Count
-			b.ErrorCount += piece.Errors
-			b.Count2xx += piece.Classes[0]
-			b.Count3xx += piece.Classes[1]
-			b.Count4xx += piece.Classes[2]
-			b.Count5xx += piece.Classes[3]
-			took = append(took, piece.Durations)
-			targets[p.of].Count += piece.Count
-			targets[p.of].ErrorCount += piece.Errors
-			if f.ServerID != "" {
-				targetTook[p.of] = append(targetTook[p.of], piece.Durations)
+		n := len(out.Buckets)
+		for next := 0; next < len(pieces); { // a target's pieces are next to each other
+			of, first, sum := pieces[next].of, next, models.ApiRequestTargetCount{}
+			for ; next < len(pieces) && pieces[next].of == of; next++ {
+				piece := &pieces[next].piece
+				sum.Count += piece.Count
+				sum.ErrorCount += piece.Errors
+				b.Count2xx += piece.Classes[0]
+				b.Count3xx += piece.Classes[1]
+				b.Count4xx += piece.Classes[2]
+				b.Count5xx += piece.Classes[3]
+				took = append(took, piece.Durations)
 			}
+			b.Count += sum.Count
+			b.ErrorCount += sum.ErrorCount
+			if f.ServerID == "" {
+				continue
+			}
+			target, p95 := &targets[of], 0
+			if p, timed := percentiles(took[first:], 95); timed > 0 {
+				p95 = p[0]
+			}
+			target.Count += sum.Count
+			target.ErrorCount += sum.ErrorCount
+			target.Series.Count = append(padded(target.Series.Count, n), sum.Count)
+			target.Series.ErrorCount = append(padded(target.Series.ErrorCount, n), sum.ErrorCount)
+			target.Series.P95 = append(padded(target.Series.P95, n), p95)
+			targetTook[of] = append(targetTook[of], took[first:]...)
 		}
 		p, timed := percentiles(took, 50, 95, 99)
 		b.P50, b.P95, b.P99, b.Timed = p[0], p[1], p[2], timed
@@ -437,6 +451,8 @@ func (r *ApiRequestRepository) RequestStats(f *models.ApiRequestFilter, bucket t
 		if target.Count > 0 {
 			p, timed := percentiles(targetTook[i], 95)
 			target.TrafficTarget, target.P95, target.Timed = scopes[i].target(), p[0], timed
+			n, series := len(out.Buckets), &target.Series
+			series.Count, series.ErrorCount, series.P95 = padded(series.Count, n), padded(series.ErrorCount, n), padded(series.P95, n)
 			out.Targets = append(out.Targets, target)
 		}
 	}
@@ -444,6 +460,11 @@ func (r *ApiRequestRepository) RequestStats(f *models.ApiRequestFilter, bucket t
 		return cmp.Or(cmp.Compare(b.ErrorCount, a.ErrorCount), cmp.Compare(b.Count, a.Count))
 	})
 	return out, nil
+}
+
+// padded fills a series with zeros up to n buckets.
+func padded(series []int, n int) []int {
+	return append(series, make([]int, n-len(series))...)
 }
 
 // countRequest adds one request to a bucket's volume, error and status-class counts.

@@ -23,6 +23,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   SEND_ERROR: '알림을 보내지 못했습니다. 채널 설정을 확인한 뒤 다시 시도하세요.',
   INVALID_CONFIG: '채널 설정이 올바르지 않습니다. 입력한 내용을 확인하세요.',
   QUERY_ERROR: `데이터를 조회하지 못했습니다. ${RETRY}`,
+  QUERY_TOO_LONG: '기록이 많아 검색을 끝내지 못했습니다. 기간이나 대상을 좁혀 보세요.',
   INVALID_REQUEST: '요청 형식이 올바르지 않습니다. 페이지를 새로고침한 뒤 다시 시도하세요.',
   INVALID_INPUT: '입력값이 올바르지 않습니다. 입력한 내용을 확인하세요.',
   VALIDATION_ERROR: '입력값이 올바르지 않습니다. 입력한 내용을 확인하세요.',
