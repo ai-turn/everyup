@@ -223,6 +223,26 @@ func (h *ObservedServiceHandler) GetLogHistogram(c *fiber.Ctx) error {
 	return logHistogram(c, buckets, step)
 }
 
+// GetLogPatterns returns the most frequent errors and warnings among the logs of the list's conditions.
+// GET /observed-services/:id/log-patterns
+func (h *ObservedServiceHandler) GetLogPatterns(c *fiber.Ctx) error {
+	if _, err := h.manager.RequireSignal(c.Params("id"), models.TelemetrySignalLogs); err != nil {
+		return observedServiceError(c, err)
+	}
+	return logPatterns(c, h.logRepo, directLogFilter(c))
+}
+
+// maxLogPatterns is how many patterns a list has at most.
+const maxLogPatterns = 50
+
+func logPatterns(c *fiber.Ctx, repo *database.LogRepository, filter models.LogFilter) error {
+	patterns, err := repo.FilteredPatterns(filter, maxLogPatterns)
+	if err != nil {
+		return internalError(c, ErrCodeDatabase, err)
+	}
+	return c.JSON(fiber.Map{"success": true, "data": patterns})
+}
+
 // logHistogram answers with the buckets and their length, or, to a caller that chose the length, with the
 // buckets alone.
 func logHistogram(c *fiber.Ctx, buckets []models.LogHistogramBucket, step time.Duration) error {

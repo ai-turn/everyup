@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -324,65 +325,93 @@ func (r *LogRepository) Summary(from, to time.Time, bucketDur time.Duration, ser
 // Docker environment, or for direct connections when agentID is empty, errors
 // before warnings. Scoping before the limit keeps one busy source from filling
 // every slot. A non-empty serverID narrows further to that server's apps, which
-// are direct connections, so agentID is then treated as empty. Stored
-// fingerprints already mask the variable parts.
+// are direct connections, so agentID is then treated as empty.
 func (r *LogRepository) Patterns(from, to time.Time, agentID, serverID string, limit int) ([]models.LogPattern, error) {
-	where := ""
-	args := []interface{}{from.UTC(), agentID}
+	where, args := " AND COALESCE(agent_id, '') = ?", []any{agentID}
 	if serverID != "" {
-		where = ` AND service_id IN (SELECT id FROM observed_services WHERE server_id = ?)`
-		args = []interface{}{from.UTC(), "", serverID}
+		where, args = where+" AND service_id IN (SELECT id FROM observed_services WHERE server_id = ?)", []any{"", serverID}
 	}
-	if !to.IsZero() {
-		where += ` AND created_at <= ?`
-		args = append(args, to.UTC())
+	found, err := logPatterns(from, to, where, args, limit)
+	return found.Patterns, err
+}
+
+// FilteredPatterns returns the most frequent error/warn groups among the logs of the filter, as Patterns does.
+func (r *LogRepository) FilteredPatterns(filter models.LogFilter, limit int) (models.LogPatterns, error) {
+	_, listed, err := logScopes(filter)
+	if err != nil || len(listed) == 0 {
+		return models.LogPatterns{Patterns: []models.LogPattern{}}, err
 	}
-	args = append(args, limit)
+	// The signs leave idx_logs_problems as the only index: it has nothing but the errors and warnings.
+	var apps, containers []string
+	var appArgs, containerArgs []any
+	for _, s := range listed {
+		if s.serviceID != "" {
+			apps, appArgs = append(apps, "?"), append(appArgs, s.serviceID)
+		} else {
+			containers, containerArgs = append(containers, "(?, ?)"), append(containerArgs, s.agentID, s.serviceName)
+		}
+	}
+	of := []string{}
+	if len(apps) > 0 {
+		of = append(of, "+service_id IN ("+strings.Join(apps, ", ")+")")
+	}
+	if len(containers) > 0 {
+		of = append(of, "(+agent_id, +service_name) IN (VALUES "+strings.Join(containers, ", ")+")")
+	}
+	return logPatterns(filter.From, filter.To, " AND ("+strings.Join(of, " OR ")+")"+listed[0].narrow,
+		slices.Concat(appArgs, containerArgs, listed[0].narrowArgs), limit)
+}
+
+// logPatterns groups the error/warn logs matching where by fingerprint. Stored fingerprints already mask
+// the variable parts.
+func logPatterns(from, to time.Time, where string, args []any, limit int) (out models.LogPatterns, err error) {
+	where, args = windowPart{from: from, to: to, toIncluded: true}.within(where, args)
 	// With a single MAX() aggregate SQLite takes the bare columns from that row,
 	// so id and created_at are the newest occurrence's. The bare created_at
 	// also keeps its DATETIME type — the driver returns MAX(created_at) as text.
 	// The message is read below: here idx_logs_problems has everything.
 	rows, err := Reader.Query(`
 		SELECT fingerprint, level, COALESCE(service_id, ''), COALESCE(agent_id, ''), COALESCE(service_name, ''),
-			COUNT(*) AS n, MAX(created_at), created_at, id
+			COUNT(*) AS n, MAX(created_at), created_at, id, COUNT(*) OVER ()
 		FROM logs
-		WHERE level IN ('error', 'warn') AND created_at >= ? AND fingerprint != '' AND COALESCE(agent_id, '') = ?`+where+`
+		WHERE level IN ('error', 'warn') AND fingerprint != '' `+where+`
 		GROUP BY fingerprint
 		ORDER BY level = 'error' DESC, n DESC
-		LIMIT ?`, args...)
+		LIMIT ?`, append(args, limit)...)
 	if err != nil {
-		return nil, err
+		return out, err
 	}
-	patterns := []models.LogPattern{}
+	out.Patterns = []models.LogPattern{}
 	var ids []int64
 	for rows.Next() {
 		var p models.LogPattern
 		var newest interface{}
 		var id int64
 		if err := rows.Scan(&p.Fingerprint, &p.Level, &p.ServiceID, &p.AgentID, &p.ServiceName,
-			&p.Count, &newest, &p.LastSeen, &id); err != nil {
+			&p.Count, &newest, &p.LastSeen, &id, &out.Total); err != nil {
 			rows.Close()
-			return nil, err
+			return out, err
 		}
-		patterns = append(patterns, p)
+		out.Patterns = append(out.Patterns, p)
 		ids = append(ids, id)
 	}
 	err = rows.Err()
 	rows.Close()
 	if err != nil {
-		return nil, err
+		return out, err
 	}
 
 	// First seen looks past the window, so a pattern that started inside it is
 	// new. idx_logs_fingerprint_time makes each lookup a single index probe.
-	for i := range patterns {
+	for i := range out.Patterns {
+		p := &out.Patterns[i]
 		if err := Reader.QueryRow(`SELECT created_at FROM logs WHERE fingerprint = ? ORDER BY created_at LIMIT 1`,
-			patterns[i].Fingerprint).Scan(&patterns[i].FirstSeen); err != nil {
-			return nil, err
+			p.Fingerprint).Scan(&p.FirstSeen); err != nil {
+			return out, err
 		}
-		if err := Reader.QueryRow(`SELECT message FROM logs WHERE id = ?`, ids[i]).Scan(&patterns[i].Message); err != nil {
-			return nil, err
+		if err := Reader.QueryRow(`SELECT message FROM logs WHERE id = ?`, ids[i]).Scan(&p.Message); err != nil {
+			return out, err
 		}
 	}
-	return patterns, nil
+	return out, nil
 }

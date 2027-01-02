@@ -90,9 +90,9 @@ func newerTrace(a, b traceMark) int  { return cmp.Compare(b.Start, a.Start) }
 func leadingTraces(scope trafficScope, f *models.TraceFilter, n int) (string, error) {
 	var marks []traceMark
 	spread := map[string]bool{}
-	if err := walkTraffic(scope, f.From, f.To, time.Hour, countTraces(scope), func(_ time.Time, pieces []tracePiece) {
-		for _, piece := range pieces {
-			for _, t := range piece.Traces {
+	if err := walkTraffic([]trafficScope{scope}, f.From, f.To, time.Hour, countTraces(scope), func(_ time.Time, pieces []counted[tracePiece]) {
+		for _, p := range pieces {
+			for _, t := range p.piece.Traces {
 				if t.Spread {
 					spread[t.ID] = true
 				} else if t.Failed || !f.ErrorsOnly {

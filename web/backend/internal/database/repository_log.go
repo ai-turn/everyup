@@ -1,9 +1,11 @@
 package database
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
+	"slices"
 	"strings"
 	"time"
 
@@ -68,35 +70,28 @@ func insertLog(db *sql.Tx, l *models.Log) error {
 
 // GetAll returns logs with optional filters
 func (r *LogRepository) GetAll(filter models.LogFilter) ([]models.Log, int, error) {
-	where, args := logScope(filter, true).where()
-	count := func() (int, string, []any, int, error) {
-		// Without another condition, the logs are counted in the kept slots.
-		if scope := logScope(filter, false); scope.narrow == "" {
-			return keptPageWindow(scope, countLogs, func(p *logPiece) (n int) {
-				for level, of := range *p {
-					if filter.Level == "" || level == filter.Level {
-						n += of
-					}
-				}
-				return n
-			}, where, args, filter.From, filter.To, filter.Offset, filter.Limit)
-		}
-		return pageWindow("logs", where, args, filter.From, filter.To, filter.Offset, filter.Limit)
+	scopes, listed, err := logScopes(filter)
+	if err != nil {
+		return nil, 0, err
 	}
-	total, where, args, offset, err := count()
+	// Without another condition than a level, the logs are counted in the kept slots.
+	total, page, offset, err := keptPageWindow(scopes, listed, countLogs, func(p *logPiece) (n int) {
+		for level, of := range *p {
+			if filter.Level == "" || level == filter.Level {
+				n += of
+			}
+		}
+		return n
+	}, filter.From, filter.To, filter.Offset, filter.Limit)
 	if err != nil || total == 0 {
 		return nil, 0, err
 	}
-	limit := filter.Limit
-	if limit <= 0 {
-		limit = -1 // no limit
-	}
+	where, args := pageRows(listed, page, offset, filter.Limit)
 	// Older logs have no service_name of their own; theirs is the name of the service they belong to.
 	query := `SELECT id, service_id, agent_id, COALESCE(NULLIF(service_name, ''), (SELECT name FROM services WHERE id = logs.service_id), service_id, ''), level,
 		message, metadata, source, fingerprint, trace_id, span_id,
 		severity_number, observed_at, resource, attributes, created_at
-		FROM logs WHERE ` + where + ` ORDER BY created_at DESC LIMIT ? OFFSET ?`
-	args = append(args, limit, offset)
+		FROM logs WHERE ` + where
 
 	rows, err := Reader.Query(query, args...)
 	if err != nil {
@@ -161,8 +156,9 @@ func (r *LogRepository) GetAll(filter models.LogFilter) ([]models.Log, int, erro
 	return logs, total, nil
 }
 
-// logScope is whose logs the filter asks for, with its other conditions except the time as the narrowing.
-func logScope(filter models.LogFilter, withLevel bool) trafficScope {
+// logScopes is whose logs the filter asks for, with its other conditions except the time as the narrowing:
+// listed has all of them, scopes all but the level, which is counted apart in the kept slots.
+func logScopes(filter models.LogFilter) (scopes, listed []trafficScope, err error) {
 	scope := trafficScope{source: "logs", serviceID: filter.ServiceID, agentID: filter.AgentID}
 	narrow := func(clause string, args ...any) {
 		scope.narrow += clause
@@ -173,9 +169,6 @@ func logScope(filter models.LogFilter, withLevel bool) trafficScope {
 	} else if filter.ServiceName != "" {
 		narrow(` AND (service_name = ? OR (COALESCE(service_name, '') = '' AND service_id IN (SELECT id FROM services WHERE name = ?)))`,
 			filter.ServiceName, filter.ServiceName)
-	}
-	if withLevel && filter.Level != "" {
-		narrow(" AND level = ?", filter.Level)
 	}
 	if filter.Search != "" {
 		narrow(" AND message LIKE ?", "%"+filter.Search+"%")
@@ -189,21 +182,62 @@ func logScope(filter models.LogFilter, withLevel bool) trafficScope {
 	if filter.Fingerprint != "" {
 		narrow(" AND fingerprint = ?", filter.Fingerprint)
 	}
-	return scope
+	scope.selective = filter.TraceID != "" || filter.Fingerprint != ""
+	scopes = []trafficScope{scope}
+	if filter.ServerID != "" {
+		if scopes, err = serverScopes(filter.ServerID, scope); err != nil {
+			return nil, nil, err
+		}
+		if scope.selective {
+			// A fingerprint is one app's or container's own (see LogFingerprint), a trace may cross several.
+			if scopes, err = scopesWith(scopes, scope, filter.Fingerprint != ""); err != nil {
+				return nil, nil, err
+			}
+		}
+	}
+	listed = scopes
+	if filter.Level != "" {
+		listed = slices.Clone(scopes)
+		for i := range listed {
+			listed[i].narrow += " AND level = ?"
+			listed[i].narrowArgs = append(slices.Clone(listed[i].narrowArgs), filter.Level)
+		}
+	}
+	return scopes, listed, nil
 }
 
 // Histogram buckets per-level log counts over the filter window for the volume chart.
 func (r *LogRepository) Histogram(filter models.LogFilter, bucket time.Duration) ([]models.LogHistogramBucket, error) {
-	out := []models.LogHistogramBucket{}
+	buckets, _, err := r.TargetHistogram(filter, bucket)
+	return buckets, err
+}
+
+// TargetHistogram is Histogram with the same logs also counted for each app and container, most errors and
+// warnings first. Those without any are left out.
+func (r *LogRepository) TargetHistogram(filter models.LogFilter, bucket time.Duration) ([]models.LogHistogramBucket, []models.LogTargetCount, error) {
+	scopes, _, err := logScopes(filter)
+	if err != nil {
+		return nil, nil, err
+	}
+	out, targets := []models.LogHistogramBucket{}, make([]models.LogTargetCount, len(scopes))
 	// Kept slots hold every level, so one level is picked from them instead of counted again.
-	err := walkTraffic(logScope(filter, false), filter.From, filter.To, bucket, countLogs, func(at time.Time, pieces []logPiece) {
+	err = walkTraffic(scopes, filter.From, filter.To, bucket, countLogs, func(at time.Time, pieces []counted[logPiece]) {
 		b := models.LogHistogramBucket{Time: at}
 		total := 0
-		for _, piece := range pieces {
-			for level, n := range piece {
-				if filter.Level == "" || level == filter.Level {
-					addLogLevel(&b, level, n)
-					total += n
+		for _, p := range pieces {
+			target := &targets[p.of]
+			for level, n := range p.piece {
+				if filter.Level != "" && level != filter.Level {
+					continue
+				}
+				addLogLevel(&b, level, n)
+				total += n
+				target.Count += n
+				switch level {
+				case models.LogLevelError:
+					target.Error += n
+				case models.LogLevelWarn:
+					target.Warn += n
 				}
 			}
 		}
@@ -211,7 +245,17 @@ func (r *LogRepository) Histogram(filter models.LogFilter, bucket time.Duration)
 			out = append(out, b)
 		}
 	})
-	return out, err
+	if err != nil {
+		return nil, nil, err
+	}
+	for i := range targets {
+		targets[i].TrafficTarget = scopes[i].target()
+	}
+	targets = slices.DeleteFunc(targets, func(t models.LogTargetCount) bool { return t.Count == 0 })
+	slices.SortStableFunc(targets, func(a, b models.LogTargetCount) int {
+		return cmp.Or(cmp.Compare(b.Error, a.Error), cmp.Compare(b.Warn, a.Warn), cmp.Compare(b.Count, a.Count))
+	})
+	return out, targets, nil
 }
 
 // attachLinkedRequests decorates logs with the earliest api_request of the same
