@@ -296,31 +296,35 @@ function TargetPanel({ item, model, closable = false }: { item: Item; model: Mod
   const logs = service && !bare ? withRange(`${containerPath(model.serverId, service.key)}?tab=logs`, model.range) : undefined;
   const restartCount = restarts.length > 0 && `재시작 ${restarts.length}회`;
   const state = grade === 3 && !(bare && (item.state?.label === '정상' || (service && containerTone(service) !== 'healthy'))) && item.state;
+  const outage = grade === 0 && (model.past || !bare) && (model.past ? `이 기간에 장애 ${outages.length}건` : service?.outageSec ? `장애 ${formatDuration(service.outageSec)}째` : '장애');
+  const addRule = main && <AdminOnly><Link className="link-underline" to={alertRuleNewPath(alertTarget, { category: 'metric', metricName: main.meta.metricName })}>알림 규칙 추가</Link></AdminOnly>;
+  // 왼쪽에 적을 것이 없으면 머리 줄을 두지 않는다. 링크 하나만 있는 줄이 남았다.
+  const head = !bare || closable || outage || state || restartCount;
   return <section id={closable ? undefined : placeId(target)} data-target-panel aria-label={`${target.name} 메트릭`.trim()} className="surface-card p-4 sm:p-5">
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+    {head && <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       {!bare && <span className="inline-flex min-w-0 items-center gap-inline">
         {grade < 3 && <StatusShape tone={grade === 0 ? 'error' : 'warn'} label={grade === 0 ? undefined : '확인 필요'} />}
         <h2 className="min-w-0 type-section-title text-text wrap-anywhere"><TargetName target={target} /></h2>
       </span>}
-      {grade === 0 && (model.past || !bare) && <span className="type-label text-crit-text">{model.past ? `이 기간에 장애 ${outages.length}건` : service?.outageSec ? `장애 ${formatDuration(service.outageSec)}째` : '장애'}</span>}
+      {outage && <span className="type-label text-crit-text">{outage}</span>}
       {state && <span className="type-caption text-text-muted"><StatusLight tone={state.tone} label={state.label} mark={state.mark} /></span>}
       {restartCount && <span className="type-body text-text-muted">{restartCount}</span>}
       <span className="flex flex-wrap items-center gap-x-4 gap-y-1 type-body text-text-muted sm:ml-auto">
         {logs && <Link className="link-underline" to={logs}>로그 보기</Link>}
-        {main && <AdminOnly><Link className="link-underline" to={alertRuleNewPath(alertTarget, { category: 'metric', metricName: main.meta.metricName })}>알림 규칙 추가</Link></AdminOnly>}
+        {addRule}
         {closable && <IconButton icon={ChevronUp} label="접기" tone="quiet" size="sm" onClick={() => model.onClose(target)} />}
       </span>
-    </div>
-    {failed && <ListFailed onRetry={failed} className="pt-3" />}
-    {main && <div className="mt-4 grid gap-x-10 gap-y-6 @5xl:grid-cols-[minmax(0,1fr)_21rem]">
-      <MainMetric key={main.id} item={item} cell={main} model={model} />
+    </div>}
+    {failed && <ListFailed onRetry={failed} className={head ? 'pt-3' : ''} />}
+    {main && <div className={`grid gap-x-10 gap-y-6 @5xl:grid-cols-[minmax(0,1fr)_21rem] ${head || failed ? 'mt-4' : ''}`}>
+      <MainMetric key={main.id} item={item} cell={main} model={model} action={head ? undefined : addRule} />
       {rest.length > 0 && <div className="-mx-2 flex min-w-0 flex-col divide-y divide-border">{rest.slice(0, beside).map(cell => <SideCell key={cell.id} item={item} cell={cell} model={model} />)}</div>}
     </div>}
     {rest.length > beside && <div className={`-mx-2 mt-4 border-t border-border pt-3 ${CELL_GRID}`}>{rest.slice(beside).map(cell => <CellButton key={cell.id} item={item} cell={cell} model={model} />)}</div>}
   </section>;
 }
 
-function MainMetric({ item, cell, model }: CellProps) {
+function MainMetric({ item, cell, model, action }: CellProps & { action?: ReactNode }) {
   const { target, metrics, rulesOf, pins } = item;
   const { figure } = useFigure(item, cell, model);
   const fine = useFineUsage(item, cell, model, figure);
@@ -329,7 +333,7 @@ function MainMetric({ item, cell, model }: CellProps) {
   return <div className="flex min-w-0 flex-col @5xl:pb-3">
     <BigMetric target={target} meta={metrics.find(metric => metricIdentity(metric) === cell.id) ?? cell.meta} usage={cell.usage && { figure: fine ?? figure }} read={item.reads.get(cell.id)}
       rules={rulesOf(cell.meta)} status={item.statuses.get(cell.id)} trouble={cell.trouble} cores={item.cores} now={item.now} window={model.side!.window} refreshKey={model.refreshKey}
-      restarts={item.restarts} outages={item.outages} headingAs={target.to ? 'h3' : 'h2'} opened={key === model.opened ? key : undefined} onOpen={extra => model.onOpen(target, cell.meta, extra)}
+      restarts={item.restarts} outages={item.outages} headingAs={target.to ? 'h3' : 'h2'} action={action} opened={key === model.opened ? key : undefined} onOpen={extra => model.onOpen(target, cell.meta, extra)}
       pin={cell.usage ? undefined : { on, full: !on && pins.length >= MAX_PINS, toggle: () => model.onPin(target, cell.id) }} />
   </div>;
 }

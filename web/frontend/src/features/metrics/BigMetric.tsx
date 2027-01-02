@@ -53,13 +53,15 @@ interface BigMetricProps {
   /** 고정. 컨테이너 CPU·메모리는 늘 맨 앞이라 주지 않는다. */
   pin?: { on: boolean; full: boolean; toggle: () => void };
   headingAs?: 'h2' | 'h3';
+  /** 제목 줄 오른쪽 끝의 링크. 패널에 머리 줄이 없을 때 여기에 둔다. */
+  action?: ReactNode;
 }
 
 /**
  * 크게 보는 메트릭 하나(DESIGN.md §4.2 메트릭 탐색): 패널과 펼친 줄이 함께 쓴다.
  * 처음에는 수치와 그래프, 시리즈별 표, 값 분포만 보인다. 조회 조건은 `필터`, 이름과 측정·수집 정보는 정보 버튼을 눌러야 열린다.
  */
-export function BigMetric({ target, meta, usage, read: boardRead, rules, status, trouble, cores = 0, now, window, refreshKey, restarts, outages, opened, onOpen, pin, headingAs = 'h3' }: BigMetricProps) {
+export function BigMetric({ target, meta, usage, read: boardRead, rules, status, trouble, cores = 0, now, window, refreshKey, restarts, outages, opened, onOpen, pin, headingAs = 'h3', action }: BigMetricProps) {
   const { source, name } = target;
   const query = useMetricQuery();
   const [panel, setPanel] = useState<'filter' | 'info' | null>(null);
@@ -111,8 +113,11 @@ export function BigMetric({ target, meta, usage, read: boardRead, rules, status,
         <MetricTitle as={headingAs} title={title} figure={figure} />
         {pin && <IconButton icon={Pin} tone="quiet" size="sm" className={`ml-1 ${pin.on ? 'bg-text/10 text-text' : ''}`} label={`${named} ${pin.on ? '고정 해제' : '고정'}`} title={pin.full ? `메트릭은 ${MAX_PINS}개까지 고정할 수 있습니다` : undefined} aria-pressed={pin.on} aria-disabled={pin.full || undefined} onClick={pin.toggle} />}
         <IconButton icon={Info} tone="quiet" size="sm" label={`${named} 정보`} {...toggle('info')} />
-        {(sum || filters > 0 || (!usage && total > 1)) && <Button variant="ghost" size="sm" className="ml-auto text-text-muted" {...toggle('filter')}>
-          필터{filters ? ` (${filters})` : ''}<ChevronDown className={`transition-transform motion-reduce:transition-none ${panel === 'filter' ? 'rotate-180' : ''}`} /></Button>}
+        <span className="ml-auto flex flex-wrap items-center gap-x-2 type-body text-text-muted">
+          {(sum || filters > 0 || (!usage && total > 1)) && <Button variant="ghost" size="sm" className="text-text-muted" {...toggle('filter')}>
+            필터{filters ? ` (${filters})` : ''}<ChevronDown className={`transition-transform motion-reduce:transition-none ${panel === 'filter' ? 'rotate-180' : ''}`} /></Button>}
+          {action}
+        </span>
       </div>
       <p className="flex flex-wrap items-baseline gap-x-3"><MetricValue figure={figure} size="kpi" />{figure?.note && <span className={`type-body ${figure.attn ? 'text-attn-text' : 'text-text-muted'}`}>{figure.note}</span>}</p>
     </div>
