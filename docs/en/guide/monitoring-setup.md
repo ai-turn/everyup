@@ -513,7 +513,8 @@ install command. Logs written between the reissue and the new command wait on th
 
 ## Choose the time range {#time-range}
 
-Pick the time to look at in the top right of any screen with charts. The default is the last 6 hours, or the last 24 hours on a server's **로그** (Logs) tab.
+On server, app, and container screens, pick the time to look at on the right end of the tab row. On screens without tabs, it is to the right of
+the chart title. The default is the last 6 hours, or the last 24 hours on a **로그** (Logs) tab.
 
 - **Recent**: click **1시간** (1 hour), **6시간** (6 hours), **24시간** (24 hours), or **7일** (7 days), or open the calendar button for a list
   from **최근 15분** (Last 15 minutes) to **어제** (Yesterday). Server resource screens go up to **최근 1년** (Last year).

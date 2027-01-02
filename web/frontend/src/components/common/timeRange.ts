@@ -13,6 +13,8 @@ const DAY = 24 * HOUR;
 /** 가장 짧은 기간. 더 짧게 끌면 그 가운데를 기준으로 5분이다. */
 export const MIN_RANGE = 5 * MINUTE;
 export const DEFAULT_RANGE: GlobalTimeRange = '6h';
+/** 로그 탭의 기본. 하루를 먼저 본다(오류 건수와 자주 발생한 오류를 세는 기간). 서버, 앱, 컨테이너 페이지가 같다. */
+export const LOG_RANGE: GlobalTimeRange = '24h';
 
 const LIVE = /^([1-9]\d{0,4})([mhd])$/;
 const UNIT = { m: MINUTE, h: HOUR, d: DAY } as const;

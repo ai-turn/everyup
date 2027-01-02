@@ -22,7 +22,7 @@ const BUTTONS = [{ label: '1시간', value: '1h' }, { label: '6시간', value: '
 export function TimeRangePicker({ value, size, long }: {
   /** 주소에 시간이 없을 때 화면이 보는 시간(장애에 맞춘 기간). 없으면 최근 6시간이다. */
   value?: GlobalTimeRange;
-  /** 상단 줄(AppHeader)에서는 sm. 정하지 않으면 자리가 정한다. */
+  /** 탭 줄의 오른쪽 끝(TabRow)에서는 sm. 정하지 않으면 자리가 정한다. */
   size?: 'sm' | 'md';
   /** 1년까지 남는 서버 자원을 보는 화면. 달력에 `최근 30일`부터 `최근 1년`을 더한다. */
   long?: boolean;

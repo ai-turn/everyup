@@ -2,7 +2,7 @@ import type { ChartIncident } from '../../../components/charts/incidentSpans';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { useTimeRange } from '../../../hooks/useTimeRange';
-import { ButtonLink, ConfirmDialog, EmptyState, OverflowMenu, TimeRangePicker, type OverflowMenuItem } from '../../../components/common';
+import { ButtonLink, ConfirmDialog, EmptyState, OverflowMenu, TabRangePicker, type OverflowMenuItem } from '../../../components/common';
 import { useHeldToken } from '../../../hooks/useHeldToken';
 import { useInfraMetrics } from '../../../hooks/useInfra';
 import { api, type InfrastructureResource, type InfrastructureResourceSetup } from '../../../services/api';
@@ -119,8 +119,8 @@ export function InfrastructurePanel({ resource, status, serverName, onDeleted, m
       ...(resource.isActive ? [{ label: '연결 중지', icon: Ban, danger: true, disabled: processing, onSelect: () => setConfirmAction('revoke') }] : []),
       { label: '인프라 삭제', icon: Trash2, danger: true, disabled: processing, onSelect: () => setConfirmAction('delete') }]} />
   </>;
-  // 휴대폰에서는 기간이 줄 왼쪽, 알림 규칙과 더보기가 오른쪽이다(다른 상세의 기간 줄과 같다).
-  const rangePicker = <div className="min-w-0 max-sm:mr-auto"><TimeRangePicker long /></div>;
+  // 휴대폰에서는 기간이 줄 왼쪽, 알림 규칙과 더보기가 오른쪽이다(다른 상세의 기간 줄과 같다). 넓은 화면의 기간은 탭 줄의 오른쪽 끝이다.
+  const rangePicker = <div className="min-w-0 empty:hidden max-sm:mr-auto"><TabRangePicker long /></div>;
   // 수신 끊김·연결 중지가 원인이면 옮겨 갈 차트가 없다. 사용률이 기준을 넘은 때만이다(상태 줄과 같은 판정).
   const causeChart = causeSeries(resource, status);
   const isAdmin = useIsAdmin();

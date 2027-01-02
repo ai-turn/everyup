@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
-import { Button, LoadErrorBanner } from '../../../components/common';
+import { Button, LoadErrorBanner, TabAction } from '../../../components/common';
 import { UptimeMonitorDialog } from '../../uptime/components/UptimeMonitorDialog';
 import { UptimeMonitorList } from '../../uptime/components/UptimeMonitorList';
 import { api, type UptimeMonitorInput } from '../../../services/api';
@@ -9,7 +9,7 @@ import { connectAction } from '../../connections/connectCopy';
 import { monitorPath } from '../serverPaths';
 import { useConnectRequested } from '../useConnectRequested';
 import type { ServerCapabilityTabProps } from '../serverStatus';
-import { ConnectPrompt, TabAction } from './ConnectPrompt';
+import { ConnectPrompt } from './ConnectPrompt';
 import { Plus } from 'lucide-react';
 import { AdminOnly } from '../../../contexts/AuthContext';
 import { useBreakpoint } from '../../../hooks/useMediaQuery';
@@ -18,7 +18,7 @@ import { useBreakpoint } from '../../../hooks/useMediaQuery';
  * 업타임 탭: 모니터가 없으면 연결 안내, 있으면 목록(하나여도). 모니터를 누르면 그 모니터의 페이지로 간다(DESIGN.md §4.7 대상 상세).
  * 예전에는 모니터가 하나면 탭의 첫 화면이 그 상세였고, 주소에 모니터가 있으면 탭 안에 상세를 그렸다.
  */
-export function ServerUptimeTab({ row, onChanged, unknown, stale, onRetry, actionSlot, forgetTarget }: ServerCapabilityTabProps) {
+export function ServerUptimeTab({ row, onChanged, unknown, stale, onRetry, forgetTarget }: ServerCapabilityTabProps) {
   const navigate = useNavigate();
   // 개요의 `업타임 모니터 추가`로 왔으면 추가 대화 상자를 연 채로 시작한다.
   const [adding, setAdding] = useState(useConnectRequested());
@@ -54,7 +54,7 @@ export function ServerUptimeTab({ row, onChanged, unknown, stale, onRetry, actio
       <UptimeMonitorList monitors={monitors} stale={stale} onDeleted={(ids) => ids.forEach((id) => forgetTarget?.('monitors', id))} searchLabel="모니터 검색"
         hrefFor={(monitor) => monitorPath(serverId, monitor.id)} onChanged={onChanged}
         controlsBesideSearch={!wide}
-        renderControls={({ viewToggle }) => wide ? <TabAction slot={actionSlot}>{viewToggle}{addButton}</TabAction> : <>{viewToggle}{addButton}</>} />
+        renderControls={({ viewToggle }) => wide ? <TabAction>{viewToggle}{addButton}</TabAction> : <>{viewToggle}{addButton}</>} />
     );
   };
 

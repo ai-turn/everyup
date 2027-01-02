@@ -301,8 +301,6 @@ export interface ServerCapabilityTabProps {
   autoRefresh: boolean;
   /** 삭제·연결 해제한 대상을 서버 데이터의 이전 목록에 반영한다(useServers.forgetTarget). */
   forgetTarget?: ForgetTarget;
-  /** 탭 줄 오른쪽의 조작 자리. 대상이 연결된 탭이 추가 버튼을 여기로 포털한다(TabAction). 그려지기 전에는 null이다. */
-  actionSlot?: HTMLElement | null;
 }
 
 export function buildServerRows(input: {

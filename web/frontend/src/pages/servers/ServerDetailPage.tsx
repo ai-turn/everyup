@@ -1,7 +1,8 @@
 import { tabIssue } from '../../features/servers/tabIssue';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ButtonLink, EmptyState, LoadErrorBanner, Tabs, tabId, tabPanelId, type TabItem } from '../../components/common';
+import { ButtonLink, EmptyState, LoadErrorBanner, TabRow, Tabs, tabId, tabPanelId, type TabItem } from '../../components/common';
+import { TabSlotContext } from '../../components/common/tabSlot';
 import { useBreadcrumb } from '../../contexts/BreadcrumbContext';
 import { DatabasesTab } from '../../features/databases/DatabasesTab';
 import { DockerContainersPanel } from '../../features/docker/DockerContainersPanel';
@@ -159,7 +160,7 @@ export function ServerDetailPage() {
   // 대화 상자가 닫힌 뒤 포커스가 body로 떨어지지 않게 탭 패널로 옮긴다.
   // 같은 커밋에서 대화 상자의 정리(트리거로 포커스 복귀)가 먼저 돌고 이 효과가 뒤에 돈다.
   const [focusRequest, setFocusRequest] = useState(0);
-  // 탭 줄 오른쪽의 "현재 탭의 조작 자리". 탭이 자기 추가 버튼을 이 요소로 포털한다.
+  // 탭 줄 오른쪽의 "현재 탭의 조작 자리". 탭이 자기 기간과 추가 버튼을 이 요소로 포털한다(TabAction).
   // 콜백 ref의 setState는 커밋 중에 동기로 다시 그려지므로 첫 화면에서 버튼이 깜빡이지 않는다.
   const [actionSlot, setActionSlot] = useState<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -217,7 +218,7 @@ export function ServerDetailPage() {
 
   // 이전 목록으로 그린 기능은 stale이다. unknown은 이전 목록도 없을 때뿐이다.
   const tabProps = (key: ServerCapability): ServerCapabilityTabProps => ({
-    row, onChanged: reload, onRetry: () => void reload(), refreshToken, actionSlot, autoRefresh, forgetTarget,
+    row, onChanged: reload, onRetry: () => void reload(), refreshToken, autoRefresh, forgetTarget,
     unknown: capabilityUnverified(row, key) && !row.staleCapabilities.includes(key), stale: Boolean(error) || row.staleCapabilities.includes(key),
   });
 
@@ -256,15 +257,10 @@ export function ServerDetailPage() {
       {!error && failed.length > 0 && !failures.every(toldInTab) && (
         <LoadErrorBanner role="status" title="일부 정보를 불러오지 못했습니다" message={partialFailureMessage(failures)} onRetry={reload} retrying={loading} />
       )}
-      {/* 탭 줄이 넘쳐 가로로 스크롤하는 좁은 화면에서는 조작 자리가 탭 줄 아래 한 줄로 내려간다(모바일은 폭 전체, 목록 복귀
-          링크가 왼쪽 끝, 조작이 오른쪽 끝). 비어 있으면 높이가 없다. */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div className="min-w-0 max-w-full">
-          <Tabs items={tabs} active={active} onChange={open} ariaLabel="서버 기능" idPrefix={ID_PREFIX} />
-        </div>
-        <div ref={setActionSlot} role="group" aria-label={`${tabs.find((tab) => tab.key === active)?.label ?? ''} 탭 조작`} className="ml-auto flex flex-wrap items-center justify-end gap-2 empty:hidden max-sm:w-full" />
+      <TabRow slotRef={setActionSlot} label={`${tabs.find((tab) => tab.key === active)?.label ?? ''} 탭 조작`}
+        tabs={<Tabs items={tabs} active={active} onChange={open} ariaLabel="서버 기능" idPrefix={ID_PREFIX} />} />
       </div>
-      </div>
+      <TabSlotContext.Provider value={actionSlot}>
       <div ref={panelRef} tabIndex={-1} role="tabpanel" id={tabPanelId(ID_PREFIX, active)} aria-labelledby={tabId(ID_PREFIX, active)}>
         {active === 'overview'
           // Docker 설정 가이드는 서버 전체의 일이다. 끝나기 전에는 개요 맨 위, 끝나면 개요 블록 뒤로 내려가 한 줄로 접힌다(소유자 결정 4).
@@ -282,6 +278,7 @@ export function ServerDetailPage() {
               // 로그·API 요청·메트릭 탭이 같은 컴포넌트라, 탭을 바꿀 때 이전 탭의 상태(대화 상자 등)가 남지 않게 새로 그린다.
               : <ServerAppTab key={active} capability={active} onConnectApp={() => setConnectingApp(true)} {...tabProps(active)} />}
       </div>
+      </TabSlotContext.Provider>
       {/* 대화 상자를 겹쳐 열지 않는다. 설정에서 합치기나 삭제를 고르면 설정을 닫고 그 대화 상자를 연다. */}
       {dockerActions.dialogs}
       {connectingApp && <AppConnectDialog serverId={serverId} serverName={row.server.name} apps={row.targets.apps}
