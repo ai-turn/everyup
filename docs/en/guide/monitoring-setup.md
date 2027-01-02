@@ -539,13 +539,14 @@ If the start of a range has no records, the empty part says how many days that d
 
 ## Explore metrics
 
-A server's **메트릭** (Metrics) tab charts every metric its apps and containers send, grouped by target. Metrics over
-their threshold come first. Pick an app or container in the select box at the top left to narrow the tab to it.
+A server's **메트릭** (Metrics) tab shows all of its apps and containers on one page. Anything that is down, over an
+alert threshold, or using 90% or more of its memory limit comes first, the first two with a large chart. The rest get one row each.
+Pick an app or container in the select box at the top left to narrow the tab to it.
 Each app and container page also has its own **메트릭** tab.
 
 ### Look at one metric closely
 
-Click the expand button at the top right of a chart to open that metric on its own and adjust these controls:
+Click a small chart, or the expand button of a larger one, to open that metric on its own and adjust these controls:
 
 - **Attribute 필터** (Attribute filters): enter a key, value and value type, then click **필터 적용** (Apply filter). All conditions must match, with up to eight conditions. String `"1"` and number `1` are distinct.
 - **시리즈 선택** (Series selection): search attribute combinations and select up to six series. The list shows the first 200 matches; narrow the attribute filters to find others. **기본값으로 되돌리기** (Reset to default) selects the first six series matching the current filters.
