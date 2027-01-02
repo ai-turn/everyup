@@ -11,8 +11,10 @@ describe('server tab search', () => {
     expect(tabSearch('uptime', 'api', '?app=orders&q=cancel&page=2&status=5xx&range=24h', {})).toBe('range=24h');
   });
 
-  it('shares the app between requests and logs and drops the previous app\'s conditions', () => {
+  it('shares the app or container between requests, logs and metrics and drops the previous one\'s conditions', () => {
     expect(tabSearch('logs', 'api', '?app=checkout&q=cancel', { logs: '?app=orders&level=error' })).toBe('app=checkout');
-    expect(tabSearch('metrics', 'api', '?app=checkout', {})).toBe('');
+    expect(tabSearch('metrics', 'logs', '?container=shop%3Aapi&level=error&range=6h', { metrics: '?app=orders&metric=cpu' })).toBe('container=shop%3Aapi&range=6h');
+    expect(tabSearch('metrics', 'api', '?app=checkout', { metrics: '?app=checkout&metric=cpu' })).toBe('app=checkout&metric=cpu');
+    expect(tabSearch('api', 'logs', '', { api: '?app=orders&q=cancel' })).toBe('');
   });
 });

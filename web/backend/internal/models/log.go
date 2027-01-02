@@ -83,6 +83,22 @@ type LogHistogramBucket struct {
 	Trace int       `json:"trace"`
 }
 
+// TrafficTarget is whose requests or logs were counted: an app by ServiceID, a container by AgentID and
+// ServiceName.
+type TrafficTarget struct {
+	ServiceID   string `json:"serviceId,omitempty"`
+	AgentID     string `json:"agentId,omitempty"`
+	ServiceName string `json:"serviceName,omitempty"`
+}
+
+// LogTargetCount is how many of a server's logs one app or container has.
+type LogTargetCount struct {
+	TrafficTarget
+	Count int `json:"count"` // of any level
+	Error int `json:"error"`
+	Warn  int `json:"warn"`
+}
+
 // LogSample is one log line quoted on the logs page (a service's newest error).
 type LogSample struct {
 	Level     LogLevel  `json:"level"`
@@ -127,8 +143,16 @@ type LogPattern struct {
 	LastSeen  time.Time `json:"lastSeen"`
 }
 
+// LogPatterns is the most frequent patterns of a window and the number of all.
+type LogPatterns struct {
+	Patterns []LogPattern `json:"patterns"`
+	Total    int          `json:"total"`
+}
+
 // LogFilter represents filter options for log queries
 type LogFilter struct {
+	// ServerID asks for the logs of all apps and containers of a server.
+	ServerID    string   `json:"serverId,omitempty"`
 	ServiceID   string   `json:"serviceId,omitempty"`
 	AgentID     string   `json:"agentId,omitempty"`
 	ServiceName string   `json:"serviceName,omitempty"`

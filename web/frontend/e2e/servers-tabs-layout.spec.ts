@@ -116,7 +116,7 @@ test.describe('at 1440x1000', () => {
   test('the server logs tab calls its targets apps', async ({ page }) => {
     await page.goto(`./servers/${EDGE}/logs`);
     await expect(tablist(page).getByRole('tab', { name: /^로그 , 앱 2개/ })).toBeVisible();
-    await expect(panel(page).getByRole('combobox', { name: '앱' })).toBeVisible();
+    await expect(panel(page).getByRole('combobox', { name: '로그 대상' })).toBeVisible();
     await expect(panel(page)).not.toContainText('서비스');
 
     // 로그, API, 메트릭을 함께 가진 앱은 로그 연결만 해제한다. 사이드바의 메뉴가 없어지므로 "메뉴"라고 쓰지 않는다.

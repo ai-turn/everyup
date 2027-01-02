@@ -44,9 +44,11 @@ function RowRequest({ request: { endpoint, endpointCount, status, traceId }, bar
   );
 }
 
-export function LogRow({ logs, dated, withRequest, onOpenTrace, onFilterAttribute }: {
+export function LogRow({ logs, owner, dated, withRequest, onOpenTrace, onFilterAttribute }: {
   /** 연달아 반복된 로그. 가장 최근 것이 앞이다(repeatLogs). */
   logs: [LogEntry, ...LogEntry[]];
+  /** 서버 전체의 목록에서만: 누구의 로그인가. */
+  owner?: { name: string; container: boolean };
   dated: boolean;
   /** 이 쪽에 요청이나 트레이스가 있는 로그가 있다: 모든 행이 요청 칸을 둔다. */
   withRequest: boolean;
@@ -70,7 +72,7 @@ export function LogRow({ logs, dated, withRequest, onOpenTrace, onFilterAttribut
     >
       {/* 시각이 앞서 목록이 시간순으로 읽힌다. 개요의 최근 로그와 같은 한 줄 행이다(LogLine). 줄 끝의 펼침 자리는
           펼칠 것이 없는 행도 비워 두어 열이 맞는다. */}
-      <LogLine time={log.createdAt} dated={dated} level={log.level} message={log.message} repeat={logs.length} wrap
+      <LogLine time={log.createdAt} dated={dated} level={log.level} source={owner?.name} container={owner?.container} message={log.message} repeat={logs.length} wrap
         // 펼치면 아래에서 값을 보이므로 여기서는 지운다. 트레이스가 여럿이면 그것도 아래 표에 있다.
         request={!withRequest ? undefined : expanded && details.manyTraces ? null
           : <RowRequest request={request} bare={expanded || (!request.endpointCount && !request.status)} onOpenTrace={onOpenTrace} />}>

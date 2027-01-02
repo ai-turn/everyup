@@ -1,6 +1,6 @@
-import { metricQueryString, requestGroupQuery, unpackMetricQuery, type MetricQuery, type PackedMetricQueryResult, type RequestGroupParams } from './telemetry';
+import { metricQueryString, requestGroupQuery, trafficPath, unpackMetricQuery, type MetricQuery, type PackedMetricQueryResult, type RequestGroupParams } from './telemetry';
 import { request } from './base';
-import type { ApiRequest, LogEntry, LogHistogram, LogLevel } from './services';
+import type { ApiRequest, LogEntry, LogHistogram, LogLevel, LogPattern } from './services';
 import type { DirectSetupStatus } from './agents';
 import type {
   ApiEndpointStats,
@@ -8,6 +8,7 @@ import type {
   ApiRequestErrorGroups,
   ApiRequestStats,
   ApiRequestStatusSummary,
+  TrafficSource,
   TraceListQuery,
   TraceSummary,
   OtelHistogramQuantiles,
@@ -48,7 +49,7 @@ export interface ObservedServiceSetup extends ObservedService {
   apiKey: string;
 }
 
-export interface DirectLogQuery {
+export interface LogQuery {
   level?: LogLevel;
   search?: string;
   // Exact match on one structured attribute, e.g. http.route=/orders.
@@ -87,7 +88,7 @@ export interface DirectApiRequestQuery {
   offset?: number;
 }
 
-function logQuery(params?: DirectLogQuery): URLSearchParams {
+function logQuery(params?: LogQuery): URLSearchParams {
   const query = new URLSearchParams();
   query.set('limit', String(params?.limit ?? 100));
   if (params?.offset) query.set('offset', String(params.offset));
@@ -140,16 +141,21 @@ export const observedServicesApi = {
   revokeObservedServiceKey: (id: string) =>
     request<ObservedService>(`/observed-services/${id}/revoke-key`, { method: 'POST' }),
 
-  getObservedServiceLogs: (id: string, params?: DirectLogQuery) =>
-    request<{ data: LogEntry[]; total: number }>(`/observed-services/${id}/logs?${logQuery(params)}`),
+  // 앱, 컨테이너, 서버(그 앱과 컨테이너 모두)의 로그는 같은 조건을 받고 같은 모양으로 답한다.
+  getLogs: (source: TrafficSource, params?: LogQuery) =>
+    request<{ data: LogEntry[]; total: number }>(`${trafficPath(source)}/logs?${logQuery(params)}`),
 
-  getObservedServiceLogHistogram: (
-    id: string,
-    params?: Omit<DirectLogQuery, 'traceId' | 'limit' | 'offset'>,
-  ) => {
+  getLogHistogram: (source: TrafficSource, params?: Omit<LogQuery, 'limit' | 'offset'>) => {
     const query = logQuery(params);
     query.delete('limit');
-    return request<LogHistogram>(`/observed-services/${id}/log-histogram?${query}`);
+    return request<LogHistogram>(`${trafficPath(source)}/log-histogram?${query}`);
+  },
+
+  /** 숫자·ID만 다른 오류·경고를 하나로 센다. 오류 먼저, 많은 순으로 50개까지다. */
+  getFrequentLogs: (source: TrafficSource, params?: Omit<LogQuery, 'limit' | 'offset'>) => {
+    const query = logQuery(params);
+    query.delete('limit');
+    return request<{ patterns: LogPattern[]; total: number }>(`${trafficPath(source)}/log-patterns?${query}`);
   },
 
   getObservedServiceLogFilter: (id: string) =>

@@ -671,6 +671,25 @@ func (h *AgentHandler) GetServiceLogHistogram(c *fiber.Ctx) error {
 	return logHistogram(c, buckets, step)
 }
 
+// GetServiceLogPatterns returns the most frequent errors and warnings among the logs of the list's
+// conditions. GET /agents/:agentId/services/:key/log-patterns
+func (h *AgentHandler) GetServiceLogPatterns(c *fiber.Ctx) error {
+	agentID := c.Params("agentId")
+	service, err := h.repo.GetServiceByKey(agentID, c.Params("key"))
+	if err != nil {
+		return internalError(c, "DATABASE_ERROR", err)
+	}
+	if service == nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"success": false,
+			"error":   fiber.Map{"code": "NOT_FOUND", "message": "service not found"},
+		})
+	}
+	filter := logFilterFromQuery(c)
+	filter.AgentID, filter.ServiceName = agentID, service.Name
+	return logPatterns(c, h.logRepo, filter)
+}
+
 // GetServiceRequests returns API requests for a service identified by agentId+key using service_name as the filter.
 func (h *AgentHandler) GetServiceRequests(c *fiber.Ctx) error {
 	agentID := c.Params("agentId")

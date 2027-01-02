@@ -111,9 +111,11 @@ test('the time picked on a CPU chart leads through the containers to that contai
   await expect(page).toHaveURL(/tab=logs/);
   await sameTime();
 
-  // 서버의 로그 탭에서 행을 눌러도 같은 시간이고, `지금 값 보기`는 지금으로 돌아간다.
+  // 서버의 로그 탭에서 고른 컨테이너를 열어도 같은 시간이고, `지금 값 보기`는 지금으로 돌아간다.
   await page.goto(`${DOCKER}/logs?${picked}`);
-  await page.getByRole('table', { name: '컨테이너 로그 표' }).locator('tbody tr').first().getByRole('link').first().click();
+  await page.getByRole('region', { name: '대상별 로그' }).getByRole('button', { name: /^shop\/api/ }).click();
+  await sameTime();
+  await page.getByRole('link', { name: '컨테이너 정보', exact: true }).click();
   await expect(page).toHaveURL(/\/containers\/[^/?]+\?tab=logs/);
   await sameTime();
   await page.goto(`${DOCKER}/containers?${picked}`);

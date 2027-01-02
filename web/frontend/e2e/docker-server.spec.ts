@@ -36,12 +36,15 @@ test.describe('docker server', () => {
     await page.goForward();
 
     await tabs.getByRole('tab', { name: /^로그/ }).click();
-    const logs = page.locator('section', { has: page.getByRole('heading', { name: '컨테이너 로그', exact: true }) });
-    await expect(logs.getByRole('link', { name: 'shop/payment-worker', exact: true })).toBeVisible();
+    // 모든 컨테이너의 로그가 앱 로그와 같은 목록에 함께 있다.
+    await expect(panel.getByRole('region', { name: '대상별 로그' }).getByRole('button', { name: /^shop\/payment-worker/ })).toBeVisible();
+    await expect(panel.getByText(/^[\d,]+건 중 1~25$/)).toBeVisible();
+    await page.getByRole('button', { name: /^자주 발생한 오류·경고/ }).click();
     const pattern = page.getByRole('table', { name: '자주 발생한 오류·경고' }).getByRole('row').filter({ hasText: 'Payment gateway timeout after 5000ms' });
     await expect(pattern.getByRole('cell', { name: '24회' })).toBeVisible();
     await pattern.getByRole('link', { name: /Payment gateway timeout after 5000ms/ }).click();
-    await expect(page).toHaveURL(/\/servers\/agent_demo_01\/containers\/shop%3Apayment-worker\?tab=logs&range=24h&pattern=/);
+    await expect(page).toHaveURL(/\/servers\/agent_demo_01\/logs\?.*pattern=/);
+    await expect(panel.getByText(/^24건 중/)).toBeVisible();
   });
 
   // 데모: agent_demo_03의 컨테이너 셋이 메트릭을 보낸다(SCENARIOS.md). 메트릭 탭은 대표값 표 없이 컨테이너마다 차트를 그리고,

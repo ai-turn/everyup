@@ -1,5 +1,5 @@
 import { metricQueryString, requestGroupQuery, unpackMetricQuery, type MetricQuery, type PackedMetricQueryResult, type RequestGroupParams } from './telemetry';
-import type { LogEntry, ApiRequest, LogHistogram } from './services';
+import type { ApiRequest } from './services';
 import type { DirectApiRequestQuery } from './observedServices';
 import type {
   ApiEndpointStats,
@@ -301,36 +301,6 @@ export const agentsApi = {
     request<ServiceUptimeDay[]>(`/agents/${agentId}/services/${encodeURIComponent(key)}/uptime?days=${days}`),
   getAgentServiceKeyEvents: (agentId: string, key: string, limit = 50) =>
     request<AgentEvent[]>(`/agents/${agentId}/services/${encodeURIComponent(key)}/events?limit=${limit}`),
-  getAgentServiceLogs: (
-    agentId: string, key: string,
-    params?: { level?: string; search?: string; attrKey?: string; attrValue?: string; traceId?: string; fingerprint?: string; from?: string; to?: string; limit?: number; offset?: number },
-  ) => {
-    const p = new URLSearchParams();
-    p.set('limit', String(params?.limit ?? 100));
-    if (params?.offset) p.set('offset', String(params.offset));
-    if (params?.level) p.set('level', params.level);
-    if (params?.search) p.set('search', params.search);
-    if (params?.attrKey) { p.set('attrKey', params.attrKey); p.set('attrValue', params.attrValue ?? ''); }
-    if (params?.traceId) p.set('traceId', params.traceId);
-    if (params?.fingerprint) p.set('fingerprint', params.fingerprint);
-    if (params?.from) p.set('from', params.from);
-    if (params?.to) p.set('to', params.to);
-    return request<{ data: LogEntry[]; total: number }>(`/agents/${agentId}/services/${encodeURIComponent(key)}/logs?${p}`);
-  },
-  // Per-level log counts bucketed over time (logs-tab volume histogram).
-  getAgentServiceLogHistogram: (
-    agentId: string, key: string,
-    params?: { level?: string; search?: string; attrKey?: string; attrValue?: string; fingerprint?: string; from?: string; to?: string },
-  ) => {
-    const p = new URLSearchParams();
-    if (params?.level) p.set('level', params.level);
-    if (params?.search) p.set('search', params.search);
-    if (params?.attrKey) { p.set('attrKey', params.attrKey); p.set('attrValue', params.attrValue ?? ''); }
-    if (params?.fingerprint) p.set('fingerprint', params.fingerprint);
-    if (params?.from) p.set('from', params.from);
-    if (params?.to) p.set('to', params.to);
-    return request<LogHistogram>(`/agents/${agentId}/services/${encodeURIComponent(key)}/log-histogram?${p}`);
-  },
   getAgentServiceRequests: (
     agentId: string, key: string,
     params?: Omit<DirectApiRequestQuery, 'limit'> & { limit?: number },

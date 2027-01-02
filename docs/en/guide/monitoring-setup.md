@@ -542,6 +542,16 @@ The URL keeps the time you chose. Send the address of a screen showing a past ti
 For ranges longer than 7 days, server resources show the average and the maximum of each hour or day as one point.
 If the start of a range has no records, the empty part says how many days that data is kept. Change the number of days under [retention](../reference/web#retention).
 
+## Explore logs
+
+A server's **로그** (Logs) tab lists the logs of all its apps and containers together, newest first. The chart shows when
+logs increased, and **대상별 로그** (Logs by target) next to it shows which app or container the errors come from. Click a name there,
+or pick one in the select box at the top left, to see only its logs.
+
+Click a bar of the chart to keep only the logs of that time. **자주 발생한 오류·경고** (Frequent errors and warnings) counts messages
+that differ only in numbers or IDs as one, the most frequent first; click a row to see its logs. The **로그** tab of an app or container
+page works the same way.
+
 ## Explore metrics
 
 A server's **메트릭** (Metrics) tab shows all of its apps and containers on one page. Anything that is down, over an

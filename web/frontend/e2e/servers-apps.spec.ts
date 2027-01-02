@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { API_URL } from './fixtures/ports';
 import { menuItem } from './fixtures/menu';
-import { appOptions, appPicker, appScope, metricTargetPicker, pickMetricTarget } from './fixtures/appScope';
+import { appPicker, appScope, logTargetPicker, metricTargetPicker, pickMetricTarget } from './fixtures/appScope';
 import type { ObservedService, Server } from '../src/services/api';
 
 // 서버 구성은 src/mocks/SCENARIOS.md의 "Demo servers" 표를 따른다. mock은 쓰기 요청을 메모리에 반영하지만
@@ -212,16 +212,14 @@ test.describe('app compositions outside the demo data', () => {
     return errors;
   }
 
-  test('a second app appearing adds the app choice without moving away from the app on screen', async ({ page }) => {
+  test('a second app appearing opens the logs of both with a target choice', async ({ page }) => {
     const apps = [app('a-first', 'first-worker', 'one')];
     const errors = await mockApps(page, () => apps);
     await page.goto('./servers/one/logs');
     await expect(appScope(page).getByRole('link', { name: 'first-worker' })).toBeVisible();
-    // 수신 대기인 새 앱이 선택지의 맨 위이지만(확인 필요), 보던 앱은 그대로다.
     apps.push(app('a-new', 'new-worker', 'one', waiting));
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-    await expect(appPicker(page)).toHaveText('first-worker');
-    expect(await appOptions(page)).toEqual(['new-worker', 'first-worker']);
+    await expect(logTargetPicker(page)).toHaveText('전체');
     await expect(page).toHaveURL(/\/servers\/one\/logs$/);
     expect(errors).toEqual([]);
   });

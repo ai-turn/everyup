@@ -125,7 +125,7 @@ func (r *ApiRequestRepository) KeepOneSource(agentID string, spans []models.Span
 			if _, err := tx.Exec(`DELETE FROM api_requests WHERE id = ?`, match.id); err != nil {
 				return err
 			}
-			changed = append(changed, func() { checkedHours.changed("api_requests", "", agentID, req.ServiceName, match.start) })
+			changed = append(changed, func() { checkedTraffic.changed("api_requests", "", agentID, req.ServiceName, match.start) })
 			// The source is part of the condition: with context propagation the app's own spans share the trace.
 			starts, err := tx.Query(`DELETE FROM spans WHERE trace_id = ? AND agent_id = ? AND service_name = ?
 				AND (CAST(attributes AS TEXT) LIKE '%"everyup.source":"access_log"%' OR CAST(resource AS TEXT) LIKE '%"everyup.source":"ebpf"%') RETURNING start_unix_nano`,
@@ -139,7 +139,7 @@ func (r *ApiRequestRepository) KeepOneSource(agentID string, spans []models.Span
 					starts.Close()
 					return err
 				}
-				changed = append(changed, func() { checkedHours.changed("spans", "", agentID, req.ServiceName, time.Unix(0, start)) })
+				changed = append(changed, func() { checkedTraffic.changed("spans", "", agentID, req.ServiceName, time.Unix(0, start)) })
 			}
 			if err := starts.Close(); err != nil {
 				return err

@@ -269,7 +269,7 @@ func (r *ObservedServiceRepository) MarkSeen(id string, seenAt time.Time) error 
 func (r *ObservedServiceRepository) Delete(id string) error {
 	defer func() {
 		for _, source := range []string{"api_requests", "logs", "spans"} {
-			checkedHours.forget(source, func(key trafficKey, _ time.Time) bool { return key.serviceID == id })
+			checkedTraffic.forget(source, func(key trafficKey, _ time.Time) bool { return key.serviceID == id })
 		}
 	}()
 	return Transaction(func(tx *sql.Tx) error {

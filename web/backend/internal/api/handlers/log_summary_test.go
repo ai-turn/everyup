@@ -2,6 +2,7 @@ package handlers_test
 
 import (
 	"encoding/json"
+	"net/http"
 	"net/url"
 	"testing"
 	"time"
@@ -216,6 +217,32 @@ func TestLogSummaryAndPatternsScopeToServer(t *testing.T) {
 	getJSON(t, ts, "/api/v1/logs/summary?serverId="+serverA.ID, &summaries, auth...)
 	if len(summaries) != 1 || summaries[0].ServiceID != appA.ID || summaries[0].Error != 2 {
 		t.Errorf("server a summary = %+v, want app a with 2 errors", summaries)
+	}
+
+	// The server's logs tab: every app of the server together, and nothing of another server.
+	var logs struct {
+		Data  []models.Log `json:"data"`
+		Total int          `json:"total"`
+	}
+	getJSON(t, ts, "/api/v1/servers/"+serverA.ID+"/logs", &logs, auth...)
+	if logs.Total != 2 || len(logs.Data) != 2 || logs.Data[0].ServiceID != appA.ID {
+		t.Errorf("server a logs = %+v, want the two of app a", logs)
+	}
+	var volume struct {
+		StepSeconds int                     `json:"stepSeconds"`
+		Targets     []models.LogTargetCount `json:"targets"`
+	}
+	getJSON(t, ts, "/api/v1/servers/"+serverA.ID+"/log-histogram?range=1h", &volume, auth...)
+	if volume.StepSeconds == 0 || len(volume.Targets) != 1 || volume.Targets[0].ServiceID != appA.ID || volume.Targets[0].Error != 2 {
+		t.Errorf("server a log volume = %+v, want app a with 2 errors", volume)
+	}
+	var frequent models.LogPatterns
+	getJSON(t, ts, "/api/v1/servers/"+serverA.ID+"/log-patterns", &frequent, auth...)
+	if frequent.Total != 1 || frequent.Patterns[0].Count != 2 {
+		t.Errorf("server a patterns = %+v, want one of 2 errors", frequent)
+	}
+	if resp, _ := ts.doRequest(t, "GET", "/api/v1/servers/none/logs", nil, auth...); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("logs of an unknown server: status %d, want 404", resp.StatusCode)
 	}
 
 	// A Docker server's summary carries its containers' logs (the agent's server shares its id).

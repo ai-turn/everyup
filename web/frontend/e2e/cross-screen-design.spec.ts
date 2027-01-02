@@ -73,7 +73,7 @@ test.describe('demo', () => {
     await expect(page).toHaveURL(/\/logs$/);
 
     // 서버의 로그 탭에서 연 앱 페이지에는 복귀 링크가 없다(목록이 아니다). 크럼과 뒤로 가기가 돌아간다.
-    await page.goto(`./servers/${EDGE}/logs`);
+    await page.goto(`./servers/${EDGE}/logs?app=observed_mock_checkout`);
     await page.locator('[data-app-scope]').getByRole('link', { name: '앱 정보', exact: true }).click();
     await expect(page).toHaveURL(/\/servers\/[^/]+\/apps\/[^/?]+\?tab=logs$/);
     await expect(header.getByRole('link', { name: '전체 로그', exact: true })).toHaveCount(0);

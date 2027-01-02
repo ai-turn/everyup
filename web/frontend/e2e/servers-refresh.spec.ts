@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { API_URL } from './fixtures/ports';
 import { menuItem } from './fixtures/menu';
-import { appOptions, appScope, pickApp } from './fixtures/appScope';
+import { appOptions, appScope, logTargetPicker, pickApp } from './fixtures/appScope';
 import type { ObservedService, ObservedServiceMetricName, Server, UptimeMonitor } from '../src/services/api';
 import { deferred, monitor, uptimeFixture } from './fixtures/uptime';
 
@@ -484,13 +484,13 @@ test('a failed app refresh leaves the app lists and the app page unverified', as
   await expect(appScope(page).getByText('확인 불가', { exact: true })).toBeVisible();
   await pickApp(page, 'orders-api');
   await expect(appScope(page).getByText('확인 불가', { exact: true })).toBeVisible();
-  // 메트릭 탭은 앱 범위 줄 대신 대상 선택과 대상 묶음이다. 이전 앱이 남는다.
+  // 메트릭 탭에는 고른 앱이 없어 전체를 보인다. 로그 탭으로 가면 고른 앱이 그대로다.
   await tablist(page).getByRole('tab', { name: /^메트릭/ }).click();
   await expect(panel(page).getByRole('heading', { level: 2, name: 'billing-api', exact: true })).toBeVisible();
 
   // 앱 페이지는 서버 데이터를 새로 불러온다. 처음부터 실패하면 앱이 없다고 하지 않고 불러오지 못했다고 한다.
   await tablist(page).getByRole('tab', { name: /^로그/ }).click();
-  await pickApp(page, 'orders-api');
+  await expect(logTargetPicker(page)).toHaveText('orders-api · 앱');
   await appScope(page).getByRole('link', { name: '앱 정보' }).click();
   await expect(page.getByRole('heading', { level: 1, name: '앱 정보를 불러오지 못했습니다' })).toBeVisible();
   state.failures.clear();

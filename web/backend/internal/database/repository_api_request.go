@@ -81,7 +81,7 @@ func (r *ApiRequestRepository) Create(req *models.ApiRequest) error {
 	}
 	id, _ := result.LastInsertId()
 	req.ID = id
-	checkedHours.changed("api_requests", req.ServiceID, req.AgentID, req.ServiceName, req.CreatedAt)
+	checkedTraffic.changed("api_requests", req.ServiceID, req.AgentID, req.ServiceName, req.CreatedAt)
 	return nil
 }
 
@@ -140,7 +140,7 @@ func (r *ApiRequestRepository) CreateBatch(reqs []models.ApiRequest) (stored []m
 		return nil, err
 	}
 	for i := range stored {
-		checkedHours.changed("api_requests", stored[i].ServiceID, stored[i].AgentID, stored[i].ServiceName, stored[i].CreatedAt)
+		checkedTraffic.changed("api_requests", stored[i].ServiceID, stored[i].AgentID, stored[i].ServiceName, stored[i].CreatedAt)
 	}
 	return stored, nil
 }
@@ -231,87 +231,67 @@ func (r *ApiRequestRepository) List(f *models.ApiRequestFilter) ([]models.ApiReq
 		f = &models.ApiRequestFilter{}
 	}
 
-	where := "1=1"
-	args := []interface{}{}
-
-	if f.ServiceID != "" {
-		where += " AND service_id = ?"
-		args = append(args, f.ServiceID)
-	}
-	if f.AgentID != "" {
-		where += " AND agent_id = ?"
-		args = append(args, f.AgentID)
-	}
-	if f.ServiceName != "" {
-		where += " AND service_name = ?"
-		args = append(args, f.ServiceName)
-	}
-
+	scope := trafficScope{source: "api_requests", serviceID: f.ServiceID, agentID: f.AgentID, serviceName: f.ServiceName}
+	listed := scope
+	listed.selective = f.TraceID != ""
 	if f.TraceID != "" {
-		where += " AND trace_id = ?"
-		args = append(args, f.TraceID)
+		listed.narrow += " AND trace_id = ?"
+		listed.narrowArgs = append(listed.narrowArgs, f.TraceID)
 	}
 	if f.ErrorsOnly {
-		where += " AND is_error = 1"
+		listed.narrow += " AND is_error = 1"
 	}
 	if f.MinStatus > 0 && f.MaxStatus > 0 {
-		where += " AND status_code BETWEEN ? AND ?"
-		args = append(args, f.MinStatus, f.MaxStatus)
+		listed.narrow += " AND status_code BETWEEN ? AND ?"
+		listed.narrowArgs = append(listed.narrowArgs, f.MinStatus, f.MaxStatus)
 	} else if f.MinStatus > 0 {
-		where += " AND status_code >= ?"
-		args = append(args, f.MinStatus)
+		listed.narrow += " AND status_code >= ?"
+		listed.narrowArgs = append(listed.narrowArgs, f.MinStatus)
 	} else if f.MaxStatus > 0 {
-		where += " AND status_code <= ?"
-		args = append(args, f.MaxStatus)
+		listed.narrow += " AND status_code <= ?"
+		listed.narrowArgs = append(listed.narrowArgs, f.MaxStatus)
 	}
 	if f.PathPrefix != "" {
-		where += " AND path LIKE ?"
-		args = append(args, f.PathPrefix+"%")
+		listed.narrow += " AND path LIKE ?"
+		listed.narrowArgs = append(listed.narrowArgs, f.PathPrefix+"%")
 	}
 	if f.PathTemplate != "" {
-		where += " AND COALESCE(NULLIF(path_template,''), path) = ?"
-		args = append(args, f.PathTemplate)
+		listed.narrow += " AND COALESCE(NULLIF(path_template,''), path) = ?"
+		listed.narrowArgs = append(listed.narrowArgs, f.PathTemplate)
 	}
 	if f.Search != "" {
 		// Search is a path substring. Error-group messages use exact equality below.
-		where += " AND path LIKE ?"
-		args = append(args, "%"+f.Search+"%")
+		listed.narrow += " AND path LIKE ?"
+		listed.narrowArgs = append(listed.narrowArgs, "%"+f.Search+"%")
 	}
 	if f.ErrorMessage != nil {
-		where += " AND COALESCE(error, '') = ? AND (is_error = 1 OR status_code >= 400)"
-		args = append(args, *f.ErrorMessage)
+		listed.narrow += " AND COALESCE(error, '') = ? AND (is_error = 1 OR status_code >= 400)"
+		listed.narrowArgs = append(listed.narrowArgs, *f.ErrorMessage)
 	}
 	if len(f.Methods) > 0 {
 		placeholders := make([]string, len(f.Methods))
 		for i, m := range f.Methods {
 			placeholders[i] = "?"
-			args = append(args, m)
+			listed.narrowArgs = append(listed.narrowArgs, m)
 		}
-		where += " AND method IN (" + strings.Join(placeholders, ",") + ")"
+		listed.narrow += " AND method IN (" + strings.Join(placeholders, ",") + ")"
 	}
 
 	limit := f.Limit
 	if limit <= 0 {
 		limit = 200
 	}
-	count := func() (int, string, []any, int, error) {
-		if rows := countedRequests(f); rows != nil {
-			return keptPageWindow(requestTraffic(f), countRequests, rows, where, args, f.From, f.To, f.Offset, limit)
-		}
-		return pageWindow("api_requests", where, args, f.From, f.To, f.Offset, limit)
-	}
-	total, where, args, offset, err := count()
+	total, page, offset, err := keptPageWindow([]trafficScope{scope}, []trafficScope{listed}, countRequests, countedRequests(f), f.From, f.To, f.Offset, limit)
 	if err != nil || total == 0 {
 		return nil, 0, err
 	}
+	where, args := pageRows([]trafficScope{listed}, page, offset, limit)
 	dataQuery := "SELECT id, service_id, agent_id, request_id, method, path, path_template," +
 		" status_code, duration_ms, client_ip," +
 		" error, is_error, created_at, trace_id, span_id, route, service_name" +
-		" FROM api_requests WHERE " + where +
-		" ORDER BY created_at DESC LIMIT ? OFFSET ?"
-	dataArgs := append(args, limit, offset)
+		" FROM api_requests WHERE " + where
 
-	rows, err := Reader.Query(dataQuery, dataArgs...)
+	rows, err := Reader.Query(dataQuery, args...)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -391,18 +371,19 @@ func countedRequests(f *models.ApiRequestFilter) func(*requestPiece) int {
 }
 
 // requestTraffic is the filter's agent and service as a scope to count.
-func requestTraffic(f *models.ApiRequestFilter) trafficScope {
-	return trafficScope{source: "api_requests", serviceID: f.ServiceID, agentID: f.AgentID, serviceName: f.ServiceName}
+func requestTraffic(f *models.ApiRequestFilter) []trafficScope {
+	return []trafficScope{{source: "api_requests", serviceID: f.ServiceID, agentID: f.AgentID, serviceName: f.ServiceName}}
 }
 
 // RequestStats returns time-bucketed request aggregates (volume, errors, p50, p95, p99) for the trends
 // chart. The counts are exact; over a long window the percentiles are up to 1.6% off (see roundDuration).
 func (r *ApiRequestRepository) RequestStats(f *models.ApiRequestFilter, bucket time.Duration) (models.ApiRequestStats, error) {
 	out := models.ApiRequestStats{StepSeconds: int(bucket / time.Second), Buckets: []models.ApiRequestStatBucket{}}
-	err := walkTraffic(requestTraffic(f), f.From, f.To, bucket, countRequests, func(at time.Time, pieces []requestPiece) {
+	err := walkTraffic(requestTraffic(f), f.From, f.To, bucket, countRequests, func(at time.Time, pieces []counted[requestPiece]) {
 		b := models.ApiRequestStatBucket{Time: at}
 		took := make([][]int32, 0, len(pieces))
-		for _, piece := range pieces {
+		for _, p := range pieces {
+			piece := p.piece
 			b.Count += piece.Count
 			b.ErrorCount += piece.Errors
 			b.Count2xx += piece.Classes[0]
@@ -529,8 +510,9 @@ func (r *ApiRequestRepository) StatusSummary(f *models.ApiRequestFilter) (*model
 	out := &models.ApiRequestStatusSummary{}
 	took := [][]int32{}
 	total := 0
-	if err := walkTraffic(requestTraffic(f), f.From, f.To, time.Hour, countRequests, func(_ time.Time, pieces []requestPiece) {
-		for _, piece := range pieces {
+	if err := walkTraffic(requestTraffic(f), f.From, f.To, time.Hour, countRequests, func(_ time.Time, pieces []counted[requestPiece]) {
+		for _, p := range pieces {
+			piece := p.piece
 			total += piece.Count
 			out.ErrorCount += piece.Errors
 			out.Count2xx += piece.Classes[0]
