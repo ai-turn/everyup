@@ -166,4 +166,6 @@ type OtelMetricHealth struct {
 	FreshnessSeconds int              `json:"freshnessSeconds"`
 	// SeriesLimit is how many new series a day are stored, set only while the app is beyond it.
 	SeriesLimit int `json:"seriesLimit,omitempty"`
+	// Cores of the host of a container: its CPU is shown as a share of them. 0 when unknown.
+	Cores int `json:"cores,omitempty"`
 }

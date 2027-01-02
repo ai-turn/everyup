@@ -1028,20 +1028,31 @@ const containerUsageLine = 6 * time.Hour
 // GET /agents/:agentId/container-usage?from=&to=
 func (h *AgentHandler) GetContainerUsage(c *fiber.Ctx) error {
 	now := time.Now()
+	data := fiber.Map{}
 	read := func() ([]*database.ContainerUsageLine, error) {
 		return h.otelMetricRepo.ContainerUsageLines(c.Params("agentId"), now.Add(-containerUsageLine), now)
 	}
 	if window := windowOf(c, 0); !window.From.IsZero() {
+		if window.To.IsZero() {
+			window.To = now
+		}
 		_, hourly := window.hourly(otelMetricDays)
+		step, from := window.usageLineStep(hourly), window.From
+		if hourly {
+			from = from.Truncate(time.Hour)
+		}
+		// When the values are: the first step starts at from.
+		data["from"], data["stepSeconds"] = from.UnixMilli(), stepSeconds(step)
 		read = func() ([]*database.ContainerUsageLine, error) {
-			return h.otelMetricRepo.ContainerUsageWindow(c.Params("agentId"), window.From, window.end(), window.usageLineStep(hourly), hourly)
+			return h.otelMetricRepo.ContainerUsageWindow(c.Params("agentId"), window.From, window.To, step, hourly)
 		}
 	}
 	usage, err := read()
 	if err != nil {
 		return internalError(c, "DATABASE_ERROR", err)
 	}
-	return h.withHostCapacity(c, c.Params("agentId"), fiber.Map{"containers": usage})
+	data["containers"] = usage
+	return h.withHostCapacity(c, c.Params("agentId"), data)
 }
 
 // GetServiceUsage returns one container's CPU and memory: the lowest and highest sample of each step, and
