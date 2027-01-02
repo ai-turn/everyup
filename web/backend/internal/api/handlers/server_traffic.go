@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"time"
+
 	"github.com/aiturn/everyup/internal/database"
 	"github.com/aiturn/everyup/internal/models"
 	"github.com/gofiber/fiber/v2"
@@ -11,10 +13,11 @@ import (
 type ServerTrafficHandler struct {
 	serverRepo *database.ServerRepository
 	logRepo    *database.LogRepository
+	reqRepo    *database.ApiRequestRepository
 }
 
 func NewServerTrafficHandler() *ServerTrafficHandler {
-	return &ServerTrafficHandler{serverRepo: database.NewServerRepository(), logRepo: database.NewLogRepository()}
+	return &ServerTrafficHandler{serverRepo: database.NewServerRepository(), logRepo: database.NewLogRepository(), reqRepo: database.NewApiRequestRepository()}
 }
 
 // RequireServer refuses a request for a server that does not exist.
@@ -58,4 +61,64 @@ func (h *ServerTrafficHandler) GetLogHistogram(c *fiber.Ctx) error {
 // GetLogPatterns returns the server's most frequent errors and warnings. GET /servers/:id/log-patterns
 func (h *ServerTrafficHandler) GetLogPatterns(c *fiber.Ctx) error {
 	return logPatterns(c, h.logRepo, serverLogFilter(c))
+}
+
+func serverRequestFilter(c *fiber.Ctx) (*models.ApiRequestFilter, time.Duration) {
+	filter, step := directApiRequestFilter(c)
+	filter.ServerID, filter.ServiceID = c.Params("id"), ""
+	return filter, step
+}
+
+// GetRequests lists the server's requests, newest first. GET /servers/:id/requests
+func (h *ServerTrafficHandler) GetRequests(c *fiber.Ctx) error {
+	filter, _ := serverRequestFilter(c)
+	requests, total, err := h.reqRepo.List(filter)
+	if err != nil {
+		return internalError(c, ErrCodeDatabase, err)
+	}
+	return c.JSON(fiber.Map{"success": true, "data": fiber.Map{"data": requests, "total": total}})
+}
+
+// GetRequestStats returns the request trends of the server and, as targets, what each app and container
+// has of them. GET /servers/:id/request-stats
+func (h *ServerTrafficHandler) GetRequestStats(c *fiber.Ctx) error {
+	filter, step := serverRequestFilter(c)
+	stats, err := h.reqRepo.RequestStats(filter, step)
+	if err != nil {
+		return internalError(c, ErrCodeDatabase, err)
+	}
+	return c.JSON(fiber.Map{"success": true, "data": stats})
+}
+
+// GetRequestStatusSummary returns the status classes, error rate and p95 of all requests of the server
+// together. GET /servers/:id/request-status-summary
+func (h *ServerTrafficHandler) GetRequestStatusSummary(c *fiber.Ctx) error {
+	filter, _ := serverRequestFilter(c)
+	summary, err := h.reqRepo.StatusSummary(filter)
+	if err != nil {
+		return internalError(c, ErrCodeDatabase, err)
+	}
+	return c.JSON(fiber.Map{"success": true, "data": summary})
+}
+
+// GetRequestEndpoints returns the endpoints of the server's apps and containers, each with whose it is:
+// the same path of two apps is two endpoints. GET /servers/:id/request-endpoints
+func (h *ServerTrafficHandler) GetRequestEndpoints(c *fiber.Ctx) error {
+	filter, step := serverRequestFilter(c)
+	stats, err := h.reqRepo.EndpointStats(filter, step)
+	if err != nil {
+		return internalError(c, ErrCodeDatabase, err)
+	}
+	return c.JSON(fiber.Map{"success": true, "data": stats})
+}
+
+// GetRequestErrors returns the kinds of failure of the server's apps and containers, each with whose it
+// is. GET /servers/:id/request-errors
+func (h *ServerTrafficHandler) GetRequestErrors(c *fiber.Ctx) error {
+	filter, step := serverRequestFilter(c)
+	groups, err := h.reqRepo.ErrorGroups(filter, step)
+	if err != nil {
+		return internalError(c, ErrCodeDatabase, err)
+	}
+	return c.JSON(fiber.Map{"success": true, "data": groups})
 }
