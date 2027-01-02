@@ -82,7 +82,7 @@ const Y_WIDTH = 68;
 const MARGIN = { top: 26, right: 8, left: 0, bottom: 0 } as const;
 const INSET = plotInset(MARGIN, Y_WIDTH);
 
-/** 큰 그래프: 축과 한도선·기준선, 재시작 세로선, 장애 띠에 이름을 단다. 끌면 그 구간으로 확대된다(plotWindow). */
+/** 큰 그래프: 오른쪽 열의 높이까지 늘어난다. 축과 한도선·기준선, 재시작 세로선, 장애 띠에 이름을 단다. 끌면 그 구간으로 확대된다(plotWindow). */
 export function BigPlot({ title, figure, restarts, outages }: FigureProps & { title: string }) {
   const theme = useChartTheme();
   const gradientId = useId().replace(/[^\w-]/g, '');
@@ -110,9 +110,9 @@ export function BigPlot({ title, figure, restarts, outages }: FigureProps & { ti
     ...spans.map(({ id, x1, x2 }) => ({ id, x1, x2, text: '장애', tone: 'crit' as const, band: true, above: true })),
     ...marks.map(({ t, label }) => ({ id: `restart-${t}`, x1: t, text: label, tone: 'strong' as const, above: true })),
   ];
-  return <div tabIndex={0} role="group" aria-label={`${title} 추이. 좌우 방향키로 시점별 값을 읽습니다.`} className="relative rounded-lg"
+  return <div tabIndex={0} role="group" aria-label={`${title} 추이. 좌우 방향키로 시점별 값을 읽습니다.`} className="relative flex-1 rounded-lg" style={{ minHeight: CHART_HEIGHT }}
     {...plotWindow(window)} onKeyDown={kbd.onKeyDown} onBlur={kbd.onBlur} {...handlers}>
-    <ResponsiveContainer width="100%" height={CHART_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
+    <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
       <ComposedChart data={rows} margin={MARGIN} accessibilityLayer={false}>
         {areaGradient(gradientId)}
         <CartesianGrid {...gridProps(theme)} />

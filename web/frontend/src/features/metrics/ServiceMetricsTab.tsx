@@ -17,7 +17,7 @@ import { CONTAINER_CPU, metricFormat, thresholdText } from './metricFigure';
 import { MetricChart, type MetricSource } from './MetricChart';
 import { MetricSearch, RulesFailed } from './MetricBoardNotes';
 import { useMetricPins } from './metricPins';
-import { useMetricQuery, useMetricWindow } from './useMetricQuery';
+import { useMetricQuery, useMetricWindow, type MetricWindow } from './useMetricQuery';
 import { useMetricRules } from './useMetricRules';
 import {
   MAX_PINS, TARGET_NOUN, matchesMetric, metricCardId, metricHealthCollection, metricIdentity, metricKind, metricTitle, orderMetrics,
@@ -37,18 +37,26 @@ const HEADLINE_TONE = { attn: 'text-attn-text', ok: 'text-ok-text', neutral: 'te
 
 /**
  * 메트릭 보드(DESIGN.md §4.2 메트릭 탐색): 대상 하나의 메트릭 차트를 격자로 그린다. 앱·컨테이너 상세의 메트릭 탭과, 대상 하나로 좁힌
- * 서버 메트릭 탭이 같이 쓴다(전체 보기는 MetricsOverview). 맨 위는 상태 한 줄이고, 차트의 `상세 보기`는 보드 위 대화 상자다.
+ * 서버 메트릭 탭, 문제가 없는 대상 하나뿐인 서버가 같이 쓴다(그 밖의 전체 보기는 MetricsOverview). 맨 위는 상태 한 줄이고, 차트의 `상세 보기`는 보드 위 대화 상자다.
  */
 export function MetricsBoard({ target, range, refreshKey }: CommonProps & { target: MetricTarget }) {
+  const window = useMetricWindow(range, refreshKey);
+  const rules = useMetricRules(refreshKey);
+  const data = useMetricBoardData([target], window, refreshKey);
+  const pins = useMetricPins();
+  return <MetricsBoardView target={target} range={range} refreshKey={refreshKey} feed={{ window, rules, data, pins }} />;
+}
+
+/** 보드가 그리는 자료. 서버의 전체 보기는 이미 읽은 것을 그대로 넘긴다. */
+export interface BoardFeed { window: MetricWindow; rules: ReturnType<typeof useMetricRules>; data: ReturnType<typeof useMetricBoardData>; pins: ReturnType<typeof useMetricPins> }
+
+export function MetricsBoardView({ target, range, refreshKey, feed }: CommonProps & { target: MetricTarget; feed: BoardFeed }) {
   const { source, active = true, empty } = target;
   const noun = TARGET_NOUN[target.kind];
   const query = useMetricQuery();
-  const window = useMetricWindow(range, refreshKey);
+  const { window, data, rules: { rules, failed: rulesFailed, retry: retryRules }, pins: { pinsOf, toggle } } = feed;
   const past = isPast(range);
   const retention = useRetentionNote('metrics', [Date.parse(window.from), Date.parse(window.to)]);
-  const { rules, failed: rulesFailed, retry: retryRules } = useMetricRules(refreshKey);
-  const data = useMetricBoardData([target], window, refreshKey);
-  const { pinsOf, toggle } = useMetricPins();
   const pins = pinsOf(source);
   const pendingAnchor = useRef<string | null>(null);
   const search = query.search.trim().toLowerCase();

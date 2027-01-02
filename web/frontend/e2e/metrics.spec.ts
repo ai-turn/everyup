@@ -53,6 +53,32 @@ test('the overview puts the container in an outage on top and the rest in rows',
   await expect(board.locator('[data-layout-card]')).toHaveCount(4);
 });
 
+// 패널의 링크는 보고 있던 기간과 대상, 큰 그래프의 메트릭을 가지고 간다.
+test('the panel opens the logs of the same period and a rule form filled with its metric', async ({ page }) => {
+  await page.goto('./servers/agent_demo_03/metrics?range=24h');
+  // 메트릭 13개는 한 화면에서 훑으므로 검색창이 없다.
+  const panel = page.getByRole('region', { name: 'jobs/notification-worker 메트릭' });
+  await expect(panel.getByRole('button', { name: / 상세 보기/ })).toHaveCount(5);
+  await expect(page.getByRole('textbox', { name: '메트릭 이름 또는 설명 검색' })).toHaveCount(0);
+  await panel.getByRole('link', { name: '로그 보기' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'jobs/notification-worker', exact: true })).toBeVisible();
+  await expect(page.getByRole('tab', { selected: true })).toHaveText(/^로그/);
+  await expect(page.getByRole('button', { name: '24시간', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.goBack();
+  await panel.getByRole('link', { name: '알림 규칙 추가' }).click();
+  const form = page.getByRole('dialog');
+  await expect(form.getByLabel('메트릭 이름')).toHaveValue('queue.messages.pending');
+  await expect(form).toContainText('notification-worker');
+});
+
+// 데모: edge-host-01은 메트릭을 보내는 앱이 하나이고 문제가 없다. 작은 그래프 한 줄 대신 카드 격자다.
+test('a server with one healthy target shows the cards', async ({ page }) => {
+  await page.goto('./servers/server_mock_edge_host_01/metrics');
+  await expect(metricTargetPicker(page)).toHaveText('전체');
+  await expect(page.locator('[data-metrics-board] [data-layout-card]')).toHaveCount(2);
+  await expect(page.locator('[data-target-panel]')).toHaveCount(0);
+});
+
 // 데모: db-primary-01은 앱(catalog-worker)과 합친 Docker Collector의 컨테이너(pgbouncer, backup-runner)가 메트릭을 보낸다(SCENARIOS.md).
 // 서버의 메트릭 탭은 기본이 전체라 대상마다 묶어 차트를 바로 그린다. 컨테이너도 대표값 표를 거치지 않는다.
 test('the server metrics tab shows every target, narrows to one in the address and opens a metric in a dialog', async ({ page }) => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AgentServiceFlat, AlertRule, ContainerUsageLine, OtelMetricName } from '../../services/api';
 import { metricIdentity } from './metricPresentation';
-import { arrange, columnCount, gradeOf, mainCell, metricFigure, overviewCells, plotScale, restartMarks, targetState, usageFigure, type Grade } from './metricOverview';
+import { arrange, columnCount, gradeOf, mainCell, metricFigure, overviewCells, plotScale, restartMarks, sideCount, targetState, usageFigure, type Grade } from './metricOverview';
 
 const GiB = 1024 ** 3;
 const MiB = 1024 ** 2;
@@ -59,6 +59,10 @@ describe('cells of a target', () => {
     expect(mainCell(cells([metric('app.b')], { near: true }))).toMatchObject({ usage: 'memory', trouble: 'limit' });
     expect(mainCell(cells([metric('app.b')]))?.usage).toBe('memory');
     expect(mainCell(cells([metric('app.a'), metric('app.b')], { app: true }))?.meta.metricName).toBe('app.a');
+  });
+
+  it('keeps up to four metrics beside the large chart and never leaves one alone below it', () => {
+    expect([0, 1, 3, 4, 5, 9].map(sideCount)).toEqual([0, 1, 3, 4, 3, 3]);
   });
 
   it('gives every row the same number of columns, two to five', () => {

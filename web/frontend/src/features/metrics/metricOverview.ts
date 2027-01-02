@@ -18,8 +18,10 @@ import type { MetricRead } from './useMetricRead';
 
 /** 큰 패널은 둘까지다. 셋째 문제부터는 정상보다 위에 줄로 둔다. */
 export const MAX_PANELS = 2;
-/** 패널 오른쪽에 두는 메트릭 수. 나머지는 패널 아래의 칸이다. */
-export const SIDE_CELLS = 3;
+/** 전체 보기는 칸이 작아 이만큼은 검색 없이 훑는다. 카드 격자의 기준(MAX_UNSEARCHED)보다 많다. */
+export const MAX_UNSEARCHED_CELLS = 30;
+/** 패널 오른쪽에 두는 메트릭 수. 넷까지는 모두 오른쪽이고, 더 많으면 셋만 두고 나머지는 패널 아래의 칸이다(아래에 하나만 남지 않는다). */
+export const sideCount = (rest: number) => rest <= 4 ? rest : 3;
 
 /** 문제의 등급. 작을수록 위다: 컨테이너 장애 → 알림 기준 초과 → 메모리 한도 근접 → 문제 없음. */
 export type Grade = 0 | 1 | 2 | 3;
