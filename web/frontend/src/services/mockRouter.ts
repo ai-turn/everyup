@@ -1942,7 +1942,8 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
     return {
       profile, connected, desiredHash, appliedHash, configApplied: connected && desiredHash === appliedHash,
       lastContactAt: agent.version ? agent.lastSeenAt : undefined,
-      signals: agent.version ? profile.capabilities.map(capability => ({ serviceName: 'shop/api', signal: capability === 'api' ? 'traces' : capability, firstReceivedAt: agent.createdAt, lastReceivedAt: agent.lastSeenAt })) : [],
+      // API 요청과 메트릭은 언어 런타임이 있는 컨테이너(앱)만 보낸다.
+      signals: agent.version ? mockAgentServicesFlat.filter(service => service.agentId === agent.id).flatMap(service => profile.capabilities.filter(capability => service.runtime || capability === 'logs').map(capability => ({ serviceName: service.name, signal: capability === 'api' ? 'traces' : capability, firstReceivedAt: agent.createdAt, lastReceivedAt: agent.lastSeenAt }))) : [],
     } as T;
   }
   const directSetup = endpoint.match(/^\/(observed-services|infrastructure-resources)\/([^/]+)\/setup-status$/);

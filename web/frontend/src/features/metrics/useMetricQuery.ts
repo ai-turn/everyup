@@ -22,32 +22,49 @@ export function useMetricWindow(range: GlobalTimeRange, refreshKey = 0): MetricW
   }, [range, refreshKey]);
 }
 
-type MetricChanges = { metricTarget?: string | null; metricSearch?: string | null; metricType?: string | null; metricUnit?: string | null; metric?: string | null; metricAttributes?: string | null; metricSeries?: string | null; metricMode?: string | null };
-const DETAIL_KEYS = ['metricTarget', 'metric', 'metricType', 'metricUnit', 'metricAttributes', 'metricSeries', 'metricMode'] as const;
+const KEYS = ['metricTarget', 'metric', 'metricType', 'metricUnit', 'metricAttributes', 'metricSeries', 'metricMode'] as const;
+export type MetricChanges = Partial<Record<(typeof KEYS)[number] | 'metricSearch', string | null>>;
+
+/** 고른 조회 조건(주소의 값). */
+export interface MetricFilter { attributes: string; series: string; mode: 'raw' | 'rate' | null }
+export const NO_FILTER: MetricFilter = { attributes: '', series: '', mode: null };
+
+export function readFilters(raw: string): Record<string, unknown> {
+  try {
+    const value: unknown = JSON.parse(raw || '{}');
+    return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+  } catch { return {}; }
+}
+
+export const filterCount = ({ attributes, series, mode }: MetricFilter) => Object.keys(readFilters(attributes)).length + Number(Boolean(series)) + Number(mode !== null);
+
+function change(current: URLSearchParams, changes: MetricChanges) {
+  for (const [key, value] of Object.entries(changes)) {
+    if (value) current.set(key, value); else current.delete(key);
+  }
+  return current;
+}
 
 export function useMetricQuery() {
   const [params, setParams] = useLiveSearchParams();
   const navigate = useNavigate();
   const { range } = useTimeRange();
-  // 상세 보기를 연 뒤 쌓은 기록 수(router state). 닫기는 그만큼 뒤로 가서, 닫은 뒤 뒤로 가기가 상세를 다시 열지 않는다.
-  // 링크로 바로 연 상세는 0이라 메트릭 조건만 지운다(replace).
-  const depth = (useLocation().state as { metricDepth?: number } | null)?.metricDepth ?? 0;
-  const open = params.has('metric');
-  const update = useCallback((changes: MetricChanges, replace = false) => {
-    const opened = 'metric' in changes ? Boolean(changes.metric) : open;
-    const metricDepth = !opened ? 0 : open ? (depth ? depth + (replace ? 0 : 1) : 0) : (replace ? 0 : 1);
-    setParams(current => {
-      const next = new URLSearchParams(current);
-      for (const [key, value] of Object.entries(changes)) {
-        if (value) next.set(key, value); else next.delete(key);
-      }
-      return next;
-    }, { replace, state: metricDepth ? { metricDepth } : null });
-  }, [setParams, open, depth]);
-  const closeDetail = useCallback(() => {
-    if (depth) navigate(-depth);
-    else update(Object.fromEntries(DETAIL_KEYS.map(key => [key, null])), true);
-  }, [depth, navigate, update]);
+  // 그래프를 펼치면 기록이 하나 쌓이고 이 표시가 남는다. 펼친 채 다른 그래프로 바꾸거나 조건을 고르면 그 기록을 고쳐 써서
+  // 뒤로 가기 한 번이면 접힌다.
+  const state = useLocation().state as { metricOpened?: true } | null;
+  const opened = params.has('metric');
+
+  /** 그래프를 펼친다(openMetricChanges). */
+  const open = useCallback((changes: MetricChanges) =>
+    setParams(current => change(current, changes), opened ? { replace: true, state } : { state: { metricOpened: true } }), [setParams, opened, state]);
+  /** 펼친 그래프의 조회 조건을 바꾼다. */
+  const tune = useCallback((changes: MetricChanges) => setParams(current => change(current, changes), { replace: true, state }), [setParams, state]);
+  const close = useCallback(() => {
+    if (state?.metricOpened) navigate(-1);
+    else setParams(current => change(current, Object.fromEntries(KEYS.map(key => [key, null]))), { replace: true });
+  }, [state, navigate, setParams]);
+  // 표시를 지운다: 펼친 채 검색어를 바꾸고 접었을 때 뒤로 가면 앞의 검색어로 돌아간다.
+  const setSearch = useCallback((value: string | null) => setParams(current => change(current, { metricSearch: value }), { replace: true }), [setParams]);
 
   return {
     range,
@@ -61,8 +78,6 @@ export function useMetricQuery() {
     series: params.get('metricSeries') ?? '',
     // null = not chosen: a sum shows its rate when one can be computed.
     mode: params.get('metricMode') === 'rate' ? 'rate' as const : params.get('metricMode') === 'raw' ? 'raw' as const : null,
-    update,
-    /** 상세 보기(대화 상자)를 닫는다. */
-    closeDetail,
+    open, tune, close, setSearch,
   };
 }

@@ -29,6 +29,6 @@ export function ServerMetrics({ serverId, apps, agentId, containers, refreshKey,
   return <div className="space-y-heading">
     {bar(picker)}
     {selected ? <MetricsBoard key={selected.id} target={selected} range={range} refreshKey={refreshKey} />
-      : <MetricsOverview serverId={serverId} targets={targets} agentId={agentId} containers={containers} range={range} refreshKey={refreshKey} onRetryContainers={onRetryContainers} />}
+      : <MetricsOverview serverId={serverId} targets={targets} agentId={agentId} range={range} refreshKey={refreshKey} onRetryContainers={onRetryContainers} />}
   </div>;
 }

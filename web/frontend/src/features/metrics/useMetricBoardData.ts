@@ -140,7 +140,7 @@ export function useMetricBoardData(targets: { id: string; source: MetricSource }
       options: snap?.data ?? null,
       displayedWindow: snap?.data ? snap.window : window,
       error: snap?.error ?? null,
-      quantiles: null, quantilesError: null, quantilesLoading: false,
+      quantiles: null, quantilesError: null,
       pending: snap?.pending ?? true,
       retry: () => { void loadPoints(key, target.source, meta, window, new AbortController().signal); },
     };

@@ -1,14 +1,14 @@
 import type { StatusMark, StatusTone } from '../../components/common';
 import { byteTicks, isByteUnit, niceTicks, splitGaps, windowGaps } from '../../components/charts/chartTheme';
 import type { ChartIncident } from '../../components/charts/incidentSpans';
-import type { AlertRule, AgentServiceFlat, ContainerUsageLine, OtelMetricHealth, OtelMetricName } from '../../services/api';
+import type { AgentEvent, AgentIncident, AlertRule, AgentServiceFlat, ContainerUsageLine, OtelMetricHealth, OtelMetricName } from '../../services/api';
 import { cpuFigure, limitSize, memoryBasis, memoryFigure, memoryLimitText, nearLimit } from '../docker/containerUsage';
-import { containerTone } from '../docker/containerValues';
+import { containerTone, deployEvent } from '../docker/containerValues';
 import { CONTAINER_CPU, CONTAINER_MEMORY, axisText, breachText, brokenRule, buildMetric, bytesText, metricFormat, metricHead, metricTotals, thresholdText, type Row } from './metricFigure';
 import { metricHealthCollection, metricIdentity, metricStopped, metricTitle, orderMetrics } from './metricPresentation';
 import { withUnit } from '../../utils/incidentFormat';
-import { breakAtGaps } from './metricSeries';
-import type { MetricJudgement } from './metricStatus';
+import { MAX_METRIC_SERIES, breakAtGaps, pointIdentity } from './metricSeries';
+import { exceeds, type MetricJudgement } from './metricStatus';
 import type { MetricRead } from './useMetricRead';
 
 /*
@@ -27,7 +27,7 @@ export const sideCount = (rest: number) => rest <= 4 ? rest : 3;
 export type Grade = 0 | 1 | 2 | 3;
 export type CellTrouble = 'breach' | 'limit';
 
-/** 칸 하나. meta는 상세 보기를 열 메트릭이다. */
+/** 칸 하나. meta는 펼칠 메트릭이다. */
 export interface Cell {
   id: string; title: string; meta: Pick<OtelMetricName, 'metricName' | 'metricType' | 'unit' | 'description'>;
   /** 사용량 목록(getContainerUsage)으로 그리는 컨테이너 CPU·메모리. 없으면 앱이 보낸 메트릭이다. */
@@ -92,9 +92,10 @@ export function targetState({ service, health, active, recovered }: {
 
 // ── 칸의 수치와 선 ──
 
-/** 선은 셋까지다(`v`가 가장 나쁜 시리즈). 나머지 시리즈는 상세 보기에 있다. */
-export interface PlotRow { t: number; v?: number; v2?: number; v3?: number }
-export const LINE_KEYS = ['v', 'v2', 'v3'] as const;
+/** `v`가 가장 나쁜 시리즈다. 작은 그래프는 셋까지, 큰 그래프는 여섯까지 그린다. */
+export const LINE_KEYS = ['v', 'v2', 'v3', 'v4', 'v5', 'v6'] as const;
+export type PlotRow = { t: number } & Partial<Record<(typeof LINE_KEYS)[number], number>>;
+const MINI_LINES = 3;
 
 export interface CellFigure {
   value: string; unit: string;
@@ -108,6 +109,8 @@ export interface CellFigure {
   /** 이 메트릭만 수신이 끊겼다. */
   stopped?: boolean;
   rows: PlotRow[]; labels: string[]; window: [number, number];
+  /** 받은 값에 곱해 그린 값을 얻는 수. */ factor: number;
+  /** 합계 메트릭의 값 표시. */ mode?: 'raw' | 'rate';
   /** 그린 값의 최댓값. */
   peak: number;
   /** 눈금을 1024 단위로 나눈다. */
@@ -117,6 +120,10 @@ export interface CellFigure {
   limit?: { value: number; label: string };
   /** 기준선. 기준값은 그린 단위다. */
   rules: { rule: AlertRule; label: string }[];
+  /** 마지막으로 기준을 넘은 점. 지금 넘어 있으면 큰 수치가 말하므로 두지 않는다. */
+  hit?: { t: number; value: number; label: string; rule?: AlertRule };
+  /** 초당 증가량을 계산하지 못한 포인트 수(시리즈마다 첫 포인트는 빼고). */
+  skipped?: number;
 }
 
 const spread = (rows: PlotRow[]) => rows.flatMap(row => LINE_KEYS.map(key => row[key])).filter((value): value is number => Number.isFinite(value));
@@ -143,7 +150,7 @@ export function usageFigure({ kind, line, from, step, window, past, cores, memor
     basis: !past || raw === null ? undefined : trouble ? '최대' : '평균',
     note: broken ? breachText(broken, threshold(broken).text) : kind === 'memory' ? raw === null ? memoryLimit && memoryLimitText(memoryLimit) || undefined : memoryBasis(raw, memoryLimit, memoryTotal) : undefined,
     attn: trouble !== undefined,
-    rows, labels: [kind === 'cpu' ? 'CPU' : '메모리'], window, peak: peakOf(rows), binary: kind === 'memory',
+    rows, labels: [kind === 'cpu' ? 'CPU' : '메모리'], window, factor: scale, peak: peakOf(rows), binary: kind === 'memory',
     axis: kind === 'memory' ? bytesText : value => cores > 0 ? `${Number(value.toFixed(2))}%` : `${Number(value.toFixed(2))}코어`, text,
     limit: kind === 'memory' && memoryLimit ? { value: memoryLimit, label: memoryLimitText(memoryLimit) } : undefined,
     rules: rules.map(rule => { const { text: label, raw: own } = threshold(rule); return { rule: { ...rule, threshold: rule.threshold * scale }, label: `기준 ${label}${own ? ` · ${own}` : ''}` }; }),
@@ -160,9 +167,11 @@ function sumRows(chartData: Row[], keys: string[]): PlotRow[] {
 }
 
 /** 앱이 보낸 메트릭의 칸. 표본이 없으면 null이다. */
-export function metricFigure({ meta, read, rules, status, trouble, now, cores = 0 }: {
+export function metricFigure({ meta, read, rules, status, trouble, now, cores = 0, memoryLimit, whole }: {
   meta: OtelMetricName; read: Pick<MetricRead, 'data' | 'displayedWindow'>; rules: AlertRule[]; status: MetricJudgement; trouble?: CellTrouble;
   /** 서버가 메트릭의 수신 시각을 잰 때. 지난 기간이면 없다. */ now?: number; cores?: number;
+  /** 컨테이너의 메모리 한도(바이트). */ memoryLimit?: number;
+  /** 큰 그래프: 시리즈를 합치지 않고 모두 그린다. `mode`는 고른 값 표시다(고르지 않았으면 null). */ whole?: { mode: 'raw' | 'rate' | null };
 }): CellFigure | null {
   const points = read.data?.points;
   if (!points?.length) return null;
@@ -170,13 +179,16 @@ export function metricFigure({ meta, read, rules, status, trouble, now, cores = 
   const window: [number, number] = [Date.parse(read.displayedWindow.from), Date.parse(read.displayedWindow.to)];
   // 규칙은 원본 값(분포면 평균)으로 판정한다. 기준을 넘은 메트릭은 그 값을 그려야 기준선과 선이 맞는다.
   const judged = trouble === 'breach';
-  const built = buildMetric(points, meta, meta.metricType === 'sum' && !judged ? 'rate' : 'raw', { cores, mean: judged });
+  const built = buildMetric(points, meta, meta.metricType !== 'sum' ? 'raw' : whole?.mode ?? (judged ? 'raw' : 'rate'), { cores, mean: judged, auto: !whole?.mode });
   const { chartData, series, display } = built;
   const additive = meta.metricType === 'sum' && !judged;
+  // 기준은 원본 값으로 적는다. 초당 증가량과 p95의 선에는 그을 기준이 없다.
+  const raw = built.mode === 'raw' && built.stat !== 'p95';
   const { head, ranked } = metricHead(built, { additive, rules, status, seriesCount: read.data?.series.length });
   if (!head) return null;
-  const summed = additive && series.length > 1;
-  const lines = summed ? [] : ranked.slice(0, LINE_KEYS.length).map(({ item }) => item);
+  const several = additive && series.length > 1;
+  const summed = several && !whole;
+  const lines = summed ? [] : ranked.slice(0, whole ? MAX_METRIC_SERIES : MINI_LINES).map(({ item }) => item);
   const rows: PlotRow[] = summed ? sumRows(chartData, ranked.map(({ item }) => item.key))
     : chartData.map(row => Object.fromEntries([['t', row.t], ...lines.map((item, i) => [LINE_KEYS[i], Number.isFinite(row[item.key]) ? row[item.key] : undefined])]) as unknown as PlotRow);
   const { format, figure } = metricFormat(meta, display, [...spread(rows), ...rules.map(rule => rule.threshold * display.factor)], cores);
@@ -187,16 +199,24 @@ export function metricFigure({ meta, read, rules, status, trouble, now, cores = 
   const stopped = now !== undefined && metricStopped(meta, now);
   // 눈금은 딱 떨어지는 수라 값의 자릿수를 따르지 않는다(`100 ms`, `0.5`).
   const tickFormat = (number: number) => Number(number.toFixed(2)).toLocaleString('en-US');
+  const limit = memoryLimit && meta.metricName === CONTAINER_MEMORY ? { value: memoryLimit * display.factor, label: memoryLimitText(memoryLimit) } : undefined;
+  const near = trouble === 'limit';
+  const last = raw && whole && (past || status.rank !== 2) ? status.hit : undefined;
+  const lastRule = last && rules.find(rule => exceeds(last.value, rule));
+  const streams = whole ? new Set(points.map(pointIdentity)).size : 0;
   return {
     ...figure(value),
     basis: !past ? undefined : judged ? below ? '최소' : '최대' : '평균',
-    kind: built.stat ?? (summed ? '합계' : judged && meta.metricType === 'sum' ? '원본 값' : undefined),
-    note: broken ? breachText(broken, thresholdText(broken, meta, display, format).text) : stopped ? '수신 끊김' : lines.length > 1 ? lines[0].label : undefined,
-    attn: judged, stopped: stopped && !judged,
-    rows: withGaps(rows, window), labels: lines.length ? lines.map(line => lines.length > 1 ? line.label : metricTitle(meta)) : [metricTitle(meta)], window,
+    kind: built.stat ?? (several ? '합계' : raw && meta.metricType === 'sum' && (judged || whole?.mode) ? '원본 값' : undefined),
+    note: broken ? breachText(broken, thresholdText(broken, meta, display, format).text) : stopped ? '수신 끊김' : limit ? memoryBasis(value / display.factor, memoryLimit, 0) : lines.length > 1 && !several ? lines[0].label : undefined,
+    attn: judged || near, stopped: stopped && !judged, limit,
+    rows: withGaps(rows, window), labels: lines.length ? lines.map(line => lines.length > 1 ? line.label : metricTitle(meta)) : [metricTitle(meta)], window, factor: display.factor, mode: built.mode,
     peak: peakOf(rows), binary: isByteUnit(display.unit), axis: axisText(display.unit, display.factor, tickFormat),
     text: number => { const shown = figure(number); return withUnit(shown.value, shown.unit); },
-    rules: (judged || meta.metricType === 'gauge' ? rules : []).map(rule => ({ rule: { ...rule, threshold: rule.threshold * display.factor }, label: `기준 ${thresholdText(rule, meta, display, format).text}` })),
+    hit: last && { t: Math.min(Date.parse(last.createdAt), window[1]), value: last.value * display.factor, rule: lastRule,
+      label: [series.length > 1 && series.find(item => item.signature === pointIdentity(last))?.label, withUnit(figure(last.value * display.factor).value, figure(last.value * display.factor).unit)].filter(Boolean).join(' ') },
+    skipped: whole && Math.max(0, built.skippedRatePoints - streams),
+    rules: (raw ? rules : []).map(rule => ({ rule: { ...rule, threshold: rule.threshold * display.factor }, label: `기준 ${thresholdText(rule, meta, display, format).text}` })),
   };
 }
 
@@ -221,5 +241,13 @@ export function restartMarks(times: number[], [from, to]: [number, number], cloc
 /** 진행 중인 장애의 구간. 컨테이너 목록이 이미 준 시간(outageSec)으로 계산한다. */
 export const ongoingOutage = (service: Pick<AgentServiceFlat, 'outageSec' | 'name'>, to: number): ChartIncident[] =>
   service.outageSec ? [{ id: 'now', name: service.name, startedAt: new Date(to - service.outageSec * 1000).toISOString() }] : [];
+
+/** 이 컨테이너가 다시 시작된 시각(getAgentDeploys). */
+export const restartTimes = (events: AgentEvent[], key?: string) =>
+  events.filter(event => event.targetKey === key && deployEvent(event).label === '재시작').map(event => Date.parse(event.time));
+/** 그래프에 띠로 그릴 장애. 최근이면 진행 중인 장애, 지난 기간이면 그동안의 장애다. */
+export const outagesOf = (service: AgentServiceFlat | undefined, past: boolean, incidents: AgentIncident[] | null, to: number): ChartIncident[] =>
+  !service ? [] : past ? (incidents ?? []).filter(incident => incident.key === service.key).map(incident => ({ id: incident.startedAt, name: incident.serviceName, startedAt: incident.startedAt, endedAt: incident.endedAt }))
+    : containerTone(service) === 'error' ? ongoingOutage(service, to) : [];
 
 export const usageNear = (line: ContainerUsageLine | undefined, limit: number | undefined, past: boolean) => nearLimit(past ? line?.max : line?.now, limit);

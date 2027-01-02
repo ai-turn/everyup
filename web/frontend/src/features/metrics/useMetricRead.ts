@@ -7,7 +7,7 @@ export type MetricSource =
   | { kind: 'agent'; agentId: string; serviceKey: string }
   | { kind: 'direct'; observedServiceId: string };
 
-/** 상세 보기의 플롯은 약 1,100px이다. 24시간을 1분마다 한 칸으로 본다. */
+/** 큰 그래프는 넓으면 약 1,100px이다. 24시간을 1분마다 한 칸으로 본다. */
 const DETAIL_SAMPLES = 1440;
 
 export function useMetricRead(source: MetricSource, meta: OtelMetricName, window: MetricWindow, attributes: string, series: string, expanded: boolean, refreshKey = 0, enabled = true) {
@@ -20,7 +20,7 @@ export function useMetricRead(source: MetricSource, meta: OtelMetricName, window
   const key = JSON.stringify({ source, selection, from: window.from, to: window.to, expanded, refreshKey, retryKey });
 
   useEffect(() => {
-    // 격자 차트는 보드가 읽어 넘긴다(useMetricBoardData). 상세 보기만 필터를 붙여 직접 읽는다.
+    // 격자 차트는 보드가 읽어 넘긴다(useMetricBoardData). 큰 그래프만 필터를 붙여 직접 읽는다.
     if (!enabled) return;
     let cancelled = false;
     const controller = new AbortController();
@@ -67,7 +67,6 @@ export function useMetricRead(source: MetricSource, meta: OtelMetricName, window
     error: error?.key === key ? error.message : null,
     quantiles: distribution?.key === key && snapshot?.key === key ? distribution.data : null,
     quantilesError: distribution?.key === key ? distribution.error : null,
-    quantilesLoading: expanded && meta.metricType === 'histogram' && snapshot?.key === key && distribution?.key !== key,
     pending,
     retry: () => setRetryKey(value => value + 1),
   };

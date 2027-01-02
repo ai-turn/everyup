@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AgentServiceFlat, ObservedService, OtelMetricName } from '../../services/api';
 import {
-  summaryHeadline, metricKind, metricRole, metricTitle, orderMetrics, serverMetricTargets, targetFromParams, targetParams,
+  matchOpened, momentLinks, momentRange, openedFirst, summaryHeadline, metricKind, metricRole, metricTitle, orderMetrics, serverMetricTargets, targetFromParams, targetParams,
 } from './metricPresentation';
 
 describe('metric labels', () => {
@@ -82,5 +82,48 @@ describe('summary headline counts only metrics that have a threshold', () => {
   });
   it('failed thresholds never read as nothing over', () => {
     expect(summaryHeadline({ count: 3, breached: 0, unset: 0, unknown: 3, rulesFailed: true })).toEqual({ text: '기준 초과 여부 확인 불가', tone: 'neutral' });
+  });
+});
+
+describe('the moment pinned on a large chart', () => {
+  const MIN = 60_000;
+  const noon = Date.parse('2027-01-02T12:00:00Z');
+  const minutes = (range: ReturnType<typeof momentRange>) => range.split('/').map(at => (Date.parse(at) - noon) / MIN);
+
+  it('opens five minutes on each side, or one point when a point is longer', () => {
+    const now = noon + 600 * MIN;
+    expect(minutes(momentRange(noon, MIN, now))).toEqual([-5, 5]);
+    expect(minutes(momentRange(noon, 90 * MIN, now))).toEqual([-90, 90]);
+  });
+
+  it('never ends after now', () => {
+    expect(minutes(momentRange(noon, MIN, noon + 2 * MIN))).toEqual([-5, 2]);
+    expect(minutes(momentRange(noon, MIN, noon))).toEqual([-5, 0]);
+  });
+
+  it('links only to the data the target sends', () => {
+    const range = momentRange(noon, MIN, noon + 600 * MIN);
+    const container = { serverId: 's1', source: { kind: 'agent' as const, agentId: 'a1', serviceKey: 'shop:api' } };
+    const app = { serverId: 's1', source: { kind: 'direct' as const, observedServiceId: 'o1' } };
+    const tos = (...args: Parameters<typeof momentLinks>) => momentLinks(...args).map(link => link.to);
+    const time = 'from=2027-01-02T11:55:00Z&to=2027-01-02T12:05:00Z';
+    // 모르는 동안에는 둘 다 둔다.
+    expect(tos(container, range)).toEqual([`/servers/s1/containers/shop%3Aapi?tab=logs&${time}`, `/servers/s1/containers/shop%3Aapi?tab=requests&${time}`]);
+    expect(tos(container, range, ['logs', 'metrics'])).toHaveLength(1);
+    expect(tos(app, range, ['traces', 'metrics'])).toEqual([`/servers/s1/apps/o1?tab=requests&${time}`]);
+    expect(tos(app, range, ['metrics'])).toEqual([]);
+  });
+});
+
+describe('the metric opened in place', () => {
+  it('matches the address by name, type and unit', () => {
+    const list: Pick<OtelMetricName, 'metricName' | 'metricType' | 'unit'>[] = [{ metricName: 'm', metricType: 'gauge', unit: 'By' }, { metricName: 'm', metricType: 'gauge', unit: 'MB' }, { metricName: 'm', metricType: 'sum', unit: '' }];
+    const match = (metric: string, metricType: string | null = null, metricUnit: string | null = null) => matchOpened(list, { metric, metricType, metricUnit }).length;
+    expect([match('m'), match('m', 'gauge'), match('m', 'gauge', 'MB'), match('m', 'sum'), match('x')]).toEqual([3, 2, 1, 1, 0]);
+  });
+
+  it('moves the opened card to the start of its row, so no gap is left before it', () => {
+    const open = (at: string, columns: number) => openedFirst('abcdef'.split(''), item => item === at, columns).join('');
+    expect([open('c', 3), open('e', 3), open('a', 3), open('x', 3), open('e', 1)]).toEqual(['cabdef', 'abcedf', 'abcdef', 'abcdef', 'abcdef']);
   });
 });
