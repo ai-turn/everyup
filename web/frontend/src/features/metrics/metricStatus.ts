@@ -1,6 +1,9 @@
 import type { StatusMark, StatusTone } from '../../components/common';
-import type { AlertRule, OtelMetricName, OtelMetricPoint } from '../../services/api';
+import type { AlertRule, OtelMetricHealth, OtelMetricName, OtelMetricPoint } from '../../services/api';
+import { thresholdRules, type AlertTarget } from '../alerts/alertTarget';
+import { metricIdentity } from './metricPresentation';
 import { pointIdentity } from './metricSeries';
+import type { MetricRead, MetricSource } from './useMetricRead';
 
 type Threshold = Pick<AlertRule, 'operator' | 'threshold'>;
 export function exceeds(value: number, rule: Threshold) {
@@ -71,4 +74,26 @@ export function metricStatus(meta: Pick<OtelMetricName, 'breached' | 'conflictin
     Date.parse(point.createdAt) > Date.parse(hit.createdAt) && !rules.some(rule => exceeds(point.value, rule)));
   // 마지막 표본이 아직 기준 밖인데 서버는 초과가 아니라고 한다(판정 시점 차이) — 어느 쪽으로도 단정하지 않는다.
   return recovered ? { rank: 1, label: '복구', tone: 'healthy', mark: 'recovered', hit } : { rank: -1, label: '확인 대기', tone: 'idle', hit };
+}
+
+export const alertTargetOf = (source: MetricSource): AlertTarget => source.kind === 'direct'
+  ? { kind: 'direct', serviceId: source.observedServiceId } : { kind: 'agent', agentId: source.agentId, serviceKey: source.serviceKey };
+
+/** 대상 하나의 메트릭 판정. 판정은 원본 표본으로 한다(선이 초당 증가량이어도 규칙은 원본 값). 못 읽었으면 `확인 대기`다. */
+export function judgeTarget({ source, health, rules, past, read }: {
+  source: MetricSource; health: OtelMetricHealth | null; /** 못 불러왔으면 null. */ rules: AlertRule[] | null | undefined; past: boolean;
+  read: (meta: OtelMetricName) => MetricRead;
+}) {
+  // 지난 시간을 보는 동안에는 지금의 판정을 쓰지 않는다. 그 시간의 표본에 기준을 넘은 값이 있는지만 말한다.
+  const metrics = (health?.metrics ?? []).map(meta => past && meta.breached ? { ...meta, breached: false } : meta);
+  const alertTarget = alertTargetOf(source);
+  const targetRules = thresholdRules(rules ?? [], alertTarget, new Set(['otel_metric']));
+  const rulesOf = (meta: Pick<OtelMetricName, 'metricName' | 'conflicting'>) => meta.conflicting ? [] : targetRules.filter(rule => rule.metricName === meta.metricName);
+  const reads = new Map(metrics.map(meta => [metricIdentity(meta), read(meta)]));
+  const statuses = new Map(metrics.map(meta => {
+    const points = reads.get(metricIdentity(meta))!;
+    const status = metricStatus(meta, points.data && !points.error ? points.data.points : null, rulesOf(meta), rules !== null);
+    return [metricIdentity(meta), past && status.hit ? { ...status, rank: 1 as const } : status];
+  }));
+  return { metrics, alertTarget, rulesOf, reads, statuses };
 }

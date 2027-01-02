@@ -17,6 +17,6 @@ test('a read-only account opening a form by its address lands on the list', asyn
   }
 
   await page.goto('./servers/server_mock_batch_host_01/metrics');
-  await expect(page.locator('[data-metrics-board] strong')).toBeVisible();
+  await expect(page.locator('[data-metrics-board] [data-target-panel]')).toBeVisible();
   await expect(page.getByRole('link', { name: '알림 규칙 추가' })).toHaveCount(0);
 });

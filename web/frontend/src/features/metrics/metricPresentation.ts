@@ -26,31 +26,31 @@ const TITLES: Record<string, string> = {
   'db.client.connections.usage': 'DB 연결 수',
   'process.cpu.utilization': '프로세스 CPU 사용률',
   'process.cpu.time': '프로세스 CPU 시간',
-  'process.memory.usage': '프로세스 메모리 사용량',
+  'process.memory.usage': '프로세스 메모리',
   'process.memory.virtual': '프로세스 가상 메모리',
   'process.thread.count': '프로세스 스레드 수',
   'process.threads': '프로세스 스레드 수',
   'process.open_file_descriptor.count': '열린 파일 디스크립터',
-  'process.runtime.jvm.memory.usage': 'JVM 메모리 사용량',
-  'container.cpu.usage': '컨테이너 CPU 사용량',
-  'container.memory.usage': '컨테이너 메모리 사용량',
-  'container.cpu.throttled': '컨테이너 CPU 제한 비율',
+  'process.runtime.jvm.memory.usage': 'JVM 메모리',
+  'container.cpu.usage': 'CPU',
+  'container.memory.usage': '메모리',
+  'container.cpu.throttled': 'CPU 제한 비율',
   'system.cpu.utilization': '시스템 CPU 사용률',
   'system.cpu.time': '시스템 CPU 시간',
-  'system.memory.usage': '시스템 메모리 사용량',
+  'system.memory.usage': '시스템 메모리',
   'system.memory.utilization': '시스템 메모리 사용률',
   'system.disk.io': '디스크 I/O',
   'system.network.io': '네트워크 I/O',
   'system.filesystem.usage': '파일 시스템 사용량',
   'system.filesystem.utilization': '파일 시스템 사용률',
-  'jvm.memory.used': 'JVM 메모리 사용량',
+  'jvm.memory.used': 'JVM 메모리',
   'jvm.memory.committed': 'JVM committed 메모리',
   'jvm.memory.limit': 'JVM 메모리 한도',
   'jvm.gc.duration': 'JVM GC 시간',
   'jvm.thread.count': 'JVM 스레드 수',
   'jvm.cpu.recent_utilization': 'JVM CPU 사용률',
   'jvm.class.loaded': 'JVM 로드된 클래스 수',
-  'go.memory.used': 'Go 메모리 사용량',
+  'go.memory.used': 'Go 메모리',
   'go.goroutine.count': '고루틴 수',
   'go.memory.gc.goal': 'Go GC 목표 힙',
   'v8js.memory.heap.used': 'V8 힙 사용량',
@@ -65,7 +65,7 @@ const TITLES: Record<string, string> = {
   'billing.jobs.completed': '완료된 작업',
   'backup.bytes.written': '백업 기록량',
   'backup.duration': '백업 소요 시간',
-  'redis.memory.used': 'Redis 메모리 사용량',
+  'redis.memory.used': 'Redis 메모리',
   'redis.clients.connected': 'Redis 연결된 클라이언트 수',
   'redis.commands.processed': 'Redis 처리한 명령 수',
   'pgbouncer.pools.client.active': 'PgBouncer 활성 클라이언트',
@@ -79,6 +79,19 @@ const readable = (name: string) => {
 };
 
 export const metricTitle = (metric: Pick<OtelMetricName, 'metricName'>, fallback = readable(metric.metricName)) => TITLES[metric.metricName] ?? fallback;
+
+/** 검색어(소문자)에 맞는가: 원래 이름, 표시 이름, 설명. */
+export const matchesMetric = (item: Pick<OtelMetricName, 'metricName' | 'description'>, search: string) =>
+  `${item.metricName} ${metricTitle(item)} ${item.description ?? ''}`.toLowerCase().includes(search);
+/** 메트릭이 이보다 많으면 검색창을 둔다. */
+export const MAX_UNSEARCHED = 12;
+
+/** 상세 보기를 여는 주소의 값(useMetricQuery.update). 전체 보기에서는 어느 대상의 메트릭인지도 남긴다. */
+export const openMetricChanges = (meta: Pick<OtelMetricName, 'metricName' | 'metricType' | 'unit'>, targetId: string | null = null) =>
+  ({ metricTarget: targetId, metric: meta.metricName, metricType: meta.metricType, metricUnit: meta.unit || null, metricAttributes: null, metricSeries: null, metricMode: null });
+
+export const seriesLimitText = (limit: number) =>
+  `Attribute 조합이 하루에 ${limit.toLocaleString()}개 넘게 새로 생겨, 그 뒤에 생긴 조합은 저장하지 않습니다. 요청 ID처럼 값이 매번 달라지는 Attribute를 앱에서 빼세요.`;
 
 // OTel 유형 이름(gauge·sum·histogram)은 화면에 쓰지 않는다. 사용자가 알아야 할 것은 값이 무엇인지다.
 // sum은 누적 카운터와 증감 카운터(처리 중인 요청 등)를 함께 덮으므로 '누적'이라 하지 않는다.
@@ -176,37 +189,10 @@ export interface MetricReport {
   unknown: number;
   /** 수신이 끊긴 메트릭 수(`수신 끊김`). */
   stopped: number;
-  /** 검색에 맞는 메트릭 수(목록을 아직 못 받았으면 없음). */
-  visible?: number;
-}
-
-/** 기준을 넘은(2) → 넘었다 복구한(1) → 그 밖(0). */
-export const reportPriority = (report?: MetricReport) => report?.breached.length ? 2 : report?.recovered ? 1 : 0;
-
-/** 넘었거나 넘었던 대상을 먼저. 같으면 받은 순서 그대로다(안정 정렬): 갱신 중에 같은 등급끼리 자리를 바꾸지 않는다. */
-export function orderTargets<T extends { id: string }>(targets: T[], reports: Record<string, MetricReport | undefined>): T[] {
-  return [...targets].sort((a, b) => reportPriority(reports[b.id]) - reportPriority(reports[a.id]));
-}
-
-/** 맨 위 상태 한 줄의 값. 대상이 여럿이면 초과 메트릭 이름 앞에 대상 이름을 붙인다. */
-export function boardSummary(targets: { id: string; name: string }[], reports: Record<string, MetricReport | undefined>) {
-  const multi = targets.length > 1;
-  const ordered = orderTargets(targets, reports);
-  return {
-    count: targets.reduce((sum, t) => sum + (reports[t.id]?.count ?? 0), 0),
-    breached: ordered.flatMap(t => (reports[t.id]?.breached ?? []).map(item => ({
-      ...item, name: multi && t.name ? `${t.name} ${item.name}` : item.name,
-    }))),
-    recovered: targets.reduce((sum, t) => sum + (reports[t.id]?.recovered ?? 0), 0),
-    incomplete: targets.some(t => !reports[t.id] || reports[t.id]!.incomplete),
-    unset: targets.reduce((sum, t) => sum + (reports[t.id]?.unset ?? 0), 0),
-    unknown: targets.reduce((sum, t) => sum + (reports[t.id]?.unknown ?? 0), 0),
-    stopped: targets.reduce((sum, t) => sum + (reports[t.id]?.stopped ?? 0), 0),
-  };
 }
 
 /** 대상 하나의 보고 — 보드가 health와 판정(metricStatus)으로 계산한다. */
-export function targetReport(metrics: OtelMetricName[], judge: (metric: OtelMetricName) => { rank: number; label: string }, breach: (metric: OtelMetricName) => MetricBreach, state: { loading: boolean; error: string | null; listed: boolean; now?: number }, visible?: number): MetricReport {
+export function targetReport(metrics: OtelMetricName[], judge: (metric: OtelMetricName) => { rank: number; label: string }, breach: (metric: OtelMetricName) => MetricBreach, state: { loading: boolean; error: string | null; listed: boolean; now?: number }): MetricReport {
   const judged = metrics.map(metric => ({ metric, ...judge(metric) }));
   return {
     count: metrics.length,
@@ -216,7 +202,6 @@ export function targetReport(metrics: OtelMetricName[], judge: (metric: OtelMetr
     unknown: judged.filter(item => item.rank < 0).length,
     stopped: metrics.filter(metric => state.now !== undefined && metricStopped(metric, state.now)).length,
     incomplete: !state.listed || state.loading || !!state.error || judged.some(item => item.rank < 0),
-    visible,
   };
 }
 
@@ -263,25 +248,19 @@ export function orderMetrics(metrics: OtelMetricName[], rank: (metric: OtelMetri
 /** 보드가 그리는 대상 하나. to는 대상 이름 링크(앱 상세·컨테이너 상세의 메트릭 탭)다. */
 export interface MetricBoardTarget {
   id: string; kind: MetricTargetKind; name: string; source: MetricSource; to?: string; active?: boolean;
-  /** 메트릭이 하나도 없으면 묶음을 그리지 않는다(메트릭을 보내지 않는 컨테이너). */
-  hideEmpty?: boolean;
 }
 
-/**
- * 서버 메트릭 탭의 대상: 메트릭을 연결한 앱 → 메트릭을 보낸 컨테이너. sending은 메트릭을 보낸 컨테이너 이름이다(모르면 undefined = 전부).
- * 주소가 고른 대상(keep)은 목록에 없어도 남긴다: 좁혀 본 화면이 목록을 불러오는 동안 전체로 바뀌지 않는다. 링크는 지금 기간을 가지고 간다.
- */
-export function serverMetricTargets({ serverId, apps, agentId, containers, sending, keep, range }: {
-  serverId: string; apps: ObservedService[]; agentId?: string; containers: AgentServiceFlat[];
-  sending?: ReadonlySet<string>; keep?: string | null; range: GlobalTimeRange;
+/** 서버 메트릭 탭의 대상: 메트릭을 연결한 앱 → 컨테이너. 링크는 지금 기간을 가지고 간다. */
+export function serverMetricTargets({ serverId, apps, agentId, containers, range }: {
+  serverId: string; apps: ObservedService[]; agentId?: string; containers: AgentServiceFlat[]; range: GlobalTimeRange;
 }): MetricBoardTarget[] {
   return [
     ...apps.map((app): MetricBoardTarget => ({
       id: targetKey('app', app.id), kind: 'app', name: app.name, active: app.isActive, source: { kind: 'direct', observedServiceId: app.id },
       to: withRange(appPath(serverId, app.id, 'metrics'), range),
     })),
-    ...(agentId ? containers.filter(row => !sending || sending.has(row.name) || targetKey('container', row.key) === keep).map((row): MetricBoardTarget => ({
-      id: targetKey('container', row.key), kind: 'container', name: row.name, source: { kind: 'agent', agentId, serviceKey: row.key }, hideEmpty: true,
+    ...(agentId ? containers.map((row): MetricBoardTarget => ({
+      id: targetKey('container', row.key), kind: 'container', name: row.name, source: { kind: 'agent', agentId, serviceKey: row.key },
       to: withRange(`${containerPath(serverId, row.key)}?tab=metrics`, range),
     })) : []),
   ];

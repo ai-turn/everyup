@@ -19,6 +19,12 @@ export function rangeAreas(ranges: [number, number][], color: string, opacity = 
   ));
 }
 
+/**
+ * 시리즈 하나의 행. 시리즈마다 표본의 시각이 다르면 한 행에 다른 시리즈의 값만 있어 선이 점으로 끊긴다. 모든 값이 빈 행(수집 공백)은 남겨 선을 끊는다.
+ */
+export const lineOf = <T extends { v?: number | null; v2?: number | null; v3?: number | null }>(rows: T[], key: 'v' | 'v2' | 'v3') =>
+  rows.filter((row) => row[key] != null || (row.v == null && row.v2 == null && row.v3 == null));
+
 /** `areaProps(id)`가 가리키는 세로 그라데이션(강조색) — 차트 안에 `{areaGradient(id)}`로 펼친다. */
 export function areaGradient(id: string) {
   return (

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AgentServiceFlat, ObservedService, OtelMetricName } from '../../services/api';
 import {
-  boardSummary, summaryHeadline, metricKind, metricRole, metricTitle, orderMetrics, orderTargets, serverMetricTargets, targetFromParams, targetParams, type MetricReport,
+  summaryHeadline, metricKind, metricRole, metricTitle, orderMetrics, serverMetricTargets, targetFromParams, targetParams,
 } from './metricPresentation';
 
 describe('metric labels', () => {
@@ -19,24 +19,17 @@ describe('metric labels', () => {
   });
 });
 
-const report = (over: Partial<MetricReport> = {}): MetricReport => ({ count: 2, breached: [], recovered: 0, incomplete: false, unset: 0, unknown: 0, stopped: 0, ...over });
-
 describe('metric board targets', () => {
   const apps = [{ id: 'a1', name: 'orders-api', isActive: true }] as ObservedService[];
   const containers = [{ key: 'k:1', name: 'api' }, { key: 'k2', name: 'redis' }] as AgentServiceFlat[];
 
-  it('lists apps then the containers that send metrics, with links that keep the range', () => {
-    const targets = serverMetricTargets({ serverId: 's1', apps, agentId: 'g1', containers, sending: new Set(['api']), range: '24h' });
+  it('lists apps then every container, with links that keep the range', () => {
+    const targets = serverMetricTargets({ serverId: 's1', apps, agentId: 'g1', containers, range: '24h' });
     expect(targets.map(t => [t.id, t.kind, t.name, t.to])).toEqual([
       ['app:a1', 'app', 'orders-api', '/servers/s1/apps/a1?tab=metrics&range=24h'],
       ['container:k:1', 'container', 'api', '/servers/s1/containers/k%3A1?tab=metrics&range=24h'],
+      ['container:k2', 'container', 'redis', '/servers/s1/containers/k2?tab=metrics&range=24h'],
     ]);
-  });
-
-  it('keeps the container the address picked while the sending list is unknown, and every container when it failed', () => {
-    const keep = serverMetricTargets({ serverId: 's1', apps: [], agentId: 'g1', containers, sending: new Set(), keep: 'container:k2', range: '6h' });
-    expect(keep.map(t => t.id)).toEqual(['container:k2']);
-    expect(serverMetricTargets({ serverId: 's1', apps: [], agentId: 'g1', containers, range: '6h' })).toHaveLength(2);
     // Without a Docker Collector there are no containers to read.
     expect(serverMetricTargets({ serverId: 's1', apps: [], containers, range: '6h' })).toEqual([]);
   });
@@ -52,22 +45,7 @@ describe('metric board targets', () => {
   });
 });
 
-describe('metric board order and summary', () => {
-  const targets = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }, { id: 'd', name: 'D' }];
-
-  it('puts breached then recovered targets first and keeps the given order among equals', () => {
-    const reports = { b: report({ recovered: 1 }), c: report({ breached: [{ name: 'x', anchor: 'x' }] }), d: report({ breached: [{ name: 'y', anchor: 'y' }] }) };
-    expect(orderTargets(targets, reports).map(t => t.id)).toEqual(['c', 'd', 'b', 'a']);
-  });
-
-  it('counts metrics, names breached ones with their target and notes pending targets', () => {
-    const breach = { name: 'CPU', anchor: 'cpu', value: '90%', threshold: '80%' };
-    const summary = boardSummary(targets.slice(0, 2), { a: report({ count: 3, breached: [breach], recovered: 2 }) });
-    expect(summary).toEqual({ count: 3, breached: [{ ...breach, name: 'A CPU' }], recovered: 2, incomplete: true, unset: 0, unknown: 0, stopped: 0 });
-    // One target: the board already says whose metrics these are.
-    expect(boardSummary([targets[0]], { a: report({ breached: [breach] }) }).breached).toEqual([breach]);
-  });
-
+describe('metric board order', () => {
   it('orders charts by state, pins, group and name', () => {
     const m = (metricName: string, breached = false) => ({ metricName, metricType: 'gauge', breached }) as OtelMetricName;
     const metrics = [m('app.z'), m('jvm.memory.used'), m('http.server.duration'), m('app.a'), m('queue.depth', true)];

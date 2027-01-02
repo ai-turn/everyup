@@ -30,8 +30,9 @@ async function fetchPoints(source: MetricSource, meta: OtelMetricName, window: M
  * 보드의 데이터 — 대상마다 메트릭 health, 메트릭마다 격자 차트의 원본 표본. 판정(metricStatus)은 보드가 이 값으로 계산하고,
  * 차트와 상태 한 줄이 같은 판정을 읽는다. 이전에는 차트가 자기 표본으로 판정해 effect로 보드에 올렸다.
  * 새로고침 중이거나 기간을 바꾸는 동안에는 이전 표본을 그 표본의 창으로 그대로 보인다. 새 기간의 조회가 실패하면 버린다.
+ * `wanted`가 거절한 메트릭은 표본을 읽지 않는다(전체 보기의 컨테이너 CPU·메모리는 사용량 목록 하나로 받는다).
  */
-export function useMetricBoardData(targets: { id: string; source: MetricSource }[], window: MetricWindow, refreshKey = 0) {
+export function useMetricBoardData(targets: { id: string; source: MetricSource }[], window: MetricWindow, refreshKey = 0, wanted: (targetId: string, meta: OtelMetricName) => boolean = () => true) {
   const [healths, setHealths] = useState<Record<string, HealthSnapshot>>({});
   const [points, setPoints] = useState<Record<string, PointsSnapshot>>({});
   // 대상·메트릭마다 마지막 요청만 반영한다(다시 시도와 새로고침이 겹쳐도 늦게 온 옛 응답이 덮지 않는다).
@@ -51,8 +52,17 @@ export function useMetricBoardData(targets: { id: string; source: MetricSource }
   }, []);
 
   const targetsKey = JSON.stringify(targets.map(t => [t.id, t.source]));
+  // 읽을 대상이 늘면 새 대상만 묻는다.
+  const asked = useRef<{ refreshKey: number; ids: Set<string> } | undefined>(undefined);
+  useEffect(() => () => { asked.current = undefined; }, []);
   useEffect(() => {
-    for (const [id, source] of JSON.parse(targetsKey) as [string, MetricSource][]) void loadHealth(id, source);
+    if (asked.current?.refreshKey !== refreshKey) asked.current = { refreshKey, ids: new Set() };
+    const { ids } = asked.current;
+    for (const [id, source] of JSON.parse(targetsKey) as [string, MetricSource][]) {
+      if (ids.has(id)) continue;
+      ids.add(id);
+      void loadHealth(id, source);
+    }
   }, [targetsKey, refreshKey, loadHealth]);
 
   // 표본은 메트릭 수만큼 따로 도착한다. 올 때마다 그리면 보드 전체를 수십 번 다시 그리므로 잠깐 모아 한 번에 반영한다.
@@ -89,15 +99,26 @@ export function useMetricBoardData(targets: { id: string; source: MetricSource }
   const plan = targets.flatMap(t => {
     const snap = healths[t.id];
     return snap?.health && snap.source === sourceKey(t.source)
-      ? snap.health.metrics.map(meta => [readKey(t.id, meta), t.source, { metricName: meta.metricName, metricType: meta.metricType, unit: meta.unit }] as const) : [];
+      ? snap.health.metrics.filter(meta => wanted(t.id, meta)).map(meta => [readKey(t.id, meta), t.source, { metricName: meta.metricName, metricType: meta.metricType, unit: meta.unit }] as const) : [];
   });
   const planKey = JSON.stringify({ plan, from: window.from, to: window.to, range: window.range, refreshKey });
+  // 대상의 메트릭 목록은 하나씩 도착한다. 같은 창에서 이미 읽은 메트릭은 다시 부르지 않고 새로 안 것만 읽는다.
+  const batch = useRef<{ stamp: string; controller: AbortController; keys: Set<string> } | undefined>(undefined);
+  useEffect(() => () => { batch.current?.controller.abort(); batch.current = undefined; }, []);
   useEffect(() => {
-    const controller = new AbortController();
-    const input = JSON.parse(planKey) as { plan: [string, MetricSource, OtelMetricName][]; from: string; to: string; range: MetricWindow['range'] };
+    const input = JSON.parse(planKey) as { plan: [string, MetricSource, OtelMetricName][]; from: string; to: string; range: MetricWindow['range']; refreshKey: number };
     const at = { from: input.from, to: input.to, range: input.range } as MetricWindow;
-    for (const [key, source, meta] of input.plan) void loadPoints(key, source, meta, at, controller.signal);
-    return () => controller.abort();
+    const stamp = JSON.stringify([input.from, input.to, input.range, input.refreshKey]);
+    if (batch.current?.stamp !== stamp) {
+      batch.current?.controller.abort();
+      batch.current = { stamp, controller: new AbortController(), keys: new Set() };
+    }
+    const { controller, keys } = batch.current;
+    for (const [key, source, meta] of input.plan) {
+      if (keys.has(key)) continue;
+      keys.add(key);
+      void loadPoints(key, source, meta, at, controller.signal);
+    }
   }, [planKey, loadPoints]);
 
   const health = (target: { id: string; source: MetricSource }): TargetHealth => {

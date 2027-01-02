@@ -51,7 +51,7 @@ test('duplicate names require an explicit type and unit and preserve them in the
   await page.getByRole('button', { name: 'jvm.memory.used 현재 값 MB', exact: true }).click();
   await expect(page).toHaveURL(/metricUnit=MB/);
   await page.reload();
-  await expect(page.getByRole('dialog', { name: 'JVM 메모리 사용량' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'JVM 메모리' })).toBeVisible();
 });
 
 test('a new receipt does not disguise an old measurement and health failures stay visible', async ({ page }) => {
@@ -72,7 +72,7 @@ test('a new receipt does not disguise an old measurement and health failures sta
   await expect(page.getByText('최신 메트릭 상태를 불러오지 못했습니다')).toHaveCount(0);
 });
 
-// 기준을 넘은 메트릭이 있는 앱은 전체 보기에서 이름순보다 앞이고, 맨 위 상태 줄이 대상 이름과 메트릭을 말한다.
+// 기준을 넘은 메트릭이 있는 앱은 전체 보기에서 이름순보다 앞이고 큰 패널이다. 아직 메트릭이 없는 앱도 줄은 남는다.
 test('the metrics tab puts the app with a breached metric first and names it', async ({ page }) => {
   const state = await metricsFixture(page);
   const fresh = new Date().toISOString();
@@ -92,11 +92,8 @@ test('the metrics tab puts the app with a breached metric first and names it', a
   await expect(metricTargetPicker(page)).toHaveText('전체');
   const targets = page.getByRole('tabpanel').getByRole('heading', { level: 2 });
   await expect(targets).toHaveText(['zz-billing-api', 'waiting-worker']);
-  // 링크를 누르면 도착한 카드가 포커스를 받고 테두리로 보인다.
-  await page.locator('[data-metrics-board]').getByRole('link', { name: /^zz-billing-api 응답 시간/ }).click();
-  const arrived = page.locator('[data-arrived]');
-  await expect(arrived).toBeFocused();
-  await expect(arrived).toHaveCSS('outline-style', 'solid');
+  await expect(page.getByRole('region', { name: 'zz-billing-api 메트릭' }).getByRole('heading', { level: 3 })).toContainText('응답 시간');
+  await expect(page.getByRole('listitem').filter({ hasText: 'waiting-worker' })).toContainText('아직 받은 메트릭이 없습니다');
   await targets.first().getByRole('link').click();
   await expect(page.getByRole('heading', { level: 1, name: 'zz-billing-api', exact: true })).toBeVisible();
 });

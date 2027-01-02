@@ -96,6 +96,9 @@ const specs: Record<string, MetricSpec[]> = {
     memory('redis.memory.used', 180, { episodes: [{ from: 840, to: 720, peak: 300 * MiB }] }),
     { name: 'redis.commands.processed', type: 'sum', unit: '{command}', base: 0, rate: 5200 },
   ],
+  // OpenTelemetry로 메트릭을 보내지 않는 프로그램이다. Docker Collector가 재는 CPU와 메모리만 있다.
+  postgres: [],
+  'search:nginx': [],
 };
 
 // 컨테이너마다 Docker Collector가 모으는 CPU(코어)와 메모리. 한 서버의 합은 그 서버의 사용량(`mockHostMetrics`)보다 작다.

@@ -227,9 +227,9 @@ const historyMessages: Record<string, string> = {
   'preset-container-down': '컨테이너 상태가 비정상입니다: payment gateway timeout',
   'billing-queue': 'queue.messages.pending 값이 104건입니다',
   'catalog-latency': 'http.server.request.duration 값이 520ms입니다',
-  'billing-memory': 'process.memory.usage 값이 524 MiB입니다',
+  'billing-memory': 'process.memory.usage 값이 524 MB입니다',
   'worker-queue': 'queue.messages.pending 값이 208건입니다',
-  'redis-memory': 'redis.memory.used 값이 260 MiB입니다',
+  'redis-memory': 'redis.memory.used 값이 260 MB입니다',
   'pgbouncer-waiting': 'pgbouncer.pools.client.waiting 값이 22개입니다',
 };
 // 진행 중인 규칙 위반(demoBreaches)이 시작한 때. 그 첫 알림이 장애 화면으로 이어진다.
@@ -618,6 +618,12 @@ const mockDeploys: AgentEvent[] = [
 
 const usageTotal = (samples: [t: number, value: number, max?: number][]) => samples.length
   ? { avg: summarize(samples.map(([, value]) => value)).avg, max: Math.max(...samples.map(([, value, max]) => max ?? value)) } : null;
+/** 목록의 선 한 칸(백엔드 usageLineStep): 90칸까지, 짧아도 3분이고 긴 기간은 시간 단위다. */
+function usageSteps(window: [number, number]) {
+  const { hourly } = sampleTimes(...window);
+  const step = Math.max(stepOf(window, 90), hourly ? 3_600_000 : 180_000);
+  return { step, from: hourly ? Math.floor(window[0] / 3_600_000) * 3_600_000 : window[0] };
+}
 /** 컨테이너의 CPU·메모리 표본. */
 function usageSamples(service: AgentServiceFlat, name: 'cpu' | 'memory', window: [number, number]): [t: number, value: number, max?: number][] {
   const at = containerUsageAt(service.key, mockAgentServicesFlat.findIndex(row => row.agentId === service.agentId && row.key === service.key), name, getDemoScenario() !== 'normal');
@@ -630,7 +636,11 @@ function usageSamples(service: AgentServiceFlat, name: 'cpu' | 'memory', window:
 function mockUsageLine(service: AgentServiceFlat, name: 'cpu' | 'memory', window?: [number, number]): ContainerUsageLine | undefined {
   if (window) {
     const rows = usageSamples(service, name, window);
-    return rows.length ? { now: null, ...usageTotal(rows)!, values: rows.map(([, value]) => value) } : undefined;
+    if (!rows.length) return undefined;
+    const { from, step } = usageSteps(window);
+    const values = Array.from({ length: Math.ceil((window[1] - from) / step) }, (): number | null => null);
+    for (const [t, value, max = value] of rows) { const i = Math.floor((t - from) / step); if (i >= 0 && i < values.length) values[i] = Math.max(values[i] ?? 0, max); }
+    return { now: Date.now() - window[1] < 60_000 ? rows[rows.length - 1][1] : null, ...usageTotal(rows)!, values };
   }
   const samples = usageSamples(service, name, [Date.now() - 6 * 3_600_000, Date.now()]);
   if (!samples.length) return undefined;
@@ -2366,7 +2376,7 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
     const docker = endpoint.match(/^\/agents\/([^/]+)\/services\/([^/]+)\//);
     const metrics = direct ? directMetricHealth(direct)
       : metricHealth(endpointTelemetry(endpoint), rule => rule.agentId === docker?.[1] && rule.serviceKey === decodeURIComponent(docker?.[2] ?? ''));
-    return { metrics, checkedAt: new Date().toISOString(), freshnessSeconds: 300 } as T;
+    return { metrics, checkedAt: new Date().toISOString(), freshnessSeconds: 300, ...(docker && { cores: hostCapacity(docker[1]).cores }) } as T;
   }
   if (/^\/observed-services\/[^/]+\/otel-metrics\/query/.test(endpoint)) return demoMetricQuery(endpoint) as T;
   if (/^\/observed-services\/[^/]+\/otel-metrics\/quantiles/.test(endpoint)) return (endpointTelemetry(endpoint) ? telemetryQuantiles(endpointTelemetry(endpoint)!, new URLSearchParams(endpoint.split('?')[1]).get('name') ?? '', new URLSearchParams(endpoint.split('?')[1])) : null) as T;
@@ -2515,7 +2525,8 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
     const agentId = endpoint.split('/')[2];
     const query = endpoint.split('?')[1];
     const window = query ? queryWindow(new URLSearchParams(query), Date.now()) : undefined;
-    return { ...hostCapacity(agentId), containers: scenarioServices(scenario).filter(service => service.agentId === agentId)
+    const steps = window && usageSteps(window);
+    return { ...hostCapacity(agentId), ...(steps && { from: steps.from, stepSeconds: steps.step / 1000 }), containers: scenarioServices(scenario).filter(service => service.agentId === agentId)
       .map(service => ({ serviceName: service.name, cpu: mockUsageLine(service, 'cpu', window), memory: mockUsageLine(service, 'memory', window) })) } as T;
   }
   // /agents/:agentId/services/:key/usage
@@ -2529,9 +2540,14 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
   // /agents/:agentId/uptime — project-level rollup
   if (/^\/agents\/[^/]+\/uptime/.test(endpoint)) return agentUptime(endpoint, scenario) as T;
   // /agents/:agentId/incidents
-  if (/^\/agents\/[^/]+\/incidents/.test(endpoint)) return mockAgentIncidents
-    .filter(row => row.agentId === endpoint.split('/')[2] && (scenario !== 'normal' || !row.active))
-    .map(row => ({ ...row, startedAt: fixtureTime(row.startedAt), endedAt: row.endedAt ? fixtureTime(row.endedAt) : undefined })) as T;
+  if (/^\/agents\/[^/]+\/incidents/.test(endpoint)) {
+    const query = new URLSearchParams(endpoint.split('?')[1] ?? '');
+    const [from, to] = query.has('from') ? queryWindow(query, Date.now()) : [0, Infinity];
+    return mockAgentIncidents
+      .filter(row => row.agentId === endpoint.split('/')[2] && (scenario !== 'normal' || !row.active))
+      .map(row => ({ ...row, startedAt: fixtureTime(row.startedAt), endedAt: row.endedAt ? fixtureTime(row.endedAt) : undefined }))
+      .filter(row => Date.parse(row.startedAt) <= to && Date.parse(row.endedAt ?? new Date().toISOString()) >= from) as T;
+  }
   // /agents/:agentId/metric-containers — 앱이 메트릭을 보낸 컨테이너. Docker Collector가 스스로 보내는 container.*는 세지 않는다.
   if (/^\/agents\/[^/]+\/metric-containers$/.test(endpoint)) return scenarioServices(scenario)
     .filter(service => service.agentId === endpoint.split('/')[2] && telemetryOf(`${service.agentId}/${service.key}`)?.metricNames.some(metric => !metric.metricName.startsWith('container.')))

@@ -1,4 +1,4 @@
-import { memo, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { memo, useEffect, useId, useMemo, useState } from 'react';
 // recharts는 차트가 첫 화면인 상세 페이지의 라우트 lazy 청크(App.tsx)에만 들어간다. 목록·개요는 받지 않는다.
 // 여기서 한 번 더 쪼개면 페이지 청크 → recharts 청크로 내려받기가 직렬이 될 뿐이다.
 // react-doctor-disable-next-line prefer-dynamic-import
@@ -6,19 +6,21 @@ import { ResponsiveContainer, ComposedChart, Area, Line, XAxis, YAxis, Cartesian
 import { Button, FOLD_SUMMARY, FoldChevron, IconButton, StatusLight } from '../../components/common';
 import {
   CHART_HEIGHT, CHART_MARGIN, CHART_INITIAL_DIMENSION, ChartCard, ChartKeyboardReadout, ChartEmpty, ChartSkeleton, ChartStats, ChartStatsLegend, ChartSummary,
-  areaGradient, areaProps, formatAxisValue, formatTimeLabel, formatTimeIn, medianStep, metricValueFormatter,
-  HeroGlow, seriesStyle, tierStyle, gridProps, lineProps, niceYAxis, gapNote, ruleLabels, thresholdLines, timeXAxisProps, useChartKeyboard, useChartTheme, yAxisProps,
+  areaGradient, areaProps, formatAxisValue, formatTimeLabel, formatTimeIn, medianStep,
+  HeroGlow, isByteUnit, seriesStyle, tierStyle, gridProps, lineProps, niceYAxis, gapNote, ruleLabels, thresholdLines, timeXAxisProps, useChartKeyboard, useChartTheme, yAxisProps,
   ChartAnnotations, rangeAreas, ruleColor, windowGaps, SharedTimeCursor, TimeReadout, nearestRow, plotInset, plotWindow, pointerTime, useTimeCursor,
   type ChartEvent, type ChartTheme,
 } from '../../components/charts';
 import type { AlertRule, OtelMetricName, OtelMetricPoint } from '../../services/api';
 import { isPast } from '../../components/common/timeRange';
 import { TracePanel } from '../traces/components/TracePanel';
-import { buildMetricSeries, MAX_METRIC_SERIES, metricSeriesLabel, pointIdentity } from './metricSeries';
+import { breakAtGaps, MAX_METRIC_SERIES, metricSeriesLabel, pointIdentity } from './metricSeries';
+import { NearScreen } from './NearScreen';
+import { buildMetric, hasFinite, metricFormat, metricHead, metricTotals, thresholdText, type Row } from './metricFigure';
 import { useMetricQuery, type MetricWindow } from './useMetricQuery';
 import { useMetricRead, type MetricRead, type MetricSource } from './useMetricRead';
 import { MAX_PINS, STOPPED_MS, metricFlags, metricTitle } from './metricPresentation';
-import { exceeds, worstOf, type MetricJudgement } from './metricStatus';
+import { exceeds, type MetricJudgement } from './metricStatus';
 import { MetricExplorerControls } from './MetricExplorerControls';
 import { formatDateTime, formatDateTimeRange, unitGap, withUnit } from '../../utils/incidentFormat';
 import { ChartGantt, Maximize2, Pin } from 'lucide-react';
@@ -28,17 +30,9 @@ const NO_POINTS: OtelMetricPoint[] = [];
 // 플롯 위 24px 줄은 마지막 초과 이름표 자리다. 이름표가 없는 카드도 비워 둬 한 행의 카드끼리 플롯 높이가 같다.
 const MARGIN = { ...CHART_MARGIN, top: 24 };
 const INSET = plotInset(MARGIN);
-// 천 단위 쉼표(축·값 상자와 같은 숫자). 0.01 아래는 유효 숫자 둘이다.
-
-type Row = { t: number } & Record<string, number>;
-const hasFinite = (chartData: Row[], series: { key: string }[]) => chartData.some(row => series.some(item => Number.isFinite(row[item.key])));
-const lastRow = (chartData: Row[], key: string) => {
-  for (let i = chartData.length - 1; i >= 0; i--) if (Number.isFinite(chartData[i][key])) return chartData[i];
-  return undefined;
-};
 const EVENT_TEXT: Record<string, string> = { critical: 'text-crit-text', warning: 'text-attn-text' };
 
-export function MetricChart({ source, meta, window, refreshKey, rules, expanded = false, onExpand, read: gridRead, status, headingAs, pinned, onPin, pinDisabled, id }: {
+export function MetricChart({ source, meta, window, refreshKey, rules, expanded = false, onExpand, read: gridRead, status, cores = 0, headingAs, pinned, onPin, pinDisabled, id }: {
   id?: string;
   window: MetricWindow;
   refreshKey?: number;
@@ -53,6 +47,8 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
   read?: MetricRead;
   /** 보드가 격자 표본으로 계산한 판정(metricStatus). 상태 한 줄과 차트가 같은 값을 읽는다. */
   status: MetricJudgement;
+  /** 서버의 코어 수(컨테이너만). CPU를 서버 전체 대비 비율로 보인다. */
+  cores?: number;
   /** 카드 제목의 제목 수준. 위에 대상 머리(h2)가 있으면 h3(기본)이다. */
   headingAs?: 'h2' | 'h3';
   pinned?: boolean;
@@ -74,12 +70,9 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
   const histogram = meta.metricType === 'histogram';
   // Sums with no computable rate (UpDownCounter, rows without a start time) fall back
   // to raw, unless the user asked for the rate explicitly.
-  const { chartData, series, truncatedSeries, display, skippedRatePoints, mode, stat } = useMemo(() => {
-    const built = buildMetricSeries(points, meta.unit, preferredMode);
-    return autoMode && preferredMode === 'rate' && points.length > 0 && !hasFinite(built.chartData, built.series)
-      ? { ...buildMetricSeries(points, meta.unit, 'raw'), mode: 'raw' as const }
-      : { ...built, mode: preferredMode };
-  }, [points, meta.unit, preferredMode, autoMode]);
+  const built = useMemo(() => buildMetric(points, { metricName: meta.metricName, unit: meta.unit }, preferredMode, { auto: autoMode, cores }),
+    [points, meta.metricName, meta.unit, preferredMode, autoMode, cores]);
+  const { chartData, series, truncatedSeries, display, skippedRatePoints, mode, stat } = built;
 
   const theme = useChartTheme();
   const { unit, factor } = display;
@@ -91,7 +84,7 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
   const thresholds = (raw ? rules : []).map(rule => ({ ...rule, threshold: Number((rule.threshold * factor).toPrecision(12)) }));
   const maxValue = Math.max(0, ...thresholds.map(rule => rule.threshold), ...chartData.flatMap(row => series.map(item => row[item.key]).filter(Number.isFinite)));
   // 이 카드의 모든 숫자(현재 값·이름표·표·툴팁·임계선)가 같은 서식을 쓴다.
-  const formatValue = metricValueFormatter([...thresholds.map(rule => rule.threshold), ...chartData.flatMap(row => series.map(item => row[item.key]))]);
+  const { format: formatValue, figure } = metricFormat(meta, display, [...thresholds.map(rule => rule.threshold), ...chartData.flatMap(row => series.map(item => row[item.key]))], cores);
   const single = series.length === 1;
   const hasData = hasFinite(chartData, series);
   const title = metricTitle(meta);
@@ -110,38 +103,23 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
     event: { time: hitTime, label: `${single ? '' : `${labelOf(hit)} `}${withUnit(formatValue(hit.value * factor), unit)}`, className: EVENT_TEXT[hitRule?.severity ?? ''] ?? 'text-text' },
   } : undefined;
 
-  // 머리의 대표 수치(DESIGN.md §4.2 메트릭 탐색): 시리즈가 하나면 그 최신 값, 여럿이면 메트릭 종류에 맞는 집계다.
-  // sum(처리량·처리 중인 수)은 더할 수 있어 모든 시리즈의 최신 값 합, 그 밖(지연·대기열·사용률)은 가장 나쁜 시리즈다(`worstOf`, 규칙 방향).
-  // 첫 시리즈를 보이면 worker 8개 중 하나의 처리량(0.33건/s)이나 덜 느린 쪽(419 ms)이 메트릭 전체처럼 읽혔다.
-  const latest = hasData && !pointsError ? series.flatMap(item => { const row = lastRow(chartData, item.key); return row ? [{ item, t: row.t, value: row[item.key] }] : []; }) : [];
   const additive = meta.metricType === 'sum';
-  const totalSeries = Math.max(read.data?.series.length ?? 0, series.length + truncatedSeries);
-  // 기준을 넘은 카드는 판정이 고른 시리즈(기준에서 가장 멀리 벗어난 것)를 따른다.
-  const breachedLead = status.rank === 2 && status.lead ? latest.find(entry => entry.item.signature === pointIdentity(status.lead!)) : undefined;
-  const worst = breachedLead ?? worstOf(latest, rules);
-  const head = single || !latest.length ? latest[0]
-    : additive ? { t: Math.max(...latest.map(entry => entry.t)), value: latest.reduce((sum, entry) => sum + entry.value, 0) } : worst;
-  const low = rules.length > 0 && rules.every(rule => rule.operator === 'lt' || rule.operator === 'lte');
-  const aggregate = single || !head ? undefined
-    : additive ? (totalSeries > latest.length ? `시리즈 ${totalSeries}개 중 ${latest.length}개 합계` : '합계')
-    : low ? '최소' : '최대';
-  // 지난 시간에는 지금 값과 판정 대신 그동안의 평균과 최대다. 합계로 읽는 여러 시리즈는 시각이 어긋나 최대를 더할 수 없다.
+  const { latest, head, aggregate, ranked, totalSeries } = metricHead(hasData && !pointsError ? built : { ...built, chartData: [] }, { additive, rules, status, seriesCount: read.data?.series.length });
+  // 지난 시간에는 지금 값과 판정 대신 그동안의 평균과 최대다.
   const past = isPast(displayedWindow.range);
-  const totals = past ? latest.map(({ item }) => {
-    const values = chartData.map(row => row[item.key]).filter(Number.isFinite);
-    return { avg: values.reduce((sum, value) => sum + value, 0) / values.length, max: Math.max(...values) };
-  }) : [];
-  const average = additive ? totals.reduce((sum, { avg }) => sum + avg, 0) : Math.max(...totals.map(({ avg }) => avg));
+  const totals = past && head ? metricTotals(chartData, latest.map(({ item }) => item), additive) : undefined;
+  const shownHead = head && figure(totals ? totals.average : head.value);
+  const shownMax = totals?.max === undefined ? undefined : figure(totals.max);
   const stale = !past && head && to - head.t > STOPPED_MS;
   const kindCaption = stat ?? (mode === 'rate' ? '초당 증가량' : undefined);
   const valueLine = (
     <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-intra">
       <span className="whitespace-nowrap">
         {/* 기준을 넘은 카드의 수치는 상태와 같은 attn 글자다(§2.2 숫자 색은 상태가 있을 때만). */}
-        <span className={`type-kpi ${!head ? 'text-text-faint' : status.rank === 2 && !past ? 'text-attn-text' : 'text-text'}`}>{head ? formatValue(past ? average : head.value) : '-'}</span>
-        {head && unit && <span className={`${unitGap(unit)} type-caption text-text-faint`}>{unit}</span>}
+        <span className={`type-kpi ${!head ? 'text-text-faint' : status.rank === 2 && !past ? 'text-attn-text' : 'text-text'}`}>{shownHead?.value ?? '-'}</span>
+        {shownHead?.unit && <span className={`${unitGap(shownHead.unit)} type-caption text-text-faint`}>{shownHead.unit}</span>}
       </span>
-      {past ? head && <><span>평균</span>{(single || !additive) && <span className="whitespace-nowrap">최대 <span className="type-label tabular-nums text-text">{withUnit(formatValue(Math.max(...totals.map(({ max }) => max))), unit)}</span></span>}</>
+      {past ? head && <><span>평균</span>{shownMax && <span className="whitespace-nowrap">최대 <span className="type-label tabular-nums text-text">{withUnit(shownMax.value, shownMax.unit)}</span></span>}</>
         : aggregate && <span>{aggregate}</span>}
       {expanded && kindCaption && <span>{kindCaption}</span>}
       {/* 끊긴 메트릭은 판정보다 수신 끊김이 먼저다(보드 머리·요약 줄과 같은 말). 기준 초과는 그대로 둔다. */}
@@ -155,7 +133,6 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
   const flags = metricFlags(meta);
   // 격자의 다중 시리즈는 선 끝 이름표다(칩 범례는 플롯 높이의 35%를 차지했다). 넷 이상이면 가장 나쁜(규칙이 없으면 가장 큰) 셋만
   // 첫 선과 1~2단(§1.6)과 이름표로 그리고, 나머지는 회색 가는 선 묶음에 `그 밖 N개` 하나다. 시리즈별 값은 상세 보기의 표가 맡는다.
-  const ranked = [...latest].sort((a, b) => (worstOf([a, b], rules) === a ? -1 : 1));
   // 상세 보기는 시리즈가 하나면 주인공 선이고, 둘 이상이면 가장 나쁜 시리즈가 첫 선이다.
   const named = expanded ? [...ranked.map(entry => entry.item), ...series.filter(item => !ranked.some(entry => entry.item === item))]
     : series.length <= 3 ? series : ranked.slice(0, 3).map(entry => entry.item);
@@ -274,7 +251,7 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
           {/* 보드가 SharedTimeCursor로 감싸면 모든 차트가 한 커서를 나눠 갖고, 혼자 놓이면 자기 커서를 쓴다. */}
           <SharedTimeCursor inherit>
             <NearScreen always={expanded}><SteadyPlot title={title} rows={chartData} series={plotSeries} hero={expanded && single} mode={mode} unit={unit} theme={theme}
-              window={[from, to]} maxValue={maxValue} formatValue={formatValue} thresholds={thresholds} breach={breach} ends={ends} /></NearScreen>
+              window={[from, to]} maxValue={maxValue} formatValue={formatValue} thresholds={thresholds} ruleNotes={(raw ? rules : []).map(rule => thresholdText(rule, meta, display, formatValue).raw)} breach={breach} ends={ends} /></NearScreen>
           </SharedTimeCursor>
           {expanded && !single && (
             <div data-scroll-x className="overflow-x-auto">
@@ -313,24 +290,6 @@ export function MetricChart({ source, meta, window, refreshKey, rules, expanded 
   );
 }
 
-/**
- * 화면에 가까워지면 그리고, 한 번 그린 뒤에는 그대로 둔다. 서버의 전체 보기는 차트가 수십 개라 한꺼번에 그리면
- * 보이는 차트까지 몇 초씩 늦게 바뀐다. 그 전에는 차트와 같은 높이의 빈자리라 스크롤이 밀리지 않는다.
- */
-function NearScreen({ always, children }: { always: boolean; children: ReactNode }) {
-  const [near, setNear] = useState(always);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (near || !ref.current) return;
-    // 화면 하나만큼 앞에서 그린다. 본문이 스크롤러라 여백이 먹도록 그 스크롤러를 기준으로 삼는다.
-    const observer = new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) setNear(true); },
-      { root: ref.current.closest('[data-scroll-y]'), rootMargin: '100% 0px' });
-    observer.observe(ref.current);
-    return () => observer.disconnect();
-  }, [near]);
-  return near ? children : <div ref={ref} style={{ height: CHART_HEIGHT }} />;
-}
-
 type PlotProps = Parameters<typeof MetricPlot>[0];
 /** 기간을 누르면 새 값이 오기 전에 카드가 한 번 다시 그려진다. 그릴 값이 같으면 플롯은 건너뛴다(차트 8개에 0.2초). `formatValue`는 rows와 thresholds로 정해진다. */
 const SteadyPlot = memo(MetricPlot, (a, b) => {
@@ -342,12 +301,14 @@ const SteadyPlot = memo(MetricPlot, (a, b) => {
  * 플롯 하나 — 커서 범위(SharedTimeCursor) 안에서 그려야 해서 따로 둔다. Recharts 툴팁·syncId는 쓰지 않는다:
  * 포인터와 방향키가 고른 시각을 보드 전체에 나누고, 각 차트의 TimeReadout이 그 시각의 선과 값을 그린다.
  */
-function MetricPlot({ title, rows, series, hero, mode, unit, theme, window: [from, to], maxValue, formatValue, thresholds, breach, ends }: {
+function MetricPlot({ title, rows, series, hero, mode, unit, theme, window: [from, to], maxValue, formatValue, thresholds, ruleNotes, breach, ends }: {
   title: string; rows: Row[]; series: { key: string; label: string; color: string; width: number; dash?: string; muted: boolean; lead: boolean }[];
   /** 상세 보기의 시리즈 하나: 주인공 선(번짐). 격자에는 주인공이 없다. */
   hero: boolean; mode: 'raw' | 'rate';
   unit: string; theme: ChartTheme; window: [number, number]; maxValue: number; formatValue: (value: number) => string;
-  thresholds: AlertRule[]; breach?: { value: number; color: string; event: ChartEvent };
+  thresholds: AlertRule[];
+  /** 기준선 이름표에 덧붙일 규칙의 원래 값(`0.64코어`). */
+  ruleNotes: (string | undefined)[]; breach?: { value: number; color: string; event: ChartEvent };
   /** 선 끝 이름표(격자의 다중 시리즈). key는 이름표가 붙을 시리즈다. */
   ends: { key: string; text: string; swatch: { color: string; dash?: string }; collapsedCount?: number }[];
 }) {
@@ -367,7 +328,7 @@ function MetricPlot({ title, rows, series, hero, mode, unit, theme, window: [fro
   // 이 거리 안에 값이 없으면 그 시각은 수집 공백이다(windowGaps와 같은 기준).
   const tolerance = Math.max(2 * (medianStep(times) || (to - from) / 60), (to - from) / 50);
   const gaps = windowGaps(times, [from, to]);
-  const yAxis = niceYAxis(maxValue);
+  const yAxis = niceYAxis(maxValue, isByteUnit(unit) ? unit : undefined);
   const yMax = yAxis.domain[1];
   const gap = gapNote(gaps, [from, to]);
   // 수집 공백에서는 선을 끊는다. 시리즈마다 자기 표본만 잇고(한 내보내기의 Attribute 시리즈가 몇 ms씩 어긋나 행이 갈린다)
@@ -413,7 +374,7 @@ function MetricPlot({ title, rows, series, hero, mode, unit, theme, window: [fro
         </ComposedChart>
       </ResponsiveContainer>
       <ChartAnnotations inset={INSET} x={[from, to]} y={yAxis.domain} event={breach?.event}
-        curves={curves} lines={ruleLabels(thresholds, unit, formatValue)} spans={gap ? [gap] : []}
+        curves={curves} lines={ruleLabels(thresholds, unit, formatValue).map((line, i) => ruleNotes[i] ? { ...line, text: `${line.text} · ${ruleNotes[i]}` } : line)} spans={gap ? [gap] : []}
         ends={ends.map(({ key, ...label }) => ({ ...label, id: key, points: curves[series.findIndex(item => item.key === key)] }))} />
       <TimeReadout from={from} to={to} rows={rows} series={series} theme={theme} unit={unit} format={formatValue} inset={INSET} tolerance={tolerance} showBox={pointer || kbd.index !== null} />
       <ChartKeyboardReadout srOnly>
@@ -421,10 +382,4 @@ function MetricPlot({ title, rows, series, hero, mode, unit, theme, window: [fro
       </ChartKeyboardReadout>
     </div>
   );
-}
-
-/** 공백 [a, b]마다 가운데에 값 없는 행을 넣는다. connectNulls가 꺼진 선은 거기서 끊긴다. */
-function breakAtGaps(rows: Row[], gaps: [number, number][]): Row[] {
-  const breaks = gaps.filter(([a, b]) => rows.some(row => row.t <= a) && rows.some(row => row.t >= b)).map(([a, b]) => ({ t: (a + b) / 2 }) as Row);
-  return breaks.length ? [...rows, ...breaks].sort((x, y) => x.t - y.t) : rows;
 }

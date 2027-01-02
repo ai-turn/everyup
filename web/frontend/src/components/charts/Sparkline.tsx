@@ -1,17 +1,24 @@
 import { lazy, Suspense } from 'react';
 import { lineDot, lineDots, tierStyle } from './chartTheme';
+import type { IncidentSpan } from './incidentSpans';
 
 const SparklineChart = lazy(() => import('./SparklineChart'));
 
 /** 시간축이 있는 추세(서버 개요의 지표 카드). 같은 `window`를 주면 카드끼리 같은 시각이 같은 자리다. */
 export interface SparkTrend {
   /** `v2`는 둘째 선(파선, 네트워크 송신)이다. 값이 없는 점에서 선이 끊긴다. */
-  points: { t: number; v?: number | null; v2?: number | null }[];
+  points: { t: number; v?: number | null; v2?: number | null; v3?: number | null }[];
   window: [number, number];
   /** 세로축은 0부터 이 값까지다. */
   yMax: number;
   /** 기준선(넘은 적이 있을 때만)이나 정해 둔 한도. 넘은 부분의 선은 `attn`이다. */
   base?: { value: number; label: string };
+  /** 한도선, 재시작 세로선, 장애 띠(메트릭 탭의 작은 칸). */
+  limit?: { value: number; attention: boolean };
+  marks?: number[];
+  outages?: IncidentSpan[];
+  /** 위아래 선을 부르는 쪽이 그린 칸이다. 플롯이 칸을 꽉 채운다. */
+  flush?: boolean;
 }
 
 export type SparklineProps = { values: (number | null)[]; small?: boolean; attention?: boolean; /** 세로축의 끝. 없으면 가장 큰 값이다. */ yMax?: number; trend?: undefined } | { trend: SparkTrend; values?: undefined };
