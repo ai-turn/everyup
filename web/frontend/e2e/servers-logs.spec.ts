@@ -85,6 +85,7 @@ test('the target box narrows to a target, and the picked bar and the list view s
   const box = panel(page).getByRole('region', { name: '대상별 로그' });
   const total = async () => Number((await logCount(page).innerText()).replace(/[^\d].*$/, ''));
   const all = await total();
+  await expect(box).toContainText('기간 전체');
   await box.getByRole('button', { name: /^orders-api/ }).press('Enter');
   await expect(logTargetPicker(page)).toHaveText('orders-api · 앱');
   await expect(logTargetPicker(page)).toBeFocused();
@@ -99,6 +100,7 @@ test('the target box narrows to a target, and the picked bar and the list view s
   await expect(page).toHaveURL(/logAt=\d+/);
   await expect.poll(total).toBeLessThan(all);
   const picked = await total();
+  await expect(box).toContainText('선택한 구간');
   await page.reload();
   await expect.poll(total).toBe(picked);
 

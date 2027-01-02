@@ -165,6 +165,10 @@ func (h *ObservedServiceHandler) RevokeKey(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{"success": true, "data": service})
 }
 
+// logQueryTime is how long a query may go through logs. The browser gives up after 15 seconds
+// (REQUEST_TIMEOUT_MS); this is less, so that the answer can say why, and nothing runs on for nobody.
+const logQueryTime = 13 * time.Second
+
 // logFilterFromQuery reads the log conditions of a request. The log list and its histogram both use
 // it, for apps and containers alike, so the two always count the same logs. The caller adds whose logs.
 func logFilterFromQuery(c *fiber.Ctx) models.LogFilter {
@@ -191,6 +195,7 @@ func logFilterFromQuery(c *fiber.Ctx) models.LogFilter {
 		To:          window.To,
 		Limit:       limit,
 		Offset:      offset,
+		Deadline:    time.Now().Add(logQueryTime),
 	}
 }
 

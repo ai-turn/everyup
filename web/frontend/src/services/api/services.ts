@@ -29,7 +29,11 @@ export interface LogHistogram {
 /** 누구의 로그·요청인가: 앱은 serviceId, 컨테이너는 agentId + serviceName. */
 export interface TrafficOwner { serviceId?: string; agentId?: string; serviceName?: string }
 
-export interface LogTargetCount extends TrafficOwner { count: number; error: number; warn: number }
+export interface LogTargetCount extends TrafficOwner {
+  count: number; error: number; warn: number;
+  /** 구간별 건수. 순서와 길이가 `buckets`와 같다. */
+  errors: number[]; warns: number[];
+}
 
 export interface LogSample {
   level: LogLevel;

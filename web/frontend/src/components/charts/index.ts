@@ -24,6 +24,7 @@ export { QUIET_PLOT, momentLinks, momentRange, usePointerCursor, useReadable, ty
 export { MomentPlot } from './MomentPlot';
 export { Sparkline, TREND_HEIGHT, type SparkTrend } from './Sparkline';
 export { TrendCells } from './TrendCells';
+export { TrendBars } from './TrendBars';
 export { plotWindow } from './zoomHint';
 export { useChartKeyboard } from './useChartKeyboard';
 export { LEVEL_MARK, levelRect, levelBarShape, levelPatterns, levelPatternId, type LevelMark } from './levelMarks';

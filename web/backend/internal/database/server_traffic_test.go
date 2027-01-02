@@ -2,6 +2,7 @@ package database
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"reflect"
@@ -103,10 +104,12 @@ func TestServerLogsAreItsTargetsTogether(t *testing.T) {
 				filter.From, filter.To = window.from, window.to
 				server := filter
 				server.ServerID = "here"
+				server.Deadline = time.Now().Add(time.Hour) // what is not stopped is the same with one
 
 				var logs []models.Log
 				buckets := map[time.Time]models.LogHistogramBucket{}
 				var counts []models.LogTargetCount
+				ofTarget := map[models.TrafficTarget]map[time.Time]models.LogHistogramBucket{}
 				patterns := map[string]models.LogPattern{}
 				for _, target := range targets {
 					one := filter
@@ -121,7 +124,9 @@ func TestServerLogsAreItsTargetsTogether(t *testing.T) {
 						t.Fatal(err)
 					}
 					count := models.LogTargetCount{TrafficTarget: target}
+					ofTarget[target] = map[time.Time]models.LogHistogramBucket{}
 					for _, b := range volume {
+						ofTarget[target][b.Time] = b
 						sum := buckets[b.Time]
 						sum.Time = b.Time
 						sum.Error += b.Error
@@ -190,6 +195,17 @@ func TestServerLogsAreItsTargetsTogether(t *testing.T) {
 						t.Errorf("bucket %+v, want %+v", b, buckets[b.Time])
 					}
 				}
+				for i, target := range ofTargets {
+					var errs, warns []int
+					for _, b := range volume {
+						own := ofTarget[target.TrafficTarget][b.Time]
+						errs, warns = append(errs, own.Error), append(warns, own.Warn)
+					}
+					if !slices.Equal(target.Errors, errs) || !slices.Equal(target.Warns, warns) {
+						t.Errorf("series of %+v: %v and %v, want %v and %v", target.TrafficTarget, target.Errors, target.Warns, errs, warns)
+					}
+					ofTargets[i].Errors, ofTargets[i].Warns = nil, nil
+				}
 				byProblems := func(a, b models.LogTargetCount) int {
 					return cmp.Or(cmp.Compare(b.Error, a.Error), cmp.Compare(b.Warn, a.Warn), cmp.Compare(b.Count, a.Count))
 				}
@@ -236,5 +252,59 @@ func TestServerLogsOfManyContainers(t *testing.T) {
 	}
 	if _, total, err = NewLogRepository().GetAll(models.LogFilter{ServerID: "nowhere"}); err != nil || total != 0 {
 		t.Fatalf("%d logs of no server, %v", total, err)
+	}
+}
+
+// At its deadline a query says so. It never passes off what it has found by then as all there is, and what
+// it was keeping for the next one is whole.
+func TestLogQueriesStopAtTheirDeadline(t *testing.T) {
+	end, _ := seedServers(t)
+	repo := NewLogRepository()
+	search := models.LogFilter{ServerID: "here", Search: "line 2", From: end.Add(-29 * time.Hour), Limit: 25}
+	one := models.LogFilter{ServiceID: "app-1", Search: "line 7", From: end.Add(-29 * time.Hour), Limit: 1000}
+	all := models.LogFilter{ServerID: "here", From: end.Add(-29 * time.Hour)}
+	ask := func(filter models.LogFilter) (found [3]int, errs [3]error) {
+		_, found[0], errs[0] = repo.GetAll(filter)
+		_, targets, err := repo.TargetHistogram(filter, time.Hour)
+		for _, target := range targets {
+			found[1] += target.Count
+		}
+		errs[1] = err
+		patterns, err := repo.FilteredPatterns(filter, 50)
+		found[2], errs[2] = patterns.Total, err
+		return found, errs
+	}
+	for _, filter := range []models.LogFilter{all, search, one} {
+		stopped := 0
+		results := [][3]int{}
+		for after := time.Duration(-1); after < 40*time.Millisecond; after += time.Millisecond {
+			filter.Deadline = time.Now().Add(after)
+			found, errs := ask(filter)
+			for i, err := range errs {
+				if errors.Is(err, ErrQueryTooLong) {
+					stopped++
+					found[i] = -1
+				} else if err != nil {
+					t.Fatal(err)
+				}
+			}
+			results = append(results, found)
+		}
+		if stopped < 3 {
+			t.Errorf("%d queries stopped", stopped)
+		}
+		checkedTraffic.reset()
+		filter.Deadline = time.Time{}
+		want, errs := ask(filter)
+		if errs != [3]error{} || want[0] == 0 {
+			t.Fatal(want, errs)
+		}
+		for _, found := range results {
+			for i, n := range found {
+				if n != -1 && n != want[i] {
+					t.Errorf("query %d found %d, want %d or none", i, n, want[i])
+				}
+			}
+		}
 	}
 }

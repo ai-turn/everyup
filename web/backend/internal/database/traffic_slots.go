@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"encoding/binary"
 	"encoding/gob"
+	"errors"
 	"log"
 	"math"
 	"math/bits"
@@ -78,6 +79,27 @@ type trafficScope struct {
 	// selective says that the narrowing leaves few rows and has an index of its own. Without stored
 	// statistics SQLite would rather go through all rows of the app.
 	selective bool
+	// ctx ends the counting of rows that takes too long. Without one it has no limit.
+	ctx context.Context
+}
+
+func (s trafficScope) context() context.Context {
+	if s.ctx == nil {
+		return context.Background()
+	}
+	return s.ctx
+}
+
+// ErrQueryTooLong is the answer of a query that was still going through rows at its deadline.
+var ErrQueryTooLong = errors.New("the query takes too long")
+
+// inTime is the error of a query that ran with ctx. A query that is stopped may also end early without one,
+// so what it found counts only if its time was not up.
+func inTime(ctx context.Context, err error) error {
+	if ctx.Err() != nil {
+		return ErrQueryTooLong
+	}
+	return err
 }
 
 func (s trafficScope) where() (string, []any) {
@@ -105,7 +127,7 @@ func (s trafficScope) where() (string, []any) {
 }
 
 // countFunc counts the rows matching where into a piece. coarse asks for the form that is kept.
-type countFunc[P any] func(where string, args []any, coarse bool) (piece P, rows, idSum int64, err error)
+type countFunc[P any] func(ctx context.Context, where string, args []any, coarse bool) (piece P, rows, idSum int64, err error)
 
 // counted is the piece of one of the scopes that were walked together.
 type counted[P any] struct {
@@ -128,7 +150,7 @@ func walkTraffic[P any](scopes []trafficScope, from, to time.Time, bucket time.D
 	if err := InParallel(len(scopes), func(of int) error {
 		scope := scopes[of]
 		where, args := scope.where()
-		from, to, err := occupied(scope.source, where, args, from, to)
+		from, to, err := occupied(scope.context(), scope.source, where, args, from, to)
 		if err != nil || from.IsZero() {
 			return err
 		}
@@ -169,6 +191,9 @@ func walkTraffic[P any](scopes []trafficScope, from, to time.Time, bucket time.D
 		if err := InParallel(n, func(i int) (err error) {
 			p := &now[i]
 			scope := scopes[p.of]
+			if err := scope.context().Err(); err != nil {
+				return err
+			}
 			if p.slot {
 				p.piece, p.rows, err = countKept(scope, p.from, p.to.Sub(p.from), count, ahead[p.of].read)
 				return err
@@ -179,7 +204,7 @@ func walkTraffic[P any](scopes []trafficScope, from, to time.Time, bucket time.D
 			} else {
 				where += " AND created_at >= ? AND created_at < ?"
 			}
-			p.piece, p.rows, _, err = count(where, append(args, p.from, p.to), false)
+			p.piece, p.rows, _, err = count(scope.context(), where, append(args, p.from, p.to), false)
 			return err
 		}); err != nil {
 			return err
@@ -202,7 +227,7 @@ func walkTraffic[P any](scopes []trafficScope, from, to time.Time, bucket time.D
 
 // occupied narrows [from, to] to the slots that hold the scope's first and last row in it. Both are zero
 // when there is none.
-func occupied(table, where string, args []any, from, to time.Time) (first, last time.Time, err error) {
+func occupied(ctx context.Context, table, where string, args []any, from, to time.Time) (first, last time.Time, err error) {
 	if !from.IsZero() {
 		where += " AND created_at >= ?"
 		args = append(args[:len(args):len(args)], from.UTC())
@@ -212,13 +237,13 @@ func occupied(table, where string, args []any, from, to time.Time) (first, last 
 		args = append(args[:len(args):len(args)], to.UTC())
 	}
 	query := "SELECT created_at FROM " + table + " WHERE " + where + " ORDER BY created_at "
-	if err := Reader.QueryRow(query+"LIMIT 1", args...).Scan(&first); err != nil {
+	if err := Reader.QueryRowContext(ctx, query+"LIMIT 1", args...).Scan(&first); err != nil {
 		if err == sql.ErrNoRows {
 			err = nil
 		}
 		return time.Time{}, time.Time{}, err
 	}
-	if err := Reader.QueryRow(query+"DESC LIMIT 1", args...).Scan(&last); err != nil {
+	if err := Reader.QueryRowContext(ctx, query+"DESC LIMIT 1", args...).Scan(&last); err != nil {
 		return time.Time{}, time.Time{}, err
 	}
 	first, last = first.UTC().Truncate(slotLength), last.UTC().Truncate(slotLength).Add(slotLength)
@@ -233,12 +258,13 @@ func occupied(table, where string, args []any, from, to time.Time) (first, last 
 
 // countKept returns the counts of the slot or hour at start, kept or counted now. A finished one with
 // enough rows is kept for the next time. read is readKept, or a reader ahead for many in a row.
+// It is never stopped halfway: what is kept and remembered must be whole.
 func countKept[P any](scope trafficScope, start time.Time, length time.Duration, count countFunc[P], read func(trafficScope, time.Time, time.Duration) (keptData, error)) (piece P, rows int64, err error) {
 	var stored keptData
 	decode := func() (kept P, ok bool) { // apart: a failed decode may leave half a piece
 		return kept, decodePiece(stored.data, &kept)
 	}
-	end := start.Add(length)
+	ctx, end := context.Background(), start.Add(length)
 	where, args := scope.where()
 	where += " AND created_at >= ? AND created_at < ?"
 	args = append(args, start, end)
@@ -248,7 +274,7 @@ func countKept[P any](scope trafficScope, start time.Time, length time.Duration,
 			return piece, 0, nil
 		}
 		if sum.rows < keptMinRows {
-			piece, rows, _, err = count(where, args, false)
+			piece, rows, _, err = count(ctx, where, args, false)
 			return piece, rows, err
 		}
 		if stored, err = read(scope, start, length); err != nil {
@@ -274,7 +300,7 @@ func countKept[P any](scope trafficScope, start time.Time, length time.Duration,
 		if rows == 0 {
 			return piece, 0, nil
 		}
-		piece, rows, _, err = count(where, args, false)
+		piece, rows, _, err = count(ctx, where, args, false)
 		return piece, rows, err
 	}
 	if stored, err = read(scope, start, length); err != nil {
@@ -286,7 +312,7 @@ func countKept[P any](scope trafficScope, start time.Time, length time.Duration,
 			return kept, rows, nil
 		}
 	}
-	if piece, rows, idSum, err = count(where, args, true); err != nil {
+	if piece, rows, idSum, err = count(ctx, where, args, true); err != nil {
 		return piece, 0, err
 	}
 	var encoded bytes.Buffer
@@ -459,8 +485,8 @@ func groupKey(text ...string) uint64 {
 }
 
 // countRequests is the countFunc of api_requests.
-func countRequests(where string, args []any, coarse bool) (piece requestPiece, count, idSum int64, err error) {
-	rows, err := Reader.Query(`SELECT id, method, COALESCE(NULLIF(path_template,''), path), status_code, is_error, duration_ms,
+func countRequests(ctx context.Context, where string, args []any, coarse bool) (piece requestPiece, count, idSum int64, err error) {
+	rows, err := Reader.QueryContext(ctx, `SELECT id, method, COALESCE(NULLIF(path_template,''), path), status_code, is_error, duration_ms,
 		CASE WHEN is_error = 1 OR status_code >= 400 THEN COALESCE(error, '') END,
 		CASE WHEN is_error = 1 OR status_code >= 400 THEN created_at END
 		FROM api_requests WHERE `+where+` ORDER BY created_at`, args...)
@@ -773,8 +799,8 @@ func percentiles(took [][]int32, ps ...int) (out []int, timed int) {
 type logPiece map[models.LogLevel]int
 
 // countLogs is the countFunc of logs.
-func countLogs(where string, args []any, _ bool) (piece logPiece, count, idSum int64, err error) {
-	rows, err := Reader.Query(`SELECT level, COUNT(*), SUM(id) FROM logs WHERE `+where+` GROUP BY level`, args...)
+func countLogs(ctx context.Context, where string, args []any, _ bool) (piece logPiece, count, idSum int64, err error) {
+	rows, err := Reader.QueryContext(ctx, `SELECT level, COUNT(*), SUM(id) FROM logs WHERE `+where+` GROUP BY level`, args...)
 	if err != nil {
 		return nil, 0, 0, err
 	}
@@ -888,7 +914,7 @@ func pageWindow(scopes []trafficScope, from, to time.Time, offset, limit int) (t
 		scope := scopes[i%len(scopes)]
 		where, args := scope.where()
 		where, args = parts[i/len(scopes)].within(where, args)
-		return Reader.QueryRow("SELECT COUNT(*) FROM "+scope.source+" WHERE "+where, args...).Scan(&rows[i])
+		return Reader.QueryRowContext(scope.context(), "SELECT COUNT(*) FROM "+scope.source+" WHERE "+where, args...).Scan(&rows[i])
 	}); err != nil {
 		return 0, page, 0, err
 	}
@@ -936,13 +962,14 @@ func keptPageWindow[P any](scopes, listed []trafficScope, count countFunc[P], ro
 const compoundTerms = 400
 
 // pageRows is the condition and order of a query for one page of the scopes' rows in the stretch, newest
-// first. The rows of several scopes are merged from their indexes, not sorted.
+// first. The rows of several scopes are merged from their indexes, not sorted. Picking the rows apart from
+// reading them is also what lets a deadline stop a rare search: a query ends early only before its first row.
 func pageRows(scopes []trafficScope, page windowPart, offset, limit int) (string, []any) {
 	const newest, slice = " ORDER BY created_at DESC", " LIMIT ? OFFSET ?"
 	if limit <= 0 {
 		limit = -1 // no limit
 	}
-	if len(scopes) == 1 {
+	if len(scopes) == 1 && scopes[0].ctx == nil {
 		where, args := page.within(scopes[0].where())
 		return where + newest + slice, append(args, limit, offset)
 	}

@@ -1,8 +1,10 @@
 package handlers
 
 import (
+	"errors"
 	"log"
 
+	"github.com/aiturn/everyup/internal/database"
 	"github.com/gofiber/fiber/v2"
 )
 
@@ -12,6 +14,8 @@ const (
 	ErrCodeFetch    = "FETCH_ERROR"
 	ErrCodeDelete   = "DELETE_ERROR"
 	ErrCodeSecret   = "SECRET_ERROR"
+	// The logs asked for are too many to go through in time; fewer may not be.
+	ErrCodeQueryTooLong = "QUERY_TOO_LONG"
 
 	// Common request errors
 	ErrCodeInvalidRequest          = "INVALID_REQUEST"
@@ -36,6 +40,12 @@ const (
 // internalError logs the full error server-side and returns a generic message to the client.
 // This prevents leaking internal details (DB structure, file paths, SQL errors) to API consumers.
 func internalError(c *fiber.Ctx, code string, err error) error {
+	if errors.Is(err, database.ErrQueryTooLong) { // not a failure of the server
+		return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{
+			"success": false,
+			"error":   fiber.Map{"code": ErrCodeQueryTooLong, "message": genericMessage(ErrCodeQueryTooLong)},
+		})
+	}
 	log.Printf("[ERROR] %s: %v", code, err)
 	return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
 		"success": false,
@@ -71,6 +81,8 @@ func genericMessage(code string) string {
 		return "Failed to send the notification"
 	case "QUERY_ERROR":
 		return "Failed to query data"
+	case ErrCodeQueryTooLong:
+		return "Too many logs to search in time"
 	case ErrCodeInvalidRequest:
 		return "Invalid request"
 	case ErrCodeInvalidInput:

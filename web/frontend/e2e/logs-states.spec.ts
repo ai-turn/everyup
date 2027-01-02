@@ -52,6 +52,30 @@ test('a failed log load stays distinct from an empty period', async ({ page }) =
   await expect(page.getByText('이 기간에 받은 로그가 없습니다', { exact: true })).toHaveCount(0);
 });
 
+test('a search the server gave up on says how to narrow it, and only the reader sends it again', async ({ page }) => {
+  await page.clock.install();
+  await mockLogs(page, {});
+  let sent = 0, slow = true;
+  await page.route(/\/api\/v1\/.*\/logs\?/, async (route) => {
+    sent += 1;
+    if (slow) await route.fulfill({ status: 503, json: { success: false, error: { code: 'QUERY_TOO_LONG' } } });
+    else await route.fallback();
+  });
+  await page.goto(`./servers/${server.id}/logs/${service.id}?range=24h&logQ=timeout`);
+  const failed = page.getByRole('alert').filter({ hasText: '로그를 불러오지 못했습니다' });
+  await expect(failed).toContainText('기록이 많아 검색을 끝내지 못했습니다. 기간이나 대상을 좁혀 보세요.');
+  const first = sent;
+  await page.getByRole('button', { name: '실시간' }).click();
+  const refreshed = page.waitForRequest(/\/log-histogram/);
+  await page.clock.fastForward(6_000);
+  await refreshed;
+  await expect(failed).toBeVisible();
+  expect(sent).toBe(first);
+  slow = false;
+  await failed.getByRole('button', { name: '다시 시도' }).click();
+  await expect(page.getByText('Connection timeout', { exact: true })).toBeVisible();
+});
+
 test('histogram and ingest-level failures say so and retry', async ({ page }) => {
   const state: LogState = { failHistogram: true, failFilter: true };
   await mockLogs(page, state);

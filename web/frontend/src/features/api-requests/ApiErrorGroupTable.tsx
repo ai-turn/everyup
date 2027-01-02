@@ -71,10 +71,10 @@ export function ApiErrorGroupTable({ source, window, series, targets, refreshKey
       <table ref={tableRef} aria-label="오류 유형 목록" className="w-full table-fixed border-b border-border type-caption">
         <thead><tr>
           <th scope="col" className={`w-18 max-sm:pr-0 sm:w-20 ${HEAD_CELL}`}>상태 코드</th>
-          {targets && <th scope="col" className={`hidden w-36 @4xl:table-cell ${HEAD_CELL}`}>대상</th>}
-          <th scope="col" className={`hidden w-44 @2xl:table-cell ${targets ? '@5xl:w-56' : '@4xl:w-72'} ${HEAD_CELL}`}>Endpoint</th>
+          {targets && <th scope="col" className={`hidden w-36 @4xl:table-cell @5xl:w-44 ${HEAD_CELL}`}>대상</th>}
+          <th scope="col" className={`hidden w-44 @2xl:table-cell ${targets ? '@5xl:w-52' : '@4xl:w-72'} ${HEAD_CELL}`}>Endpoint</th>
           <th scope="col" className={HEAD_CELL}>메시지</th>
-          <th scope="col" className={`w-14 max-sm:pl-0 sm:w-24 ${HEAD_CELL_END}`}>건수</th>
+          <th scope="col" className={`w-14 max-sm:pl-0 sm:w-20 ${HEAD_CELL_END}`}>건수</th>
           <th scope="col" className={`hidden w-32 @3xl:table-cell @5xl:w-40 ${HEAD_CELL_END}`}>처음 · 마지막</th>
           <th scope="col" className={`hidden w-32 @xl:table-cell ${HEAD_CELL_END}`}>오류 추이</th>
           <th scope="col" className="w-12 sm:w-16"><span className="sr-only">펼치기</span></th>
