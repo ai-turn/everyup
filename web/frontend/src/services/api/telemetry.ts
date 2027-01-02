@@ -18,6 +18,8 @@ export interface OtelMetricHealth {
   freshnessSeconds: number;
   /** 하루에 새로 저장하는 시리즈의 상한. 앱이 이 수를 넘었을 때만 있다. */
   seriesLimit?: number;
+  /** 컨테이너가 도는 서버의 코어 수. 컨테이너가 아니거나 모르면 없다. */
+  cores?: number;
 }
 
 export interface ObservedServiceMetricName extends OtelMetricName {

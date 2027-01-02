@@ -27,11 +27,11 @@ test('period, search and the open metric survive reload and browser history', as
   await expect(page.getByRole('button', { name: '24시간', exact: true })).toHaveAttribute('aria-pressed', 'true');
   const search = page.getByRole('textbox', { name: '메트릭 이름 또는 설명 검색' });
   await expect(search).toHaveValue('JVM');
-  await expect(page.getByRole('heading', { name: 'JVM 메모리 사용량', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'JVM 메모리', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: '응답 시간', exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: 'JVM 메모리 사용량 상세 보기', exact: true }).click();
+  await page.getByRole('button', { name: 'JVM 메모리 상세 보기', exact: true }).click();
   await expect(page).toHaveURL(/metric=jvm\.memory\.used/);
-  const dialog = page.getByRole('dialog', { name: 'JVM 메모리 사용량' });
+  const dialog = page.getByRole('dialog', { name: 'JVM 메모리' });
   const metadata = dialog.locator('dl[aria-label="메트릭 정보"]');
   await expect(metadata.locator('time').first()).toHaveAttribute('datetime', '2026-10-01T00:00:00Z');
   await page.reload();
@@ -97,7 +97,7 @@ test('full attribute names retain separate chart lines and per-series statistics
 
 test('Docker metric search does not reuse the log or request search', async ({ page }) => {
   await page.goto('./servers/agent_demo_03/containers/jobs%3Acatalog-worker?tab=metrics&range=24h&q=log-only-filter');
-  await expect(page.getByRole('heading', { name: 'JVM 메모리 사용량', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'JVM 메모리', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: '응답 시간', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: '24시간', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });

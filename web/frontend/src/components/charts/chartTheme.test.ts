@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from 'vitest';
-import { compareTier, seriesStyle, tierStyle, tickFits, timeTicks, formatAxisTime, getChartTheme, tierLabel, tierLine, formatAxisValue, lineDots, metricDisplayUnit, metricValueFormatter, niceTicks, niceYAxis, splitGaps, windowGaps } from './chartTheme';
+import { compareTier, seriesStyle, tierStyle, tickFits, timeTicks, formatAxisTime, getChartTheme, tierLabel, tierLine, formatAxisValue, lineDots, metricDisplayUnit, metricValueFormatter, byteTicks, niceTicks, niceYAxis, splitGaps, windowGaps } from './chartTheme';
 
 test('metric values are scaled to a readable unit before ticks are picked', () => {
   expect(metricDisplayUnit('s', 0.08)).toEqual({ unit: 'ms', factor: 1000 });
@@ -7,12 +7,13 @@ test('metric values are scaled to a readable unit before ticks are picked', () =
   expect(metricDisplayUnit('ms', 4200)).toEqual({ unit: 's', factor: 0.001 });
   // Decimal nice ticks drawn in binary units read 95.4MB · 190.7MB — scale first.
   const bytes = metricDisplayUnit('By', 340_000_000);
-  expect(bytes.unit).toBe('MiB');
-  expect(niceTicks(340_000_000 * bytes.factor)).toEqual([0, 100, 200, 300, 400]);
+  expect(bytes.unit).toBe('MB');
+  expect(niceYAxis(340_000_000 * bytes.factor, bytes.unit).ticks).toEqual([0, 128, 256, 384]);
+  expect([779, 190, 2.6, 3.9].map(max => Math.max(...byteTicks(max, 2)))).toEqual([1024, 256, 4, 4]);
   expect(metricDisplayUnit('By', 0).unit).toBe('B');
-  // 1,000 MiB를 넘으면 GiB로 올린다: 축이 `1.0k`가 되지 않는다. 바이트 속도도 같은 단위다.
-  expect(metricDisplayUnit('By', 1_050 * 1024 ** 2)).toEqual({ unit: 'GiB', factor: 1024 ** -3 });
-  expect(metricDisplayUnit('By/s', 2048).unit).toBe('KiB/s');
+  // 1,024 MB부터 GB다. 바이트 속도도 같은 단위다.
+  expect(metricDisplayUnit('By', 1_050 * 1024 ** 2)).toEqual({ unit: 'GB', factor: 1024 ** -3 });
+  expect(metricDisplayUnit('By/s', 2048).unit).toBe('KB/s');
   // 0~1 비율은 %다. 1을 넘는 무차원 값은 그냥 수다.
   expect(metricDisplayUnit('1', 0.39)).toEqual({ unit: '%', factor: 100 });
   expect(metricDisplayUnit('1', 12).unit).toBe('');

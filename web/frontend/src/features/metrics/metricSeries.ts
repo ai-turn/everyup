@@ -92,10 +92,12 @@ export function histogramP95(points: OtelMetricPoint[]) {
 
 // Display labels are never data keys: dots, quotes and separators in attributes
 // must not merge different series or be interpreted as a Recharts object path.
-export function buildMetricSeries(points: OtelMetricPoint[], unit = '', mode: 'raw' | 'rate' = 'raw') {
-  const p95 = mode === 'raw' && hasBuckets(points);
+export function buildMetricSeries(points: OtelMetricPoint[], unit = '', mode: 'raw' | 'rate' = 'raw', { cores = 0, mean = false }: {
+  /** 코어 수를 이 수에 대한 비율로 바꾼다. */ cores?: number; /** 버킷이 있어도 수신 평균을 그린다. */ mean?: boolean;
+} = {}) {
+  const p95 = mode === 'raw' && !mean && hasBuckets(points);
   const resolved = mode === 'rate' ? metricRates(points) : p95 ? histogramP95(points) : points;
-  const display = metricDisplayUnit(unit, Math.max(0, ...resolved.map(point => Math.abs(point.value)).filter(Number.isFinite)));
+  const display = cores > 0 ? { unit: '%', factor: 100 / cores } : metricDisplayUnit(unit, Math.max(0, ...resolved.map(point => Math.abs(point.value)).filter(Number.isFinite)));
   if (mode === 'rate') display.unit = display.unit ? `${display.unit}/s` : '/s';
   const examples = new Map(resolved.map(point => [pointIdentity(point), point]));
   const identities = [...examples.keys()].sort();
@@ -135,4 +137,10 @@ export function buildMetricSeries(points: OtelMetricPoint[], unit = '', mode: 'r
     /** 선이 무엇인가: 버킷 histogram은 p95, 버킷 없는 histogram은 수신 평균, 그 밖은 원값·초당 증가량. */
     stat: p95 ? 'p95' as const : points[0]?.metricType === 'histogram' ? '평균' as const : undefined,
   };
+}
+
+/** 공백 [a, b]마다 가운데에 값 없는 행을 넣는다. connectNulls가 꺼진 선은 거기서 끊긴다. */
+export function breakAtGaps<T extends { t: number }>(rows: T[], gaps: [number, number][]): T[] {
+  const breaks = gaps.filter(([a, b]) => rows.some(row => row.t <= a) && rows.some(row => row.t >= b)).map(([a, b]) => ({ t: (a + b) / 2 }) as T);
+  return breaks.length ? [...rows, ...breaks].sort((x, y) => x.t - y.t) : rows;
 }

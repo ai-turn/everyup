@@ -3,7 +3,7 @@ export {
   CHART_INITIAL_DIMENSION, DEPLOY_COLOR,
   tierLine, tierLabel, tierStyle, seriesStyle, compareTier, SELECTED_AREA,
   gridProps, xAxisProps, yAxisProps, tooltipCursor, lineProps, areaProps,
-  niceTicks, niceYAxis, lineDots, lineDot, timeTicks, timeXAxisProps, formatTimeIn, formatTimeTick, formatTimeLabel, medianStep, splitGaps, windowGaps, fillBuckets,
+  niceTicks, byteTicks, isByteUnit, niceYAxis, lineDots, lineDot, timeTicks, timeXAxisProps, formatTimeIn, formatTimeTick, formatTimeLabel, medianStep, splitGaps, windowGaps, fillBuckets,
 } from './chartTheme';
 export type { LineTier, ChartTheme, TooltipIndicator, TooltipPayloadItem } from './chartTheme';
 export {

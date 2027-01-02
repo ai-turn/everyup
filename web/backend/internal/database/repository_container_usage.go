@@ -191,7 +191,7 @@ const (
 
 // UsageLine is a value over time as a list shows it: Values are the highest of each step, nil without a sample.
 type UsageLine struct {
-	Now           *float64   `json:"now"` // nil without a recent sample, and for a window
+	Now           *float64   `json:"now"` // nil without a recent sample, and for a window that is over
 	*UsageSummary            // of a window
 	Values        []*float64 `json:"values"`
 }
@@ -330,5 +330,48 @@ func (r *OtelMetricRepository) ContainerUsageWindow(agentID string, from, to tim
 		}
 		*line = &UsageLine{UsageSummary: s.total.summary(decimals), Values: s.values}
 	}
+	if time.Since(to) < time.Minute {
+		return out, r.addUsageNow(agentID, to, out)
+	}
 	return out, nil
+}
+
+// addUsageNow fills Now of every line from the samples, also when the line comes from the hours.
+func (r *OtelMetricRepository) addUsageNow(agentID string, now time.Time, lines []*ContainerUsageLine) error {
+	// SQLite takes value from the row that holds the MAX.
+	rows, err := Reader.Query(`SELECT m.service_name, m.metric_name = ?1, p.value, MAX(p.at) FROM otel_metric_series m
+		CROSS JOIN otel_metric_points p ON p.series_id = m.id AND p.at >= ?4 AND p.at <= ?5
+		WHERE m.agent_id = ?3 AND m.agent_id != '' AND m.metric_name IN (?1, ?2) GROUP BY 1, 2`,
+		containerCPU, containerMemory, agentID, now.Add(-usageFresh).UnixNano(), now.UnixNano())
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	latest := map[string][2]*float64{}
+	for rows.Next() {
+		var name string
+		var cpu bool
+		var value float64
+		var at int64
+		if err := rows.Scan(&name, &cpu, &value, &at); err != nil {
+			return err
+		}
+		value = roundTo(value, 4)
+		pair := latest[name]
+		if cpu {
+			pair[0] = &value
+		} else {
+			pair[1] = &value
+		}
+		latest[name] = pair
+	}
+	for _, line := range lines {
+		if line.CPU != nil {
+			line.CPU.Now = latest[line.ServiceName][0]
+		}
+		if line.Memory != nil {
+			line.Memory.Now = latest[line.ServiceName][1]
+		}
+	}
+	return rows.Err()
 }

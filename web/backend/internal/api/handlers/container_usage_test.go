@@ -101,6 +101,8 @@ func TestContainerUsageIsNotTheAppsMetric(t *testing.T) {
 		Cores       int                           `json:"cores"`
 		MemoryTotal int64                         `json:"memoryTotal"`
 		Containers  []database.ContainerUsageLine `json:"containers"`
+		From        int64                         `json:"from"`
+		StepSeconds int                           `json:"stepSeconds"`
 	}
 	get("/container-usage", &list)
 	lines := list.Containers
@@ -112,8 +114,15 @@ func TestContainerUsageIsNotTheAppsMetric(t *testing.T) {
 		t.Fatalf("usage lines = %+v", lines)
 	}
 	get("/container-usage?range=1h", &list)
-	if line := list.Containers[0].CPU; line.Now != nil || line.UsageSummary == nil || line.Avg != 0.5 {
-		t.Fatalf("usage of a window = %+v", line)
+	if line := list.Containers[0].CPU; line.Now == nil || *line.Now != 0.5 || line.UsageSummary == nil || line.Avg != 0.5 {
+		t.Fatalf("usage of a window that ends now = %+v", line)
+	}
+	if start := time.Since(time.UnixMilli(list.From)); list.StepSeconds != 180 || start < time.Hour-time.Second || start > time.Hour+time.Minute {
+		t.Fatalf("the steps are %d s from %v ago", list.StepSeconds, start)
+	}
+	var health models.OtelMetricHealth
+	if get("/services/shop:api/otel-metrics/health", &health); health.Cores != 8 {
+		t.Fatalf("cores = %d, want those of the host", health.Cores)
 	}
 	if response, _ := ts.doRequest(t, "GET", "/api/v1/agents/"+agent.ID+"/container-usage?from=yesterday", nil, auth...); response.StatusCode != 400 {
 		t.Fatalf("a window that cannot be read: %d", response.StatusCode)

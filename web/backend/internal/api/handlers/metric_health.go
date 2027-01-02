@@ -8,7 +8,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 )
 
-func metricHealthResponse(c *fiber.Ctx, repo *database.OtelMetricRepository, filter *models.OtelMetricFilter) error {
+func metricHealthResponse(c *fiber.Ctx, repo *database.OtelMetricRepository, filter *models.OtelMetricFilter, cores int) error {
 	rules, err := database.NewAlertRuleRepository().GetEnabledOtelMetricRules(filter.ServiceID, filter.AgentID, filter.ServiceName)
 	if err != nil {
 		return internalError(c, ErrCodeDatabase, err)
@@ -17,6 +17,7 @@ func metricHealthResponse(c *fiber.Ctx, repo *database.OtelMetricRepository, fil
 	if err != nil {
 		return internalError(c, ErrCodeDatabase, err)
 	}
+	result.Cores = cores
 	return c.JSON(fiber.Map{"success": true, "data": result})
 }
 
@@ -24,7 +25,7 @@ func (h *ObservedServiceHandler) GetMetricHealth(c *fiber.Ctx) error {
 	if _, err := h.manager.RequireSignal(c.Params("id"), models.TelemetrySignalMetrics); err != nil {
 		return observedServiceError(c, err)
 	}
-	return metricHealthResponse(c, h.metricRepo, &models.OtelMetricFilter{ServiceID: c.Params("id")})
+	return metricHealthResponse(c, h.metricRepo, &models.OtelMetricFilter{ServiceID: c.Params("id")}, 0)
 }
 
 func (h *AgentHandler) GetServiceMetricHealth(c *fiber.Ctx) error {
@@ -35,5 +36,9 @@ func (h *AgentHandler) GetServiceMetricHealth(c *fiber.Ctx) error {
 	if service == nil {
 		return c.Status(404).JSON(fiber.Map{"success": false, "error": fiber.Map{"code": ErrCodeNotFound}})
 	}
-	return metricHealthResponse(c, h.otelMetricRepo, &models.OtelMetricFilter{AgentID: c.Params("agentId"), ServiceName: service.Name})
+	cores, _, err := h.repo.HostCapacity(c.Params("agentId"))
+	if err != nil {
+		return internalError(c, ErrCodeDatabase, err)
+	}
+	return metricHealthResponse(c, h.otelMetricRepo, &models.OtelMetricFilter{AgentID: c.Params("agentId"), ServiceName: service.Name}, cores)
 }

@@ -51,7 +51,7 @@ test.describe('docker server', () => {
     const panel = page.getByRole('tabpanel');
     await expect(panel.getByRole('heading', { level: 2, name: 'jobs/notification-worker', exact: true })).toBeVisible();
     await expect(panel.getByRole('heading', { level: 2, name: 'redis', exact: true })).toBeVisible();
-    await expect(panel.getByRole('button', { name: '대기 중인 메시지 상세 보기' }).first()).toBeVisible();
+    await expect(panel.getByRole('button', { name: /대기 중인 메시지 상세 보기/ }).first()).toBeVisible();
     await expect(panel.getByRole('table')).toHaveCount(0);
     await page.getByRole('combobox', { name: '메트릭 대상' }).click();
     await page.getByRole('option', { name: 'redis · 컨테이너', exact: true }).click();

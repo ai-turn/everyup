@@ -161,7 +161,7 @@ interface HostCapacity {
   memoryTotal: number;
 }
 
-/** 목록의 작은 선 하나. `now`는 최근 10분에 받은 마지막 값이고, 없으면 null이다. 기간을 정해 물으면 `now` 대신 그 기간의 평균과 최대다. */
+/** 목록의 작은 선 하나. `now`는 최근 10분에 받은 마지막 값이고, 없거나 지난 기간이면 null이다. 기간을 정해 물으면 그 기간의 평균과 최대도 있다. */
 export interface ContainerUsageLine extends Partial<UsageSummary> {
   now: number | null;
   values: (number | null)[];
@@ -169,6 +169,9 @@ export interface ContainerUsageLine extends Partial<UsageSummary> {
 
 /** 컨테이너마다 최근 6시간의 CPU(코어 수)와 메모리(바이트). */
 export interface ContainerUsageList extends HostCapacity {
+  /** 기간을 정해 물었을 때 첫 칸의 시작(epoch ms)과 한 칸의 길이(초). `values`는 그 칸의 가장 큰 값이다. */
+  from?: number;
+  stepSeconds?: number;
   containers: { serviceName: string; cpu?: ContainerUsageLine; memory?: ContainerUsageLine }[];
 }
 
@@ -399,6 +402,9 @@ export const agentsApi = {
   // Unhealthy episodes derived from service history, newest first.
   getAgentIncidents: (agentId: string, days = 30, limit = 20) =>
     request<AgentIncident[]>(`/agents/${agentId}/incidents?days=${days}&limit=${limit}`),
+  /** 지난 기간에 걸친 장애. 모든 컨테이너를 한 번에 준다. */
+  getAgentIncidentsIn: (agentId: string, { from, to }: { from: string; to: string }) =>
+    request<AgentIncident[]>(`/agents/${agentId}/incidents?${new URLSearchParams({ from, to, limit: '100' })}`),
   // Names of the containers whose app sent a metric in the last 15 minutes.
   getMetricContainers: (agentId: string) =>
     request<string[]>(`/agents/${agentId}/metric-containers`),

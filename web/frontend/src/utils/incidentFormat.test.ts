@@ -68,7 +68,7 @@ describe('withUnit', () => {
     expect(withUnit('584', '건')).toBe('584건');
     expect(withUnit('0.33', '건/s')).toBe('0.33건/s');
     expect(withUnit('120', 'ms')).toBe(`120${nb}ms`);
-    expect(withUnit('3.2', 'MiB/s')).toBe(`3.2${nb}MiB/s`);
+    expect(withUnit('3.2', 'MB/s')).toBe(`3.2${nb}MB/s`);
     expect(withUnit('7', '')).toBe('7');
   });
 });

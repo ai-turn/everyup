@@ -204,12 +204,20 @@ export function niceTicks(max: number, count = 4, integer = false): number[] {
   return Array.from({ length: steps + 1 }, (_, i) => Number((i * step).toPrecision(12)));
 }
 
+/** 바이트 축의 눈금. 1024로 나누는 단위라 2의 거듭제곱 간격이다: 779 MB의 위 눈금이 1,000 MB가 아니라 1 GB다. */
+export function byteTicks(max: number, count = 4): number[] {
+  if (!(max > 0)) return [0, 1];
+  const step = 2 ** Math.ceil(Math.log2(max / count) - 1e-9);
+  return Array.from({ length: Math.ceil(max / step - 1e-9) + 1 }, (_, i) => i * step);
+}
+export const isByteUnit = (unit = '') => /^[KMGT]?B(\/s)?$/.test(unit);
+
 /** 세는 단위 — 값이 늘 정수라 눈금도 정수만 쓴다. 단위를 받는 쪽(niceYAxis)이 고르므로 호출부는 단위만 넘긴다. */
 const COUNT_UNITS = new Set(['건', '개', '회']);
 
 /** YAxis에 스프레드 — `<YAxis {...yAxisProps(theme)} {...niceYAxis(max, '건')} />`. 건수 축은 단위를 넘겨 정수 눈금을 쓴다. */
 export function niceYAxis(max: number, unit?: string) {
-  const ticks = niceTicks(max, 4, unit !== undefined && COUNT_UNITS.has(unit));
+  const ticks = isByteUnit(unit) ? byteTicks(max) : niceTicks(max, 4, unit !== undefined && COUNT_UNITS.has(unit));
   return { domain: [0, ticks[ticks.length - 1]] as [number, number], ticks, interval: 0 } as const;
 }
 
@@ -384,7 +392,7 @@ export function formatAxisValue(value: number, unit?: string, ticks: readonly nu
   const digits = Math.max(0, ...ticks.map((tick) => String(tick).split('.')[1]?.length ?? 0));
   if (digits > 0 && value !== 0 && Math.abs(value) < 1000) return value.toFixed(digits);
   if (unit === '%') return String(Math.round(value));
-  // 네 자리까지는 그대로 쓴다(`1,000`). `1.0k`는 단위 옆에서 `1.0k ms`·`1.0k KiB/s`처럼 단위가 둘인 것으로 읽혔다.
+  // 네 자리까지는 그대로 쓴다(`1,000`). `1.0k`는 단위 옆에서 `1.0k ms`·`1.0k KB/s`처럼 단위가 둘인 것으로 읽혔다.
   if (Math.abs(value) >= 10_000) return `${(value / 1000).toFixed(Number.isInteger(value / 1000) ? 0 : 1)}k`;
   if (Math.abs(value) >= 1000) return Math.round(value).toLocaleString('en-US');
   // nice tick은 대부분 정수다 — 0을 "0.00", 2를 "2.0"으로 쓰지 않는다.
@@ -421,9 +429,8 @@ export function metricValueFormatter(values: readonly number[]): (value: number)
  * OTel은 UCUM 기본 단위로 보낸다 — 시간은 s, 크기는 By. 그대로 그리면 0.05s 같은 소수가 되고,
  * 바이트는 10진 nice tick을 2진으로 찍어 95.4MB · 190.7MB 눈금이 된다. 값에 factor를 먼저 곱한 뒤
  * 눈금·통계·툴팁을 모두 표시 단위로 계산한다. */
-// 바이트는 1024로 나누므로 이름도 2진(KiB·MiB·GiB)이다. 최댓값이 1000을 넘으면 다음 단위로 올린다:
-// 1,000~1,023 MiB를 MiB로 두면 축이 `1.0k`가 되어 `기준 1024 MiB` 이름표와 엇갈렸다.
-const BYTE_UNITS = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
+// 바이트는 1024로 나눈다. 반올림해 1,024가 되면 다음 단위다(containerUsage의 memoryFigure, 백엔드 plain.go와 같다).
+const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'];
 
 const EVENT_COUNTS = /^(request|message|job|command|event|error|call|operation|record|packet|span|log|task|retry|batch)s?$/;
 
@@ -431,7 +438,7 @@ export function metricDisplayUnit(unit: string, max: number): { unit: string; fa
   const bytes = /^By(\/s)?$/.exec(unit);
   if (bytes) {
     let i = 0;
-    while (i < BYTE_UNITS.length - 1 && max / 1024 ** i >= 1000) i++;
+    while (i < BYTE_UNITS.length - 1 && Math.round(max / 1024 ** i) >= 1024) i++;
     return { unit: BYTE_UNITS[i] + (bytes[1] ?? ''), factor: 1024 ** -i };
   }
   if (unit === 's' && max < 1) return { unit: 'ms', factor: 1000 };

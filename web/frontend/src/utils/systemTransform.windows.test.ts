@@ -6,7 +6,7 @@ const captions = (point: object) => historyToCharts({ range: '1h', points: [{ ti
   .flatMap((chart) => chart.caption?.map(({ text, code }) => [text, code].filter(Boolean).join(' ')) ?? []);
 
 it('names the drive and the page file on Windows and shows no load', () => {
-  expect(captions({ diskMount: 'C:', swapUsed: 1024 })).toEqual(['페이지 파일 1.0 KiB', '드라이브 C:']);
+  expect(captions({ diskMount: 'C:', swapUsed: 1024 })).toEqual(['페이지 파일 1.0 KB', '드라이브 C:']);
 });
 
 it('names the mount, swap and load on Linux', () => {

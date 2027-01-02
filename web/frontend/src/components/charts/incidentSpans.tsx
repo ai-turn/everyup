@@ -12,7 +12,7 @@ export interface ChartIncident {
   tone?: 'crit' | 'attn';
 }
 
-interface IncidentSpan extends SpanLabel { x2: number }
+export interface IncidentSpan extends SpanLabel { x2: number }
 
 /**
  * `shift`: 시각을 이만큼 옮겨 그린다. 막대는 구간의 시작 시각을 가운데로 그리므로 막대 차트는 구간의 절반만큼 앞당겨야(`-bucketMs / 2`)

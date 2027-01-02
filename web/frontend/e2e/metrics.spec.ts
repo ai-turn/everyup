@@ -5,12 +5,12 @@ import { metricTargetPicker, pickMetricTarget } from './fixtures/appScope';
 import { copySecret } from './fixtures/copy';
 
 test('the metric judgement links its value and threshold to the chart', async ({ page }) => {
-  await page.goto('./servers/server_mock_batch_host_01/metrics');
+  await page.goto('./servers/server_mock_batch_host_01/metrics?app=observed_mock_billing');
   const board = page.locator('[data-metrics-board]');
-  const breach = board.getByRole('link', { name: /billing-worker 프로세스 메모리 사용량 640\sMiB \(기준 512\sMiB\)/ });
+  const breach = board.getByRole('link', { name: /프로세스 메모리 640\sMB \(기준 512\sMB\)/ });
   await breach.focus();
   await page.keyboard.press('Enter');
-  const card = board.locator('[data-layout-card]').filter({ has: page.getByRole('heading', { name: '프로세스 메모리 사용량', exact: true }) }).first();
+  const card = board.locator('[data-layout-card]').filter({ has: page.getByRole('heading', { name: '프로세스 메모리', exact: true }) }).first();
   await expect(card).toBeFocused();
   await expect(card.getByText('기준 초과', { exact: true })).toBeVisible();
   await expect(board.locator('[data-layout-card]').getByText('기준 미설정', { exact: true })).toHaveCount(0);
@@ -20,12 +20,63 @@ test('the metric judgement links its value and threshold to the chart', async ({
 test('a chart far below the fold is drawn when it is scrolled near', async ({ page }) => {
   await page.setViewportSize({ width: 1000, height: 400 });
   await page.goto('./servers/server_mock_db_primary_01/metrics?range=24h');
-  const cards = page.locator('[data-metrics-board] [data-layout-card]');
-  await expect(cards.first().locator('.recharts-wrapper').first()).toBeVisible();
+  const cards = page.locator('[data-metrics-board]').getByRole('button', { name: / 상세 보기, / });
+  await expect(page.locator('[data-metrics-board] .recharts-wrapper').first()).toBeVisible();
   const last = cards.last();
   await expect(last.locator('.recharts-wrapper')).toHaveCount(0);
   await last.scrollIntoViewIfNeeded();
   await expect(last.locator('.recharts-wrapper').first()).toBeVisible();
+});
+
+// 데모: payment-worker는 장애이고 메모리가 한도의 95%다(SCENARIOS.md). 전체 보기는 문제가 있는 대상을 위에 크게, 나머지를 한 줄씩 그린다.
+test('the overview puts the container in an outage on top and the rest in rows', async ({ page }) => {
+  await page.goto('./servers/agent_demo_01/metrics');
+  const board = page.locator('[data-metrics-board]');
+  await expect(board.getByRole('heading', { level: 2 })).toHaveText(['shop/payment-worker', 'shop/api', 'postgres']);
+  const panel = board.getByRole('region', { name: 'shop/payment-worker 메트릭' });
+  await expect(panel).toContainText(/장애 \d+분째/);
+  await expect(panel).toContainText('재시작 4회');
+  await expect(panel).toContainText(/한도 1\sGB의 9\d%/);
+  await expect(panel.getByRole('link', { name: '로그 보기' })).toHaveAttribute('href', /containers\/shop%3Apayment-worker\?tab=logs/);
+  await expect(panel.getByRole('button', { name: / 상세 보기/ })).toHaveCount(4);
+  await expect(board.getByRole('region')).toHaveCount(1);
+  await expect(board.locator('[data-layout-card]')).toHaveCount(0);
+
+  // 칸 전체가 상세 보기를 여는 버튼이다. 사용량 목록만으로 그린 컨테이너도 상세에는 표본이 있다.
+  await board.getByRole('button', { name: /^postgres 메모리 상세 보기/ }).click();
+  const dialog = page.getByRole('dialog', { name: '메모리' });
+  await expect(dialog.locator('.recharts-wrapper')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // 하나로 좁히면 카드 격자다.
+  await pickMetricTarget(page, 'shop/payment-worker · 컨테이너');
+  await expect(board.locator('[data-layout-card]')).toHaveCount(4);
+});
+
+// 패널의 링크는 보고 있던 기간과 대상, 큰 그래프의 메트릭을 가지고 간다.
+test('the panel opens the logs of the same period and a rule form filled with its metric', async ({ page }) => {
+  await page.goto('./servers/agent_demo_03/metrics?range=24h');
+  // 메트릭 13개는 한 화면에서 훑으므로 검색창이 없다.
+  const panel = page.getByRole('region', { name: 'jobs/notification-worker 메트릭' });
+  await expect(panel.getByRole('button', { name: / 상세 보기/ })).toHaveCount(5);
+  await expect(page.getByRole('textbox', { name: '메트릭 이름 또는 설명 검색' })).toHaveCount(0);
+  await panel.getByRole('link', { name: '로그 보기' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'jobs/notification-worker', exact: true })).toBeVisible();
+  await expect(page.getByRole('tab', { selected: true })).toHaveText(/^로그/);
+  await expect(page.getByRole('button', { name: '24시간', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.goBack();
+  await panel.getByRole('link', { name: '알림 규칙 추가' }).click();
+  const form = page.getByRole('dialog');
+  await expect(form.getByLabel('메트릭 이름')).toHaveValue('queue.messages.pending');
+  await expect(form).toContainText('notification-worker');
+});
+
+// 데모: edge-host-01은 메트릭을 보내는 앱이 하나이고 문제가 없다. 작은 그래프 한 줄 대신 카드 격자다.
+test('a server with one healthy target shows the cards', async ({ page }) => {
+  await page.goto('./servers/server_mock_edge_host_01/metrics');
+  await expect(metricTargetPicker(page)).toHaveText('전체');
+  await expect(page.locator('[data-metrics-board] [data-layout-card]')).toHaveCount(2);
+  await expect(page.locator('[data-target-panel]')).toHaveCount(0);
 });
 
 // 데모: db-primary-01은 앱(catalog-worker)과 합친 Docker Collector의 컨테이너(pgbouncer, backup-runner)가 메트릭을 보낸다(SCENARIOS.md).
@@ -36,9 +87,10 @@ test('the server metrics tab shows every target, narrows to one in the address a
   const board = page.getByRole('tabpanel');
   await expect(board.getByRole('heading', { level: 2, name: 'catalog-worker', exact: true })).toBeVisible();
   await expect(board.getByRole('heading', { level: 2, name: 'db/pgbouncer', exact: true })).toBeVisible();
-  await expect(board.getByRole('button', { name: '처리 중인 요청 상세 보기', exact: true })).toBeVisible();
-  await expect(board.getByRole('table')).toHaveCount(0);
-  await expect(board.getByRole('status').filter({ hasText: /^기준 초과 \d+개$/ })).toBeVisible();
+  await expect(board.getByRole('button', { name: /^catalog-worker 처리 중인 요청 상세 보기/ })).toBeVisible();
+  // 넘은 값은 그 자리에서 한 번만 말한다. 맨 위에 개수를 되풀이하지 않는다.
+  await expect(board.getByText(/^기준 500\sms 초과$/)).toBeVisible();
+  await expect(board.getByText(/^기준 초과/)).toHaveCount(0);
 
   // 대상 하나로 좁히면 주소에 남고 기간은 그대로다.
   await pickMetricTarget(page, 'catalog-worker · 앱');
@@ -91,7 +143,7 @@ test('metric names and chart have independent HTTP failure states', async ({ pag
   await expect(page.getByText('아직 수집된 메트릭이 없습니다', { exact: false })).toHaveCount(0);
   state.failures.delete('/observed-services/metrics-service/otel-metrics/health');
   await namesError.locator('..').getByRole('button', { name: '다시 시도' }).click();
-  const memory = page.locator('section').filter({ has: page.getByRole('heading', { name: 'JVM 메모리 사용량', exact: true }) }).last();
+  const memory = page.locator('section').filter({ has: page.getByRole('heading', { name: 'JVM 메모리', exact: true }) }).last();
   await expect(memory.getByText('메트릭을 불러오지 못했습니다', { exact: true })).toBeVisible();
   await expect(memory.getByText('이 기간에 데이터 없음', { exact: true })).toHaveCount(0);
   state.failures.delete('points:jvm.memory.used');
