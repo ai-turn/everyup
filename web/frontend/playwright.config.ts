@@ -11,6 +11,10 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
+  // CI runner speed varies a lot: a test that takes 21s on a fast runner takes over 30s on a slow one,
+  // and then fails every retry. Undefined keeps the defaults (30s per test, 5s per expect) locally.
+  timeout: process.env.CI ? 60_000 : undefined,
+  expect: { timeout: process.env.CI ? 10_000 : undefined },
   // ubuntu-latest has 4 vCPUs for public repositories.
   workers: process.env.CI ? 4 : undefined,
   // CI shards write blob reports that the e2e-report job merges into one report.
