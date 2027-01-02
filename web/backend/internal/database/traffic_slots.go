@@ -29,10 +29,9 @@ import (
 // longer windows are made of whole hours, kept in traffic_hours in the same way.
 const (
 	slotLength = 10 * time.Minute
-	// slotMinRows is where keeping a slot pays off: a smaller one is counted from its rows every time.
-	slotMinRows = 500
-	// hourMinRows is the same for an hour. Lower, because a long window has hundreds of them.
-	hourMinRows = 100
+	// keptMinRows is where keeping a slot or an hour pays off: a smaller one is counted from its rows every
+	// time. Low, because a server's screen adds up those of all its apps, and most apps are quiet.
+	keptMinRows = 20
 	// slotMinWindow keeps short windows exact: up to this long, only the rows are read.
 	slotMinWindow = time.Hour
 	// slotSettle is how long after its end a slot still fills up: a request is stored after it ended.
@@ -234,9 +233,9 @@ func occupied(table, where string, args []any, from, to time.Time) (first, last 
 // countKept returns the counts of the slot or hour at start, kept or counted now. A finished one with
 // enough rows is kept for the next time.
 func countKept[P any](scope trafficScope, start time.Time, length time.Duration, count countFunc[P]) (piece P, rows int64, err error) {
-	table, minRows := "traffic_slots", int64(slotMinRows)
+	table := "traffic_slots"
 	if length == time.Hour {
-		table, minRows = "traffic_hours", hourMinRows
+		table = "traffic_hours"
 	}
 	var keptRows, keptSum int64
 	var data []byte
@@ -262,7 +261,7 @@ func countKept[P any](scope trafficScope, start time.Time, length time.Duration,
 		if sum.rows == 0 {
 			return piece, 0, nil
 		}
-		if sum.rows < minRows {
+		if sum.rows < keptMinRows {
 			piece, rows, _, err = count(where, args, false)
 			return piece, rows, err
 		}
@@ -282,7 +281,7 @@ func countKept[P any](scope trafficScope, start time.Time, length time.Duration,
 	if err := Reader.QueryRow("SELECT COUNT(*), COALESCE(SUM(id), 0) FROM "+scope.source+" WHERE "+where, args...).Scan(&rows, &idSum); err != nil {
 		return piece, 0, err
 	}
-	if rows < minRows || !settled {
+	if rows < keptMinRows || !settled {
 		if settled {
 			checkedTraffic.done(check, rows, idSum)
 		}
