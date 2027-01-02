@@ -9,6 +9,8 @@ import { ButtonLink, DetailMeta, EmptyState, LoadErrorBanner, PageHeader, Sectio
 import { STATUS_TEXT } from '../../components/common/statusTone';
 import { serverPath } from '../../features/servers/serverPaths';
 import { IncidentCompareRow } from '../../features/incidents/IncidentCompareRow';
+import type { ServerRow } from '../../features/servers/serverStatus';
+import { hostMoment, useDatabaseMoment } from '../../features/targets/momentTarget';
 import { partialFailureMessage, useServers } from '../../features/servers/useServers';
 import { AckControl } from '../../features/incidents/AckControl';
 import { IncidentTimeline } from '../../features/incidents/IncidentTimeline';
@@ -118,7 +120,7 @@ function IncidentAckView({ id, ack }: { id: string; ack: boolean }) {
   // 대상이 곧 서버(호스트의 자원 규칙)면 서버 행을 두지 않는다. 같은 이름이 제목과 속성에 두 번 나온다.
   const server = incident.serverId && incident.serverName && incident.serverName !== incident.targetName
     ? { label: '서버', value: <Link to={serverPath(incident.serverId)} className="link-underline">{incident.serverName}</Link> } : null;
-  const Body = incident.kind === 'outage' && !open && incident.serverId ? EndedOutageBody : IncidentBody;
+  const Body = incident.serverId && !source ? ServerIncidentBody : IncidentBody;
   return (
     <div className="page-stack">
       <PageHeader
@@ -146,18 +148,19 @@ function IncidentAckView({ id, ack }: { id: string; ack: boolean }) {
       {/* 알림 링크로 온 사람이 이 화면에서 언제부터 어떻게 나빠졌는지 본다: 모니터 상세와 같은 순서(이번 장애의 기록 → 추세)와 같은 컴포넌트다.
           업타임 장애는 응답 시간(장애 구간 띠)이고 끝났으면 그 앞에 장애 전후 비교가 있다. 자원 규칙 위반은 그 호스트의 인프라 추세, API 요청 규칙은 그 앱의 요청 추이와 오류 유형, DB 규칙은 그 DB의 그래프 셋이다.
           Docker Collector 전체가 대상인 API 요청 규칙은 앱이 하나가 아니라 기록만 둔다. */}
-      <Body incident={incident}>
+      <Body incident={incident}>{(row) => <>
         {incident.kind === 'outage'
-          ? <MonitorResponseTimeChart monitorId={incident.targetId} range={chartRange} incidents={[{
+          ? <MonitorResponseTimeChart monitorId={incident.targetId} server={row} range={chartRange} incidents={[{
+              id: Number(incident.id),
               source: 'uptime', targetName: incident.targetName, targetPath: incident.targetPath, startedAt: incident.startedAt, endedAt: incident.resolvedAt, active: open,
               // 진행 중 구간의 띠는 지금까지 그린다. 차트는 지속 시간을 읽지 않는다.
               durationSec: 0, message: incident.message,
             }]} />
-          : incident.targetPath.startsWith('/infrastructure/') && <HostTrends hostId={incident.targetId} disk={incident.disk} serverId={incident.serverId} range={chartRange} incident={{
+          : incident.targetPath.startsWith('/infrastructure/') && <HostTrends hostId={incident.targetId} disk={incident.disk} row={row} range={chartRange} incident={{
             id: incident.id, name: incident.targetName, startedAt: incident.startedAt, endedAt: incident.resolvedAt,
             label: breachLabel(incident.metric), tone: startTone === 'warn' ? 'attn' : 'crit',
           }} />}
-        {isDatabase(incident.targetPath) && <DatabaseTrends id={incident.targetId} range={chartRange} incident={{
+        {isDatabase(incident.targetPath) && <DatabaseTrends id={incident.targetId} row={row} range={chartRange} incident={{
           id: incident.id, name: incident.targetName, startedAt: incident.startedAt, endedAt: incident.resolvedAt,
           label: breachLabel(incident.metric), tone: startTone === 'warn' ? 'attn' : 'crit',
         }} />}
@@ -166,27 +169,30 @@ function IncidentAckView({ id, ack }: { id: string; ack: boolean }) {
           label: breachLabel(incident.metric), tone: startTone === 'warn' ? 'attn' : 'crit',
         }} />}
         <IncidentTimeline incidentId={incident.id} reloadKey={incident.ack?.at ?? ''} startTone={startTone} hideRule={incident.kind === 'breach'} />
-      </Body>
+      </>}</Body>
     </div>
   );
 }
 
-const IncidentBody = ({ children }: { incident: IncidentView; children: ReactNode }) => <div className="space-y-section">{children}</div>;
+interface BodyProps { incident: IncidentView; /** 그 장애의 서버. 아직 모르거나 목록에 없으면 없다. */ children: (row?: ServerRow) => ReactNode }
+const IncidentBody = ({ children }: BodyProps) => <div className="space-y-section">{children()}</div>;
 
 /**
- * 끝난 업타임 장애의 본문: 모니터 화면의 장애 카드와 같은 장애 전후 비교가 추세보다 먼저다. 서버가 무엇을 연결했는지 알아야 칸이 정해지므로
+ * 서버를 아는 본문: 그래프에서 고정한 시각이 그 서버나 앱으로 이어진다.
+ * 끝난 업타임 장애는 모니터 화면의 장애 카드와 같은 장애 전후 비교가 추세보다 먼저다. 서버가 무엇을 연결했는지 알아야 칸이 정해지므로
  * 모니터 화면처럼 서버를 불러온 뒤에 본문을 그린다. 먼저 그리면 연결한 데이터가 없는 서버에서 카드가 사라지며 아래가 밀렸다.
  */
-function EndedOutageBody({ incident, children }: { incident: IncidentView; children: ReactNode }) {
+function ServerIncidentBody({ incident, children }: BodyProps) {
   const { rows, loaded, loading, error, failed, reload } = useServers({ logSummary: false, includeDocker: true });
-  if (!loaded && !error) return <div role="status" className="flex h-64 items-center justify-center gap-3 text-text-muted"><LoaderCircle size={20} className="animate-spin motion-reduce:animate-none" />불러오는 중…</div>;
+  const ended = incident.kind === 'outage' && Boolean(incident.resolvedAt);
+  if (ended && !loaded && !error) return <div role="status" className="flex h-64 items-center justify-center gap-3 text-text-muted"><LoaderCircle size={20} className="animate-spin motion-reduce:animate-none" />불러오는 중…</div>;
   const row = rows.find(({ server }) => server.id === incident.serverId);
-  return <IncidentBody incident={incident}>
-    {(error || failed.length > 0) && <LoadErrorBanner title={error ? '장애 전후 비교를 불러오지 못했습니다' : '일부 정보를 불러오지 못했습니다'} message={error ?? partialFailureMessage(failed)}
+  return <div className="space-y-section">
+    {ended && (error || failed.length > 0) && <LoadErrorBanner title={error ? '장애 전후 비교를 불러오지 못했습니다' : '일부 정보를 불러오지 못했습니다'} message={error ?? partialFailureMessage(failed)}
       onRetry={() => void reload()} retrying={loading} />}
-    {row && <section aria-label="장애 전후 비교" data-layout-card className="@container surface-card p-4 empty:hidden sm:p-5"><IncidentCompareRow row={row} incidentId={incident.id} startedAt={incident.startedAt} ended /></section>}
-    {children}
-  </IncidentBody>;
+    {ended && row && <section aria-label="장애 전후 비교" data-layout-card className="@container surface-card p-4 empty:hidden sm:p-5"><IncidentCompareRow row={row} incidentId={incident.id} startedAt={incident.startedAt} ended /></section>}
+    {children(row)}
+  </div>;
 }
 
 const isDatabase = (path: string) => path.includes('/databases?');
@@ -222,8 +228,10 @@ function RequestEvidence({ source, path, range, incident }: { source: TraceTarge
   </>;
 }
 
+const NO_DATABASE = {};
+
 /** DB 규칙 위반의 추이: DB 탭과 같은 그래프 셋에 위반한 때의 띠. 그사이 연결을 해제한 DB는 그릴 값이 없어 구역을 두지 않는다. */
-function DatabaseTrends({ id, range, incident }: { id: string; range: GlobalTimeRange; incident: ChartIncident }) {
+function DatabaseTrends({ id, row, range, incident }: { id: string; row?: ServerRow; range: GlobalTimeRange; incident: ChartIncident }) {
   const load = useCallback(async () => {
     const history = loadHistory(id, range);
     history.catch(() => undefined); // 지운 DB면 아래에서 기다리지 않는다
@@ -231,28 +239,22 @@ function DatabaseTrends({ id, range, incident }: { id: string; range: GlobalTime
     return db ? { db, history: await history } : { db };
   }, [id, range]);
   const { data, stale, error, retry, retrying } = useHeldQuery(load, id, range);
+  const target = useDatabaseMoment(row, data?.db ?? NO_DATABASE);
   if (data && !data.db) return null;
   return (
     <Section title="DB 추이" actions={<TimeRangePicker value={range} long />}>
       {error ? <LoadErrorBanner inline title="DB 추이를 불러오지 못했습니다" message={error} onRetry={retry} retrying={retrying} />
         : !data?.db ? <div role="status"><span className="sr-only">DB 추이를 불러오는 중…</span><TrendCardsSkeleton /></div>
           : <div aria-busy={stale} className={staleClass(stale)}>
-            {data.history.points.length === 0 ? <EmptyState compact icon={Hourglass} title="이 기간에 받은 값이 없습니다" /> : <DatabaseTrendCards db={data.db} history={data.history} incident={incident} />}
+            {data.history.points.length === 0 ? <EmptyState compact icon={Hourglass} title="이 기간에 받은 값이 없습니다" /> : <DatabaseTrendCards db={data.db} history={data.history} incident={incident} target={target} />}
           </div>}
     </Section>
   );
 }
 
-function HostTrends({ hostId, disk, serverId, range, incident }: {
-  hostId: string; disk?: string; serverId?: string; range: GlobalTimeRange; incident: ChartIncident;
+function HostTrends({ hostId, disk, row, range, incident }: {
+  hostId: string; disk?: string; row?: ServerRow; range: GlobalTimeRange; incident: ChartIncident;
 }) {
   const { data, loading, error, retry } = useInfraMetrics(hostId, range, 0, disk);
-  // 컨테이너별로 보는 링크는 Docker Collector가 있는 서버에만 둔다. 확인하지 못하면 링크가 없을 뿐이다.
-  const [docker, setDocker] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    if (serverId) api.getAgents().then((agents) => { if (alive) setDocker((agents ?? []).some((agent) => agent.serverId === serverId)); }, () => {});
-    return () => { alive = false; };
-  }, [serverId]);
-  return <InfraTrends containersPath={docker && serverId ? serverPath(serverId, 'containers') : undefined} controls={<TimeRangePicker value={range} long />} incidents={[incident]} hostId={hostId} charts={data?.charts} loading={loading} range={range} error={error} onRetry={retry} />;
+  return <InfraTrends target={row && { paths: hostMoment(row) }} controls={<TimeRangePicker value={range} long />} incidents={[incident]} hostId={hostId} charts={data?.charts} loading={loading} range={range} error={error} onRetry={retry} />;
 }

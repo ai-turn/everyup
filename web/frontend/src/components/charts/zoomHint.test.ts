@@ -9,6 +9,7 @@ describe('the hint in the value box', () => {
     vi.stubGlobal('localStorage', { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => store.set(key, value) });
     const hints = () => [plotHint('logs'), plotHint('pin'), plotHint()];
     expect(hints()).toEqual(['누르면 로그로 갈 수 있고, 끌면 확대됩니다', '누르면 시각이 고정되고, 끌면 확대됩니다', '끌면 확대됩니다']);
+    expect(plotHint('logs', false)).toBe('누르면 로그로 갈 수 있습니다');
     markZoomed();
     expect(hints()).toEqual(['누르면 로그로 갈 수 있습니다', '누르면 시각이 고정됩니다', undefined]);
     markPressed();

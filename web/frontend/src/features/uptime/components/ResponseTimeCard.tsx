@@ -4,12 +4,12 @@ import { useId, type ReactNode } from 'react';
 // recharts는 차트가 첫 화면인 상세 페이지의 라우트 lazy 청크(App.tsx)에만 들어간다. 목록·개요는 받지 않는다.
 // 여기서 한 번 더 쪼개면 페이지 청크 → recharts 청크로 내려받기가 직렬이 될 뿐이다.
 // react-doctor-disable-next-line prefer-dynamic-import
-import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, XAxis, YAxis } from 'recharts';
 import type { TimelineIncident } from '../../../services/api';
 import {
-  CHART_HEIGHT, CHART_INITIAL_DIMENSION, CHART_MARGIN, areaGradient, areaProps, ChartAnnotations, ChartCard, ChartEmpty, ChartSkeleton,
-  OPERATOR_LABEL, SeriesSwatch, formatAxisValue, formatTimeLabel, formatTimeTick, gapNote, gridProps, HeroGlow, tierLabel, tierLine, tierStyle,
-  niceTicks, plotInset, plotWindow, ruleLabels, thresholdLines, timeXAxisProps, tooltipCursor, useChartTheme, yAxisProps,
+  CHART_HEIGHT, CHART_INITIAL_DIMENSION, CHART_MARGIN, areaGradient, areaProps, ChartAnnotations, ChartCard, ChartEmpty, ChartSkeleton, MomentPlot, SharedTimeCursor,
+  OPERATOR_LABEL, formatAxisValue, formatTimeLabel, formatTimeTick, gapNote, gridProps, HeroGlow, tierLabel, tierLine, tierStyle,
+  niceTicks, plotInset, ruleLabels, thresholdLines, timeXAxisProps, useChartTheme, yAxisProps, type MomentTarget, type ReadRow,
 } from '../../../components/charts';
 import { Stat } from '../../../components/common';
 import { withUnit } from '../../../utils/incidentFormat';
@@ -45,6 +45,8 @@ interface ResponseTimeCardProps {
   controls?: ReactNode;
   /** 카드 제목의 단계. 상세 패널처럼 h2 아래에 놓이면 h3를 넘긴다. 안쪽 제목은 한 단계 아래다. */
   headingLevel?: 'h2' | 'h3';
+  /** 고정한 시각에서 갈 곳 */
+  target?: MomentTarget;
 }
 
 const number = (value: number) => Math.round(value).toLocaleString();
@@ -68,35 +70,15 @@ function responseAxis(values: number[]) {
   return { domain: [low, high] as [number, number], ticks, interval: 0 };
 }
 
-function ResponseTooltip({ point, messages, outage }: { point?: ResponsePoint; messages: string[]; outage: boolean }) {
-  if (!point) return null;
-  return (
-    <div data-response-tooltip role="status" className="max-w-64 rounded-lg surface-float px-3.5 py-3 type-control">
-      <p className="mb-2 type-caption tabular-nums text-text-muted">{formatTimeLabel(point.t)} ~ {new Date(point.t).getDate() === new Date(point.end).getDate() ? formatTimeTick(point.end) : formatTimeLabel(point.end)}</p>
-      {point.missing ? <p className="text-text">수집 기록 없음</p> : (
-        <>
-          <div className="flex items-center justify-between gap-8">
-            <span className="inline-flex items-center gap-2 text-text-muted"><SeriesSwatch color={HERO.color} indicator="line" />평균 응답</span>
-            <span className="font-medium tabular-nums text-text">{point.latencyMs === null ? '응답 없음' : withUnit(number(point.latencyMs), 'ms')}</span>
-          </div>
-          {point.p95Ms !== null && (
-            <div className="mt-1 flex items-center justify-between gap-8">
-              <span className="inline-flex items-center gap-2 text-text-muted"><SeriesSwatch color={P95.color} dash={P95.dash} />p95</span>
-              <span className="font-medium tabular-nums text-text">{withUnit(number(point.p95Ms), 'ms')}</span>
-            </div>
-          )}
-          {/* 장애 구간 안의 실패만 장애 빨강이다. 장애로 이어지지 않은 실패한 체크는 이력 표와 같은 주의 색이다. */}
-          <p className={`mt-2 type-caption ${!point.failedChecks ? 'text-text-muted' : outage ? 'text-crit-text' : 'text-attn-text'}`}>
-            체크 {number(point.totalChecks)}회 중 실패 {number(point.failedChecks)}회
-          </p>
-          {messages.map((message) => <p key={message} className="mt-1 break-words type-caption-stack text-text">{message}</p>)}
-        </>
-      )}
-    </div>
-  );
-}
+const pointOf = (row?: ReadRow) => row as unknown as ResponsePoint | undefined;
+/** 행 하나는 그 구간의 평균이라 시작과 끝을 함께 쓴다. */
+const spanText = (row: ReadRow) => {
+  const { t, end } = pointOf(row)!;
+  return `${formatTimeLabel(t)} ~ ${new Date(t).getDate() === new Date(end).getDate() ? formatTimeTick(end) : formatTimeLabel(end)}`;
+};
+const emptyText = (row?: ReadRow) => !row || pointOf(row)!.missing ? '수집 기록 없음' : '응답 없음';
 
-export function ResponseTimeCard({ slots, p95 = null, caption, window, bucketMs, incidents = [], failures = [], thresholds = [], loading = false, unavailable = false, notice, controls, headingLevel = 'h2' }: ResponseTimeCardProps) {
+export function ResponseTimeCard({ slots, p95 = null, caption, window, bucketMs, incidents = [], failures = [], thresholds = [], loading = false, unavailable = false, notice, controls, headingLevel = 'h2', target }: ResponseTimeCardProps) {
   const theme = useChartTheme();
   const id = useId();
   const domain: [number, number] = [Math.floor(window[0] / bucketMs) * bucketMs, window[1]];
@@ -133,6 +115,16 @@ export function ResponseTimeCard({ slots, p95 = null, caption, window, bucketMs,
   const events = [...outages, ...isolated];
   const messagesAt = (point: ResponsePoint) => [...new Set(events
     .filter((event) => point.t <= event.to && point.end > event.from && event.message).map((event) => event.message))];
+  const series = [{ key: 'latencyMs', label: '평균 응답', color: HERO.color }, ...(hasP95Line ? [{ key: 'p95Ms', label: 'p95', color: P95.color, dash: P95.dash }] : [])];
+  const checksNote = (row: ReadRow) => {
+    const point = pointOf(row)!;
+    if (point.missing) return null;
+    return <>
+      {/* 장애 구간 안의 실패만 장애 빨강이다. 장애로 이어지지 않은 실패한 체크는 이력 표와 같은 주의 색이다. */}
+      <p className={!point.failedChecks ? 'text-text-muted' : inOutage(point) ? 'text-crit-text' : 'text-attn-text'}>체크 {number(point.totalChecks)}회 중 실패 {number(point.failedChecks)}회</p>
+      {messagesAt(point).map((message) => <p key={message} className="mt-1 wrap-anywhere text-text">{message}</p>)}
+    </>;
+  };
   // 겹친 표시의 이름표(범례 대신): 장애 띠 위쪽 안에 `장애 22:18~`, 실패한 체크 파선 묶음 위에 `실패 3회`, 가장 넓은 수집 공백에 시각.
   const clusters = failureBuckets.reduce<ResponsePoint[][]>((groups, point) => {
     const last = groups[groups.length - 1];
@@ -170,10 +162,11 @@ export function ResponseTimeCard({ slots, p95 = null, caption, window, bucketMs,
               {p95 !== null && <Stat list label="p95" value={number(p95)} unit="ms" />}
           </dl>
           <div className="min-w-0 flex-1">
-          <figure aria-labelledby={`${id}-description`} className="relative" {...plotWindow(domain)}>
-            <figcaption id={`${id}-description`} className="sr-only">체크 응답 시간 추이. 좌우 방향키로 시간대를 이동합니다. {caption}. 체크 {total}회 중 실패 {failed}회.{p95 !== null && ` p95 ${withUnit(number(p95), 'ms')}.`}</figcaption>
+          <p id={`${id}-description`} className="sr-only">{caption}. 체크 {total}회 중 실패 {failed}회.{p95 !== null && ` p95 ${withUnit(number(p95), 'ms')}.`}</p>
+          <SharedTimeCursor inherit><MomentPlot title="체크 응답 시간" describedBy={`${id}-description`} window={domain} inset={INSET} rows={points} every series={series} format={number} unit="ms"
+            target={target} timeText={spanText} empty={emptyText} note={checksNote}>
             <ResponsiveContainer width="100%" height={CHART_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
-              <ComposedChart data={points} margin={MARGIN} accessibilityLayer aria-label="체크 응답 시간 추이. 좌우 방향키로 시간대 이동">
+              <ComposedChart data={points} margin={MARGIN} accessibilityLayer={false}>
                 <CartesianGrid {...gridProps(theme)} />
                 <XAxis {...timeXAxisProps(theme, domain)} minTickGap={40} interval="preserveStartEnd" />
                 <YAxis {...yAxisProps(theme)} {...axis} allowDataOverflow tickFormatter={(value) => formatAxisValue(value, 'ms')} />
@@ -181,11 +174,6 @@ export function ResponseTimeCard({ slots, p95 = null, caption, window, bucketMs,
                 {thresholdLines(visibleThresholds)}
                 {averageStroke.gradient}
                 {p95Stroke.gradient}
-                <Tooltip filterNull={false} cursor={tooltipCursor(theme)} isAnimationActive={false} wrapperStyle={{ zIndex: 1 }}
-                  content={({ active, label }) => {
-                    const point = active ? points.find((candidate) => candidate.t === Number(label)) : undefined;
-                    return point ? <ResponseTooltip point={point} messages={messagesAt(point)} outage={inOutage(point)} /> : null;
-                  }} />
                 {hasP95Line && <Line {...tierLine(1, theme)} stroke={p95Stroke.color} dataKey="p95Ms" name="p95" />}
                 {areaGradient(`${id}-fill`)}
                 <Area {...areaProps(`${id}-fill`)} dataKey="latencyMs" />
@@ -207,7 +195,7 @@ export function ResponseTimeCard({ slots, p95 = null, caption, window, bucketMs,
               lines={ruleLabels(visibleThresholds, 'ms', number)} spans={spans}
               ends={hasP95Line ? [{ id: 'avg', text: '평균', points: averageCurve, ...tierLabel('hero') }, { id: 'p95', text: 'p95', points: p95Curve, ...tierLabel(1) }] : []} />
             {values.length === 0 && <p className="pointer-events-none absolute inset-x-12 top-1/2 -translate-y-1/2 text-center type-body text-text-muted">성공한 응답이 없습니다</p>}
-          </figure>
+          </MomentPlot></SharedTimeCursor>
           {outsideThresholds.length > 0 && <p className="mt-2 type-caption text-text-muted">{outsideThresholds.map((rule) => `알림 ${OPERATOR_LABEL[rule.operator] ?? '>'} ${withUnit(number(rule.threshold), 'ms')}`).join(', ')}</p>}
           </div>
           </div>

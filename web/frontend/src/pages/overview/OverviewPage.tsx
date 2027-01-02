@@ -17,6 +17,7 @@ import { SameHostSuggestions } from '../../features/servers/components/SameHostS
 import { uptimeFigure } from '../../features/uptime/monitorKind';
 import { useMonitorBuckets } from '../../features/uptime/useMonitorBuckets';
 import { UPTIME_STATE_LIGHT, uptimeState } from '../../features/uptime/uptimeState';
+import { lastIncident, useIncidentMoment } from '../../features/incidents/useIncidentMoment';
 import { ackNote, incidentTone } from '../../features/incidents/ackText';
 import { CircleCheck, Plus, Radar, RefreshCwOff } from 'lucide-react';
 import { HeroResponseCard, type HeroPeriod } from './HeroResponseCard';
@@ -170,12 +171,15 @@ export function OverviewPage() {
     MONITOR_ORDER[UPTIME_STATE_LIGHT[uptimeState(a.monitor)][0]] - MONITOR_ORDER[UPTIME_STATE_LIGHT[uptimeState(b.monitor)][0]]
     || a.monitor.name.localeCompare(b.monitor.name, 'ko')), [monitors]);
   const hero = pickHero(monitors.map(({ monitor }) => monitor));
-  const heroServerId = monitors.find(({ monitor }) => monitor.id === hero?.id)?.row.server.id;
+  const heroRow = monitors.find(({ monitor }) => monitor.id === hero?.id)?.row;
+  const heroServerId = heroRow?.server.id;
   // 주인공의 장애: 진행 중 장애(모니터 목록) + 최근 장애 이력에서 이 모니터의 끝난 장애. 띠와 이름표 `장애`가 된다.
-  const heroIncidents = !hero || !heroServerId ? [] : [
+  const heroEpisodes = !hero || !heroServerId ? [] : [
     ...(hero.activeIncident?.active && hero.status === 'unhealthy' ? [hero.activeIncident] : []),
     ...timeline.filter((episode) => !episode.active && episode.source === 'uptime' && episode.targetPath === monitorPath(heroServerId, hero.id)),
-  ].map((episode) => ({ id: `${episode.startedAt}`, name: hero.name, startedAt: episode.startedAt, endedAt: episode.endedAt }));
+  ];
+  const heroTarget = useIncidentMoment(heroRow, lastIncident(heroEpisodes, period));
+  const heroIncidents = heroEpisodes.map((episode) => ({ id: `${episode.startedAt}`, name: hero!.name, startedAt: episode.startedAt, endedAt: episode.endedAt }));
   const heroBuckets = period === '24h' ? (bucketsRange === '24h' && bucketFailures.size === 0 ? buckets : undefined)
     : heroData.loadedRange === period ? heroData.buckets : undefined;
   const heroFailed = period === '24h' ? bucketFailures.size > 0 : heroData.failed.size > 0;
@@ -236,7 +240,7 @@ export function OverviewPage() {
                   <div className={`${COLUMNS} gap-tile`}>
                     {monitors.length > 0 ? (
                       <HeroResponseCard hero={hero} monitors={monitors.map(({ monitor }) => monitor)} period={period} onPeriodChange={setPeriod}
-                        buckets={heroBuckets} failed={heroFailed} incidents={heroIncidents} now={(heroAt ?? loadedAt)?.getTime() ?? 0} />
+                        buckets={heroBuckets} failed={heroFailed} incidents={heroIncidents} now={(heroAt ?? loadedAt)?.getTime() ?? 0} target={heroTarget} />
                     ) : <div className="p-4 surface-card sm:p-5"><h2 className="mb-label flex min-h-10 items-center type-card-title text-text-muted">체크 응답 시간</h2><Unknown text="업타임 모니터를 불러오지 못해 응답 시간을 확인할 수 없음" /></div>}
                     <MonitorsCard monitors={sortedMonitors.map(({ monitor, row }) => ({ monitor, serverId: row.server.id }))}
                       buckets={buckets} failed={bucketFailures} unknown={monitorsUnknown} />

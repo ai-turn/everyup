@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AgentServiceFlat, ObservedService, OtelMetricName } from '../../services/api';
 import {
-  matchOpened, momentLinks, momentRange, metricKind, metricRole, metricTitle, orderMetrics, serverMetricTargets, targetFromParams, targetParams,
+  matchOpened, metricKind, metricRole, metricTitle, orderMetrics, serverMetricTargets, targetFromParams, targetParams,
 } from './metricPresentation';
 
 describe('metric labels', () => {
@@ -61,36 +61,6 @@ describe('metric board order', () => {
     expect(order.map(item => item.metricName)).toEqual(['billing.jobs.completed', 'messaging.process.duration', 'queue.messages.pending']);
     expect(metricRole(m('http.server.active_requests', 'sum'))).toBe(3);
     expect(metricRole(m('app.errors', 'sum'))).toBe(1);
-  });
-});
-
-describe('the moment pinned on a large chart', () => {
-  const MIN = 60_000;
-  const noon = Date.parse('2027-01-02T12:00:00Z');
-  const minutes = (range: ReturnType<typeof momentRange>) => range.split('/').map(at => (Date.parse(at) - noon) / MIN);
-
-  it('opens five minutes on each side, or one point when a point is longer', () => {
-    const now = noon + 600 * MIN;
-    expect(minutes(momentRange(noon, MIN, now))).toEqual([-5, 5]);
-    expect(minutes(momentRange(noon, 90 * MIN, now))).toEqual([-90, 90]);
-  });
-
-  it('never ends after now', () => {
-    expect(minutes(momentRange(noon, MIN, noon + 2 * MIN))).toEqual([-5, 2]);
-    expect(minutes(momentRange(noon, MIN, noon))).toEqual([-5, 0]);
-  });
-
-  it('links only to the data the target sends', () => {
-    const range = momentRange(noon, MIN, noon + 600 * MIN);
-    const container = { serverId: 's1', source: { kind: 'agent' as const, agentId: 'a1', serviceKey: 'shop:api' } };
-    const app = { serverId: 's1', source: { kind: 'direct' as const, observedServiceId: 'o1' } };
-    const tos = (...args: Parameters<typeof momentLinks>) => momentLinks(...args).map(link => link.to);
-    const time = 'from=2027-01-02T11:55:00Z&to=2027-01-02T12:05:00Z';
-    // 모르는 동안에는 둘 다 둔다.
-    expect(tos(container, range)).toEqual([`/servers/s1/containers/shop%3Aapi?tab=logs&${time}`, `/servers/s1/containers/shop%3Aapi?tab=requests&${time}`]);
-    expect(tos(container, range, ['logs', 'metrics'])).toHaveLength(1);
-    expect(tos(app, range, ['traces', 'metrics'])).toEqual([`/servers/s1/apps/o1?tab=requests&${time}`]);
-    expect(tos(app, range, ['metrics'])).toEqual([]);
   });
 });
 

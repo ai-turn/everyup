@@ -1,17 +1,18 @@
-import { useCallback, useId, useMemo, useState, type ReactNode } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 import { ChartGantt, ChevronDown, Info, Maximize2, Pin } from 'lucide-react';
 import { Button, IconButton, StatusLight } from '../../components/common';
 import { Skeleton } from '../../components/skeleton';
 import { CHART_HEIGHT, ChartStats, ChartStatsLegend, seriesStyle } from '../../components/charts';
 import type { ChartIncident } from '../../components/charts/incidentSpans';
 import { isPast } from '../../components/common/timeRange';
-import { api, type AlertRule, type OtelMetricName, type OtelMetricPoint } from '../../services/api';
+import { type AlertRule, type OtelMetricName, type OtelMetricPoint, type TelemetrySignal } from '../../services/api';
 import { formatDateTime, formatDateTimeRange, unitGap, withUnit } from '../../utils/incidentFormat';
+import { appMoment, useContainerMoment } from '../targets/momentTarget';
 import { TracePanel } from '../traces/components/TracePanel';
 import { MetricExplorerControls } from './MetricExplorerControls';
 import { BigPlot } from './OverviewPlots';
 import { LINE_KEYS, metricFigure, type Cell, type CellFigure } from './metricOverview';
-import { MAX_PINS, metricFlags, metricTitle, momentLinks, momentRange, type MetricBoardTarget } from './metricPresentation';
+import { MAX_PINS, metricFlags, metricTitle, type MetricBoardTarget } from './metricPresentation';
 import type { MetricJudgement } from './metricStatus';
 import { NO_FILTER, filterCount, useMetricQuery, type MetricChanges, type MetricWindow } from './useMetricQuery';
 import { useMetricRead, type MetricRead, type MetricSource } from './useMetricRead';
@@ -88,8 +89,8 @@ export function BigMetric({ target, meta, usage, read: boardRead, rules, status,
   const failed = !usage && (own.error ?? (wanted ? null : boardRead?.error));
   const retry = own.error ? own.retry : boardRead?.retry ?? own.retry;
 
-  const [signals, reach] = useSignals(target);
-  const links = (t: number, step: number) => momentLinks(target, momentRange(t, step), signals);
+  const container = useContainerMoment(target.serverId, source.kind === 'agent' ? { agentId: source.agentId, key: source.serviceKey, name: target.service?.name ?? name } : undefined);
+  const moment = source.kind === 'direct' ? { paths: appMoment(target.serverId, { id: source.observedServiceId, signals: (target.signals ?? ['logs', 'traces']) as TelemetrySignal[] }) } : container;
 
   const options = read.options;
   const filters = filterCount(filter);
@@ -118,7 +119,7 @@ export function BigMetric({ target, meta, usage, read: boardRead, rules, status,
     {panel && <div id={panelId}>{panel === 'filter'
       ? <MetricExplorerControls data={options} pending={read.pending} sum={sum} mode={mode ?? figure?.mode ?? 'rate'} filter={filter} onChange={change} />
       : <MetricInfo source={source} meta={meta} window={window} points={points} status={status} figure={figure} />}</div>}
-    {figure?.rows.length ? <BigPlot title={named} figure={figure} restarts={restarts} outages={outages} links={links} onReach={reach} />
+    {figure?.rows.length ? <BigPlot title={named} figure={figure} restarts={restarts} outages={outages} target={moment} />
       : failed ? <div role="alert" className="flex flex-1 flex-col items-center justify-center gap-label surface-sunken px-4 text-center" style={{ minHeight: CHART_HEIGHT }}>
           <p className="type-label text-text">메트릭을 불러오지 못했습니다</p>
           <p className="type-body text-text-muted">{failed}</p>
@@ -188,21 +189,4 @@ function MetricInfo({ source, meta, window, points, status, figure }: {
     </dl>
     {Boolean(figure?.skipped) && <p className="type-body text-text-muted">{`시작 시각이 없거나, 재시작됐거나, 구간이 겹친 포인트 ${figure!.skipped}개는 증가량을 계산하지 않았습니다.`}</p>}
   </div>;
-}
-
-/**
- * 대상이 보내는 데이터. 앱은 이미 알고, 컨테이너는 Docker Collector가 받은 기록으로 안다. 큰 그래프에 마우스나 포커스가 들어올 때
- * 한 번만 읽어, 보기만 할 때는 요청이 늘지 않는다. 모르는 동안과 실패했을 때는 undefined다.
- */
-function useSignals({ source, name, service, signals: known }: MetricBoardTarget) {
-  const [signals, setSignals] = useState<string[]>();
-  const [asked, setAsked] = useState(false);
-  const agentId = source.kind === 'agent' ? source.agentId : undefined;
-  const container = service?.name ?? name;
-  const reach = useCallback(() => {
-    if (!agentId || asked) return;
-    setAsked(true);
-    api.getCollectorSetupStatus(agentId).then(status => setSignals(status.signals.filter(item => item.serviceName === container).map(item => item.signal)), () => {});
-  }, [agentId, asked, container]);
-  return [known ?? signals, reach] as const;
 }

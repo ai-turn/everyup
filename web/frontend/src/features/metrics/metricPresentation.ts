@@ -1,12 +1,9 @@
 import type { StatusTone } from '../../components/common';
-import { MIN_RANGE, pastRange, readRange, withRange, writeRange, type GlobalTimeRange } from '../../components/common/timeRange';
+import { readRange, withRange, writeRange, type GlobalTimeRange } from '../../components/common/timeRange';
 import type { AgentServiceFlat, ObservedService, OtelMetricHealth, OtelMetricName } from '../../services/api';
 import { appPath } from '../servers/serverPaths';
 import { containerPath } from '../docker/dockerPaths';
 import type { MetricSource } from './useMetricRead';
-
-/** recharts는 다시 그릴 때 선의 요소를 바꾼다. 누르는 동안 바뀌면 click이 생기지 않으므로, 누르기는 그림이 아니라 감싼 상자가 받는다. */
-export const QUIET_PLOT = '[&_.recharts-responsive-container]:pointer-events-none';
 
 /** 메트릭 탭에서 고정할 수 있는 메트릭 수. */
 export const MAX_PINS = 4;
@@ -210,7 +207,7 @@ export function orderMetrics(metrics: OtelMetricName[], rank: (metric: OtelMetri
 export interface MetricBoardTarget {
   id: string; kind: MetricTargetKind; name: string; source: MetricSource; to?: string; active?: boolean; service?: AgentServiceFlat;
   serverId: string;
-  /** 앱이 보내는 데이터. 컨테이너는 Docker Collector가 받은 기록을 읽어 안다(useSignals). */
+  /** 앱이 보내는 데이터. 컨테이너는 Docker Collector가 받은 기록을 읽어 안다(useContainerMoment). */
   signals?: string[];
 }
 
@@ -230,20 +227,3 @@ export function serverMetricTargets({ serverId, apps, agentId, containers, range
   ];
 }
 
-/**
- * 누른 시각의 앞뒤 5분. 점 하나가 나타내는 시간(`step`)이 그보다 길면 그만큼 넓힌다: 긴 기간에서는 점 하나가 한 시간을 넘어,
- * 5분으로는 그 점이 말하는 일을 놓친다. 끝은 지금을 넘지 않는다.
- */
-export function momentRange(t: number, step: number, now = Date.now()): GlobalTimeRange {
-  const half = Math.max(MIN_RANGE, step);
-  return pastRange(t - half, Math.min(t + half, Math.floor(now / 60_000) * 60_000));
-}
-
-/** 누른 시각의 로그와 API 요청. `signals`를 모르면(아직 읽는 중이거나 실패) 둘 다 둔다. */
-export function momentLinks({ source, serverId }: Pick<MetricBoardTarget, 'source' | 'serverId'>, range: GlobalTimeRange, signals?: string[]) {
-  const path = (tab: 'logs' | 'requests') => withRange(source.kind === 'agent' ? `${containerPath(serverId, source.serviceKey)}?tab=${tab}` : appPath(serverId, source.observedServiceId, tab), range);
-  return [
-    { signal: 'logs', label: '이 시각의 로그 보기', to: path('logs') },
-    { signal: 'traces', label: '이 시각의 API 요청 보기', to: path('requests') },
-  ].filter(({ signal }) => !signals || signals.includes(signal));
-}

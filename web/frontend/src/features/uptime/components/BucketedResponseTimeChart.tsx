@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { AlertRule, ResponseHistory, TimelineIncident } from '../../../services/api';
 import { UptimeFetchNotice } from './UptimeFetchNotice';
 import { ResponseTimeCard, type ResponseFailure } from './ResponseTimeCard';
+import type { MomentTarget } from '../../../components/charts';
 import { responseSlots } from '../responseSlots';
 import { formatDuration } from '../../../utils/incidentFormat';
 import { stepOf, windowOf, type GlobalTimeRange } from '../../../components/common/timeRange';
@@ -16,10 +17,12 @@ interface BucketedResponseTimeChartProps {
   incidents?: TimelineIncident[];
   failures?: ResponseFailure[];
   headingLevel?: 'h2' | 'h3';
+  /** 고정한 시각에서 갈 곳 */
+  target?: MomentTarget;
 }
 
 // Docker 서비스 업타임 탭과 모니터 상세가 함께 쓰는 버킷 응답 시간 카드.
-export function BucketedResponseTimeChart({ load, range, thresholds, refreshKey, controls, incidents, failures, headingLevel }: BucketedResponseTimeChartProps) {
+export function BucketedResponseTimeChart({ load, range, thresholds, refreshKey, controls, incidents, failures, headingLevel, target }: BucketedResponseTimeChartProps) {
   // 받은 값과 그 값의 창을 함께 둔다. 갱신하거나 기간을 바꾸는 동안에는 앞의 차트를 그대로 보인다.
   const [held, setHeld] = useState<{ history: ResponseHistory; window: [number, number] }>();
   const [loading, setLoading] = useState(true);
@@ -50,6 +53,7 @@ export function BucketedResponseTimeChart({ load, range, thresholds, refreshKey,
 
   return (
       <ResponseTimeCard
+        target={target}
         slots={slots}
         p95={held?.history.p95Ms ?? null}
         caption={`${formatDuration(bucketMs / 1000)} 평균`}

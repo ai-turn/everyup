@@ -1,6 +1,6 @@
 import { incidentBands, incidentSpans, type ChartIncident } from '../../../components/charts/incidentSpans';
 import { thresholdStroke } from '../../../components/charts/chartMarks';
-import { Fragment, useId, useState, type ReactNode } from 'react';
+import { Fragment, useId, type ReactNode } from 'react';
 // recharts는 차트가 첫 화면인 상세 페이지의 라우트 lazy 청크(App.tsx)에만 들어간다. 목록·개요는 받지 않는다.
 // 여기서 한 번 더 쪼개면 페이지 청크 → recharts 청크로 내려받기가 직렬이 될 뿐이다.
 // react-doctor-disable-next-line prefer-dynamic-import
@@ -12,15 +12,14 @@ import {
   XAxis,
   YAxis,
   CartesianGrid,
-  Tooltip,
   ReferenceLine,
   ReferenceDot,
 } from 'recharts';
 import { EmptyState, LoadErrorBanner, Section, StatusLight, withRange, type GlobalTimeRange } from '../../../components/common';
 import {
-  CHART_HEIGHT, CHART_MARGIN, CHART_INITIAL_DIMENSION, areaGradient, areaProps, ChartCard, ChartKeyboardReadout, formatMetricValue, formatTimeLabel, formatTimeIn, ChartAnnotations, ChartEmpty, ChartSkeleton, ChartSpanRow, ChartStats, ChartTooltip, formatAxisValue,
-  gapNote, gridProps, lineProps, niceYAxis, plotInset, plotWindow, rangeAreas, ruleLabels, splitGaps, thresholdLines, timeXAxisProps, cardTooltipProps, CardTooltip, useChartKeyboard, useChartTheme, yAxisProps,
-  type ChartTheme, type SpanLabel, type TooltipPayloadItem,
+  CHART_HEIGHT, CHART_MARGIN, CHART_INITIAL_DIMENSION, areaGradient, areaProps, ChartCard, formatMetricValue, formatTimeIn, ChartAnnotations, ChartEmpty, ChartSkeleton, ChartSpanRow, ChartStats, MomentPlot, SharedTimeCursor, formatAxisValue,
+  gapNote, gridProps, lineProps, niceYAxis, plotInset, rangeAreas, ruleLabels, splitGaps, thresholdLines, timeXAxisProps, useChartTheme, yAxisProps,
+  type ChartTheme, type MomentTarget, type SpanLabel,
 } from '../../../components/charts';
 import { useRetentionNote } from '../../../hooks/useRetentionNote';
 import { isPast, rangeName, windowOf } from '../../../components/common/timeRange';
@@ -56,15 +55,15 @@ interface InfraTrendsProps {
   meta?: string;
   /** 불러오는 동안 둘 카드 수. */
   skeletons?: number;
-  /** 이 서버의 컨테이너 탭 주소(Docker Collector가 있는 서버만). CPU·메모리 카드에서 그 값으로 정렬한 목록을 연다. */
-  containersPath?: string;
+  /** 고정한 시각에서 갈 곳. 컨테이너 탭이 있으면(Docker Collector가 있는 서버만) CPU·메모리 카드에서 그 값으로 정렬한 목록도 연다. */
+  target?: MomentTarget;
 }
 
 // 불러오는 동안의 자리. 실제 카드와 같은 틀·제목·높이라 차트가 들어와도 아래가 밀리지 않는다.
 const SKELETON_TITLES = ['CPU', '메모리', '디스크', '네트워크'];
 const INSET = plotInset(CHART_MARGIN, 42);
 
-export function InfraTrends({ hostId, charts, loading, range, error, onRetry, empty, showHeading = true, incidents = [], controls, title = '호스트 인프라', meta, skeletons = SKELETON_TITLES.length, containersPath }: InfraTrendsProps) {
+export function InfraTrends({ hostId, charts, loading, range, error, onRetry, empty, showHeading = true, incidents = [], controls, title = '호스트 인프라', meta, skeletons = SKELETON_TITLES.length, target }: InfraTrendsProps) {
   // 차트의 시간 창은 데이터를 조회한 기간이다(systemTransform).
   const domain = charts?.[0]?.window ?? windowOf(range);
   // 기간을 바꿨는데 새 기간을 받지 못했다. 이전 기간의 차트를 지금 기간의 것처럼 두지 않는다.
@@ -90,7 +89,7 @@ export function InfraTrends({ hostId, charts, loading, range, error, onRetry, em
         // 새로고침이 실패해도 마지막 차트는 남기고 위에 알린다. 기간을 바꾸는 중에는 이전 기간의 차트를 그 창 그대로 흐리게 둔다.
         <div className="space-y-group">
           {error && <LoadErrorBanner title="인프라 추이를 새로 불러오지 못했습니다" message={error} onRetry={onRetry} retrying={loading} />}
-          <TrendGrid containersPath={containersPath ? (sort) => withRange(`${containersPath}?sort=${sort}`, range) : undefined} incidents={incidents} hostId={hostId} charts={charts} domain={domain} busy={loading} />
+          <TrendGrid target={target} incidents={incidents} hostId={hostId} charts={charts} domain={domain} busy={loading} />
         </div>
       )}
     </>
@@ -125,9 +124,7 @@ function OverUsage({ over }: { over: ReturnType<typeof overUsage> }) {
 
 const GRID = 'grid grid-cols-1 gap-4 lg:grid-cols-2';
 
-function TrendGrid({ hostId, charts, domain, busy, incidents, containersPath }: { containersPath?: (sort: ContainerSort) => string; incidents: ChartIncident[]; hostId?: string; charts: ChartData[]; domain: [number, number]; busy: boolean }) {
-  // Charts share a crosshair (syncId); only the hovered one shows its tooltip box.
-  const [hovered, setHovered] = useState<string | null>(null);
+function TrendGrid({ hostId, charts, domain, busy, incidents, target }: { target?: MomentTarget; incidents: ChartIncident[]; hostId?: string; charts: ChartData[]; domain: [number, number]; busy: boolean }) {
   const theme = useChartTheme();
   // Usage rules are %, like the three usage charts. Network (MB/s) has no rule.
   const rules = useAlertThresholds({ kind: 'infrastructure', resourceId: hostId ?? '' }, ['cpu', 'memory', 'disk']);
@@ -135,7 +132,7 @@ function TrendGrid({ hostId, charts, domain, busy, incidents, containersPath }: 
   const retention = useRetentionNote('infra', domain, charts[0]?.data[0]?.t);
   const metricBySeries: Record<string, AlertRule['metric']> = { cpu: 'cpu', memUsage: 'memory', diskUsage: 'disk' };
   return (
-    <div aria-busy={busy} className={`${GRID} transition-opacity ${busy ? 'opacity-60' : ''}`}>
+    <SharedTimeCursor inherit><div aria-busy={busy} className={`${GRID} transition-opacity ${busy ? 'opacity-60' : ''}`}>
       {charts.map((chart, index) => (
         <TrendCard
           note={index === 0 ? retention : null}
@@ -144,13 +141,11 @@ function TrendGrid({ hostId, charts, domain, busy, incidents, containersPath }: 
           domain={domain}
           theme={theme}
           incidents={incidents}
-          containersPath={CONTAINER_SORT[chart.series[0]?.key] && containersPath?.(CONTAINER_SORT[chart.series[0].key])}
-          showTooltip={hovered === chart.title}
-          onHover={setHovered}
+          target={target}
           thresholds={rules.filter((rule) => rule.metric === metricBySeries[chart.series[0]?.key])}
         />
       ))}
-    </div>
+    </div></SharedTimeCursor>
   );
 }
 
@@ -161,20 +156,16 @@ function TrendCard({
   chart,
   domain,
   theme,
-  showTooltip,
-  onHover,
   thresholds,
   incidents,
-  containersPath,
+  target,
   note,
 }: {
   note: SpanLabel | null;
-  containersPath?: string;
+  target?: MomentTarget;
   chart: ChartData;
   domain: [number, number];
   theme: ChartTheme;
-  showTooltip: boolean;
-  onHover: (title: string | null) => void;
   thresholds: AlertRule[];
   incidents: ChartIncident[];
 }) {
@@ -189,8 +180,9 @@ function TrendCard({
   // 긴 기간의 최대 선은 첫 선의 짝이라 수치는 하나의 것이다.
   const single = chart.series.length === 1 || chart.maxKey ? chart.series[0] : null;
   const gradientId = useId().replace(/[^\w-]/g, '');
-  const kbd = useChartKeyboard(chart.data.length);
-  const kbdPoint = kbd.index === null ? undefined : chart.data[kbd.index];
+  const sort = CONTAINER_SORT[chart.series[0]?.key];
+  const containers = target?.paths.containers && (sort ? `${target.paths.containers}?sort=${sort}` : target.paths.containers);
+  const containersPath = sort && containers && withRange(containers, chart.range ?? '6h');
 
   // One series: its numbers sit in the title row. Several: their names do, as chips.
   // 사용률 차트는 서버 상태와 같은 말을 쓴다: 기준(WARNING_PCT) 이상이면 확인 필요다. 사용률만으로는 장애가 되지 않는다(serverStatus).
@@ -257,21 +249,12 @@ function TrendCard({
       {isEmpty ? (
         <ChartEmpty />
       ) : (
-        <div
-          tabIndex={0}
-          role="group"
-          aria-label={`${chart.title} 추이. 좌우 방향키로 시점마다 값을 들을 수 있습니다.`}
-          className="relative rounded-lg"
-          onKeyDown={kbd.onKeyDown}
-          onBlur={kbd.onBlur}
-          onMouseEnter={() => onHover(chart.title)}
-          onMouseLeave={() => onHover(null)}
-        >
+        <div>
           {outages.length > 0 && <ChartSpanRow left={INSET.left} right={INSET.right} x={domain} spans={outages} />}
-          {/* 그림의 눈금 숫자는 읽히지 않는다. 값은 아래 글 줄(방향키)이 읽는다. */}
-          <div aria-hidden="true" className="relative" {...plotWindow(domain)}>
+          <MomentPlot title={chart.title} window={domain} inset={INSET} rows={chart.data} minStep={chart.step} series={chart.series} format={format} unit={chart.unit}
+            target={target && { ...target, paths: { ...target.paths, containers } }}>
           <ResponsiveContainer width="100%" height={CHART_HEIGHT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
-            <ComposedChart data={rows} syncId={container ? 'container-usage' : 'infra-trends'} margin={CHART_MARGIN} accessibilityLayer={false}>
+            <ComposedChart data={rows} margin={CHART_MARGIN} accessibilityLayer={false}>
               <CartesianGrid {...gridProps(theme)} />
               <XAxis {...timeXAxisProps(theme, domain)} />
               <YAxis
@@ -287,33 +270,16 @@ function TrendCard({
               {limit && <ReferenceLine y={limit.value} stroke={theme.warnColor} />}
               {marks.map(({ t }) => <ReferenceLine key={t} x={t} stroke="var(--control-border)" strokeDasharray="2 3" ifOverflow="hidden" />)}
               {stroke?.gradient}
-              <Tooltip
-                {...cardTooltipProps(theme)}
-                content={({ active, label, payload, coordinate }) => showTooltip && (
-                  <CardTooltip coordinate={coordinate}><ChartTooltip active={active} label={label} unit={chart.unit} theme={theme} valueFormatter={format}
-                    // 견본은 그 시리즈의 선 모양이다(송신 파선, DESIGN.md §7 차트 값 상자).
-                    payload={(payload as TooltipPayloadItem[] | undefined)?.map((item) => {
-                      const s = chart.series.find(({ key }) => key === item.dataKey);
-                      // 기준을 넘으면 선의 색이 그라데이션이라 짧은 견본에는 그려지지 않는다.
-                      return { ...item, dash: s?.dash, color: s?.color ?? item.color };
-                    })} /></CardTooltip>
-                )}
-              />
               {areaGradient(gradientId)}
               <Area {...areaProps(gradientId)} dataKey={chart.series[0].key} />
               {chart.series.map((s) => (
                 <Line key={`${s.key}-line`} {...lineProps(s.color, theme)} stroke={s === chart.series[0] && stroke ? stroke.color : s.color} strokeDasharray={s.dash} dataKey={s.key} name={s.label} />
               ))}
-              {/* 키보드로 고른 시점. 3:1이 되는 조작 경계 색이다(글자 색으로 그리면 데이터 선처럼 보였다). */}
               {peak && <ReferenceDot x={peak[0]} y={maxVal} r={3} fill={single?.color} stroke={theme.surfaceColor} />}
-              {kbdPoint && <ReferenceLine x={kbdPoint.t} stroke="var(--control-border)" strokeDasharray="3 3" />}
             </ComposedChart>
           </ResponsiveContainer>
           <ChartAnnotations inset={INSET} x={domain} y={yAxis.domain} curves={curves} lines={lineLabels} ends={single && !chart.maxKey ? peaks : endLabels} spans={[...(note ? [note] : []), ...(gap ? [gap] : []), ...marks.map(({ t, label }) => ({ id: `mark-${t}`, x1: t, text: label, tone: 'muted' as const, band: true, bottom: true }))]} />
-          </div>
-          <ChartKeyboardReadout>
-            {kbdPoint && `${formatTimeLabel(kbdPoint.t)}, ${chart.series.map((s) => `${s.label} ${kbdPoint[s.key] === undefined ? '값 없음' : withUnit(format(Number(kbdPoint[s.key])), chart.unit)}`).join(', ')}`}
-          </ChartKeyboardReadout>
+          </MomentPlot>
         </div>
       )}
     </ChartCard>

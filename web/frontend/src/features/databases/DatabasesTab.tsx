@@ -10,6 +10,8 @@ import { useLiveSearchParams } from '../../hooks/useLiveSearchParams';
 import { useTimeRange } from '../../hooks/useTimeRange';
 import { formatDuration } from '../../utils/incidentFormat';
 import { ScopeBar } from '../servers/components/ServerAppTab';
+import { SharedTimeCursor } from '../../components/charts';
+import { useDatabaseMoment } from '../targets/momentTarget';
 import type { ServerRow } from '../servers/serverStatus';
 import { BlockedHistory, BlockedQueriesCard } from './BlockedQueries';
 import { DatabaseAddDialog } from './DatabaseAddDialog';
@@ -89,7 +91,7 @@ function DatabaseView({ db, items, row, range, refreshKey, action, onSelect, onD
         ? <div className="space-y-heading">{bar}<EmptyState icon={Hourglass} title="첫 값을 기다리는 중입니다" description={`${row.server.name}에서 연결 명령을 실행하면 30초 안에 값이 표시됩니다.`} headingLevel="h2">
           <AdminOnly><Button onClick={() => onDialog('command')}>연결 명령 보기</Button></AdminOnly>
         </EmptyState></div>
-        : <DatabaseBody key={db.id} db={db} bar={bar} range={range} refreshKey={refreshKey} />}
+        : <DatabaseBody key={db.id} db={db} row={row} bar={bar} range={range} refreshKey={refreshKey} />}
       <DatabaseConnection key={`${db.id} 연결`} db={db} serverName={row.server.name} names={items.filter(({ id }) => id !== db.id).map(({ name }) => name)}
         onRenamed={onChanged} onShowCommand={() => onDialog('command')} onDisconnect={() => onDialog('disconnect')} />
     </div>
@@ -115,7 +117,8 @@ function NoDatabases({ serverId, onAdd }: { serverId: string; onAdd: () => void 
   );
 }
 
-function DatabaseBody({ db, bar, range, refreshKey }: { db: DatabaseStatus; bar: ReactNode; range: GlobalTimeRange; refreshKey: number }) {
+function DatabaseBody({ db, row, bar, range, refreshKey }: { db: DatabaseStatus; row: ServerRow; bar: ReactNode; range: GlobalTimeRange; refreshKey: number }) {
+  const moment = useDatabaseMoment(row, db);
   const load = useCallback(() => loadHistory(db.id, range), [db.id, range]);
   const { data, stale, error, retry, retrying } = useHeldQuery(load, db.id, range, refreshKey);
   // 지금 막힌 것은 고른 시간과 상관없이 따로 받는다. 머리말의 상태(db)를 새로 받을 때마다 함께 받으므로 둘의 갱신 주기가 같다.
@@ -127,7 +130,8 @@ function DatabaseBody({ db, bar, range, refreshKey }: { db: DatabaseStatus; bar:
   const blocksFailed = now.error !== null || data?.blocks === null;
   const faded = staleClass(stale);
   const ready = (data !== null || error !== null) && (now.data !== null || now.error !== null);
-  return <>
+  // 위의 그래프 셋과 아래의 작은 그래프가 같은 시각을 함께 보인다.
+  return <SharedTimeCursor>
     <div className="space-y-heading">
       {bar}
       {error && <LoadErrorBanner inline={!data} title={data ? '최신 그래프를 불러오지 못했습니다' : '그래프를 불러오지 못했습니다'} message={data ? '이전에 불러온 정보입니다.' : error} onRetry={retry} retrying={retrying} />}
@@ -136,7 +140,7 @@ function DatabaseBody({ db, bar, range, refreshKey }: { db: DatabaseStatus; bar:
       {ready ? <>
         <BlockedQueriesCard kind={db.kind} blocks={current} />
         {data && <div aria-busy={stale} className={faded}>
-          {empty ? <EmptyState compact icon={Hourglass} title="이 기간에 받은 값이 없습니다" headingLevel="h2" /> : <DatabaseTrendCards db={db} history={data} />}
+          {empty ? <EmptyState compact icon={Hourglass} title="이 기간에 받은 값이 없습니다" headingLevel="h2" /> : <DatabaseTrendCards db={db} history={data} target={moment} />}
         </div>}
       </> : <div role="status" className="space-y-heading">
         <span className="sr-only">DB의 값을 불러오는 중…</span>
@@ -147,7 +151,7 @@ function DatabaseBody({ db, bar, range, refreshKey }: { db: DatabaseStatus; bar:
     {!empty && !db.missing.some(({ value, reason }) => value === 'queries' && reason !== 'notReceived') && <DatabaseQueryTable db={db} range={range} refreshKey={refreshKey} />}
     {ready && data && !empty && <div className={`space-y-section ${faded}`}>
       <BlockedHistory blocks={blocks} current={current} window={data.window} />
-      <DatabaseStateCards db={db} history={data} />
+      <DatabaseStateCards db={db} history={data} target={moment} />
     </div>}
-  </>;
+  </SharedTimeCursor>;
 }

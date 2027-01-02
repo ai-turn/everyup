@@ -115,7 +115,7 @@ function MonitorPage({ row, monitorId, stale, refresh, refreshToken, autoRefresh
 
   return (
     <div ref={pageRef} tabIndex={-1}>
-      <UptimeMonitorDetail monitorId={monitorId} crumbs={[{ label: row.server.name, to: serverPath(serverId) }]} back={back}
+      <UptimeMonitorDetail monitorId={monitorId} server={row} crumbs={[{ label: row.server.name, to: serverPath(serverId) }]} back={back}
         refresh={refresh} range={range} notice={banner} onDeleted={deleted} onChanged={onChanged}
         refreshToken={refreshToken} autoRefresh={autoRefresh}
         compare={(incident, reloadKey) => <IncidentCompareRow row={row} incidentId={incident.id} startedAt={incident.startedAt} reloadKey={reloadKey} />}

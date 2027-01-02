@@ -1,20 +1,20 @@
 import { memo, useId, type ReactNode } from 'react';
 // 서버 화면의 이 탭은 lazy 청크라 recharts를 여기서 더 쪼개지 않는다(ServiceRequestTrends와 같다).
 // react-doctor-disable-next-line prefer-dynamic-import
-import { Area, CartesianGrid, ComposedChart, Line, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, CartesianGrid, ComposedChart, Line, ReferenceDot, ReferenceLine, ResponsiveContainer, XAxis, YAxis } from 'recharts';
 import { TrendingUp } from 'lucide-react';
 import { SecretBox, Stat } from '../../components/common';
 import { isPast } from '../../components/common/timeRange';
 import {
-  areaGradient, areaProps, CardTooltip, cardTooltipProps, CHART_INITIAL_DIMENSION, ChartAnnotations, ChartEmpty, ChartKeyboardReadout, ChartSkeleton, ChartTooltip, formatAxisValue, formatTimeIn, formatTimeLabel,
-  gridProps, niceTicks, plotInset, plotWindow, tierLabel, tierLine, tierStyle, timeXAxisProps, useChartKeyboard, useChartTheme, useHoverOwner, yAxisProps, type TooltipPayloadItem,
+  areaGradient, areaProps, CHART_INITIAL_DIMENSION, ChartAnnotations, ChartEmpty, ChartSkeleton, MomentPlot, SharedTimeCursor, formatAxisValue, formatTimeIn,
+  gridProps, niceTicks, plotInset, tierLabel, tierLine, tierStyle, timeXAxisProps, useChartTheme, yAxisProps, type MomentTarget,
 } from '../../components/charts';
 import { incidentBands, incidentSpans, type ChartIncident } from '../../components/charts/incidentSpans';
 import type { DatabaseStatus } from '../../services/api';
 import { formatDateTime, withUnit } from '../../utils/incidentFormat';
 import { blockIncidents } from './databaseBlocks';
 import { formatCount, formatRate, formatResponse, isHigh, workNoun } from './databaseValues';
-import { lastPoint, peakRow, recentPair, summaryOf, trendRows, type DatabaseHistory, type TrendRow } from './databaseTrends';
+import { lastPoint, peakRow, recentPair, summaryOf, trendRows, type DatabaseHistory } from './databaseTrends';
 
 const PLOT = 148, AXIS = 42;
 const MARGIN = { top: 8, right: 4, left: 0, bottom: 0 } as const;
@@ -70,17 +70,16 @@ function TurnOn({ reason, wide }: { reason: keyof typeof TURN_ON; wide: boolean 
  * `incident`: 장애 화면이 이 기간의 위반 하나를 띠로 보인다. 그때는 막힌 쿼리의 띠와 최대의 이름표를 두지 않는다(이름표가 선을 덮는다).
  * memo: 기간을 누른 순간에는 값이 그대로라, 다시 그리지 않고 새 값이 올 때 한 번만 그린다.
  */
-export const DatabaseTrendCards = memo(function DatabaseTrendCards({ db, history, incident }: { db: DatabaseStatus; history: DatabaseHistory; incident?: ChartIncident }) {
-  const owner = useHoverOwner<string>();
+export const DatabaseTrendCards = memo(function DatabaseTrendCards({ db, history, incident, target }: { db: DatabaseStatus; history: DatabaseHistory; incident?: ChartIncident; /** 고정한 시각에서 갈 곳 */ target?: MomentTarget }) {
   const trends = trendsOf(db, history);
   const off = db.missing.find(({ reason }) => reason in TURN_ON)?.reason as keyof typeof TURN_ON | undefined;
   if (trends.length === 0 && !off) return null;
   const cells = off ? 3 : trends.length;
   return (
-    <div className={`grid grid-cols-1 gap-tile ${cells === 1 ? '' : cells === 2 ? 'lg:grid-cols-2' : 'lg:grid-cols-3'}`}>
-      {trends.map((trend) => <TrendCard key={trend.key} db={db} trend={trend} history={history} incident={incident} owner={owner} />)}
+    <SharedTimeCursor inherit><div className={`grid grid-cols-1 gap-tile ${cells === 1 ? '' : cells === 2 ? 'lg:grid-cols-2' : 'lg:grid-cols-3'}`}>
+      {trends.map((trend) => <TrendCard key={trend.key} db={db} trend={trend} history={history} incident={incident} target={target} />)}
       {off && <TurnOn reason={off} wide={trends.length < 2} />}
-    </div>
+    </div></SharedTimeCursor>
   );
 });
 
@@ -97,8 +96,8 @@ export function TrendCardsSkeleton() {
   );
 }
 
-function TrendCard({ db, trend, history, incident, owner }: {
-  db: DatabaseStatus; trend: Trend; history: DatabaseHistory; incident?: ChartIncident; owner: ReturnType<typeof useHoverOwner<string>>;
+function TrendCard({ db, trend, history, incident, target }: {
+  db: DatabaseStatus; trend: Trend; history: DatabaseHistory; incident?: ChartIncident; target?: MomentTarget;
 }) {
   const theme = useChartTheme();
   const id = useId().replace(/\W/g, '');
@@ -106,8 +105,6 @@ function TrendCard({ db, trend, history, incident, owner }: {
   const { range, window } = history;
   const past = isPast(range);
   const { rows, lastWeek, hourly } = trendRows(history, key);
-  const kbd = useChartKeyboard(rows.length);
-  const point = kbd.index === null ? undefined : rows[kbd.index];
   const summary = summaryOf(history.points, key);
   const now = db.now?.[key];
   const { recent, baseline } = recentPair(history, key);
@@ -134,9 +131,11 @@ function TrendCard({ db, trend, history, incident, owner }: {
   const y: [number, number] = [0, Math.max(ticks[ticks.length - 1], room)];
   const curve = (field: 'v' | 'w' | 'max') => rows.map((row): [number, number | undefined] => [row.t, row[field]]);
   const attention = key === 'connections' && !past && db.attention.some(({ reason }) => reason === 'connections');
-  const read = (row: TrendRow) => [
-    `${title} ${row.v === undefined ? '값 없음' : text(row.v)}`, row.max !== undefined && `최대 ${text(row.max)}`, row.w !== undefined && `지난주 같은 시간 ${text(row.w)}`,
-  ].filter(Boolean).join(', ');
+  const series = [
+    { key: 'v', label: hourly ? '평균' : title, color: tierStyle('lead').color },
+    ...(hourly ? [{ key: 'max', label: '최대', color: tierStyle(1).color, dash: tierStyle(1).dash }] : []),
+    ...(lastWeek ? [{ key: 'w', label: '지난주 같은 시간', color: tierStyle('past').color, dash: tierStyle('past').dash }] : []),
+  ];
 
   return (
     <section data-layout-card aria-label={title} className="flex min-w-0 flex-col gap-heading surface-card p-4 sm:p-5">
@@ -144,27 +143,20 @@ function TrendCard({ db, trend, history, incident, owner }: {
         unit={figure === undefined ? undefined : key === 'connections' && limit !== undefined ? ` / ${formatCount(limit)}` : unit || undefined}
         detail={<span className="flex min-h-4.5 items-center">{detail}</span>} />
       {top === 0 && rows.length === 0 ? <ChartEmpty height={PLOT} /> : (
-        <div tabIndex={0} role="group" aria-label={`${title} 추이. 좌우 방향키로 시점마다 값을 들을 수 있습니다.`} className="relative rounded-lg"
-          onKeyDown={kbd.onKeyDown} onBlur={kbd.onBlur} {...owner.bind(key)}>
-          <div aria-hidden="true" className="relative" {...plotWindow(window)}>
+        <MomentPlot title={title} window={window} inset={INSET} rows={rows} minStep={history.step} series={series} format={format} unit={unit} target={target}>
             <ResponsiveContainer width="100%" height={PLOT} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
-              <ComposedChart data={rows} syncId="database-trends" syncMethod="value" margin={MARGIN} accessibilityLayer={false}>
+              <ComposedChart data={rows} margin={MARGIN} accessibilityLayer={false}>
                 <CartesianGrid {...gridProps(theme)} />
                 <XAxis {...timeXAxisProps(theme, window)} minTickGap={8} />
                 <YAxis {...yAxisProps(theme, AXIS)} domain={y} ticks={ticks} interval={0} tickFormatter={(value) => formatAxisValue(Number(value), unit, ticks)} />
                 {incidentBands(bands)}
                 {line !== undefined && <ReferenceLine y={line} stroke={theme.warnColor} />}
-                <Tooltip {...cardTooltipProps(theme)} content={({ active, label, payload, coordinate }) => owner.shows(key) && (
-                  <CardTooltip coordinate={coordinate}><ChartTooltip active={active} label={label} unit={unit} theme={theme} valueFormatter={format}
-                    payload={(payload as TooltipPayloadItem[] | undefined)?.map((item) => ({ ...item, dash: item.dataKey === 'w' ? tierStyle('past').dash : item.dataKey === 'max' ? tierStyle(1).dash : undefined }))} /></CardTooltip>
-                )} />
                 {areaGradient(id)}
                 <Area {...areaProps(id)} dataKey="v" />
                 {lastWeek && <Line {...tierLine('past', theme)} dataKey="w" name="지난주 같은 시간" />}
                 {hourly && <Line {...tierLine(1, theme)} dataKey="max" name="최대" />}
                 <Line {...tierLine('lead', theme)} dataKey="v" name={hourly ? '평균' : title} />
                 {peak && <ReferenceDot x={peak.t} y={peak.v} r={3} fill={tierStyle('lead').color} stroke={theme.surfaceColor} />}
-                {point && <ReferenceLine x={point.t} stroke="var(--control-border)" strokeDasharray="3 3" />}
               </ComposedChart>
             </ResponsiveContainer>
             <ChartAnnotations inset={INSET} x={window} y={y} curves={[curve('v'), ...(hourly ? [curve('max')] : [])]}
@@ -172,9 +164,7 @@ function TrendCard({ db, trend, history, incident, owner }: {
               ends={hourly ? [{ id: 'avg', text: '평균', points: curve('v'), ...tierLabel('lead') }, { id: 'max', text: '최대', points: curve('max'), ...tierLabel(1) }]
                 : peak ? [{ id: 'peak', text: `최대 ${text(peak.v)} · ${formatTimeIn(peak.t, window)}`, points: [[peak.t, peak.v]] }] : []}
               spans={bands.filter((band) => named.has(band.id))} />
-          </div>
-          <ChartKeyboardReadout>{point && `${formatTimeLabel(point.t)}, ${read(point)}`}</ChartKeyboardReadout>
-        </div>
+        </MomentPlot>
       )}
     </section>
   );
