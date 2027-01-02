@@ -267,3 +267,6 @@ export interface RequestGroupParams { from: string; to: string; series?: { from:
 export function requestGroupQuery({ from, to, series }: RequestGroupParams): URLSearchParams {
   return new URLSearchParams({ from, to, ...(series ? { seriesFrom: series.from, seriesTo: series.to } : {}) });
 }
+
+/** 한 기간의 요청 추이, 오류 유형, Endpoint. */
+export interface ApiRequestOverview { stats: ApiRequestStats; errors: ApiRequestErrorGroups; endpoints: ApiEndpointStats }

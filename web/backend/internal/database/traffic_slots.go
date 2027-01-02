@@ -269,9 +269,16 @@ func countKept[P any](scope trafficScope, start time.Time, length time.Duration,
 	where += " AND created_at >= ? AND created_at < ?"
 	args = append(args, start, end)
 	key := scope.key(length)
+	rowsAre := func(n int64) bool { // whether that is the whole piece
+		only, ok := any(&piece).(*rowsOnly)
+		if ok {
+			*only = rowsOnly(n)
+		}
+		return ok
+	}
 	if sum, ok := checkedTraffic.get(key, start); ok {
-		if sum.rows == 0 {
-			return piece, 0, nil
+		if sum.rows == 0 || rowsAre(sum.rows) {
+			return piece, sum.rows, nil
 		}
 		if sum.rows < keptMinRows {
 			piece, rows, _, err = count(ctx, where, args, false)
@@ -293,12 +300,12 @@ func countKept[P any](scope trafficScope, start time.Time, length time.Duration,
 	if err := Reader.QueryRow("SELECT COUNT(*), COALESCE(SUM(id), 0) FROM "+scope.source+" WHERE "+where, args...).Scan(&rows, &idSum); err != nil {
 		return piece, 0, err
 	}
-	if rows < keptMinRows || !settled {
+	if only := rowsAre(rows); only || rows < keptMinRows || !settled {
 		if settled {
 			checkedTraffic.done(check, rows, idSum)
 		}
-		if rows == 0 {
-			return piece, 0, nil
+		if only || rows == 0 {
+			return piece, rows, nil
 		}
 		piece, rows, _, err = count(ctx, where, args, false)
 		return piece, rows, err
@@ -561,6 +568,16 @@ func countRequests(ctx context.Context, where string, args []any, coarse bool) (
 	return piece, count, idSum, rows.Err()
 }
 
+// rowsOnly is the piece of a list without a filter: how many rows there are. That is known of a slot or
+// hour without reading what is kept of it.
+type rowsOnly int
+
+// countRequestRows is the countFunc of api_requests for rowsOnly.
+func countRequestRows(ctx context.Context, where string, args []any, _ bool) (piece rowsOnly, count, idSum int64, err error) {
+	err = Reader.QueryRowContext(ctx, "SELECT COUNT(*), COALESCE(SUM(id), 0) FROM api_requests WHERE "+where, args...).Scan(&count, &idSum)
+	return rowsOnly(count), count, idSum, err
+}
+
 // scopedKey tells the same endpoint or failure of several apps apart.
 func scopedKey(key uint64, of int) uint64 { return key + uint64(of)*0x9e3779b97f4a7c15 }
 
@@ -603,66 +620,130 @@ type timedPart struct {
 // maxParts is how many parts of groups are held at a time, some 80 bytes each. A test lowers it.
 var maxParts = 1 << 18
 
-// requestGroups returns the first n groups in the order of before and, in all, every group added up:
-// all.Count is their requests and total their number. before must not leave two groups equal.
+// requestGroups finds the first n groups of a window in the order of before and, in all, adds every group
+// up: all.Count is their requests and total their number. before must not leave two groups equal.
 //
 // Whatever the number of groups, all of them are counted and memory stays bounded: only the first n are
 // kept, and when a window has too many parts to hold, it is gone through again for each range of keys.
-func requestGroups(scopes []trafficScope, from, to time.Time, bucket time.Duration, n int, partsOf func(*requestPiece) []groupPart, before func(a, b *requestGroup) bool) (top []requestGroup, all groupPart, total int, err error) {
-	var held []timedPart
-	for low, high := uint64(0), uint64(0); high < math.MaxUint64; low = high + 1 {
-		held, high = held[:0], math.MaxUint64
+type requestGroups struct {
+	n       int
+	partsOf func(*requestPiece) []groupPart
+	before  func(a, b *requestGroup) bool
+
+	top       []requestGroup
+	all       groupPart
+	total     int
+	low, high uint64 // the keys of this round
+	held      []timedPart
+}
+
+// walkRequests walks the window once for visit and for all the groups, and again for the groups with too
+// many parts.
+func walkRequests(scopes []trafficScope, from, to time.Time, bucket time.Duration, visit func(at time.Time, pieces []counted[requestPiece]), groups ...*requestGroups) error {
+	for _, g := range groups {
+		g.high = math.MaxUint64
+	}
+	for {
 		if err := walkTraffic(scopes, from, to, bucket, countRequests, func(at time.Time, pieces []counted[requestPiece]) {
-			for i := range pieces {
-				for _, part := range partsOf(&pieces[i].piece) {
-					part.Key = scopedKey(part.Key, pieces[i].of)
-					if part.Key < low || part.Key > high {
-						continue
-					}
-					held = append(held, timedPart{part, at.Unix(), pieces[i].of})
-					if len(held) <= maxParts {
-						continue
-					}
-					sortParts(held) // the upper half waits for the next round
-					high = held[len(held)/2].Key
-					end := len(held)/2 + 1
-					for end < len(held) && held[end].Key == high {
-						end++
-					}
-					clear(held[end:])
-					held = held[:end]
-				}
+			if visit != nil {
+				visit(at, pieces)
+			}
+			for _, g := range groups {
+				g.add(at, pieces)
 			}
 		}); err != nil {
-			return nil, all, 0, err
+			return err
 		}
-		sortParts(held)
-		for rest := held; len(rest) > 0; {
-			end := 1
-			for end < len(rest) && rest[end].Key == rest[0].Key {
-				end++
-			}
-			group := sumParts(rest[:end])
-			rest = rest[end:]
-			total++
-			all.Count += group.Count
-			all.Errors += group.Errors
-			all.Client += group.Client
-			all.Server += group.Server
-			i, _ := slices.BinarySearchFunc(top, &group, func(a requestGroup, b *requestGroup) int {
-				if before(&a, b) {
-					return -1
-				}
-				return 1
-			})
-			if i < n {
-				group.parts = slices.Clone(group.parts)
-				top = slices.Insert(top, i, group)
-				top = top[:min(n, len(top))]
-			}
+		if err := InParallel(len(groups), func(i int) error { groups[i].endRound(); return nil }); err != nil {
+			return err
+		}
+		visit = nil
+		groups = slices.DeleteFunc(slices.Clone(groups), func(g *requestGroups) bool { return g.high == math.MaxUint64 })
+		if len(groups) == 0 {
+			return nil
+		}
+		for _, g := range groups {
+			g.low, g.high = g.high+1, math.MaxUint64
 		}
 	}
-	return top, all, total, nil
+}
+
+func (g *requestGroups) add(at time.Time, pieces []counted[requestPiece]) {
+	for i := range pieces {
+		for _, part := range g.partsOf(&pieces[i].piece) {
+			part.Key = scopedKey(part.Key, pieces[i].of)
+			if part.Key < g.low || part.Key > g.high {
+				continue
+			}
+			g.held = append(g.held, timedPart{part, at.Unix(), pieces[i].of})
+			if len(g.held) <= maxParts {
+				continue
+			}
+			sortParts(g.held) // the upper half waits for the next round
+			g.high = g.held[len(g.held)/2].Key
+			end := len(g.held)/2 + 1
+			for end < len(g.held) && g.held[end].Key == g.high {
+				end++
+			}
+			clear(g.held[end:])
+			g.held = g.held[:end]
+		}
+	}
+}
+
+// endRound adds up the groups of this round's keys.
+func (g *requestGroups) endRound() {
+	for rest := byKey(g.held); len(rest) > 0; {
+		end := 1
+		for end < len(rest) && rest[end].Key == rest[0].Key {
+			end++
+		}
+		group := sumParts(rest[:end])
+		rest = rest[end:]
+		g.total++
+		g.all.Count += group.Count
+		g.all.Errors += group.Errors
+		g.all.Client += group.Client
+		g.all.Server += group.Server
+		i, _ := slices.BinarySearchFunc(g.top, &group, func(a requestGroup, b *requestGroup) int {
+			if g.before(&a, b) {
+				return -1
+			}
+			return 1
+		})
+		if i < g.n {
+			group.parts = slices.Clone(group.parts)
+			g.top = slices.Insert(g.top, i, group)
+			g.top = g.top[:min(g.n, len(g.top))]
+		}
+	}
+	g.held = g.held[:0]
+}
+
+// byKey puts the parts of a group next to each other, in the order they have. There can be hundreds of
+// thousands of them, and sorting those takes longer than reading what they come from.
+func byKey(parts []timedPart) []timedPart {
+	index, next := map[uint64]int{}, []int{}
+	group := make([]int32, len(parts))
+	for i := range parts {
+		g, ok := index[parts[i].Key]
+		if !ok {
+			g = len(next)
+			index[parts[i].Key], next = g, append(next, 0)
+		}
+		group[i] = int32(g)
+		next[g]++
+	}
+	at := 0
+	for g, n := range next {
+		next[g], at = at, at+n
+	}
+	out := make([]timedPart, len(parts))
+	for i, g := range group {
+		out[next[g]] = parts[i]
+		next[g]++
+	}
+	return out
 }
 
 func sortParts(parts []timedPart) {

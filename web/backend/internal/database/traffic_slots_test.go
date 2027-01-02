@@ -198,6 +198,9 @@ func TestRequestGroupsBeyondTheLimit(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if overview, err := repo.RequestOverview(filter, 10*time.Minute); err != nil || !reflect.DeepEqual(overview.Errors, groups) || !reflect.DeepEqual(overview.Endpoints, endpoints) || len(overview.Stats.Buckets) == 0 {
+			t.Errorf("%s: the overview has other groups, %v", pass.name, err)
+		}
 		if pass.name == "counted" {
 			firstErrors, firstEndpoints = groups, endpoints
 		} else if !reflect.DeepEqual(groups, firstErrors) || !reflect.DeepEqual(endpoints, firstEndpoints) {

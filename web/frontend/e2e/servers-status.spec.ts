@@ -100,6 +100,7 @@ test('a server whose API card needs attention needs attention everywhere, until 
         : path === '/observed-services/request-counts' ? [{ serviceId: 'orders', count: 73, errorCount: errors }, { serviceId: 'billing', count: 40, errorCount: 0 }]
           : path === '/observed-services/orders/request-status-summary' ? { count2xx: 73 - errors, count3xx: 0, count4xx: 0, count5xx: errors, countOther: 0, errorCount: errors, p95: 90, timed: 73 }
             : /request-status-summary$/.test(path) ? { count2xx: 40, count3xx: 0, count4xx: 0, count5xx: 0, countOther: 0, errorCount: 0, p95: 20, timed: 40 }
+              : path.endsWith('/request-overview') ? { stats: { buckets: [] }, errors: { groups: [] }, endpoints: { endpoints: [] } }
               : /request-(stats|endpoints|errors)$/.test(path) ? { buckets: [], endpoints: [], groups: [] }
                 : /\/(requests|logs)$/.test(path) ? { data: [], total: 0 }
                   : /log-filter|api-exclusions/.test(path) ? { levels: [], paths: [] } : path.endsWith('/setup-status') ? { signals: [], rejections: [] } : [];

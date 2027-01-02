@@ -827,6 +827,23 @@ func (h *AgentHandler) GetServiceRequestStatusSummary(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{"success": true, "data": summary})
 }
 
+// GetServiceRequestOverview is the trends, the kinds of failure and the endpoints of one window together.
+// GET /agents/:agentId/services/:key/request-overview
+func (h *AgentHandler) GetServiceRequestOverview(c *fiber.Ctx) error {
+	agentID := c.Params("agentId")
+	service, err := h.repo.GetServiceByKey(agentID, c.Params("key"))
+	if err != nil {
+		return internalError(c, "DATABASE_ERROR", err)
+	}
+	if service == nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"success": false,
+			"error":   fiber.Map{"code": "NOT_FOUND", "message": "service not found"},
+		})
+	}
+	return requestOverview(c, h.reqRepo)(requestWindowFilter(c, models.ApiRequestFilter{AgentID: agentID, ServiceName: service.Name}))
+}
+
 // GetServiceRequestEndpoints is the per-endpoint table for one service.
 // GET /agents/:agentId/services/:key/request-endpoints
 func (h *AgentHandler) GetServiceRequestEndpoints(c *fiber.Ctx) error {

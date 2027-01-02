@@ -15,9 +15,9 @@ const service: ObservedService = {
 
 interface ApiState {
   failList?: boolean;
-  failErrors?: boolean;
+  /** 요청 추이, 오류 유형, Endpoint가 나눠 쓰는 답 하나가 실패한다. */
+  failOverview?: boolean;
   failRequests?: boolean;
-  failStats?: boolean;
   requests?: ApiRequest[];
   received?: boolean;
   /** 로그는 받았다(lastSeenAt과 로그 수신 기록이 있다). 트레이스 수신은 received가 따로 정한다. */
@@ -48,14 +48,23 @@ async function mockApi(page: Page, state: ApiState) {
     state.queries.push(url);
     const path = url.pathname.replace('/api/v1', '');
     const failed = (path === '/observed-services' && state.failList)
-      || (path.endsWith('/request-errors') && state.failErrors)
-      || (path.endsWith('/requests') && state.failRequests)
-      || (path.endsWith('/request-stats') && state.failStats);
+      || (path.endsWith('/request-overview') && state.failOverview)
+      || (path.endsWith('/requests') && state.failRequests);
     if (failed) {
       await route.fulfill({ status: 503, json: { success: false, error: { code: 'DATABASE_ERROR' } } });
       return;
     }
-    if (/\/request-(stats|errors|endpoints)$/.test(path)) await state.beforeSummaries;
+    if (/\/request-(overview|stats|errors|endpoints)$/.test(path)) await state.beforeSummaries;
+    // 버킷은 지금이 든 10분 슬롯 하나다(키보드로 고르면 마지막 구간).
+    const stats = () => ({ buckets: state.requests?.length && Date.parse(url.searchParams.get('to') ?? '') > Date.now() - 86_400_000 ? [{ time: new Date(BUCKET_START).toISOString(), count: 4, errorCount: 2, count2xx: 2, count3xx: 0, count4xx: 1, count5xx: 1, p50: 20, p95: 20, p99: 20, timed: 4 }] : [] });
+    const errors = () => ({ groups: state.requests?.length ? [
+      { method: 'GET', path: '/orders/:id', statusCode: 500, message: 'upstream unavailable', count: 1, firstAt: new Date(BUCKET_START).toISOString(), lastAt: new Date(BUCKET_START).toISOString(), series: [{ time: new Date(BUCKET_START).toISOString(), count: 1 }] },
+      { method: 'GET', path: '/orders/:id', statusCode: 404, message: 'order not found', count: 1, firstAt: new Date(BUCKET_START).toISOString(), lastAt: new Date(BUCKET_START).toISOString(), series: [{ time: new Date(BUCKET_START).toISOString(), count: 1 }] },
+    ] : [], total: state.requests?.length ? 2 : 0, count5xx: 1, count4xx: 1, countOtel: 0 });
+    const endpoints = { endpoints: [
+      { method: 'GET', path: '/orders/:id', count: 35, errorCount: 2, p50: 20, p95: 20, p99: 20, timed: 34 },
+      { method: 'POST', path: '/orders', count: 1, errorCount: 0, p50: 9, p95: 9, p99: 9, timed: 1 },
+    ], total: 2, count: 36, errorCount: 2 };
     // 그 밖의 요청(서버 화면이 함께 불러오는 모니터, 인프라, 로그 요약 등)은 빈 목록이다. 이 서버에는 앱 하나만 있다.
     let data: unknown = [];
     if (path === '/servers') data = [server];
@@ -75,16 +84,10 @@ async function mockApi(page: Page, state: ApiState) {
     else if (path.endsWith('/request-status-summary')) data = state.requests?.length && Date.parse(url.searchParams.get('to') ?? '') > Date.now() - 86_400_000
       ? { count2xx: 2, count3xx: 0, count4xx: 1, count5xx: 1, countOther: 0, errorCount: 2, p95: 20, timed: 4 }
       : { count2xx: 0, count3xx: 0, count4xx: 0, count5xx: 0, countOther: 0, errorCount: 0, p95: 0, timed: 0 };
-    // 버킷은 지금이 든 10분 슬롯 하나다(키보드로 고르면 마지막 구간).
-    else if (path.endsWith('/request-stats')) data = { buckets: state.requests?.length && Date.parse(url.searchParams.get('to') ?? '') > Date.now() - 86_400_000 ? [{ time: new Date(BUCKET_START).toISOString(), count: 4, errorCount: 2, count2xx: 2, count3xx: 0, count4xx: 1, count5xx: 1, p50: 20, p95: 20, p99: 20, timed: 4 }] : [] };
-    else if (path.endsWith('/request-errors')) data = { groups: state.requests?.length ? [
-      { method: 'GET', path: '/orders/:id', statusCode: 500, message: 'upstream unavailable', count: 1, firstAt: new Date(BUCKET_START).toISOString(), lastAt: new Date(BUCKET_START).toISOString(), series: [{ time: new Date(BUCKET_START).toISOString(), count: 1 }] },
-      { method: 'GET', path: '/orders/:id', statusCode: 404, message: 'order not found', count: 1, firstAt: new Date(BUCKET_START).toISOString(), lastAt: new Date(BUCKET_START).toISOString(), series: [{ time: new Date(BUCKET_START).toISOString(), count: 1 }] },
-    ] : [], total: state.requests?.length ? 2 : 0, count5xx: 1, count4xx: 1, countOtel: 0 };
-    else if (path.endsWith('/request-endpoints')) data = { endpoints: [
-      { method: 'GET', path: '/orders/:id', count: 35, errorCount: 2, p50: 20, p95: 20, p99: 20, timed: 34 },
-      { method: 'POST', path: '/orders', count: 1, errorCount: 0, p50: 9, p95: 9, p99: 9, timed: 1 },
-    ], total: 2, count: 36, errorCount: 2 };
+    else if (path.endsWith('/request-overview')) data = { stats: stats(), errors: errors(), endpoints };
+    else if (path.endsWith('/request-stats')) data = stats();
+    else if (path.endsWith('/request-errors')) data = errors();
+    else if (path.endsWith('/request-endpoints')) data = endpoints;
     else if (path.startsWith('/traces/')) {
       const traceId = path.split('/').at(-1);
       data = { traceId, spans: [], logs: [], apiRequests: (state.requests ?? []).filter(row => row.traceId === traceId) };
@@ -224,7 +227,7 @@ test('investigation range, filters, pagination and tabs survive reload', async (
   expect(new URL(page.url()).searchParams.get('keep')).toBe('yes');
   // 추이 차트는 조회 기간과 지난주 같은 기간이다. 목록은 조회 기간과 같은 창이다.
   const listQuery = state.queries.find(url => url.pathname.endsWith('/requests'))!;
-  const statsQuery = state.queries.filter(url => url.pathname.endsWith('/request-stats')).find(url => url.searchParams.get('from') === listQuery.searchParams.get('from'));
+  const statsQuery = state.queries.filter(url => url.pathname.endsWith('/request-overview')).find(url => url.searchParams.get('from') === listQuery.searchParams.get('from'));
   expect(statsQuery).toBeDefined();
   expect(listQuery.searchParams.get('to')).toBe(statsQuery!.searchParams.get('to'));
   expect(listQuery.searchParams.get('limit')).toBe('10');
@@ -357,7 +360,7 @@ test('an app that never received traces says so in its panel and shows what to d
 
 // 옛 API 목록의 "요약 하나가 실패해도 대상은 보이고 그 요약만 다시 시도한다"를 패널의 오류 유형으로 옮겼다.
 test('an error group failure keeps the app and its requests visible and retries only the groups', async ({ page }) => {
-  const state: ApiState = { failErrors: true, requests: requestRows(), received: true, queries: [] };
+  const state: ApiState = { failOverview: true, requests: requestRows(), received: true, queries: [] };
   await mockApi(page, state);
   await page.goto('./servers/server-1/api/api-test');
   const panel = page.getByRole('tabpanel');
@@ -367,7 +370,7 @@ test('an error group failure keeps the app and its requests visible and retries 
   await expect(page.getByRole('table', { name: 'API 요청 목록' })).toBeVisible();
   await expect(page.getByRole('region', { name: '전체 요청' })).toContainText('전체 35건');
   const requestReads = state.queries.filter(url => url.pathname.endsWith('/requests')).length;
-  state.failErrors = false;
+  state.failOverview = false;
   await failure.getByRole('button', { name: '오류 유형 다시 불러오기', exact: true }).click();
   await expect(page.getByRole('table', { name: '오류 유형 목록' })).toBeVisible();
   await expect(panel.getByText('오류 유형을 불러오지 못했습니다', { exact: true })).toHaveCount(0);
@@ -434,13 +437,18 @@ test('old figures keep their own range name until the new ones arrive, and a fai
   const day = page.getByRole('button', { name: '24시간', exact: true });
   await day.click();
   await expect(day).toHaveAttribute('aria-pressed', 'true');
-  await expect.poll(() => state.queries.filter(url => url.pathname.endsWith('/request-stats')).length).toBeGreaterThan(2);
+  const dayReads = () => state.queries.filter(url => url.pathname.endsWith('/request-overview')
+    && Date.parse(url.searchParams.get('to')!) - Date.parse(url.searchParams.get('from')!) === 86_400_000).length;
+  await expect.poll(dayReads).toBe(1);
   await expect(old).toBeVisible();
   await expect(page.getByText('최근 24시간', { exact: true })).toHaveCount(0);
   release();
   await expect(page.getByText('최근 24시간', { exact: true })).toBeVisible();
   await expect(old).toHaveCount(0);
-  state.failStats = true;
+  // 요청 추이, 오류 유형, Endpoint가 답 하나를 나눠 갖는다.
+  expect(dayReads()).toBe(1);
+  expect(state.queries.some(url => /\/request-(errors|endpoints)$/.test(url.pathname))).toBe(false);
+  state.failOverview = true;
   await page.getByRole('button', { name: '새로고침', exact: true }).click();
   await expect(page.getByText('최신 요청 추이를 불러오지 못했습니다', { exact: true })).toBeVisible();
   await expect(page.getByText('최근 24시간', { exact: true })).toBeVisible();

@@ -113,6 +113,7 @@ export type {
   ApiRequestCount,
   ApiRequestErrorGroup,
   ApiRequestErrorGroups,
+  ApiRequestOverview,
   ApiRequestStatBucket,
   ApiRequestStats,
   ApiRequestTargetCount,

@@ -190,3 +190,10 @@ type ApiRequestFilter struct {
 	// Exact failure message; nil means no filter, pointer to empty means no message.
 	ErrorMessage *string
 }
+
+// ApiRequestOverview is the trend, the kinds of failure and the endpoints of one window.
+type ApiRequestOverview struct {
+	Stats     ApiRequestStats       `json:"stats"`
+	Errors    ApiRequestErrorGroups `json:"errors"`
+	Endpoints ApiEndpointStats      `json:"endpoints"`
+}

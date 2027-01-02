@@ -90,6 +90,23 @@ func (h *ServerTrafficHandler) GetRequestStats(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{"success": true, "data": stats})
 }
 
+// GetRequestOverview returns the trends, the kinds of failure and the endpoints of one window together.
+// GET /servers/:id/request-overview
+func (h *ServerTrafficHandler) GetRequestOverview(c *fiber.Ctx) error {
+	return requestOverview(c, h.reqRepo)(serverRequestFilter(c))
+}
+
+// requestOverview answers with what the requests screen shows of one window.
+func requestOverview(c *fiber.Ctx, repo *database.ApiRequestRepository) func(*models.ApiRequestFilter, time.Duration) error {
+	return func(filter *models.ApiRequestFilter, step time.Duration) error {
+		overview, err := repo.RequestOverview(filter, step)
+		if err != nil {
+			return internalError(c, ErrCodeDatabase, err)
+		}
+		return c.JSON(fiber.Map{"success": true, "data": overview})
+	}
+}
+
 // GetRequestStatusSummary returns the status classes, error rate and p95 of all requests of the server
 // together. GET /servers/:id/request-status-summary
 func (h *ServerTrafficHandler) GetRequestStatusSummary(c *fiber.Ctx) error {

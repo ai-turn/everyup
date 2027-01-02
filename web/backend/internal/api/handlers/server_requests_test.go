@@ -84,7 +84,19 @@ func TestServerRequests(t *testing.T) {
 		t.Errorf("errors = %+v, want the one of orders", failures)
 	}
 
-	for _, path := range []string{"requests", "request-stats", "request-status-summary", "request-endpoints", "request-errors"} {
+	var overview struct {
+		Stats struct {
+			Targets []models.ApiRequestTargetCount `json:"targets"`
+		} `json:"stats"`
+		Errors    struct{ Groups []any } `json:"errors"`
+		Endpoints struct{ Total int }    `json:"endpoints"`
+	}
+	getJSON(t, ts, base+"/request-overview?range=1h", &overview, auth...)
+	if len(overview.Stats.Targets) != 2 || len(overview.Errors.Groups) != 1 || overview.Endpoints.Total != 2 {
+		t.Errorf("overview = %+v, want 2 targets, 1 failure and 2 endpoints", overview)
+	}
+
+	for _, path := range []string{"requests", "request-overview", "request-stats", "request-status-summary", "request-endpoints", "request-errors"} {
 		if resp, _ := ts.doRequest(t, "GET", "/api/v1/servers/none/"+path, nil, auth...); resp.StatusCode != http.StatusNotFound {
 			t.Errorf("%s of an unknown server: status %d, want 404", path, resp.StatusCode)
 		}

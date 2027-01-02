@@ -193,7 +193,14 @@ func TestServerRequestsAreItsTargetsTogether(t *testing.T) {
 					t.Errorf("endpoint %+v is of no target", e)
 				}
 			}
+			overview, err := repo.RequestOverview(&server, window.step)
+			if trend, _ := repo.RequestStats(&server, window.step); err != nil || !reflect.DeepEqual(overview.Stats, trend) || !reflect.DeepEqual(overview.Endpoints, found) {
+				t.Errorf("the overview is not its parts, %v", err)
+			}
 			groups, err := repo.ErrorGroups(&server, window.step)
+			if !reflect.DeepEqual(overview.Errors, groups) {
+				t.Errorf("failures of the overview %+v, want %+v", overview.Errors, groups)
+			}
 			if err != nil || groups.Total != len(failures) || groups.Count5xx != errors || groups.Count4xx != clientErrors {
 				t.Fatalf("%d failures, want %d, %v", groups.Total, len(failures), err)
 			}

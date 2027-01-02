@@ -2430,8 +2430,9 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
   if (/^\/observed-services\/[^/]+\/otel-metrics\/quantiles/.test(endpoint)) return (endpointTelemetry(endpoint) ? telemetryQuantiles(endpointTelemetry(endpoint)!, new URLSearchParams(endpoint.split('?')[1]).get('name') ?? '', new URLSearchParams(endpoint.split('?')[1])) : null) as T;
   if (/^\/observed-services\/[^/]+\/otel-metrics\/points/.test(endpoint)) return (endpointTelemetry(endpoint)?.metricPoints[new URLSearchParams(endpoint.split('?')[1]).get('name') ?? ''] ?? []) as T;
   if (/^\/observed-services\/[^/]+\/otel-metrics/.test(endpoint)) return (endpointTelemetry(endpoint)?.metricNames ?? []) as T;
-  const trafficRequests = endpoint.match(/^\/(?:servers|observed-services|agents(?:\/[^/]+\/services)?)\/[^/]+\/(requests|request-stats|request-status-summary|request-endpoints|request-errors)(?:\?|$)/)?.[1];
+  const trafficRequests = endpoint.match(/^\/(?:servers|observed-services|agents(?:\/[^/]+\/services)?)\/[^/]+\/(requests|request-overview|request-stats|request-status-summary|request-endpoints|request-errors)(?:\?|$)/)?.[1];
   if (trafficRequests === 'requests') return pageMockRows(endpointRequests(endpoint), endpoint) as T;
+  if (trafficRequests === 'request-overview') return { stats: mockRequestStats(endpoint), errors: mockRequestErrors(endpoint), endpoints: mockRequestEndpoints(endpoint) } as T;
   if (trafficRequests === 'request-stats') return mockRequestStats(endpoint) as T;
   if (trafficRequests === 'request-status-summary') return mockRequestStatusSummary(endpoint) as T;
   if (trafficRequests === 'request-endpoints') return mockRequestEndpoints(endpoint) as T;

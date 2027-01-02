@@ -129,13 +129,13 @@ export function ServiceRequestTrends({
 
   const load = useCallback(async () => {
     const { from, to } = window;
-    const stats = (params: { from: string; to: string }) => api.getRequestStats(JSON.parse(subject), params);
     const lastWeek = (time: string) => new Date(Date.parse(time) - WEEK_MS).toISOString();
     // 지난주와 배포는 없어도 차트를 그린다. 함께 기다려야 기간을 바꿀 때 막대·지난주·배포가 한꺼번에 바뀐다.
     const [current, previous, deploys] = await Promise.all([
-      stats({ from, to }),
+      // 오류 유형과 Endpoint도 같은 기간을 묻는다. 셋이 답 하나를 나눠 갖는다.
+      api.getRequestOverview(JSON.parse(subject), window).then(({ stats }) => stats),
       // 7일이 넘으면 지난주가 이번 기간과 겹친다.
-      Date.parse(to) - Date.parse(from) > WEEK_MS ? NO_BUCKETS : stats({ from: lastWeek(from), to: lastWeek(to) }).then(result => result.buckets, () => NO_BUCKETS),
+      Date.parse(to) - Date.parse(from) > WEEK_MS ? NO_BUCKETS : api.getRequestStats(JSON.parse(subject), { from: lastWeek(from), to: lastWeek(to) }).then(result => result.buckets, () => NO_BUCKETS),
       // Deploy markers: "did this start before or after the rollout?" Containers only.
       deployAgent ? api.getAgentDeploys(deployAgent, { from, to, key: serviceKey }).then(d => d ?? [], (): AgentEvent[] => []) : [],
     ]);

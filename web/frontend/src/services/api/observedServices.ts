@@ -6,6 +6,7 @@ import type {
   ApiEndpointStats,
   ApiRequestCount,
   ApiRequestErrorGroups,
+  ApiRequestOverview,
   ApiRequestStats,
   ApiRequestStatusSummary,
   TrafficSource,
@@ -211,6 +212,11 @@ export const observedServicesApi = {
   getRequests: (source: TrafficSource, params?: ApiRequestQuery) =>
     request<{ data: ApiRequest[]; total: number }>(`${trafficPath(source)}/requests?${apiRequestQuery(params)}`),
 
+  /** 요청 추이, 오류 유형, Endpoint를 한 번에. 세 구역이 같은 기간을 함께 부르면 요청 하나로 합쳐진다(`inFlight`). */
+  getRequestOverview: (source: TrafficSource, { from, to }: RequestSpan) =>
+    request<ApiRequestOverview>(`${trafficPath(source)}/request-overview?${new URLSearchParams({ from, to })}`),
+
+  /** 요청 추이만. 지난주 같은 기간처럼 표가 필요 없는 조회다. */
   getRequestStats: (source: TrafficSource, { from, to }: RequestSpan) =>
     request<ApiRequestStats>(`${trafficPath(source)}/request-stats?${new URLSearchParams({ from, to })}`),
 

@@ -413,6 +413,15 @@ func (h *ObservedServiceHandler) GetRequestStats(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{"success": true, "data": stats})
 }
 
+// GetRequestOverview is the trends, the kinds of failure and the endpoints of one window together.
+// GET /observed-services/:id/request-overview
+func (h *ObservedServiceHandler) GetRequestOverview(c *fiber.Ctx) error {
+	if _, err := h.manager.RequireSignal(c.Params("id"), models.TelemetrySignalTraces); err != nil {
+		return observedServiceError(c, err)
+	}
+	return requestOverview(c, h.reqRepo)(directApiRequestFilter(c))
+}
+
 func (h *ObservedServiceHandler) GetRequestStatusSummary(c *fiber.Ctx) error {
 	if _, err := h.manager.RequireSignal(c.Params("id"), models.TelemetrySignalTraces); err != nil {
 		return observedServiceError(c, err)

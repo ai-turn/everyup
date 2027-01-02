@@ -40,8 +40,10 @@ export function ApiErrorGroupTable({ source, window, series, targets, refreshKey
   const scope = window.from !== series.from || window.to !== series.to ? window.from : '';
 
   const load = useCallback(async () => {
-    const params = { ...window, ...(scope ? { series } : {}) };
-    return { data: await api.getRequestErrors(JSON.parse(subject), params), window, series, scope };
+    const source = JSON.parse(subject);
+    // 기간 전체면 요청 추이와 같은 답을 나눠 갖고, 고른 구간이면 그 구간의 표만 묻는다.
+    const data = scope ? await api.getRequestErrors(source, { ...window, series }) : (await api.getRequestOverview(source, window)).errors;
+    return { data, window, series, scope };
   }, [subject, window, series, scope]);
   const { data: held, stale, error, retry, retrying } = useHeldQuery(load, subject, `${requestStep(series)} ${scope}`, refreshKey);
 
