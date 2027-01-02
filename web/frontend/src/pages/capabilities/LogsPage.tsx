@@ -82,7 +82,7 @@ export function LogsPage() {
         <EmptyState icon={ScrollText} title="아직 받은 로그가 없습니다" description="서버에 Docker Collector를 설치하거나 앱을 연결하면 로그가 여기에 표시됩니다." headingLevel="h2"
           action={{ label: '서버 목록 보기', to: SERVERS_PATH }} />
       ) : (
-        <LogServiceOverview rows={rows} patterns={patterns} range="24h" span={span} view={view} returnTo={returnTo} title={LIST_TITLE} noun="이름"
+        <LogServiceOverview rows={rows} patterns={patterns} span={span} view={view} returnTo={returnTo} title={LIST_TITLE}
           meta={`오류 ${rows.reduce((sum, row) => sum + (row.summary?.error ?? 0), 0).toLocaleString()}건`} onRetryPatterns={reload} />
       )}
     </div>

@@ -20,6 +20,7 @@ export const LOG_DETAIL_INDENT_DATED = '@lg:pl-50';
 
 /**
  * 로그 한 줄: 시각(mono 12, 오늘만 있으면 64px, 날짜가 붙으면 128px) · 레벨(mono 12/500) · 출처(앱·컨테이너 이름, 있을 때만) · 메시지(mono 13).
+ * 출처는 요청 칸이 있는 목록(서버의 로그 탭)에서 160px, 없으면 224px이다.
  * 메시지는 말줄임 한 줄이고, `wrap`이면(로그 탭) 줄을 바꿔 다 보인다. 놓인 자리가 좁으면(@container 32rem 미만) 메시지가 다음 줄 전체 폭이다.
  * request는 메시지 오른쪽의 요청 칸이다(로그 탭만). 폭이 고정이라 행마다 경로·상태 코드·트레이스가 같은 x에 서고, 비어도 자리를 지킨다.
  * 자리가 48rem보다 좁으면 메시지 아래로 내려간다. children은 줄 끝 조작(펼침)이다.
@@ -45,7 +46,7 @@ export function LogLine({ time, dated, level, source, container = false, message
     <div className={`flex flex-wrap items-start gap-x-3 gap-y-1 ${request === undefined ? '@lg:flex-nowrap' : '@3xl:flex-nowrap'}`}>
       <time dateTime={time} className={`icon-lead shrink-0 font-mono type-caption tabular-nums text-text-faint ${dated ? '@lg:w-32' : 'w-16'}`}>{formatDateTime(time)}</time>
       <span className={`${LEVEL_BASE} icon-lead ${LEVEL_TEXT[level] ?? LEVEL_TEXT.info}`}>{level}</span>
-      {source && <span className="min-w-0 shrink-0 truncate type-body text-text-muted @lg:w-32 @3xl:w-56">{container ? <ContainerName name={source} /> : source}</span>}
+      {source && <span className={`min-w-0 shrink-0 truncate type-body text-text-muted @lg:w-32 ${request === undefined ? '@3xl:w-56' : '@3xl:w-40'}`}>{container ? <ContainerName name={source} /> : source}</span>}
       {/* pre-wrap은 스택 트레이스의 줄을 지킨다. */}
       {wrap ? <p className={`min-w-0 flex-1 font-mono text-sm ${messageText} @max-lg:order-last @max-lg:basis-full whitespace-pre-wrap wrap-break-word`}>{message}</p>
         // 잘린 메시지는 힌트로 전체를 보인다(잘렸을 때만 생긴다).

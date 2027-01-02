@@ -44,6 +44,8 @@ export type {
   LogLevel,
   LogHistogram,
   LogHistogramBucket,
+  LogTargetCount,
+  TrafficOwner,
   LogServiceSummary,
   LogPattern,
   LinkedRequest,
@@ -124,6 +126,7 @@ export type {
   MetricQueryResult,
   TraceListQuery,
   TraceSummary,
+  TrafficSource,
 } from './telemetry';
 export type {
   AlertRuleType,
@@ -169,7 +172,7 @@ export type {
   ObservedService,
   ObservedServiceInput,
   ObservedServiceSetup,
-  DirectLogQuery,
+  LogQuery,
   DirectMetricPointQuery,
   DirectApiRequestQuery,
 } from './observedServices';

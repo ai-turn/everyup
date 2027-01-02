@@ -1,13 +1,10 @@
 import type { ChartIncident } from '../../components/charts/incidentSpans';
-import { useCallback, useMemo } from 'react';
+import { useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useTimeRange } from '../../hooks/useTimeRange';
-import { ButtonLink, ContainerName, DetailMeta, EmptyState, ListSkeleton, ListViewToggle, LoadErrorBanner, NoValue, ResourceTable, ResourceTableSkeleton, Section, StatusLight, TimeRangePicker, Tooltip, withRange, type GlobalTimeRange } from '../../components/common';
+import { ButtonLink, ContainerName, DetailMeta, EmptyState, LoadErrorBanner, NoValue, ResourceTable, ResourceTableSkeleton, Section, StatusLight, TimeRangePicker, Tooltip, withRange, type GlobalTimeRange } from '../../components/common';
 import { staleClass, useHeldQuery } from '../../hooks/useHeldQuery';
 import { useInfraMetrics } from '../../hooks/useInfra';
-import { useListView } from '../../hooks/useListView';
-import { useRetentionNote } from '../../hooks/useRetentionNote';
-import { windowOf } from '../../components/common/timeRange';
 import { api, type AgentServiceFlat, type ApiRequestStatusSummary, type InfrastructureResource } from '../../services/api';
 import { formatDateTime, withUnit } from '../../utils/incidentFormat';
 import { alertRulesPath } from '../alerts/alertTarget';
@@ -17,10 +14,8 @@ import { AgentServiceRequestTrends } from '../api-requests/ServiceRequestTrends'
 import { ATTENTION_ERROR_RATE, errorRateText, fewRequestsText } from '../api-requests/requestInsights';
 import { useRequestWindow } from '../api-requests/useRequestQuery';
 import { InfraTrends } from '../infrastructure/components/InfraTrends';
-import { LogServiceOverview } from '../logs/components/LogServiceOverview';
-import { logScopeKey, withLogSummaries } from '../logs/logServiceRows';
 import { containerPath } from './dockerPaths';
-import { Bell, ChartLine, Gauge, ScrollText } from 'lucide-react';
+import { Bell, ChartLine, Gauge } from 'lucide-react';
 
 // 서버 탭 안에서 Docker Collector가 수집한 데이터를 그리는 구역들(ADR 0012). 옛 Docker 환경 화면의 인프라·로그·API 요청 탭과 같다.
 // 값이 없는 까닭은 셋이다(DESIGN.md §2.8): 불러오는 중(자리 표시 + role=status), 실패(다시 시도), 받은 것이 없음(안내).
@@ -50,52 +45,6 @@ export function DockerHostInfra({ resource, status, refreshKey, incidents, conta
       </>} />
       <InfraTrends containersPath={containersPath} incidents={incidents} hostId={resource.id} charts={data?.charts} loading={loading} range={range} error={error} onRetry={retry} showHeading={false}
         empty={<EmptyState icon={Gauge} headingLevel="h2" title="아직 수집된 인프라 데이터가 없습니다" description="Docker Collector가 데이터를 보내면 CPU, 메모리, 디스크, 네트워크가 여기에 표시됩니다." />} />
-    </div>
-  );
-}
-
-const NO_SPAN = [Infinity, Infinity] as const;
-
-/** 고른 시간의 컨테이너 로그 요약과 반복 패턴. 패턴은 보조 정보라 그것만 실패하면 요약은 그대로 그린다. */
-export function DockerLogsSection({ serverId, agentId, containers, refreshKey, range, sayRetention, onRetryContainers }: {
-  serverId: string; agentId: string; containers: AgentServiceFlat[]; refreshKey: number; range: GlobalTimeRange;
-  /** 보관 기간보다 오래된 시간이면 이유를 말한다. 위에 앱의 로그가 있으면 그쪽이 말한다. */
-  sayRetention: boolean;
-  /** 컨테이너 목록을 불러오지 못했을 때만 준다. 이전 목록도 없으면 로그가 없다고 하지 않고 다시 시도를 보인다. */
-  onRetryContainers?: () => void;
-}) {
-  const { view, setView, returnTo } = useListView();
-  const load = useCallback(async () => {
-    const [summaries, patterns] = await Promise.all([api.getLogSummary(serverId, range), api.getLogPatterns({ agentId, limit: 50, range }).catch(() => null)]);
-    return { summaries: summaries ?? [], patterns: patterns ?? null, range, span: windowOf(range) };
-  }, [serverId, agentId, range]);
-  const { data, stale, error, retry, retrying } = useHeldQuery(load, `${serverId}/${agentId}`, range, refreshKey);
-  const first = data && Math.min(...data.summaries.flatMap(({ buckets }) => buckets.map(({ time }) => Date.parse(time))));
-  const retention = useRetentionNote('logs', data?.span ?? NO_SPAN, first !== null && Number.isFinite(first) ? first : undefined);
-  const overview = useMemo(() => data && withLogSummaries(
-    containers.map((service) => ({
-      key: logScopeKey({ agentId, serviceName: service.name }),
-      name: service.name,
-      container: true,
-      subtitle: service.runtime ?? service.checkType,
-      to: withRange(`${containerPath(serverId, service.key)}?tab=logs`, data.range),
-    })),
-    data.summaries,
-    data.patterns ?? [],
-  ), [data, containers, agentId, serverId]);
-  // 컨테이너가 없으면(설치 전) 열 이름만 남은 표 대신 기다리는 것을 말한다.
-  if (containers.length === 0 && onRetryContainers) return <LoadErrorBanner inline title="컨테이너 목록을 불러오지 못했습니다" onRetry={onRetryContainers} />;
-  if (containers.length === 0) return <EmptyState icon={ScrollText} title="아직 수집된 컨테이너 로그가 없습니다" description="Docker Collector가 컨테이너를 감지하면 로그가 여기에 표시됩니다." headingLevel="h2" />;
-  if (!data || !overview) {
-    if (error) return <LoadErrorBanner inline title="컨테이너 로그 요약을 불러오지 못했습니다" message={error} onRetry={retry} retrying={retrying} />;
-    return <ListSkeleton label="컨테이너 로그 요약" view={view} />;
-  }
-  return (
-    <div className="space-y-heading">
-      {error && <LoadErrorBanner role="status" title="컨테이너 로그 요약을 새로 불러오지 못했습니다" message={`이전에 불러온 정보입니다. ${error}`} onRetry={retry} retrying={retrying} />}
-      <div aria-busy={stale} className={staleClass(stale)}><LogServiceOverview rows={overview.rows} patterns={data.patterns === null ? null : overview.patterns} range={data.range} span={data.span} view={view} returnTo={returnTo}
-        description={sayRetention ? retention?.text : undefined}
-        title="컨테이너 로그" noun="컨테이너" meta={`컨테이너 ${overview.rows.length}개`} onRetryPatterns={retry} viewToggle={<ListViewToggle view={view} onChange={setView} />} /></div>
     </div>
   );
 }

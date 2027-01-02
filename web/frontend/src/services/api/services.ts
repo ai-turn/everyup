@@ -22,7 +22,14 @@ export interface LogHistogram {
   /** 버킷 하나의 길이(초). */
   stepSeconds: number;
   buckets: LogHistogramBucket[];
+  /** 서버를 물었을 때만: 같은 로그를 앱과 컨테이너마다 센 것. 맞는 로그가 없는 대상은 빠진다. */
+  targets?: LogTargetCount[];
 }
+
+/** 누구의 로그·요청인가: 앱은 serviceId, 컨테이너는 agentId + serviceName. */
+export interface TrafficOwner { serviceId?: string; agentId?: string; serviceName?: string }
+
+export interface LogTargetCount extends TrafficOwner { count: number; error: number; warn: number }
 
 export interface LogSample {
   level: LogLevel;
@@ -371,12 +378,12 @@ export const servicesApi = {
   regeneratePushToken: (id: string) =>
     request<{ pushToken: string }>(`/services/${id}/push-token`, { method: 'POST' }),
 
-  // Both cover the last 24 hours without a range.
-  getLogSummary: (serverId?: string, range: GlobalTimeRange = '24h') =>
-    request<LogServiceSummary[]>(`/logs/summary?${rangeQuery(range)}${serverId ? `&serverId=${encodeURIComponent(serverId)}` : ''}`),
-  /** One Docker environment's or one server's patterns, or all direct connections' without either. */
-  getLogPatterns: ({ agentId, serverId, limit = 10, range = '24h' }: { agentId?: string; serverId?: string; limit?: number; range?: GlobalTimeRange } = {}) =>
-    request<LogPattern[]>(`/logs/patterns?${rangeQuery(range)}&limit=${encodeURIComponent(limit)}${agentId ? `&agentId=${encodeURIComponent(agentId)}` : ''}${serverId ? `&serverId=${encodeURIComponent(serverId)}` : ''}`),
+  // Both cover the last 24 hours.
+  getLogSummary: (serverId?: string) =>
+    request<LogServiceSummary[]>(`/logs/summary?${rangeQuery('24h')}${serverId ? `&serverId=${encodeURIComponent(serverId)}` : ''}`),
+  /** One Docker environment's patterns, or all direct connections' without it. */
+  getLogPatterns: ({ agentId, limit }: { agentId?: string; limit: number }) =>
+    request<LogPattern[]>(`/logs/patterns?${rangeQuery('24h')}&limit=${limit}${agentId ? `&agentId=${encodeURIComponent(agentId)}` : ''}`),
 
   getTrace: (traceId: string) =>
     request<TraceDetail>(`/traces/${traceId}`),

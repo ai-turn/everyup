@@ -36,7 +36,7 @@ export function RecentContainerLogs({ agentId, serviceKey, refreshKey, range, on
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let alive = true;
-    api.getAgentServiceLogs(agentId, serviceKey, { limit: 8, ...(past && rangeParams(past)) })
+    api.getLogs({ kind: 'agent', agentId, serviceKey }, { limit: 8, ...(past && rangeParams(past)) })
       .then((page) => { if (alive) setLogs(page?.data ?? []); })
       .catch(() => { if (alive) setLogs(null); });
     return () => { alive = false; };

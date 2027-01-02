@@ -794,10 +794,10 @@ function mockRequestErrors(endpoint: string) {
 
 // Use the service's own logs for its volume histogram — filtered like the list,
 // so a level or search narrows the chart and its totals too.
-function mockLogHistogram(endpoint: string): LogHistogramBucket[] | LogHistogram {
+function mockLogHistogram(endpoint: string, all = endpointTelemetry(endpoint)?.logs ?? []): LogHistogramBucket[] | LogHistogram {
   const buckets: LogHistogramBucket[] = [];
   const { width, last, count: n } = mockBuckets(endpoint);
-  const rows = filterMockLogs(endpointTelemetry(endpoint)?.logs ?? [], endpoint);
+  const rows = filterMockLogs(all, endpoint);
   const answer = (list: LogHistogramBucket[]) => /[?&]bucketMins=/.test(endpoint) ? list : { stepSeconds: width / 1000, buckets: list };
   if (rows.length === 0) return answer(buckets);
   for (let i = n; i >= 0; i -= 1) {
@@ -852,18 +852,40 @@ function mockLogSummary(scenario: MockScenario, serverId: string, [from, to]: [n
 
 function mockLogPatterns(scenario: MockScenario, agentId: string, serverId: string, [from, to]: [number, number]): LogPattern[] {
   return mockLogScopes(scenario, serverId).filter(scope => ('agentId' in scope ? scope.agentId : '') === agentId)
-    .flatMap(({ data, ...scope }) => {
-      const groups = new Map<string, LogPattern>();
-      for (const log of data?.logs ?? []) {
-        if (log.level !== 'error' && log.level !== 'warn') continue;
-        if (Date.parse(log.createdAt) < from || Date.parse(log.createdAt) > to) continue;
-        const fingerprint = mockFingerprint(log);
-        const existing = groups.get(fingerprint);
-        if (existing) { existing.count += 1; existing.firstSeen = log.createdAt; }
-        else groups.set(fingerprint, { ...scope, fingerprint, level: log.level, message: log.message, count: 1, firstSeen: log.createdAt, lastSeen: log.createdAt });
-      }
-      return [...groups.values()];
-    }).sort((a, b) => Number(b.level === 'error') - Number(a.level === 'error') || b.count - a.count);
+    .flatMap(({ data, ...scope }) => countPatterns((data?.logs ?? []).filter(log => Date.parse(log.createdAt) >= from && Date.parse(log.createdAt) <= to), scope))
+    .sort(byPattern);
+}
+
+const byPattern = (a: LogPattern, b: LogPattern) => Number(b.level === 'error') - Number(a.level === 'error') || b.count - a.count;
+function countPatterns(logs: LogEntry[], scope: Pick<LogPattern, 'serviceId' | 'agentId' | 'serviceName'>): LogPattern[] {
+  const groups = new Map<string, LogPattern>();
+  for (const log of logs) {
+    if (log.level !== 'error' && log.level !== 'warn') continue;
+    const fingerprint = mockFingerprint(log);
+    const existing = groups.get(fingerprint);
+    if (existing) { existing.count += 1; existing.firstSeen = log.createdAt; }
+    else groups.set(fingerprint, { ...scope, fingerprint, level: log.level, message: log.message, count: 1, firstSeen: log.createdAt, lastSeen: log.createdAt });
+  }
+  return [...groups.values()];
+}
+
+/** 앱, 컨테이너, 서버의 로그(목록·발생량·자주 발생한 오류·경고). 서버는 그 앱과 컨테이너의 로그를 합친 것이다. */
+function mockTrafficLogs(scenario: MockScenario, endpoint: string, part: string) {
+  const server = endpoint.match(/^\/servers\/([^/]+)\//)?.[1];
+  const scopes = server ? mockLogScopes(scenario, server, true) : [{ serviceName: '', data: endpointTelemetry(endpoint) }];
+  // 데모의 패턴 키에는 대상이 없다. 백엔드처럼 대상마다 다른 패턴이 되도록 거르기 전에 붙인다.
+  const owned = scopes.map(({ data, ...scope }) => ({ scope, logs: (data?.logs ?? []).map(log => server ? { ...log, ...scope, serviceId: 'serviceId' in scope ? scope.serviceId : '' } : log) }));
+  const logs = owned.flatMap(item => item.logs);
+  if (part === 'logs') return pageMockRows(filterMockLogs(logs, endpoint).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), endpoint);
+  if (part === 'log-patterns') {
+    const patterns = owned.flatMap(({ scope, logs }) => countPatterns(filterMockLogs(logs, endpoint), scope)).sort(byPattern);
+    return { patterns: patterns.slice(0, 50), total: patterns.length };
+  }
+  const volume = mockLogHistogram(endpoint, logs);
+  return !server || Array.isArray(volume) ? volume : { ...volume, targets: owned.flatMap(({ scope, logs }) => {
+    const rows = filterMockLogs(logs, endpoint), count = (level: string) => rows.filter(log => log.level === level).length;
+    return rows.length ? [{ ...scope, count: rows.length, error: count('error'), warn: count('warn') }] : [];
+  }) };
 }
 
 const mockAppSettings: AppSettings = {
@@ -2363,12 +2385,8 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
       ...scenarioServices(scenario).flatMap(service => count({ agentId: service.agentId, serviceKey: service.key, count: 0, errorCount: 0 }, `/agents/${service.agentId}/services/${encodeURIComponent(service.key)}`)),
     ] as T;
   }
-  const observedLogsMatch = endpoint.match(/^\/observed-services\/([^/]+)\/logs(?:\?|$)/);
-  if (observedLogsMatch) {
-    const rows = endpointTelemetry(endpoint)?.logs ?? [];
-    return pageMockRows(filterMockLogs(rows, endpoint), endpoint) as T;
-  }
-  if (/^\/observed-services\/[^/]+\/log-histogram/.test(endpoint)) return mockLogHistogram(endpoint) as T;
+  const trafficLogs = endpoint.match(/^\/(?:servers\/[^/]+|observed-services\/[^/]+|agents\/[^/]+\/services\/[^/]+)\/(logs|log-histogram|log-patterns)(?:\?|$)/);
+  if (trafficLogs) return mockTrafficLogs(scenario, endpoint, trafficLogs[1]) as T;
   const observedFilterMatch = endpoint.match(/^\/observed-services\/([^/]+)\/log-filter$/);
   if (observedFilterMatch) return { levels: mockDirectLogFilters.get(observedFilterMatch[1]) ?? [] } as T;
   if (/^\/observed-services\/[^/]+\/traces/.test(endpoint)) return scopedTraceList(endpoint) as T;
@@ -2469,14 +2487,6 @@ export function mockRouter<T>(endpoint: string, method = 'GET', body?: BodyInit 
   // /agents/:agentId/services/:key/log-filter
   if (/^\/agents\/[^/]+\/services\/[^/]+\/log-filter$/.test(endpoint))
     return { levels: ['error', 'warn', 'info'] } as T;
-  // /agents/:agentId/services/:key/log-histogram
-  if (/^\/agents\/[^/]+\/services\/[^/]+\/log-histogram/.test(endpoint))
-    return mockLogHistogram(endpoint) as T;
-  // /agents/:agentId/services/:key/logs
-  if (/^\/agents\/[^/]+\/services\/[^/]+\/logs/.test(endpoint))
-  {
-    return pageMockRows(filterMockLogs(endpointTelemetry(endpoint)?.logs ?? [], endpoint), endpoint) as unknown as T;
-  }
   // /agents/:agentId/services/:key/request-stats
   if (/^\/agents\/[^/]+\/services\/[^/]+\/request-stats/.test(endpoint))
     return mockRequestStats(endpoint) as T;

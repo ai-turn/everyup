@@ -1,3 +1,13 @@
+/** 로그와 요청을 읽을 곳: 앱 하나, 컨테이너 하나, 또는 서버의 모든 앱과 컨테이너. 셋의 주소는 끝이 같다. */
+export type TrafficSource =
+  | { kind: 'direct'; observedServiceId: string }
+  | { kind: 'agent'; agentId: string; serviceKey: string }
+  | { kind: 'server'; serverId: string };
+
+export const trafficPath = (source: TrafficSource) => source.kind === 'direct' ? `/observed-services/${source.observedServiceId}`
+  : source.kind === 'agent' ? `/agents/${source.agentId}/services/${encodeURIComponent(source.serviceKey)}`
+    : `/servers/${source.serverId}`;
+
 // Shared OpenTelemetry read models used by Agent-discovered and direct
 // Observed Services.
 export interface OtelMetricName {
