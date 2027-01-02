@@ -73,6 +73,12 @@ test('a small chart grows in place and one back press folds it', async ({ page }
   await page.goBack();
   await expect(big).toHaveCount(0);
   await expect(page).not.toHaveURL(/metric=/);
+
+  // 주소로 열면 표와 분포가 화면을 맞춘 뒤에 온다. 그래도 패널의 아래 끝까지 화면 안에 있다.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('./servers/agent_demo_01/metrics?metricTarget=container:shop:api&metric=http.server.request.duration&metricType=histogram&metricUnit=s');
+  await expect(big.getByRole('group', { name: '값 분포', exact: true })).toBeVisible();
+  await expect(board.getByRole('region', { name: 'shop/api 메트릭' })).toBeInViewport({ ratio: 1 });
 });
 
 test('pressing a moment pins its value with links to that time, and dragging still zooms', async ({ page }) => {
