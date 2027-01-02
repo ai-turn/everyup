@@ -8,7 +8,7 @@ import { Children, isValidElement, useContext, type ComponentPropsWithRef, type 
 import { Link, type LinkProps } from 'react-router-dom';
 import { Tooltip } from './Tooltip';
 import { ControlDefaultsContext, ViewerLockContext } from './controlSize';
-import { SELECTED_CELL } from './selectedCell';
+import { SELECTED_CELL, SELECTED_HOVER } from './selectedCell';
 import { LoaderCircle } from 'lucide-react';
 
 // 액션에는 색을 싣는다 (§5.3). 채움도 보더도 없는 버튼이 본문과 같은 회색이면
@@ -48,7 +48,7 @@ const VARIANTS = {
 // 눌린 토글 버튼(aria-pressed)은 고른 필터 칩과 같은 모양이다(SELECTED_CELL: 채움 + 3:1 안쪽 선, 강제 색상에서는 Highlight).
 // 중립 variant(secondary·ghost·quiet)만 바꾼다: 그 셋은 눌림을 채움 색 차이로만 말해서, 로그의 `실시간`처럼 variant를 바꾸지 않는
 // 토글은 점 색 말고는 눌렸는지 보이지 않았다. primary·destructive로 눌림을 말하는 호출부는 그대로 둔다.
-const PRESSED = `forced-colors:border ${SELECTED_CELL} not-forced-colors:pressable:hover:bg-none not-forced-colors:pressable:hover:bg-surface-hover not-forced-colors:pressable:active:bg-surface-active`;
+const PRESSED = `forced-colors:border ${SELECTED_CELL} ${SELECTED_HOVER}`;
 const PRESSABLE: ReadonlySet<Variant> = new Set(['secondary', 'ghost', 'quiet']);
 
 // md는 터치 화면(sm 미만)에서 44px — Apple 44pt·Material 48dp 권장 터치 영역에 맞춘다.

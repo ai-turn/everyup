@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { CARD_LINK } from './cardLink';
 import { StatusLight, type StatusTone } from './StatusLight';
 import { Truncate } from './Tooltip';
 import { unitGap } from '../../utils/incidentFormat';
@@ -62,11 +64,12 @@ export function Stat({ label, status, value, unit, detail, chart, labelTone = 'm
 /**
  * 수치 카드: 수치 하나가 카드 하나다(DESIGN.md §3.1, 2026-12-22). 카드 면(surface-card, 반경 16) + 안쪽 20px(sm 미만 16px) + `Stat`.
  * 카드 사이 간격(gap-tile 16px)과 열 수는 늘어놓는 쪽(`MetricStrip` 등)이 정한다. 같은 줄의 카드는 부모(grid·flex)의 늘이기로 높이가 같다.
+ * `to`를 주면 카드 하나가 링크 하나다. 이름은 라벨이고 hover는 다른 카드와 같다(card-interactive, §3.6).
  */
-export function StatCard({ className = '', ...stat }: Parameters<typeof Stat>[0]) {
+export function StatCard({ className = '', to, label, ...stat }: Parameters<typeof Stat>[0] & { to?: string }) {
   return (
-    <div data-layout-card className={`surface-card min-w-0 p-4 sm:p-5 ${className}`}>
-      <Stat {...stat} />
+    <div data-layout-card className={`surface-card min-w-0 p-4 sm:p-5 ${to ? 'card-interactive relative' : ''} ${className}`}>
+      <Stat {...stat} label={to ? <Link to={to} className={CARD_LINK}>{label}</Link> : label} />
     </div>
   );
 }
