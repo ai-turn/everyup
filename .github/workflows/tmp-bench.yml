@@ -1,7 +1,7 @@
 name: tmp bench
 on:
   push:
-    branches: [tmp-bench-server-traffic]
+    branches: [tmp-bench-requests-7d]
 permissions:
   contents: read
 jobs:
@@ -17,7 +17,7 @@ jobs:
         run: |
           nproc; free -g | head -2; df -h / /mnt
           (cd web/backend && ls cmd; CGO_ENABLED=0 go build -o /tmp/new.exe ./cmd/server)
-          git worktree add -q /tmp/old 332d6821 && (cd /tmp/old/web/backend && CGO_ENABLED=0 go build -o /tmp/old.exe ./cmd/server)
+          git worktree add -q /tmp/old 75ae5c26 && (cd /tmp/old/web/backend && CGO_ENABLED=0 go build -o /tmp/old.exe ./cmd/server)
       - uses: pnpm/action-setup@v4
         with: { package_json_file: web/frontend/package.json }
       - uses: actions/setup-node@v4
