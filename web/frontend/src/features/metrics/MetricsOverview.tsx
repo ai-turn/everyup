@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ChartLine, ChevronUp, Search } from 'lucide-react';
+import { ChartLine, ChevronUp, CircleAlert, Search } from 'lucide-react';
 import { ContainerName, EmptyState, IconButton, LoadErrorBanner, StatusLight, Tooltip, type GlobalTimeRange } from '../../components/common';
 import { StatusShape } from '../../components/common/StatusShape';
 import { Skeleton } from '../../components/skeleton';
@@ -18,7 +18,6 @@ import { containerPath } from '../docker/dockerPaths';
 import { BigMetric, MetricTitle, MetricValue } from './BigMetric';
 import { MetricNotice, MetricSearch, RulesFailed } from './MetricBoardNotes';
 import { MiniPlot } from './OverviewPlots';
-import { MetricsBoardView } from './ServiceMetricsTab';
 import { CONTAINER_CPU, CONTAINER_MEMORY } from './metricFigure';
 import {
   MAX_UNSEARCHED_CELLS, arrange, columnCount, gradeOf, mainCell, metricFigure, outagesOf, overviewCells, restartTimes, sideCount, targetState, usageFigure, usageNear, usageRows,
@@ -47,7 +46,7 @@ interface Item extends ReturnType<typeof judgeTarget> {
   cores: number; now?: number; failed?: () => void;
   pins: string[];
 }
-interface Model { ready: boolean; items: Item[]; side: SideData | null; searching: boolean; past: boolean; range: GlobalTimeRange; refreshKey: number; serverId: string;
+interface Model { ready: boolean; /** 대상이 하나뿐인 보기(앱·컨테이너 페이지, 하나로 좁힌 서버). 검색해도 패널이다. */ sole: boolean; items: Item[]; side: SideData | null; searching: boolean; past: boolean; range: GlobalTimeRange; refreshKey: number; serverId: string;
   /** 주소가 가리키는 칸(cellKey). 화면에서 펼친 그래프는 하나다. */ opened: string | null;
   onOpen: (target: MetricBoardTarget, meta: Cell['meta'], extra?: MetricChanges) => void; onClose: (target: MetricBoardTarget) => void; onPin: (target: MetricBoardTarget, id: string) => void;
 }
@@ -55,23 +54,21 @@ const cellKey = (targetId: string, id: string) => `${targetId}|${id}`;
 const placeId = (target: MetricBoardTarget) => `metrics-${encodeURIComponent(target.id)}`;
 
 /**
- * 서버 메트릭 탭의 전체 보기(DESIGN.md §4.2 메트릭 탐색). 문제가 있는 대상은 위에 큰 패널로, 나머지는 한 줄씩 그린다.
- * 대상이 하나뿐이고 문제가 없으면 하나로 좁힌 보기와 같은 카드 격자(MetricsBoardView)다.
+ * 메트릭 탭(DESIGN.md §4.2 메트릭 탐색): 서버, 앱, 컨테이너가 같다. 문제가 있는 대상은 위에 큰 패널로, 나머지는 한 줄씩 그린다.
+ * 대상이 하나뿐이면 문제가 없어도 큰 패널이다. 앱·컨테이너 페이지의 대상에는 이름과 링크(`to`)가 없다: 페이지 제목이 그 이름이다.
  */
-export function MetricsOverview({ serverId, targets, agentId, range, refreshKey, onRetryContainers }: {
-  serverId: string; targets: MetricBoardTarget[]; agentId?: string; range: GlobalTimeRange; refreshKey: number; onRetryContainers?: () => void;
+export function MetricsOverview({ serverId, targets, agentId, range, refreshKey, empty, onRetryContainers }: {
+  serverId: string; targets: MetricBoardTarget[]; agentId?: string; range: GlobalTimeRange; refreshKey: number;
+  /** 메트릭이 하나도 없을 때의 안내(앱 페이지의 `메트릭 수신 대기`). */ empty?: ReactNode;
+  onRetryContainers?: () => void;
 }) {
   const query = useMetricQuery();
   const window = useMetricWindow(range, refreshKey);
   const past = isPast(range);
   const retention = useRetentionNote('metrics', [Date.parse(window.from), Date.parse(window.to)]);
-  const ruleState = useMetricRules(refreshKey);
-  const { rules, failed: rulesFailed, retry: retryRules } = ruleState;
-  const pinState = useMetricPins();
-  const { pinsOf, toggle } = pinState;
-  // 대상이 하나뿐일 때 카드 격자로 그릴지. 문제가 있는지 알기 전에는 undefined다.
+  const { rules, failed: rulesFailed, retry: retryRules } = useMetricRules(refreshKey);
+  const { pinsOf, toggle } = useMetricPins();
   const sole = targets.length === 1 ? targets[0] : undefined;
-  const [cards, setCards] = useState<boolean | undefined>(undefined);
 
   // 메트릭을 보낸 컨테이너 이름. 모르는 동안 undefined, 조회에 실패하면 null(전부 물어본다).
   const [sending, setSending] = useState<ReadonlySet<string> | null | undefined>(() => agentId ? undefined : null);
@@ -104,22 +101,22 @@ export function MetricsOverview({ serverId, targets, agentId, range, refreshKey,
   const listed = targets.filter(target => neededIds.has(target.id) || query.metricTarget === target.id);
   const listedIds = new Set(listed.map(({ id }) => id));
   const byId = new Map(targets.map(target => [target.id, target]));
-  // 사용량의 표본은 기준을 판정하거나 카드로 그릴 때만 읽는다. 선은 사용량 목록이 이미 준다.
-  const data = useMetricBoardData(listed, window, refreshKey, (id, meta) => Boolean(sole && cards) || !USAGE_METRICS.has(meta.metricName) || ruled(byId.get(id)!).some(rule => rule.metricName === meta.metricName));
+  // 사용량의 표본은 기준을 판정할 때만 읽는다. 선은 사용량 목록이 이미 준다.
+  const data = useMetricBoardData(listed, window, refreshKey, (id, meta) => !USAGE_METRICS.has(meta.metricName) || ruled(byId.get(id)!).some(rule => rule.metricName === meta.metricName));
 
   // 주소가 가리키는 그래프. 대상의 칸을 정하면서 찾고, 하나가 아니면 맨 위에 안내한다.
   let opened: string | null = null;
   let notice: ReactNode = null;
-  const openedTarget = query.metric === null ? undefined : targets.find(target => target.id === query.metricTarget);
+  // 대상이 하나면 주소에 대상이 없어도 된다.
+  const openedTarget = query.metric === null ? undefined : targets.find(target => target.id === query.metricTarget) ?? (query.metricTarget ? undefined : sole);
   const search = query.search.trim().toLowerCase();
   const searching = search !== '';
   // 어느 대상이 패널이 될지 알기 전에는 그리지 않고, 기간을 바꾸는 동안에는 이전 그림을 남긴다(Body). 그린 다음에 순서를 바꾸지 않는다.
-  let ready = rules !== undefined && sending !== undefined && (side.data ? !side.stale : side.error !== null);
+  let ready = rules !== undefined && (sole || sending !== undefined) && (side.data ? !side.stale : side.error !== null);
   // 이전 기간의 그림이 남아 있다.
   let held = side.stale;
   const sideData = side.data;
   const usageByName = new Map(sideData?.usage?.containers.map(row => [row.serviceName, row]));
-  let calm = true;
   const items = targets.flatMap((target): Item[] => {
     const service = target.service;
     const snap = listedIds.has(target.id) ? data.health(target) : undefined;
@@ -129,7 +126,7 @@ export function MetricsOverview({ serverId, targets, agentId, range, refreshKey,
     // 지난 기간에는 기준을 넘었는지가 표본에 달렸다.
     const waiting = past ? judged.metrics.map(meta => ({ meta, read: judged.reads.get(metricIdentity(meta))! })).filter(({ meta, read }) => judged.rulesOf(meta).length > 0 && read.pending && (!read.data || read.displayedWindow.range !== range)) : [];
     if (waiting.length) { ready = false; held ||= waiting.some(({ read }) => read.data); }
-    const usage = usageByName.get(target.name);
+    const usage = usageByName.get(service?.name ?? target.name);
     const all = overviewCells({
       metrics: judged.metrics, pins: pinsOf(target.source), usage, memoryNear: usageNear(usage?.memory, service?.memoryLimit, past),
       breached: meta => past ? judged.statuses.get(metricIdentity(meta))?.hit !== undefined : Boolean(meta.breached),
@@ -142,11 +139,10 @@ export function MetricsOverview({ serverId, targets, agentId, range, refreshKey,
       else if (!snap || snap.health || snap.error) notice = <MetricNotice found={found} onOpen={meta => openMetric(target, meta)} onClose={query.close} />;
     }
     const grade = gradeOf(past ? outages.length > 0 : Boolean(service) && containerTone(service!) === 'error', all);
-    if (grade < 3) calm = false;
     const cells = all.filter(cell => matchesMetric(cell.meta, search));
     const failed = snap?.error && !health ? snap.retry : undefined;
-    // 연결했지만 메트릭이 아직 없는 앱도 줄은 남긴다. 컨테이너는 메트릭을 보내지 않는 것이 보통이다.
-    if (!cells.length && (searching || !(failed || target.kind === 'app'))) return [];
+    // 연결했지만 메트릭이 아직 없는 앱도 줄은 남긴다. 컨테이너는 메트릭을 보내지 않는 것이 보통이다. 앱·컨테이너 페이지에는 줄이 없다.
+    if (!cells.length && (searching || !target.to || !(failed || target.kind === 'app'))) return [];
     return [{
       ...judged, target, service, usage, cells, outages, failed, grade,
       state: past ? undefined : targetState({ service, health, active: target.active ?? true, recovered: [...judged.statuses.values()].some(status => status.rank === 1) }),
@@ -156,25 +152,16 @@ export function MetricsOverview({ serverId, targets, agentId, range, refreshKey,
   });
   const metricCount = items.reduce((sum, item) => sum + item.cells.length, 0);
   const limited = targets.flatMap(target => { const limit = listedIds.has(target.id) ? data.health(target).health?.seriesLimit : undefined; return limit ? [{ target, limit }] : []; });
+  const stale = targets.filter(target => { const { health, error } = data.health(target); return listedIds.has(target.id) && health && error; });
+  const unread = sole && !sole.to ? data.health(sole) : undefined;
   const troubled = Math.min(2, past ? 0 : targets.filter(target => { const service = target.service; return service && containerTone(service) === 'error'; }).length);
 
   const { root, hold } = useOpenedPlace(opened);
-  const openMetric = (target: MetricBoardTarget, meta: Cell['meta'], extra?: MetricChanges) => { hold(placeId(target)); query.open({ ...openMetricChanges(meta, target.id), ...extra }); };
+  const openMetric = (target: MetricBoardTarget, meta: Cell['meta'], extra?: MetricChanges) => { hold(placeId(target)); query.open({ ...openMetricChanges(meta, target.to ? target.id : null), ...extra }); };
   const closeMetric = (target: MetricBoardTarget) => { hold(placeId(target)); query.close(); };
 
-  if (sole && ready && cards !== calm) setCards(calm);
   const incidentsFailed = sideData?.incidents === null && <span>이 기간의 장애를 불러오지 못했습니다 <button type="button" className="cursor-pointer link-underline text-text" onClick={side.retry}>다시 시도</button></span>;
   const usageFailed = side.error && <LoadErrorBanner title="컨테이너의 CPU와 메모리를 불러오지 못했습니다" onRetry={side.retry} retrying={side.retrying} />;
-  // 문제가 있는지 알기 전에는 카드의 자리만 둔다.
-  if (sole && (ready ? calm : cards ?? !troubled)) {
-    const waiting = !ready && cards === undefined;
-    return <div className="space-y-group">
-      {incidentsFailed && <p role="status" className="type-body text-text-muted">{incidentsFailed}</p>}
-      {usageFailed}
-      <MetricsBoardView target={sole} range={range} refreshKey={refreshKey}
-        feed={{ window, rules: ruleState, pins: pinState, marks: { restarts: restartTimes(sideData?.restarts ?? [], sole.service?.key), outages: [] }, data: waiting ? { ...data, health: target => ({ ...data.health(target), health: null, loading: true }) } : data }} />
-    </div>;
-  }
 
   return <SharedTimeCursor><div ref={root} className="space-y-group" data-metrics-board>
     {notice}
@@ -183,12 +170,15 @@ export function MetricsOverview({ serverId, targets, agentId, range, refreshKey,
       {rulesFailed && <RulesFailed kept={rules !== null} onRetry={retryRules} />}
       {incidentsFailed}
     </p>}
-    {limited.map(({ target, limit }) => <p key={target.id} role="status" className="type-body text-text-muted">{target.name}: {seriesLimitText(limit)}</p>)}
+    {limited.map(({ target, limit }) => <p key={target.id} role="status" className="type-body text-text-muted">{target.to && `${target.name}: `}{seriesLimitText(limit)}</p>)}
     {usageFailed}
+    {stale.length > 0 && <LoadErrorBanner title="최신 메트릭 상태를 불러오지 못했습니다" message="이전에 불러온 정보입니다." onRetry={() => stale.forEach(target => data.health(target).retry())} retryLabel="상태 다시 불러오기" />}
     {(metricCount > MAX_UNSEARCHED_CELLS || searching) && <MetricSearch />}
-    <div className={staleClass(held)}><Body model={{ ready, items, side: sideData, searching, past, range, refreshKey, serverId, opened, onOpen: openMetric, onClose: closeMetric, onPin: (target, id) => toggle(target.source, id) }}
-      skeleton={<OverviewSkeleton panels={troubled} rows={Math.max(1, Math.min(6, targets.length - troubled))} />}
+    <div className={staleClass(held)}><Body model={{ ready, sole: Boolean(sole), items, side: sideData, searching, past, range, refreshKey, serverId, opened, onOpen: openMetric, onClose: closeMetric, onPin: (target, id) => toggle(target.source, id) }}
+      skeleton={<OverviewSkeleton panels={sole ? 1 : troubled} rows={sole ? 0 : Math.max(1, Math.min(6, targets.length - troubled))} />}
       empty={searching ? <EmptyState icon={Search} title={`'${query.search.trim()}'에 맞는 메트릭이 없습니다`} action={{ label: '검색어 지우기', onClick: () => query.setSearch(null) }} />
+        : unread?.error && !unread.health ? <EmptyState icon={CircleAlert} title="메트릭 목록을 불러오지 못했습니다" description={unread.error} action={{ label: '다시 시도', onClick: unread.retry }} />
+        : empty ? empty
         : onRetryContainers ? <LoadErrorBanner inline title="컨테이너 목록을 불러오지 못했습니다" onRetry={onRetryContainers} />
           : side.error ? null : <EmptyState icon={ChartLine} headingLevel="h2" title="아직 받은 메트릭이 없습니다" description="앱이나 컨테이너가 OpenTelemetry로 메트릭을 보내면 여기에 나타납니다." />} /></div>
   </div></SharedTimeCursor>;
@@ -198,7 +188,7 @@ export function MetricsOverview({ serverId, targets, agentId, range, refreshKey,
 const Body = memo(function Body({ model, skeleton, empty }: { model: Model; skeleton: ReactNode; empty: ReactNode }) {
   if (!model.ready) return skeleton;
   if (!model.items.length) return empty;
-  const { panels, rows } = model.searching ? { panels: [], rows: model.items } : arrange(model.items);
+  const { panels, rows } = model.searching && !model.sole ? { panels: [], rows: model.items } : arrange(model.items);
   const extras = panels.map(item => { const rest = Math.max(0, item.cells.length - 1); return rest - sideCount(rest); });
   const columns = columnCount([...rows.map(item => item.cells.length), ...extras]);
   return <div className="space-y-section" style={{ '--columns': columns, '--columns-mid': Math.min(3, columns) } as CSSProperties}>
@@ -234,10 +224,11 @@ function useFigure(item: Item, cell: Cell, { side, past }: Model): { figure: Cel
 
 const valueName = (figure: CellFigure | null) => !figure ? '' : [figure.kind, figure.basis, figure.value === '-' ? '값 없음' : withUnit(figure.value, figure.unit), figure.note].filter(Boolean).join(', ');
 
-const CELL_BUTTON = 'group/cell min-w-0 cursor-pointer rounded-lg px-2 text-left transition-colors hover:bg-surface-hover hover:inset-ring hover:inset-ring-edge active:bg-press-fill';
+const CELL_BUTTON = 'group/cell min-w-0 cursor-pointer rounded-lg px-2 text-left transition-colors hover:bg-hover-fill hover:inset-ring hover:inset-ring-edge active:bg-press-fill';
 type CellProps = { item: Item; cell: Cell; model: Model };
-const openLabel = ({ item, cell }: CellProps, figure: CellFigure | null, error: string | null) =>
-  `${item.target.name} ${cell.title} 크게 보기${error ? ', 불러오지 못했습니다' : figure ? `, ${valueName(figure)}` : ''}`;
+const isPinned = ({ item, cell }: CellProps) => !cell.usage && item.pins.includes(cell.id);
+const openLabel = (props: CellProps, figure: CellFigure | null, error: string | null) =>
+  `${props.item.target.name} ${props.cell.title} 크게 보기${error ? ', 불러오지 못했습니다' : figure ? `, ${valueName(figure)}` : ''}${isPinned(props) ? ', 고정됨' : ''}`.trim();
 const NO_RESTARTS: number[] = [];
 const NO_OUTAGES: ChartIncident[] = [];
 
@@ -248,7 +239,7 @@ function CellButton(props: CellProps) {
   // 넘은 값과 끊긴 수신은 까닭을 값 아래 줄에 적는다. 나머지 설명은 펼친 그래프에 있다.
   const note = figure?.attn || figure?.stopped ? figure.note : undefined;
   return <Tooltip content={cell.title} overflow><button type="button" aria-label={openLabel(props, figure, error)} data-metric-cell={cellKey(item.target.id, cell.id)} onClick={() => model.onOpen(item.target, cell.meta)} className={`flex flex-col py-2 ${CELL_BUTTON}`}>
-    <MetricTitle title={cell.title} figure={figure} />
+    <MetricTitle title={cell.title} figure={figure} pinned={isPinned(props)} />
     <MetricValue figure={figure} size="stat" />
     {note && <span className={`block type-caption-stack ${figure?.attn ? 'text-attn-text' : 'text-text-muted'}`}>{note}</span>}
     <span className={`mt-auto block w-full ${note ? 'pt-5' : ''}`}><CellPlot figure={figure} pending={pending} error={error} item={item} height={MINI_HEIGHT} /></span>
@@ -268,6 +259,9 @@ const CELL_GRID = 'grid grid-cols-2 gap-x-2 gap-y-1 @2xl:grid-cols-[repeat(var(-
 const TargetName = ({ target }: { target: MetricBoardTarget }) =>
   <Link className="link-underline" to={target.to!}>{target.kind === 'container' ? <ContainerName name={target.name} wrap /> : target.name}</Link>;
 
+const ListFailed = ({ onRetry, className }: { onRetry: () => void; className: string }) =>
+  <p className={`type-body text-text-muted ${className}`}>메트릭 목록을 불러오지 못했습니다 <button type="button" className="cursor-pointer link-underline text-text" onClick={onRetry}>다시 시도</button></p>;
+
 /** 대상 하나가 한 줄이다: 왼쪽에 이름과 상태, 오른쪽에 칸. */
 function TargetRow({ item, model }: { item: Item; model: Model }) {
   const { target, state, cells, outages, failed } = item;
@@ -281,7 +275,7 @@ function TargetRow({ item, model }: { item: Item; model: Model }) {
       {model.past && outages.length > 0 && <p className="type-caption text-crit-text @5xl:mt-intra">이 기간에 장애 {outages.length}건</p>}
     </div>
     <div className="min-w-0">
-      {failed && <p className="px-2 py-2 type-body text-text-muted">메트릭 목록을 불러오지 못했습니다 <button type="button" className="cursor-pointer link-underline text-text" onClick={failed}>다시 시도</button></p>}
+      {failed && <ListFailed onRetry={failed} className="p-2" />}
       {!failed && !cells.length && <p className="px-2 py-2 type-body text-text-muted">아직 받은 메트릭이 없습니다</p>}
       <div className={CELL_GRID}>{cells.map(cell => <CellButton key={cell.id} item={item} cell={cell} model={model} />)}</div>
     </div>
@@ -289,24 +283,26 @@ function TargetRow({ item, model }: { item: Item; model: Model }) {
 }
 
 /**
- * 문제가 있는 대상과 펼친 줄: 하나를 크게, 나머지를 옆에(넷까지), 더 많으면 아래 칸에도. 크게 그리는 것은 누른 메트릭이고, 없으면 가장 볼 것이다.
+ * 문제가 있는 대상, 하나뿐인 대상, 펼친 줄: 하나를 크게, 나머지를 옆에(넷까지), 더 많으면 아래 칸에도. 크게 그리는 것은 누른 메트릭이고, 없으면 가장 볼 것이다.
  * `closable`은 펼친 줄이다(접기).
  */
 function TargetPanel({ item, model, closable = false }: { item: Item; model: Model; closable?: boolean }) {
-  const { target, service, cells, grade, outages, restarts, alertTarget } = item;
-  const main = cells.find(cell => cellKey(target.id, cell.id) === model.opened) ?? mainCell(cells);
+  const { target, service, cells, grade, outages, restarts, alertTarget, failed } = item;
+  // 앱·컨테이너 페이지의 머리말이 이름과 지금 상태를 이미 말한다. 여기서는 메트릭만의 일(수신 끊김)과 기간의 일(재시작, 지난 장애)만 적는다.
+  const bare = !target.to;
+  const main = cells.find(cell => cellKey(target.id, cell.id) === model.opened) ?? mainCell(cells, grade);
   const rest = cells.filter(cell => cell !== main);
   const beside = sideCount(rest.length);
-  const logs = service ? withRange(`${containerPath(model.serverId, service.key)}?tab=logs`, model.range) : undefined;
+  const logs = service && !bare ? withRange(`${containerPath(model.serverId, service.key)}?tab=logs`, model.range) : undefined;
   const restartCount = restarts.length > 0 && `재시작 ${restarts.length}회`;
-  const state = grade === 3 && item.state;
-  return <section id={closable ? undefined : placeId(target)} data-target-panel aria-label={`${target.name} 메트릭`} className="surface-card p-4 sm:p-5">
+  const state = grade === 3 && !(bare && (item.state?.label === '정상' || (service && containerTone(service) !== 'healthy'))) && item.state;
+  return <section id={closable ? undefined : placeId(target)} data-target-panel aria-label={`${target.name} 메트릭`.trim()} className="surface-card p-4 sm:p-5">
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <span className="inline-flex min-w-0 items-center gap-inline">
+      {!bare && <span className="inline-flex min-w-0 items-center gap-inline">
         {grade < 3 && <StatusShape tone={grade === 0 ? 'error' : 'warn'} label={grade === 0 ? undefined : '확인 필요'} />}
         <h2 className="min-w-0 type-section-title text-text wrap-anywhere"><TargetName target={target} /></h2>
-      </span>
-      {grade === 0 && <span className="type-label text-crit-text">{model.past ? `이 기간에 장애 ${outages.length}건` : service?.outageSec ? `장애 ${formatDuration(service.outageSec)}째` : '장애'}</span>}
+      </span>}
+      {grade === 0 && (model.past || !bare) && <span className="type-label text-crit-text">{model.past ? `이 기간에 장애 ${outages.length}건` : service?.outageSec ? `장애 ${formatDuration(service.outageSec)}째` : '장애'}</span>}
       {state && <span className="type-caption text-text-muted"><StatusLight tone={state.tone} label={state.label} mark={state.mark} /></span>}
       {restartCount && <span className="type-body text-text-muted">{restartCount}</span>}
       <span className="flex flex-wrap items-center gap-x-4 gap-y-1 type-body text-text-muted sm:ml-auto">
@@ -315,6 +311,7 @@ function TargetPanel({ item, model, closable = false }: { item: Item; model: Mod
         {closable && <IconButton icon={ChevronUp} label="접기" tone="quiet" size="sm" onClick={() => model.onClose(target)} />}
       </span>
     </div>
+    {failed && <ListFailed onRetry={failed} className="pt-3" />}
     {main && <div className="mt-4 grid gap-x-10 gap-y-6 @5xl:grid-cols-[minmax(0,1fr)_21rem]">
       <MainMetric key={main.id} item={item} cell={main} model={model} />
       {rest.length > 0 && <div className="-mx-2 flex min-w-0 flex-col divide-y divide-border">{rest.slice(0, beside).map(cell => <SideCell key={cell.id} item={item} cell={cell} model={model} />)}</div>}
@@ -332,7 +329,7 @@ function MainMetric({ item, cell, model }: CellProps) {
   return <div className="flex min-w-0 flex-col @5xl:pb-3">
     <BigMetric target={target} meta={metrics.find(metric => metricIdentity(metric) === cell.id) ?? cell.meta} usage={cell.usage && { figure: fine ?? figure }} read={item.reads.get(cell.id)}
       rules={rulesOf(cell.meta)} status={item.statuses.get(cell.id)} trouble={cell.trouble} cores={item.cores} now={item.now} window={model.side!.window} refreshKey={model.refreshKey}
-      restarts={item.restarts} outages={item.outages} opened={key === model.opened ? key : undefined} onOpen={extra => model.onOpen(target, cell.meta, extra)}
+      restarts={item.restarts} outages={item.outages} headingAs={target.to ? 'h3' : 'h2'} opened={key === model.opened ? key : undefined} onOpen={extra => model.onOpen(target, cell.meta, extra)}
       pin={cell.usage ? undefined : { on, full: !on && pins.length >= MAX_PINS, toggle: () => model.onPin(target, cell.id) }} />
   </div>;
 }
@@ -357,7 +354,7 @@ function SideCell(props: CellProps) {
   const { figure, pending, error } = useFigure(item, cell, model);
   return <div className="flex max-h-36 flex-1 items-stretch py-1.5">
     <Tooltip content={[cell.title, figure?.note].filter(Boolean).join(' · ')} overflow><button type="button" aria-label={openLabel(props, figure, error)} data-metric-cell={cellKey(item.target.id, cell.id)} onClick={() => model.onOpen(item.target, cell.meta)} className={`grid flex-1 grid-cols-[8.5rem_minmax(0,1fr)] items-end gap-4 py-1.5 ${CELL_BUTTON}`}>
-      <span className="min-w-0"><MetricTitle title={cell.title} figure={figure} /><span className="block"><MetricValue figure={figure} size="kpi" /></span>
+      <span className="min-w-0"><MetricTitle title={cell.title} figure={figure} pinned={isPinned(props)} /><span className="block"><MetricValue figure={figure} size="kpi" /></span>
         {figure?.note && <span className={`block truncate type-caption-stack ${figure.attn ? 'text-attn-text' : 'text-text-faint'}`} data-overflow>{figure.note}</span>}</span>
       <span className="block pt-5"><CellPlot figure={figure} pending={pending} error={error} item={item} height={SIDE_HEIGHT} /></span>
     </button></Tooltip>

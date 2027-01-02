@@ -5,7 +5,7 @@ import type { Cell } from './metricOverview';
 import type { OtelMetricName } from '../../services/api';
 import { useMetricQuery } from './useMetricQuery';
 
-// 메트릭 보드(대상 하나)와 전체 보기가 함께 쓰는 줄.
+// 메트릭 탭의 맨 위에 놓는 줄.
 
 export function MetricSearch() {
   const query = useMetricQuery();

@@ -12,13 +12,13 @@ import { exceeds, type MetricJudgement } from './metricStatus';
 import type { MetricRead } from './useMetricRead';
 
 /*
- * 서버 메트릭 탭의 전체 보기(DESIGN.md §4.2 메트릭 탐색): 어느 대상을 위에 크게 둘지, 그 안에서 무엇을 크게 그릴지, 칸마다 어떤 수치와
+ * 메트릭 탭(DESIGN.md §4.2 메트릭 탐색): 어느 대상을 위에 크게 둘지, 그 안에서 무엇을 크게 그릴지, 칸마다 어떤 수치와
  * 선인지 정한다. 그리기는 MetricsOverview가 맡는다.
  */
 
 /** 큰 패널은 둘까지다. 셋째 문제부터는 정상보다 위에 줄로 둔다. */
 export const MAX_PANELS = 2;
-/** 전체 보기는 칸이 작아 이만큼은 검색 없이 훑는다. 카드 격자의 기준(MAX_UNSEARCHED)보다 많다. */
+/** 칸이 작아 이만큼은 검색 없이 훑는다. */
 export const MAX_UNSEARCHED_CELLS = 30;
 /** 패널 오른쪽에 두는 메트릭 수. 넷까지는 모두 오른쪽이고, 더 많으면 셋만 두고 나머지는 패널 아래의 칸이다(아래에 하나만 남지 않는다). */
 export const sideCount = (rest: number) => rest <= 4 ? rest : 3;
@@ -56,16 +56,19 @@ export function overviewCells({ metrics, pins, usage, breached, memoryNear }: {
   return [...lead, ...[...first, ...rest.filter(metric => !first.includes(metric))].map(metric => cellOf(metric, { trouble: trouble(metrics.find(item => metricIdentity(item) === metricIdentity(metric))) }))];
 }
 
-/** 패널에서 크게 그릴 칸: 기준을 넘은 메트릭 → 한도에 가까운 메모리 → 메모리 → 첫 메트릭. */
-export const mainCell = (cells: Cell[]): Cell | undefined =>
+const API_DURATION = /^http\.server\..*duration/;
+/** 패널에서 크게 그릴 칸: 기준을 넘은 메트릭 → 한도에 가까운 메모리 → (문제가 없으면) API 응답 시간 → 메모리 → 첫 메트릭. */
+export const mainCell = (cells: Cell[], grade: Grade): Cell | undefined =>
   cells.find(cell => cell.trouble === 'breach') ?? cells.find(cell => cell.trouble === 'limit')
+  ?? (grade === 3 ? cells.find(({ meta }) => API_DURATION.test(meta.metricName)) : undefined)
   ?? cells.find(cell => cell.usage === 'memory') ?? cells.find(({ meta }) => PROCESS.test(meta.metricName) && /memory/.test(meta.metricName)) ?? cells[0];
 
 export const gradeOf = (down: boolean, cells: Cell[]): Grade =>
   down ? 0 : cells.some(cell => cell.trouble === 'breach') ? 1 : cells.some(cell => cell.trouble === 'limit') ? 2 : 3;
 
-/** 문제가 큰 대상부터. 같은 등급은 받은 순서 그대로다. 앞의 둘은 패널, 나머지는 줄이다. */
-export function arrange<T extends { grade: Grade }>(targets: T[]): { panels: T[]; rows: T[] } {
+/** 문제가 큰 대상부터. 같은 등급은 받은 순서 그대로다. 앞의 둘은 패널, 나머지는 줄이다. 메트릭이 있는 대상이 하나뿐이면 문제가 없어도 패널이다. */
+export function arrange<T extends { grade: Grade; cells: unknown[] }>(targets: T[]): { panels: T[]; rows: T[] } {
+  if (targets.length === 1 && targets[0].cells.length) return { panels: targets, rows: [] };
   const ordered = [...targets].sort((a, b) => a.grade - b.grade);
   const panels = ordered.filter(target => target.grade < 3).slice(0, MAX_PANELS);
   return { panels, rows: ordered.slice(panels.length) };
@@ -184,7 +187,7 @@ export function metricFigure({ meta, read, rules, status, trouble, now, cores = 
   const additive = meta.metricType === 'sum' && !judged;
   // 기준은 원본 값으로 적는다. 초당 증가량과 p95의 선에는 그을 기준이 없다.
   const raw = built.mode === 'raw' && built.stat !== 'p95';
-  const { head, ranked } = metricHead(built, { additive, rules, status, seriesCount: read.data?.series.length });
+  const { head, ranked } = metricHead(built, { additive, rules, status });
   if (!head) return null;
   const several = additive && series.length > 1;
   const summed = several && !whole;

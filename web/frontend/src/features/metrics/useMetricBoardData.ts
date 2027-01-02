@@ -10,7 +10,7 @@ interface HealthSnapshot { source: string; health: OtelMetricHealth | null; load
 interface PointsSnapshot { window: MetricWindow; data: MetricQueryResult | null; error: string | null; pending: boolean }
 
 const GATHER_MS = 50;
-/** 격자 차트의 플롯은 가장 넓을 때도 700px쯤이라 2px마다 한 칸이면 충분하다. */
+/** 플롯은 가장 넓을 때도 700px쯤이라 2px마다 한 칸이면 충분하다. */
 const GRID_SAMPLES = 360;
 const nextTicket = (tickets: Record<string, number>, key: string) => (tickets[key] = (tickets[key] ?? 0) + 1);
 const sourceKey = (source: MetricSource) => JSON.stringify(source);
@@ -27,12 +27,11 @@ async function fetchPoints(source: MetricSource, meta: OtelMetricName, window: M
 }
 
 /**
- * 보드의 데이터 — 대상마다 메트릭 health, 메트릭마다 격자 차트의 원본 표본. 판정(metricStatus)은 보드가 이 값으로 계산하고,
- * 차트와 상태 한 줄이 같은 판정을 읽는다. 이전에는 차트가 자기 표본으로 판정해 effect로 보드에 올렸다.
+ * 보드의 데이터 — 대상마다 메트릭 health, 메트릭마다 원본 표본. 판정(metricStatus)은 보드가 이 값으로 계산한다.
  * 새로고침 중이거나 기간을 바꾸는 동안에는 이전 표본을 그 표본의 창으로 그대로 보인다. 새 기간의 조회가 실패하면 버린다.
- * `wanted`가 거절한 메트릭은 표본을 읽지 않는다(전체 보기의 컨테이너 CPU·메모리는 사용량 목록 하나로 받는다).
+ * `wanted`가 거절한 메트릭은 표본을 읽지 않는다(컨테이너 CPU·메모리는 사용량 목록 하나로 받는다).
  */
-export function useMetricBoardData(targets: { id: string; source: MetricSource }[], window: MetricWindow, refreshKey = 0, wanted: (targetId: string, meta: OtelMetricName) => boolean = () => true) {
+export function useMetricBoardData(targets: { id: string; source: MetricSource }[], window: MetricWindow, refreshKey: number, wanted: (targetId: string, meta: OtelMetricName) => boolean) {
   const [healths, setHealths] = useState<Record<string, HealthSnapshot>>({});
   const [points, setPoints] = useState<Record<string, PointsSnapshot>>({});
   // 대상·메트릭마다 마지막 요청만 반영한다(다시 시도와 새로고침이 겹쳐도 늦게 온 옛 응답이 덮지 않는다).
@@ -131,7 +130,7 @@ export function useMetricBoardData(targets: { id: string; source: MetricSource }
       retry: () => { void loadHealth(target.id, target.source); },
     };
   };
-  /** 격자 차트의 읽기 결과. MetricChart가 직접 읽던 것(useMetricRead)과 같은 모양이다. */
+  /** 표본의 읽기 결과(useMetricRead와 같은 모양). */
   const read = (target: { id: string; source: MetricSource }, meta: OtelMetricName): MetricRead => {
     const key = readKey(target.id, meta);
     const snap = points[key];
