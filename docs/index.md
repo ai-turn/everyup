@@ -16,8 +16,8 @@ hero:
 # 히어로 제목 위의 릴리스 소식 한 줄 (HomeNews.vue). 릴리스할 때 고친다.
 news:
   label: 새 버전
-  text: v1.14.1 · 메트릭 탭에서 문제가 있는 컨테이너가 맨 위에 보입니다
-  link: https://github.com/ai-turn/everyup/releases/tag/v1.14.1
+  text: v1.14.2 · 메트릭 그래프를 누르면 그 자리에서 커집니다
+  link: https://github.com/ai-turn/everyup/releases/tag/v1.14.2
 
 carousel:
   - title: 개요
